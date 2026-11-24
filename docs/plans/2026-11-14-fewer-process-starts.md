@@ -1,5 +1,5 @@
 ---
-status: open
+status: dropped - the leak it chases is Windows-only. On Linux (2026-11-24) the kernel's unreclaimable slab, read by tools/starter/leaks.mjs and two-chains.sh, stayed flat across every two-chain release run (428 -> 430 MB after cleanup, tens of thousands of process starts each), so the remaining boxes buy no fix; process budgets per hook event stay enforced by their existing test
 ---
 # Plan: fewer process starts (leak 1b)
 
