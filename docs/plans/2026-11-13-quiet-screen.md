@@ -86,7 +86,12 @@ What the user saw in that hour, and why:
 - [x] (the "open the runbook" part: a runbook named as followed whose checkable items are all met by evidence is not
       sent back to be opened, and meets "no runbook was opened"; a runbook read in parts (sed, awk, head, tail) counts
       as opened, a grep does not. Tests failed on the old code; 419/419. The verify list for judgment items is kept.)
-- [ ] When every "Done when" item of the routed runbook is met by evidence (a hook, a run, a file), "open the runbook"
+- [ ] (2026-11-24 note: the real hour's transcripts did not come over from Windows (~/.oldwin-import holds memory only),
+      so this and the two replay boxes are rebuilt from their text. Found: plan.md items 2, 3 and 5 carry a "judgment:"
+      part, so they always land in the once-per-turn verify list, a deliberate feature with its own test ("items no
+      script can check are listed once"). Next: decide whether an item whose hook part is met still needs its judgment
+      part verified; two independent reviews before changing it)
+      When every "Done when" item of the routed runbook is met by evidence (a hook, a run, a file), "open the runbook"
       and "check the items are really done" don't hold: reading the file is a means, not an outcome. Test: the plan turn
       of the real hour (plan saved, `plan-tasks.mjs check` passed, plan linked) ends with no hold.
 - [x] (done earlier, ticked 2026-11-24: while helpers or background runs are live, end.mjs asks nothing but a false
