@@ -53,12 +53,12 @@ no longer trusts the course content; the engine must stop such misses, and guide
 ## Task 6: a third perspective on every new addition (coding session, standing rule, 2026-11-15)
 **Files:** skills/plan/SKILL.md, docs/playbooks/gui.md, the gui-review-loop skill, tools/hooks/v2/lib.mjs, AGENTS.md
 **Uses / provides:** Task 3.
-- [ ] Before building a new addition, the plan step runs independent angle agents in parallel (first-time user, saved
+- [x] (skills/plan/SKILL.md "Every new addition" step; ticked 2026-11-24) Before building a new addition, the plan step runs independent angle agents in parallel (first-time user, saved
       data, phone, keyboard, what can go wrong, power user; 3 for small, 6 for a new mode or flow) and merges a
       "User journey" section. After building, a fresh agent walks the app against every item.
-- [ ] The rule is in AGENTS/CLAUDE with its date and a user-requirements row. The end check holds once on a new addition
+- [x] (rule 9 dated 2026-11-15, user-requirements rows 51-52, end.mjs journeyGaps; ticked 2026-11-24) The rule is in AGENTS/CLAUDE with its date and a user-requirements row. The end check holds once on a new addition
       without the section (3+ angles) and a walk report. Bug fixes are exempt.
-- [ ] Run `node tools/hooks/v2/selftest.mjs`. Expected: today's new-mode turn holds; with the section and walk it
+- [x] (v2 selftest REQ user-journey case passes, 469/469; ticked 2026-11-24) Run `node tools/hooks/v2/selftest.mjs`. Expected: today's new-mode turn holds; with the section and walk it
       passes; a bug fix passes; ALL PASS.
 
 ## Constraints for every task
@@ -133,13 +133,13 @@ no longer trusts the course content; the engine must stop such misses, and guide
       starter.mjs need no extra OK; pushing, publishing, deleting the user's data and anything outward still do; a
       tool call the host's permission settings refuse is said in one line, never worked around.
 - [x] engine.md "Done when": a reply to an upgrade notice comes after the commit and the upgrade.
-- [ ] Run `node tools/hooks/v2/selftest.mjs`. Expected: the real "needs the user's OK first ... 8 modified files"
+- [x] (v2 selftest parked-upgrade case passes, 469/469; ticked 2026-11-24) Run `node tools/hooks/v2/selftest.mjs`. Expected: the real "needs the user's OK first ... 8 modified files"
       reply holds once; a reply after the commit and the upgrade does not.
 
 ## Task 7: a turn the host's usage limit cut is not held again and again
 **Files:** tools/hooks/v2/end.mjs
 **Uses / provides:** none.
-- [ ] When the last assistant text is the host's limit notice, or the answer says the limit stopped it and lists what
+- [x] (end.mjs limitCut; ticked 2026-11-24) When the last assistant text is the host's limit notice, or the answer says the limit stopped it and lists what
       is undone, the end check passes after that one answer. Open items stay in the work log for the resumed session.
-- [ ] Run `node tools/hooks/v2/selftest.mjs`. Expected: the real cut turn passes after its first answer; a normal
+- [x] (v2 selftest usage-limit case passes, 469/469; ticked 2026-11-24) Run `node tools/hooks/v2/selftest.mjs`. Expected: the real cut turn passes after its first answer; a normal
       turn with the same open items still holds.
