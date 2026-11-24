@@ -70,6 +70,19 @@ Hooks per event in a fresh project (engine in .anzuelo/): session 2 git, prompt 
       real node start, so the host's entry path stays tested. Proof: per-step pool-tag counts over 2+ chains, the
       suites' pass counts unchanged, and the worker and real-start results equal on a sample of 50 scenarios.
 
+## Task 5: the Stop's health check in a large project (opened 2026-11-24, on Linux; the reason this plan's speed part reopens)
+Measured: the slowest Stop on real Linux turns took 4,597 ms (budget 1,000), all of the top ones in one project with
+18,738 tracked files. Timed with the engine's own step timing (no state written): the end check took 270 ms; the health
+check (v2/lib.mjs healthGaps, a full `tools/audit.mjs`) took 3,606 ms, on a turn whose own calls changed nothing. It
+runs when a structure file changed since the turn began, by any process (changedSince), so another session's writes in
+the same folder set it off.
+- [ ] The health check runs only for structure files this turn's own calls changed (changedOf(acts), as met() judges
+      files), not any file newer than the turn start. Test: a structure file written by another process during the turn
+      runs no audit; one the turn's Edit wrote still does.
+- [ ] A passing audit is reused while no structure file changed since it ran (its time and the files' mtimes kept in
+      state), so a run of small turns pays for it once. Test: two Stops after one structural change run the audit once.
+- [ ] Re-time on the same turn: the Stop under the 1,000 ms budget.
+
 ## Task 4: proof
 - [ ] Recount per suite. Expected: total starts per chain down by at least two thirds.
 - [x] Multi-chain soak (2026-11-14, release 4015384, frozen copy, 60 s settle after each step; a read-only analysis of
