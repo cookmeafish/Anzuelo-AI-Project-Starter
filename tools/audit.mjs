@@ -56,8 +56,9 @@ const results = [];
 const MERGE_PENDING = exists('SETUP-PROMPT.md') && !exists('.starter-template') && ['AGENTS.starter.md', 'CLAUDE.starter.md'].some(exists);
 const AFTER_MERGE = /identical twins|every hard rule|relative links resolve|every REQ tag|rules map/i;
 const sweep = (name, fn) => {
-  let out;
+  let out; const t0 = Date.now();
   try { out = fn() || {}; } catch (e) { out = { fail: [`sweep crashed: ${e.message}`] }; }
+  if (process.env.AUDIT_TIMING) console.error(`AUDIT-TIMING ${Date.now() - t0} ms ${name}`); // (each sweep's time, to find what a large project's audit spends. Plan fewer-process-starts, Task 5)
   if (MERGE_PENDING && AFTER_MERGE.test(name) && out.fail?.length) out = { warn: [...out.fail.map(l => `${l} (setup merges the rules files: SETUP-PROMPT.md)`), ...(out.warn || [])] };
   const fail = out.fail || [], warn = out.warn || [];
   results.push({ name, status: fail.length ? 'FAIL' : warn.length ? 'WARN' : 'PASS', lines: [...fail, ...warn], note: out.note || '' });
@@ -67,7 +68,7 @@ const SKIPDIR = /^(\.git|node_modules|state|\.cache|\.starter|\.agents|\.codex|\
 // Dependency folders and virtual environments are skipped by every walk (hooks.mjs bulkDir); build output too, except
 // in the sweeps with their own skip list (publish and browser safety), which still read what could be published.
 // (names are the project's: with the engine in .anzuelo/, a folder lists its local and engine entries under one name)
-const walk = (d, pred, acc = [], skip = SKIPDIR) => {
+const walkAll = (d, skip, acc = []) => {
   const names = listAll(d || '.');
   for (const n of names) {
     const p = d ? `${d}/${n}` : n;
@@ -75,10 +76,13 @@ const walk = (d, pred, acc = [], skip = SKIPDIR) => {
     let s; try { s = fs.lstatSync(abs(p)); } catch { continue; }
     if (s.isSymbolicLink()) continue; // never follow a link (Lesson: a workspace link loop hung the audit)
     if (s.isDirectory() && bulkDir(abs(d || '.'), n, skip === SKIPDIR ? 'all' : 'deps')) continue;
-    if (s.isDirectory()) walk(p, pred, acc, skip); else if (pred(p)) acc.push(p);
+    if (s.isDirectory()) walkAll(p, skip, acc); else acc.push(p);
   }
   return acc;
 };
+// (each folder's file list is read once per audit and filtered per sweep: a dozen sweeps walked 18,000 files each.
+// Plan fewer-process-starts, Task 5)
+const WALKS = new Map(), walk = (d, pred, acc = [], skip = SKIPDIR) => { const k = `${d || ''}\0${skip.source}`; if (!WALKS.has(k)) WALKS.set(k, walkAll(d, skip)); for (const p of WALKS.get(k)) if (pred(p)) acc.push(p); return acc; };
 const isTemplate = exists('.starter-template');
 const pbs = playbooks();
 // (every engine module counts, the v2 ones included, but not the test files: a REQ the end check or the mid-task notes
@@ -113,6 +117,10 @@ const knownTag = t => coreTags.has(t) || reqTags.has(t) || packTags.has(t) || ex
 const skillNames = fs.existsSync(abs(cfg.skillsDir)) ? fs.readdirSync(abs(cfg.skillsDir)).filter(n => exists(`${cfg.skillsDir}/${n}/SKILL.md`)) : [];
 const git = (...a) => spawnSync('git', a, { cwd: ROOT, encoding: 'utf8' });
 const isRepo = exists('.git');
+// (AUDIT_CHANGED, the files a turn changed, one per line: the end check's health check scopes the per-file scans to them
+// and times the hooks only when a hook file changed; graph-wide sweeps stay whole. Plan fewer-process-starts, Task 5: a
+// full audit took 3.6 s at each Stop in an 18,738-file project)
+const CHANGED = process.env.AUDIT_CHANGED ? new Set(process.env.AUDIT_CHANGED.split('\n').map(s => s.trim()).filter(Boolean)) : null, scoped = a => CHANGED ? a.filter(p => CHANGED.has(p)) : a;
 
 // AGENTS.md rule 14, held by code: what is shared with others (the starter itself, a template, a library) never names the
 // people or projects its lessons came from. Their names and words sit in a list outside the repository (one term per
@@ -482,9 +490,9 @@ sweep('new checks pass a good sample', () => {
 
 if (exists('docs/knowledge')) sweep('knowledge files are labeled, sourced, dated', () => {
   const fail = [], warn = [];
-  const files = walk('docs/knowledge', p => p.endsWith('.md') && !/(^|\/)(README|SOURCES)\.md$/i.test(p));
+  const files = scoped(walk('docs/knowledge', p => p.endsWith('.md') && !/(^|\/)(README|SOURCES)\.md$/i.test(p)));
   for (const f of files) fail.push(...knowledgeProblems(f, cfg));
-  for (const s of staleKnowledge(cfg)) warn.push(`${s.file} is stale (${s.why})`);
+  for (const s of CHANGED ? [] : staleKnowledge(cfg)) warn.push(`${s.file} is stale (${s.why})`);
   return { fail, warn, note: `${files.length} files` };
 });
 
@@ -524,7 +532,7 @@ sweep('pack purity (nothing from packs this project did not choose)', () => {
 sweep('publish safety (no personal or machine details)', () => {
   const fail = [];
   const ignored = new Set();
-  const all = walk('', p => /\.(md|mdx|txt|json|mjs|cjs|js|ts|tsx|jsx|py|html?|css|ya?ml|bat|cmd|ps1|sh|toml|ini|cfg)$|(^|\/)\.(gitignore|gitattributes)$|^\.githooks\//.test(p), [], /^(\.git|node_modules|\.cache|\.starter|state)$/);
+  const all = scoped(walk('', p => /\.(md|mdx|txt|json|mjs|cjs|js|ts|tsx|jsx|py|html?|css|ya?ml|bat|cmd|ps1|sh|toml|ini|cfg)$|(^|\/)\.(gitignore|gitattributes)$|^\.githooks\//.test(p), [], /^(\.git|node_modules|\.cache|\.starter|state)$/));
   if (isRepo) { const r = spawnSync('git', ['check-ignore', '--stdin'], { cwd: ROOT, input: all.join('\n'), encoding: 'utf8' }); for (const l of (r.stdout || '').split(/\r?\n/)) if (l) ignored.add(l.trim()); }
   else {
     // without git, the root .gitignore still counts, read the way git reads it ("clients/", "/notes/*.md", "*.log",
@@ -580,7 +588,7 @@ sweep('git hygiene', () => {
 });
 
 sweep('user-facing writing (no em dashes, no filler)', () => {
-  const files = walk('', p => match2(p, cfg.userFacing) && !match2(p, cfg.userFacingIgnore) && !p.startsWith('packs/') && !p.startsWith('.claude/'));
+  const files = scoped(walk('', p => match2(p, cfg.userFacing) && !match2(p, cfg.userFacingIgnore) && !p.startsWith('packs/') && !p.startsWith('.claude/')));
   const probs = files.flatMap(f => writingProblems(read(abs(f)), cfg, f));
   return { fail: probs.slice(0, 20), note: `${files.length} files` };
 });
@@ -606,6 +614,7 @@ sweep('tools compile', () => {
 
 // Every hook runs on every turn: a slow one makes the whole project slow, so additions must not cost speed unseen.
 sweep('hooks stay fast', () => {
+  if (CHANGED && ![...CHANGED].some(p => /^(tools\/hooks\/|\.claude\/settings)/.test(p))) return { note: 'not timed: no hook file changed this turn' };
   const b = bench(), slow = Object.entries(b).filter(([, v]) => v > cfg.hookBudgetMs);
   return { fail: slow.map(([k, v]) => `the ${k} hook takes ${v} ms (budget ${cfg.hookBudgetMs} ms in tools/hooks/config.json): find what made it slow, or weigh raising the budget`), note: Object.entries(b).map(([k, v]) => `${k} ${v} ms`).join(', ') };
 });
