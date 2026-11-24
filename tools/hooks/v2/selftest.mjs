@@ -4696,6 +4696,13 @@ if (STARTER_REPO) { // (the starter's install and uninstall)
   // Resume item 6: such a step was held as an unattributed verdict)
   { const { groupVerdictClaim } = await import('../claims.mjs'), gv = { future: groupVerdictClaim('When all of the second objective has passed, I re-read the 63 changed questions and give final approval.'), now: groupVerdictClaim('All 63 changed questions passed the review.') };
     report(gv.future === '' && gv.now !== '', 'claims: a future step ("When ... has passed, I ...") is no verdict; "All 63 ... passed" is one', JSON.stringify(gv)); }
+  // (a closing question about doing what the user already asked for holds once; one about an outward step, or about
+  // something never asked, passes. Plan quiet-screen, Task 3)
+  { const ask = 'add a receipt export to the orders page', wk = call('Edit', { file_path: path.join(dir, 'src/orders.js'), old_string: 'a', new_string: 'b' });
+    const end = (sid, q) => onStop({ session_id: sid, transcript_path: transcript([stampAt(0, user(ask)), stampAt(5, wk), stampAt(10, say(`I looked at the orders page and its export menu.\n\n${q}`))]) })?.reason || '';
+    const cq = { own: end('askown', 'Should I add the receipt export to the orders page now?'), push: end('askpush', 'Should I push the branch to main now?'), other: end('askother', 'Should I rename the totals column too?') };
+    for (const s of ['askown', 'askpush', 'askother']) for (const f of [`v2-log.${s}.json`, `v2-turn.${s}.json`]) fs.rmSync(path.join(dir, 'tools/hooks/state', f), { force: true });
+    report(/already asked for/.test(cq.own) && !/already asked for/.test(cq.push) && !/already asked for/.test(cq.other), 'end: a closing question about doing what the user already asked for holds; a push question or one about something never asked does not', JSON.stringify({ own: cq.own.slice(0, 200), push: cq.push.slice(0, 120), other: cq.other.slice(0, 120) })); }
   // (a full answer that opens with a note label is no note: only one or two lines are; a one-line note with no answer
   // before it still is. Resume item 5: a seven-line answer starting "Correction:" was held as "only a note")
   { const full = 'Correction: the import, not the parser, dropped the rows.\nRoot cause: the importer stopped at the first blank line.\nFixed: it now reads to the end of the sheet.\nChecked: 412 rows read, 0 dropped.\nThe totals match the sheet.\nThe old parser note was wrong.\nNothing else changed.';

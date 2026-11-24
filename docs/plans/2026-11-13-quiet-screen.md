@@ -134,7 +134,11 @@ What the user saw in that hour, and why:
       quoted data value and a search pattern are data (2026-11-15: three false refusals of one family). Test: a probe
       holding a force-push string as a JSON value passes; a real force-push, one inside bash -c, and one passed to
       execSync still refuse; the browser cases replayed through the same helper.
-- [ ] A closing yes/no question about doing something the user already asked for (an open work-log item from the user's
+- [x] (done 2026-11-24: in end.mjs's work-log step, an answer that ends asking (decide.mjs endsAsking, which already
+      passes outward, install, money, security and delete questions) about a user ask of this turn or still open, sharing
+      2+ key words with it, holds once, naming the ask and its time; a named project rule does not excuse it. Test: own
+      ask held, push and never-asked pass; fails on the old code; 467/467. Built without the shared helper below)
+      A closing yes/no question about doing something the user already asked for (an open work-log item from the user's
       own words with shared key terms) holds once. It holds even when the answer names a project rule that conflicts,
       as long as the user's own work-log item asks for that very thing (the user overruled the earlier exemption,
       2026-11-15): "the user asked for this (<item, time>): adjust the rule with its safety limits written in, and
