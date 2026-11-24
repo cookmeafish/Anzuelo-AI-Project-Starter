@@ -209,7 +209,9 @@ What the user saw in that hour, and why:
       an item conditional on an output ("once outputs/x is written") is left out while that output was never written;
       at most 5 items per hold, safety and unfinished work first, the rest in the details file. Test: replay that hold;
       it drops to the few real items (the fresh review, the visual-review line, the audit failure, the security check).
-- [ ] Each hold's full item list is kept in a per-session history (not only the newest stop-details file), so a
+- [x] (done earlier, ticked 2026-11-24: hooks-main v2StopForm appends each hold, with time, session and the whole reason,
+      to state/stop-holds.jsonl (newest 500); v2 selftest "every hold's full list is kept in state/stop-holds.jsonl")
+      Each hold's full item list is kept in a per-session history (not only the newest stop-details file), so a
       replay reads every item. The review of 149 real holds could read only the first two of each
       (tools/starter/reviews/2026-11-14-real-holds.md).
 - [x] (done for `why`: it prints the saved list without the work-log items closed since, and says when the list was
