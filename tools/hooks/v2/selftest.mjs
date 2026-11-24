@@ -3537,7 +3537,14 @@ report(!printed.length && logged.length === 2 && /Runbook: open docs\/playbooks\
     // (scratch, temp and .cache are data, also through a variable the command sets; src/ is still refused. Oversight, 2026-11-24)
     const data = [`S=/tmp/claude-1000/-p/abc/scratchpad; sed -i 's/old/new/' "$S/stop_fixture.py"`, `S="${os.tmpdir()}/run1" && sed -i 's/a/b/' $S/fixture.py`, "cat > .cache/total_check.old.py <<'EOF'\ndef old(): return 1\nEOF", `B=/tmp/claude-1000/-p/abc/scratchpad/inproj; cd "$B/My App" && printf 'export const a = 1;\\n' > lib/a.mjs`];
     const src = ["sed -i 's/old/new/' src/stop_fixture.py", "cat > src/total_check.py <<'EOF'\ndef new(): return 2\nEOF", `S=src; sed -i 's/a/b/' "$S/app.py"`, `cd src && printf 'x' > app.mjs`];
-    report(!data.some(hy) && src.every(hy), 'guard: sed -i or a heredoc into the scratchpad, temp or .cache (also through a variable the command sets) is data and passes; into src/ it is refused', JSON.stringify({ data: data.map(hy), src: src.map(hy) })); }
+    report(!data.some(hy) && src.every(hy), 'guard: sed -i or a heredoc into the scratchpad, temp or .cache (also through a variable the command sets) is data and passes; into src/ it is refused', JSON.stringify({ data: data.map(hy), src: src.map(hy) }));
+    // (what runs, not what is quoted, for git-safety (shell.mjs actionText): a force-push string held as a JSON value, or
+    // named in a heredoc note, passes; a real one, one inside bash -c, and one handed to execSync still refuse. Plan
+    // quiet-screen, Task 3)
+    const gs = c => /REQ: git-safety/.test(guard({ session_id: '', ...bash(c) }, base) || ''), fp = g + 'push --' + 'force origin work';
+    const asData = [`node -e "require('fs').writeFileSync('probe.json', JSON.stringify({ cmd: '${fp}' }))"`, `cat >> notes.md <<'EOF'\nNever run ${g}reset --${'hard'} on the shared branch.\nEOF`];
+    const runs = [fp, `bash -c "${fp}"`, `node -e "require('child_process').execSync('${fp}')"`];
+    report(!asData.some(gs) && runs.every(gs), 'guard: git-safety reads what runs: a force-push held as a JSON value or named in a heredoc passes; a real one, one in bash -c and one handed to execSync refuse', JSON.stringify({ asData: asData.map(gs), runs: runs.map(gs) })); }
   // (removed now, not only at exit: the release's speed record is written before exit, and names the commit only on a clean tree)
   fs.rmSync(path.join(ROOT, protName), { force: true });
   report(got.every(([tag, r]) => new RegExp(`REQ: (${tag})\\b`).test(r)) && same && IN_WORK_GUARDS.test('REQ: no-secrets'),

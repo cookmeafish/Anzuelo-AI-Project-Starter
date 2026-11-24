@@ -14,7 +14,7 @@ import { isWakeTool, WAKE_ASK, WAKE_STATE } from '../wakeups.mjs';
 import { namesIn } from '../names.mjs';
 import { gitignoreProblems, aiAttributedCommits } from '../repo.mjs';
 import { AUTONOMY_WORDS } from '../near.mjs';
-import { cmdHead, shellParts, runText, gitPush, outwardCommand, sedInPlaceFiles } from '../shell.mjs';
+import { cmdHead, shellParts, runText, actionText, gitPush, outwardCommand, sedInPlaceFiles } from '../shell.mjs';
 import { toolUses, loggedRuns, runsOf, inTimeOrder } from '../runs.mjs';
 import { lines as jsonlLines } from '../jsonl.mjs';
 import { turn } from '../transcript.mjs';
@@ -405,9 +405,9 @@ export function pretoolHits(data, cfg) {
       || (/(?:^|\s)(rg|grep\s+-\w*[rR]\w*|grep\s+--recursive)\b/.test(s) && new RegExp(String.raw`\s${ROOTP}`).test(s)));
     if (scan) add('REQ: no-disk-scan. This searches the whole disk, which can run for hours, outlive the call and slow the machine. Search where it can be: a program with where.exe <name> or Get-Command <name>, else the project or a named folder (find ~/Downloads -maxdepth 3 -iname "<name>*").');
     // REQ: forbidden-command. Project-defined commands that must never run (e.g. killing the user's own app or port).
-    for (const f of cfg.forbiddenCommands) { try { if (re(f.pattern).test(cmd)) add(`REQ: forbidden-command. ${f.reason || 'This command is forbidden in this project.'} (pattern: ${f.pattern})`); } catch { } }
+    for (const f of cfg.forbiddenCommands) { try { if (re(f.pattern).test(cmdHead(cmd))) add(`REQ: forbidden-command. ${f.reason || 'This command is forbidden in this project.'} (pattern: ${f.pattern})`); } catch { } } // (a heredoc's text is data; quoted arguments stay, as a pattern may name them)
     // REQ: git-safety. History rewrites and force operations need a fresh backup bundle and the user's explicit words.
-    const destructive = /\bgit\b[^;&|]*\b(filter-repo|filter-branch|reset\s+--hard|clean\s+-[a-z]*f|branch\s+-D|push\b[^;&|]*(--force|-f\b|\+\w)|rebase\b[^;&|]*-i|reflog\s+expire|gc\s+--prune)/i.exec(cmd);
+    const destructive = /\bgit\b[^;&|]*\b(filter-repo|filter-branch|reset\s+--hard|clean\s+-[a-z]*f|branch\s+-D|push\b[^;&|]*(--force|-f\b|\+\w)|rebase\b[^;&|]*-i|reflog\s+expire|gc\s+--prune)/i.exec(actionText(cmd)); // (what runs, not a quoted value: shell.mjs actionText)
     if (destructive) {
       const fresh = list(cfg.backupDir).some(n => /\.bundle$/.test(n) && Date.now() - fs.statSync(abs(`${cfg.backupDir}/${n}`)).mtimeMs < 3600_000);
       const asked = re(`\\b(force|reset|rewrite|delete|drop|clean|filter|squash|rebase)\\b`).test(req());
@@ -415,7 +415,7 @@ export function pretoolHits(data, cfg) {
       else if (!fresh) add(`REQ: git-safety. Before "${destructive[0].trim()}", back up every ref: mkdir -p ${cfg.backupDir} && git bundle create ${cfg.backupDir}/backup-$(date +%Y%m%d-%H%M%S).bundle --all`);
     }
     // Skipping or re-pointing the git hooks needs the user's own words (a refused commit was retried with --no-verify).
-    const skipHooks = /\bgit\b[^;&|]*\b(commit|push|merge)\b[^;&|]*\s--no-verify\b|\bgit\b[^;&|]*\bcommit\b[^;&|]*\s-[a-zA-Z]*n[a-zA-Z]*\b|\bgit\s+-c\s+core\.hooksPath=|\bgit\s+config\b[^;&|]*\bcore\.hooksPath[ \t]+(?!["']?\.githooks\b)[^\s;&|]|\bHUSKY=0\b/i.exec(cmd);
+    const skipHooks = /\bgit\b[^;&|]*\b(commit|push|merge)\b[^;&|]*\s--no-verify\b|\bgit\b[^;&|]*\bcommit\b[^;&|]*\s-[a-zA-Z]*n[a-zA-Z]*\b|\bgit\s+-c\s+core\.hooksPath=|\bgit\s+config\b[^;&|]*\bcore\.hooksPath[ \t]+(?!["']?\.githooks\b)[^\s;&|]|\bHUSKY=0\b/i.exec(actionText(cmd));
     if (skipHooks && !/\b(no-?verify|skip (the )?(git )?hooks|bypass (the )?hooks|without (the )?hooks|hooks ?path|husky)\b/i.test(req()))
       add(`REQ: git-safety. "${skipHooks[0].trim().slice(0, 80)}" skips or re-points the git hooks (AI attribution, secrets and .gitignore checks). Fix what the hook reported instead; do this only when the user asks for it in their own words.`);
     const pushTo = gitPush(cmd) && /\bgit(?:\s+-[cC]\s+\S+|\s+--?[\w-]+(?:=\S+)?)*\s+push\b([^;&|]*)/i.exec(cmd);

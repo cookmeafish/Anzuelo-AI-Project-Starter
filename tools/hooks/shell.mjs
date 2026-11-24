@@ -19,13 +19,12 @@ export function shellParts(cmd) {
   parts.forEach((p, i) => { if (p.trim()) { if (out.parts.length) out.ops.push(ops[i - 1] || ';'); out.parts.push(p.trim()); } });
   return out;
 }
-// A command line without what it only quotes (a quoted argument, a heredoc's text); "bash -c '...'" and eval still run
-// what they quote. Lessons, field reports: a waive reason and a feedback line that named a command were refused as it.
-export const runText = c => cmdHead(c).replace(/(?<!(?:-c|eval)\s+)("[^"\n]*"|'[^'\n]*')/g, '""');
+export const runText = c => cmdHead(c).replace(/(?<!(?:-c|-Command|\/c|eval)\s+)("[^"\n]*"|'[^'\n]*')/g, '""'); // (a command line without what it only quotes (a quoted argument, a heredoc's text); "bash -c '...'", pwsh -Command, cmd /c and eval still run what they quote. Lessons, field reports: a waive reason and a feedback line that named a command were refused as it)
+const EXEC_ARG = /\b(?:execSync|execFileSync|spawnSync|execFile|exec|spawn|system|popen|Start-Process|subprocess\.(?:run|call|check_call|check_output|Popen))\s*\(?\s*\[?\s*(['"`])((?:\\.|(?!\1)[^\n])*)\1/g, actionText = c => [runText(c), ...[...String(c || '').matchAll(EXEC_ARG)].map(m => m[2])].join('\n'); export { actionText }; // (what runs, for the guards that read command text: runText plus the text an inline script hands to exec, spawn, system or Start-Process; a quoted value, a search pattern or a heredoc's text stays data. Plan quiet-screen, Task 3: a force-push string held as a JSON value was refused)
 // A real "git push": git, its own options, then push ("git stash push" is local). Lesson, field report: "git stash push
 // <file>" was held as an outward push.
 const GIT_PUSH = /(?:^|[;&|(\n"']\s*)git(?:\s+-[cC]\s+\S+|\s+--?[\w-]+(?:=\S+)?)*\s+push\b[^\n;&|"']*/i;
-export const gitPush = c => GIT_PUSH.exec(runText(c));
+export const gitPush = c => GIT_PUSH.exec(actionText(c));
 // Outward actions (rule 6) in a command: mail, messaging or web APIs written to (not localhost), GitHub issues, PRs,
 // comments and reviews, and any git push. Returns the matched text, or null.
 export function outwardCommand(cmd) {

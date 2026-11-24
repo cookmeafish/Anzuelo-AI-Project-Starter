@@ -133,7 +133,13 @@ What the user saw in that hour, and why:
       scheduled repeat): a repeating scheduled round that quoted the user's past "make sure" and "always" got the
       rule-request reminder and the full checklist (2026-11-15). Test: the same prompt with quoted rule words, sent
       twice, gets no rule request either time; a fresh "from now on, always X" is flagged.
-- [ ] One shared "action or data" helper for every command-text guard (git-safety, browser, outward actions, forbidden
+- [x] (done 2026-11-24: shell.mjs actionText = runText (quoted text and heredocs out; bash -c, pwsh -Command, cmd /c, eval
+      kept) plus what an inline script hands to exec/spawn/system/Start-Process; git-safety (destructive, hook skips) and
+      gitPush (so outward pushes too) read it; forbidden commands read cmdHead (heredoc text out, quoted arguments kept,
+      as a project's pattern may name them); the browser guard keeps its own heredoc and read-only filters, since a
+      quoted "chrome.exe" is a launch. Test: JSON value and heredoc pass, real/bash -c/execSync refuse; fails on the old
+      code; v2 469/469, old-suite guard tags 36/36)
+      One shared "action or data" helper for every command-text guard (git-safety, browser, outward actions, forbidden
       commands): a match counts only at a shell command position, inside bash/sh/cmd/pwsh -c arguments, or inside an
       inline script where the text is passed to exec/spawn/system/Start-Process; heredoc text written to a file, a
       quoted data value and a search pattern are data (2026-11-15: three false refusals of one family). Test: a probe
