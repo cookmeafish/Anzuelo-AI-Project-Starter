@@ -4774,6 +4774,18 @@ if (STARTER_REPO) { // (the starter's install and uninstall)
     const dev = path.join(dir, '.starter-dev'), had = fs.existsSync(dev); fs.rmSync(dev, { force: true }); const project = W.queueOpen(q).length;
     fs.writeFileSync(dev, ''); const starter = W.queueOpen(q).length; if (!had) fs.rmSync(dev, { force: true });
     report(project === 0 && starter === 1, 'worklog: the starter\'s own queue is read only in the starter, never in a project whose engine copy carries it', JSON.stringify({ project, starter })); }
+  // (three or more items closed by hand right after a hold: those the answer does not account for are listed once, and an
+  // upset turn's ask among them reopens, partly done; two closed, or all accounted for, pass. Plan quiet-screen, Task 3b)
+  { const W = await import('./worklog.mjs'), sid = `bulk${process.pid}`, t0 = new Date(Date.now() - 600_000).toISOString(), hold = new Date(Date.now() - 300_000).toISOString(), f = path.join(dir, 'tools/hooks/state', `v2-log.${sid}.json`);
+    const seed = () => { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, JSON.stringify({ items: [['fix every shelf label in the store map', 'user'], ['rename the stock column', 'user'], ['add the restock alert', 'user'], ['update the help page (your promise)', 'agent']].map(([text, from]) => ({ text, from, at: t0, status: 'open' })) })); };
+    seed(); for (const w of ['fix every shelf label in the store map', 'rename the stock column', 'add the restock alert', 'update the help page']) W.logCommand(sid, 'done', w);
+    const partial = W.bulkCheck(sid, hold, 'Renamed the stock column. Added the restock alert. Updated the help page.', t0), after = W.loadLog(sid).find(i => /shelf label/.test(i.text));
+    seed(); for (const w of ['fix every shelf label in the store map', 'rename the stock column', 'add the restock alert']) W.logCommand(sid, 'done', w);
+    const full = W.bulkCheck(sid, hold, 'Fixed every shelf label in the store map: 40 of 40 checked. Renamed the stock column. Added the restock alert.', t0);
+    seed(); for (const w of ['rename the stock column', 'add the restock alert']) W.logCommand(sid, 'done', w); const two = W.bulkCheck(sid, hold, 'Done.', t0);
+    fs.rmSync(f, { force: true });
+    report(partial.length === 1 && /4 items were closed[\s\S]*shelf label[\s\S]*reopened: partly done/.test(partial[0]) && after?.status === 'open' && after?.partly && full.length === 0 && two.length === 0,
+      'worklog: a bulk "log done" right after a hold is confirmed by the answer: an ask it leaves out is listed once, an upset ask reopened as partly done; two closed, or all accounted for, pass', JSON.stringify({ partial, after, full, two })); }
   // (`hooks.mjs why` shows the saved list without the work-log items closed since: they showed as open after `log done`.
   // Plan quiet-screen, Task 3)
   { const W = await import('./worklog.mjs'), reason = 'Not done yet:\n- Still open: "rename the totals column (your promise)". Do it now.\n- Still open: "add the receipt export". Do it now.\n- Check: Add a dated line to docs/CHANGELOG.md';

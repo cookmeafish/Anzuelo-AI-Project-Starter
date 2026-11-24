@@ -38,17 +38,17 @@ export function update(sid, { msgs = [], texts = [] } = {}) {
   return items.filter(i => i.status === 'open');
 }
 // `hooks.mjs log add|done|wait "<item>"`: the agent adds an item, or closes or parks the open one its words name.
-export function logCommand(sid, verb, text) {
-  // (forgiving: the item's text without its " (your promise)" tag, a prefix of it, or half its words, never the
-  // "will" filter, which is for answers. Oversight, 2026-11-12: its own exact text found no match)
+export function logCommand(sid, verb, text) { // (forgiving: the item's text without its " (your promise)" tag, a prefix of it, or half its words, never the "will" filter, which is for answers. Oversight, 2026-11-12: its own exact text found no match)
   const base = i => i.text.replace(/ \(your promise\)$/, '').replace(/\s+/g, ' ').toLowerCase(), t = String(text).replace(/ \(your promise\)$/, '').replace(/\s+/g, ' ').trim().toLowerCase(); // (spacing never blocks a match: items logged with doubled spaces could not be closed)
   const most = i => { const k = keys(t), w = new Set(keys(base(i))); return k.length >= 2 && k.filter(x => w.has(x)).length >= Math.ceil(k.length * 0.7); }; // (a phrase from anywhere in the item, or most of the given words: a long ask closed only by its opening words held a turn. Oversight's session, 2026-11-14)
   const items = loadLog(sid), live = i => i.status === 'open' || (verb === 'done' && i.status === 'wait'), exact = items.filter(i => live(i) && base(i) === t), sub = t.length >= 12 ? items.filter(i => live(i) && base(i).includes(t)) : [], hits = exact.length ? exact : sub.length ? sub : items.filter(i => live(i) && most(i)), hit = hits.length === 1 ? hits[0] : null; if (verb !== 'add' && hits.length > 1) return `log: "${text}" matches ${hits.length} items, closed none; name one:\n${hits.map(i => `- ${i.text.slice(0, 120)}`).join('\n')}`; // (a phrase found in one item closes it; word overlap only when no phrase matches, and then most of the words. Oversight, 2026-11-15: a phrase unique to one item was listed as ambiguous beside one that shared a word)
   if (verb === 'add') items.push({ text: String(text).slice(0, 300), from: 'agent', at: new Date().toISOString(), status: 'open' });
-  else if (hit && /^(done|wait)$/.test(verb)) hit.status = verb === 'done' ? 'done' : 'wait';
+  else if (hit && /^(done|wait)$/.test(verb)) { hit.status = verb === 'done' ? 'done' : 'wait'; if (verb === 'done') hit.byHand = new Date().toISOString(); } // (a close by hand is marked: a bulk close after a hold is confirmed by the answer, not taken on trust. Plan quiet-screen, Task 3b)
   else return `log: no open item matches "${text}"`;
   saveLog(sid, items); return `log: ${verb} "${(verb === 'add' ? text : hit.text).slice(0, 80)}"`;
 }
+// 3+ items closed by hand since the hold (`since`): those the answer does not name are listed once; an upset turn's ask among them (at >= upsetAt) reopens, partly done. Plan quiet-screen, Task 3b: after a hold of 14, all were closed at once, an upset ask among them only partly done
+export function bulkCheck(sid, since, answer, upsetAt = null) { const items = loadLog(sid), bulk = items.filter(i => i.byHand && i.byHand > since && i.status === 'done'), left = bulk.length < 3 ? [] : bulk.filter(i => !named(i.text.replace(/ \(your promise\)$/, ''), String(answer || ''))); for (const i of left) if (upsetAt && i.from === 'user' && i.at >= upsetAt) { i.status = 'open'; i.partly = true; } if (left.some(i => i.partly)) saveLog(sid, items); return left.length ? [`${bulk.length} items were closed with "log done" right after the hold; the answer does not account for ${left.length}: for each, say done (what proves it), partly done (what is left) or declined (why): ${left.map(i => `"${i.text.slice(0, 80)}"${i.partly ? ' (reopened: partly done)' : ''}`).join('; ')}.`] : []; }
 // What the user typed in transcript rows: the request, queued messages and ones typed mid-turn (text parts of a message
 // with a picture too, never "[object Object]"), each with its time.
 export const typedMsgs = rows => rows.flatMap(r => { const c = r.message?.content, w = textOf(c);

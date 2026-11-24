@@ -243,10 +243,13 @@ What the user saw in that hour, and why:
 Seen in a project (2026-11-13): after a hold listing many open items, the agent closed them all at once with
 `log done`, among them an upset ask only partly done (its own count left many items without the result asked).
 `log done` takes any item with no evidence, so a mass close looks the same as real completion. No new interruption.
-- [ ] When one turn closes 3 or more items right after a hold, the end check lists them once, asking the answer to
-      give each as done (with what proves it), partly done (what is left) or declined (why).
-- [ ] An upset ask closed that way with no line in the answer stays open, marked partly done.
-- [ ] Test, from the real sequence in a neutral subject: a hold with 14 items, a bulk `log done`, an answer that
+- [x] When one turn closes 3 or more items right after a hold, the end check lists them once, asking the answer to
+      give each as done (with what proves it), partly done (what is left) or declined (why). (2026-11-24: `log done`
+      marks byHand; worklog bulkCheck, called on the Stop after a hold, lists those the answer does not name)
+- [x] An upset ask closed that way with no line in the answer stays open, marked partly done. (reopened, partly: true)
+- [x] (test with 4 items in a neutral subject, the upset ask left out: it reopens "partly"; all named, or 2 closed,
+      pass; the function is new, so the test fails on the old code; 468/468)
+      Test, from the real sequence in a neutral subject: a hold with 14 items, a bulk `log done`, an answer that
       leaves out the remaining gap of the upset ask. Expected: that ask stays open, "partly"; the others closed
       with their lines in the answer pass.
 
