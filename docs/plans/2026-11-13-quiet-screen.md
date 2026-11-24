@@ -86,6 +86,12 @@ What the user saw in that hour, and why:
 - [x] (the "open the runbook" part: a runbook named as followed whose checkable items are all met by evidence is not
       sent back to be opened, and meets "no runbook was opened"; a runbook read in parts (sed, awk, head, tail) counts
       as opened, a grep does not. Tests failed on the old code; 419/419. The verify list for judgment items is kept.)
+- [ ] (2026-11-24 Linux replay, read-only, of all 5 projects' transcripts (31 typed requests), shipped b359dfd against
+      the candidate (app-port 8fad7d9), round 1 only, as v2-replay.mjs judges: 10 holds each, identical item lists. By
+      kind: screenshots after a screen change 3 and "no gui pack" 3 (real), security review 2 (real), "make it plain" 4
+      (replay only: the real Stop drops format items), health-check placeholders (the replay does not run it). The
+      candidate's changes are to rounds 2-3, scheduled prompts, adopted apps and guards, none of which these turns
+      reached; a round-2/3 replay needs the replay to model rounds. Counts only, no transcript text)
 - [ ] (2026-11-24 note: the real hour's transcripts did not come over from Windows (~/.oldwin-import holds memory only),
       so this and the two replay boxes are rebuilt from their text. Found: plan.md items 2, 3 and 5 carry a "judgment:"
       part, so they always land in the once-per-turn verify list, a deliberate feature with its own test ("items no

@@ -1,5 +1,5 @@
 ---
-status: dropped - the leak it chases is Windows-only. On Linux (2026-11-24) the kernel's unreclaimable slab, read by tools/starter/leaks.mjs and two-chains.sh, stayed flat across every two-chain release run (428 -> 430 MB after cleanup, tens of thousands of process starts each), so the remaining boxes buy no fix; process budgets per hook event stay enforced by their existing test
+status: paused - its cause (Windows kernel leak from process starts) doesn't occur on Linux; slab 428->430 MB across today's two-chain runs; reopen if the owner returns to Windows or hook speed misses budget. Stop hook on real project turns on Linux (2026-11-24, 131 stops in 5 projects, the host's own timing): median 128 ms, p90 392 ms, against the 1000 ms budget (hookBudgetMs), so the speed parts need no reopening
 ---
 # Plan: fewer process starts (leak 1b)
 
