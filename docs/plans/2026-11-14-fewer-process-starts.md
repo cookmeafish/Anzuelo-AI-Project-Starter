@@ -73,12 +73,12 @@ Hooks per event in a fresh project (engine in .anzuelo/): session 2 git, prompt 
 ## Task 5: the Stop's health check in a large project (opened 2026-11-24, on Linux; the reason this plan's speed part reopens)
 Measured: the slowest Stop on real Linux turns took 4,597 ms (budget 1,000), all of the top ones in one project with
 18,738 tracked files. Timed with the engine's own step timing (no state written): the end check took 270 ms; the health
-check (v2/lib.mjs healthGaps, a full `tools/audit.mjs`) took 3,606 ms, on a turn whose own calls changed nothing. It
-runs when a structure file changed since the turn began, by any process (changedSince), so another session's writes in
-the same folder set it off.
-- [ ] The health check runs only for structure files this turn's own calls changed (changedOf(acts), as met() judges
-      files), not any file newer than the turn start. Test: a structure file written by another process during the turn
-      runs no audit; one the turn's Edit wrote still does.
+check (v2/lib.mjs healthGaps, a full `tools/audit.mjs`) took 3,606 ms. The turn's own calls had changed structure
+files (a plan, a check under docs/checks/), so the audit ran as designed; its cost is the whole audit over a large
+project for a small change. (First read as "set off by another session's writes": wrong, checked with the turn's own
+changed files, 2026-11-24.)
+- [ ] The health check runs only the audit sweeps the changed files can affect (a plan touches the plan and link sweeps,
+      a check file the checks sweeps), not all 34. Test: a turn that changed only a plan runs no file-walking sweep.
 - [ ] A passing audit is reused while no structure file changed since it ran (its time and the files' mtimes kept in
       state), so a run of small turns pays for it once. Test: two Stops after one structural change run the audit once.
 - [ ] Re-time on the same turn: the Stop under the 1,000 ms budget.
