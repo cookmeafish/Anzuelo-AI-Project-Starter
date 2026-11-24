@@ -1966,7 +1966,7 @@ export function traceGapsV2(acts, history = '') {
 const wholeRead = (cmd, f) => shellParts(String(cmd || '').replace(/\\/g, '/')).parts.some(p => p.includes(f) && /^(?:\S*\/)?(cat|type|Get-Content|gc|more|less|bat|sed|awk|head|tail)(\.exe)?\s/i.test(p)); // (read in parts is read: sed, awk, head, tail; a grep only searches. Lesson (2026-11-13): a skill printed with sed was "not opened")
 export const opened = (book, acts) => acts.calls.some(c => (c.name === 'Read' && (relp(c.input.file_path || '') === book.file || (book.skills || []).includes(relp(c.input.file_path || ''))))
   || (c.name === 'Skill' && String(c.input.skill || '').replace(/^.*:/, '') === book.name)
-  || (/^(Bash|PowerShell)$/.test(c.name) && wholeRead(c.input.command, book.file)));
+  || (/^(Bash|PowerShell)$/.test(c.name) && [book.file, ...(book.skills || [])].some(f => wholeRead(c.input.command, f)))); // (its skill printed by a shell read counts too. Plan quiet-screen, Task 3)
 
 // Whether the turn did any work: a file changed, or a command that is not only a read.
 // (an edit counts as the project's work only inside the project folder. Lesson (live): a turn whose one edit was a

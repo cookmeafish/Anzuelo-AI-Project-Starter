@@ -162,7 +162,10 @@ What the user saw in that hour, and why:
 - [x] (the list part: the first hold records its items in the turn state, firstItems; a later round of the request
       keeps only those still unmet. Test: round 2's reply sets off a new item, which is not listed; failed on the old
       code; 417/417.)
-- [ ] A hold's list never grows between the rounds of one turn: round N lists only round 1's items still unmet. Opening
+- [x] (done 2026-11-24: the list is cut to round 1's items (firstItems, earlier); opened() now counts a runbook's skill
+      printed by a shell read (sed, cat), test fails on the old code; a plan written this turn counts from the turn's own
+      write calls, committed or not (the repeat "planned" case). 466/466)
+      A hold's list never grows between the rounds of one turn: round N lists only round 1's items still unmet. Opening
       a file by any read counts as opening it (a shell print or `sed` of the skill, not only the Read tool). A plan
       written and committed this turn meets the "upset again: plan and sweep" item. Seen 2026-11-13 19:05 on an upset
       turn: 5, then 4, then 10 items, after the Issue, Scope and Root cause lines, the skill read and a committed plan.

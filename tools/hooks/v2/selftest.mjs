@@ -2868,6 +2868,11 @@ report(claimGaps(acts([user('commit it'), call('Bash', { command: 'git commit -m
   report(cg.quoted === 0 && cg.typed === 1 && asks.length === 1 && !/63|81/.test(asks[0]), 'end: a count only quoted ("> " lines) is no count asked for, a typed one is; quoted lines log no asks', JSON.stringify({ ...cg, asks })); }
 const madeUp = claimGaps(acts([user('commit it'), code, say('Committed as 9f8e7d6, see src/missing.js and C:/nowhere/at/all.md.')]));
 report(madeUp.length === 2 && /9f8e7d6/.test(madeUp[0]) && /src\/missing\.js/.test(madeUp[1]) && /C:\/nowhere/.test(madeUp[1]), 'end: a commit nothing showed and files that do not exist are named', madeUp);
+// (a runbook's skill printed by a shell read (sed, cat) counts as opening the runbook; a grep only searches. Plan
+// quiet-screen, Task 3: an upset turn that read the skill with a shell print was asked to open it again)
+{ const { opened: op } = await import('./lib.mjs'), bk = { file: 'docs/playbooks/fixit.md', name: 'fixit', skills: ['skills/fixit/SKILL.md'] }, run = c => op(bk, acts([user('fix it'), call('Bash', { command: c })]));
+  const o = { sed: run('sed -n 1,80p skills/fixit/SKILL.md'), cat: run('cat skills/fixit/SKILL.md | head -40'), grep: run('grep -n Steps skills/fixit/SKILL.md'), other: run('cat skills/other/SKILL.md') };
+  report(o.sed && o.cat && !o.grep && !o.other, 'end: a runbook\'s skill read by a shell print (sed, cat) counts as opening it; a grep or another skill does not', JSON.stringify(o)); }
 // (a path under another project the answer names is checked there, not called made up; one nowhere still is. Plan
 // quiet-screen, Task 3: an answer about another project's tools/screenshot.mjs was held)
 { const other = fs.mkdtempSync(path.join(os.tmpdir(), 'other-project-')); fs.mkdirSync(path.join(other, 'tools/shots'), { recursive: true }); fs.writeFileSync(path.join(other, 'tools/shots/take.mjs'), 'x');
