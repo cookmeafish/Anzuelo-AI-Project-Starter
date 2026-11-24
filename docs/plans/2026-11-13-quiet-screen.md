@@ -170,7 +170,20 @@ What the user saw in that hour, and why:
       armed" hold when the answer names what it waits for (a session held 3 rounds while legitimately waiting on a
       one-minute startup check, 2026-11-15). Test: a turn that arms a watcher and says it waits on it ends with no
       hold; one that arms it and says nothing still gets the line.
-- [ ] The agent isn't hounded for false alarms: each check keeps a running count of its holds that turned out real (the
+- [ ] (design 2026-11-24, not built; oversight asked for a plan first) Steps:
+      1. Record: each hold already lands in state/stop-holds.jsonl. Add per item its check tag (stepTags) and, on the
+         turn's next Stop, an outcome: "real" when the turn changed a file or ran a command the item names, or the item
+         is gone because its evidence now exists; "false" when it was met by evidence present before the hold, waived
+         with a reason (the kept() filter), or cleared by "doesn't fit"/"Not a repeat"/"Rule: none".
+      2. Tally per tag over its last 20 outcomes, in state/check-tally.json (counts only, no text).
+      3. A tag with 15+ false of its last 20 stops holding: its line moves to the start-of-turn reminder (one line), and
+         `hooks.mjs why` names it. Safety tags (the H(...) sources in end.mjs and every IN_WORK_GUARDS tag) never move.
+      4. The release replay (tools/starter/v2-replay.mjs) prints each tag's real/false tally, so a demoted check is
+         fixed at the source, then promoted back.
+      Tests: a fake log with 16 false and 4 real outcomes for one tag demotes it; a safety tag with the same tally does
+      not; a demoted tag's line shows in the reminder. Risk: "real" is inferred from what the turn did next, which can
+      misread a coincidental edit; the 20-stop window and the safety exclusion bound that.
+      The agent isn't hounded for false alarms: each check keeps a running count of its holds that turned out real (the
       agent changed work because of them) and false (met already, waived with a reason, or the answer showed it didn't
       apply). A check whose holds are mostly false over its last 20 stops holding: it moves to the start-of-turn
       reminder, and the release replay reports it to be fixed. Safety guards are never demoted.
