@@ -43,7 +43,7 @@ export function outwardCommand(cmd) {
   for (const seg of c.split(/&&|\|\||[;\n]/)) {
     if (!/\b(curl|wget|Invoke-WebRequest|Invoke-RestMethod|iwr|irm|http)\b/i.test(seg)) continue;
     const writes = /(-X|--request|-Method)\s*["']?(POST|PUT|PATCH|DELETE)\b|\s(-d|--data(-raw|-binary|-urlencode)?|-F|--form|--post-data|-Body)\b/i.test(seg);
-    const url = (/https?:\/\/[^\s"']+/i.exec(seg) || [])[0] || '';
+    const url = (/https?:\/\/[^\s"']+/i.exec(seg.replace(/\s(?:-H|--header|-e|--referer|-A|--user-agent|-b|--cookie|-d|--data(?:-raw|-binary|-urlencode|-ascii)?|-F|--form|--post-data|-Body|-Headers)(?:\s+|=)(?:"[^"]*"|'[^']*'|\S+)/gi, ' ')) || [])[0] || ''; // (the request's target, never a header, referer, cookie or body value: a CSRF test sent an outside Origin header to its own localhost server and was refused, 2026-11-25)
     if (writes && url && !/^https?:\/\/(localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1\])(:\d+)?\b/i.test(url)) return seg.trim();
   }
   return null;

@@ -2864,6 +2864,16 @@ const { noteGaps } = await import('./lib.mjs');
   if (STARTER_REPO) { const D = fs.mkdtempSync(path.join(os.tmpdir(), 'dryinst-')); try { spawnSync('git', ['init', '-q'], { cwd: D }); fs.writeFileSync(path.join(D, 'README.md'), '# x\n');
     const o = spawnSync(process.execPath, [path.join(root, 'tools/starter.mjs'), 'install', D, '--dry-run'], { cwd: D, encoding: 'utf8', timeout: 60000 }), left = fs.readdirSync(D).sort().join(','), hp = (spawnSync('git', ['config', 'core.hooksPath'], { cwd: D, encoding: 'utf8' }).stdout || '').trim();
     report(o.status === 0 && /Dry run: nothing written/.test(o.stdout) && left === '.git,README.md' && !hp, 'install: --dry-run writes nothing (no .anzuelo, wiring or hooks path) and names what it would do', JSON.stringify({ status: o.status, left, hp, out: (o.stdout || o.stderr).slice(0, 120) })); } finally { fs.rmSync(D, { recursive: true, force: true }); } }
+  // (outward actions: a web write is judged by its target, never a header or body value: a POST to localhost with an outside
+  // Origin header is local; a POST to an outside host, with or without a Host header, is outward. A project's CSRF test, 2026-11-25)
+  { const { outwardCommand: oc } = await import('../shell.mjs');
+    const ow = { csrf: oc(`curl -s -X POST -H 'content-type: application/json' -H 'Origin: http://evil.example' localhost:8799/api/items -d '{"a":1}'`), post: oc('curl -X POST https://api.example.com/x'), host: oc(`curl -X POST -H 'Host: x' https://outside.example/y`) };
+    report(!ow.csrf && !!ow.post && !!ow.host, 'outward: a POST to localhost with an outside Origin header is local; a POST to an outside host, with or without a Host header, is outward', JSON.stringify(ow)); }
+  // (publish safety: /home/ inside an http(s) URL is a web path, not a home folder; a real home path and a file:// one
+  // still flag. A project's setup audit failed on a county map link, 2026-11-25)
+  { const { personalDetails: pd } = await import('../hooks-main.mjs'), who = ['jo', 'smith'].join(''), hp = h => pd(h).some(x => x.what === 'a personal home path');
+    const ph = { url: hp('Parcel map: https://maps.example.gov/portal/home/webmap/viewer.html?id=12 (county GIS)'), real: hp(`notes in /home/${who}/projects/a.md`), file: hp(`open file:///home/${who}/notes.md`) };
+    report(!ph.url && ph.real && ph.file, 'publish-safety: /home/ inside a web URL is no home path; a real home path and a file:// one still are', JSON.stringify(ph)); }
   // (hooks.mjs note appends one line to the notes file with one short output line; no line, the usage. Plan quiet-screen, Task 2)
   if (STARTER_REPO) { const nf = path.join(root, '.cache/turn-notes.md'), kept = fs.existsSync(nf) ? fs.readFileSync(nf, 'utf8') : null, hk = path.join(root, 'tools/hooks/hooks.mjs');
     const ok = spawnSync(process.execPath, [hk, 'note', 'N/A(selftest): the note command'], { cwd: root, encoding: 'utf8' }), none = spawnSync(process.execPath, [hk, 'note'], { cwd: root, encoding: 'utf8' });
