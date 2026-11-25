@@ -2859,6 +2859,11 @@ const { noteGaps } = await import('./lib.mjs');
       const o = spawnSync(process.execPath, ['--preserve-symlinks', js], { cwd: A, encoding: 'utf8', env: { ...process.env, ANZUELO_ROOT: A } }); let v = {}; try { v = JSON.parse(o.stdout); } catch { }
       report(v.split === true && (v.gaps || []).length === 1 && /docs\/guide\.md/.test(v.gaps[0]) && !/CLAUDE\.md/.test(v.gaps[0]), 'verbatim: in an adopted app the no-verbatim check leaves out its own CLAUDE.md, and still reads its other files', `${o.stdout}${o.stderr}`.slice(0, 400)); }
     finally { fs.rmSync(A, { recursive: true, force: true }); } }
+  // (`starter.mjs install --dry-run` writes nothing and names what it would do. A project's first install, 2026-11-25: the
+  // dry run performed the real install)
+  if (STARTER_REPO) { const D = fs.mkdtempSync(path.join(os.tmpdir(), 'dryinst-')); try { spawnSync('git', ['init', '-q'], { cwd: D }); fs.writeFileSync(path.join(D, 'README.md'), '# x\n');
+    const o = spawnSync(process.execPath, [path.join(root, 'tools/starter.mjs'), 'install', D, '--dry-run'], { cwd: D, encoding: 'utf8', timeout: 60000 }), left = fs.readdirSync(D).sort().join(','), hp = (spawnSync('git', ['config', 'core.hooksPath'], { cwd: D, encoding: 'utf8' }).stdout || '').trim();
+    report(o.status === 0 && /Dry run: nothing written/.test(o.stdout) && left === '.git,README.md' && !hp, 'install: --dry-run writes nothing (no .anzuelo, wiring or hooks path) and names what it would do', JSON.stringify({ status: o.status, left, hp, out: (o.stdout || o.stderr).slice(0, 120) })); } finally { fs.rmSync(D, { recursive: true, force: true }); } }
   // (hooks.mjs note appends one line to the notes file with one short output line; no line, the usage. Plan quiet-screen, Task 2)
   if (STARTER_REPO) { const nf = path.join(root, '.cache/turn-notes.md'), kept = fs.existsSync(nf) ? fs.readFileSync(nf, 'utf8') : null, hk = path.join(root, 'tools/hooks/hooks.mjs');
     const ok = spawnSync(process.execPath, [hk, 'note', 'N/A(selftest): the note command'], { cwd: root, encoding: 'utf8' }), none = spawnSync(process.execPath, [hk, 'note'], { cwd: root, encoding: 'utf8' });

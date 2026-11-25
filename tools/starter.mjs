@@ -530,12 +530,15 @@ if (cmd === 'link') {
   // through git-ignored local settings. The templates are new-project.mjs's, made in a scratch folder and sorted by
   // paths.mjs kind(). Plan: engine outside the project, Task 4.
   const val = k => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : undefined; };
-  if (!arg) { console.error('usage: node tools/starter.mjs install "<project folder>" [--private yes|no] [--gitignore yes|no] [--name "Name"] [--desc "one line"]'); process.exit(2); }
+  if (!arg) { console.error('usage: node tools/starter.mjs install "<project folder>" [--dry-run] [--private yes|no] [--gitignore yes|no] [--name "Name"] [--desc "one line"]'); process.exit(2); }
   const dest = path.resolve(arg), eng = path.join(dest, '.anzuelo', 'engine'), loc = path.join(dest, '.anzuelo', 'local');
   if (fs.existsSync(eng)) { console.error(`${eng} exists: upgrade it instead (git pull there)`); process.exit(1); }
   const priv = val('--private'), gign = val('--gitignore');
   if (priv && !/^(yes|no)$/.test(priv)) { console.error('--private takes yes or no'); process.exit(2); }
   if (gign && !/^(yes|no)$/.test(gign)) { console.error('--gitignore takes yes or no'); process.exit(2); }
+  // (a dry run writes nothing: it names what the install would do. Lesson (a project's first install, 2026-11-25): --dry-run
+  // ran the real install, .anzuelo/, wiring, CLAUDE.local.md and git's hooks path included)
+  if (process.argv.includes('--dry-run')) { console.log(`Dry run: nothing written. The install would:\n- clone the engine into ${eng}\n- make the project's own files in ${loc}, and add to ${dest} only files it does not have yet\n- wire the hooks through git-ignored local settings (.claude/settings.local.json, CLAUDE.local.md, .codex/hooks.json) and set git's hooks path to .anzuelo/engine/.githooks unless the project has hooks of its own\n- add one block to .gitignore`); process.exit(0); }
   const g = (args, cwd) => spawnSync('git', args, { cwd, encoding: 'utf8' });
   const had = fs.existsSync(dest) ? fs.readdirSync(dest).filter(n => n !== '.git') : [];
   const moved = fs.existsSync(path.join(dest, 'tools', 'hooks', 'hooks.mjs'));
