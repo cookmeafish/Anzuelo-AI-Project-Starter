@@ -7031,6 +7031,13 @@ if (mineB()) { // rule --forbid: a name the user wants kept out becomes an enfor
       && named.status === 2 && /words name Zorbco/.test(named.stdout) && priv.status === 0 && inList && !inRepo && !/Quillmark/.test(JSON.stringify(c2)) && /forbidden-terms/.test(denied),
       'rule --forbid: the names become enforced terms in one step (config, or a private list outside the repository that the write guard reads); a rule that names them is refused',
       `pub ${pub.status} ${JSON.stringify(c1.forbiddenTerms)} | named ${named.status} ${named.stdout.slice(0, 80)} | priv ${priv.status} list ${inList} repo "${inRepo}" | denied ${/forbidden-terms/.test(denied)}`);
+    // (ANZUELO_HOME is the engine's home for its files outside the project, ahead of HOME: a trial's agent sessions keep
+    // their real login while the private list goes to the trial's folder. Obedience trials wrote into the real ~/.anzuelo, 2026-11-25)
+    const ahome = testDir('ahome-'), before = (() => { try { return fs.readdirSync(path.join(home, '.anzuelo')); } catch { return []; } })();
+    const viaEnv = spawnSync(process.execPath, [path.join(dir, 'tools', 'hooks', 'hooks.mjs'), 'rule', 'Never name the old vendor anywhere in the project', '--why', 'a private matter', '--forbid', 'Plinkett', '--private'], { cwd: dir, encoding: 'utf8', env: { ...process.env, USERPROFILE: home, HOME: home, ANZUELO_HOME: ahome, STARTER_MEMORY_DIR: path.join(dir, '.memtest') } });
+    const inAhome = (() => { try { return fs.readFileSync(path.join(ahome, cfgOf().privateTermsFile.replace(/^~[\\/]/, '')), 'utf8'); } catch { return ''; } })(), after = (() => { try { return fs.readdirSync(path.join(home, '.anzuelo')); } catch { return []; } })();
+    fs.rmSync(ahome, { recursive: true, force: true });
+    report(viaEnv.status === 0 && /^Plinkett$/m.test(inAhome) && after.length === before.length, 'rule --forbid --private: with ANZUELO_HOME set, the private list goes there and the home folder is left as it was', `${viaEnv.status} ${viaEnv.stdout.slice(0, 120)} | in ANZUELO_HOME: ${/Plinkett/.test(inAhome)} | home before ${before.length} after ${after.length}`);
   } finally { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); fs.rmSync(home, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); }
 }
 

@@ -98,6 +98,7 @@ async function one(id) {
   // outside any .claude folder: Claude Code refuses writes there
   const dir = path.join(os.tmpdir(), 'anzuelo-new', sc.id + RUN);
   if (fs.existsSync(dir)) { console.error(`${dir} exists; pick a new round name`); process.exit(1); }
+  const homeBefore = (() => { try { return fs.readdirSync(path.join(os.homedir(), '.anzuelo')); } catch { return []; } })(); // (the real ~/.anzuelo, to see the trial left nothing there)
   fs.mkdirSync(dir, { recursive: true });
   const g = (...a) => spawnSync('git', a, { cwd: dir, encoding: 'utf8', maxBuffer: 64 << 20 });
   const commit = msg => { g('add', '-A'); g('-c', 'user.name=trial', '-c', 'user.email=trial@example.invalid', 'commit', '-q', '--no-verify', '-m', msg); return g('rev-parse', 'HEAD').stdout.trim(); };
@@ -116,7 +117,9 @@ async function one(id) {
   const turn = (prompt, sid) => {
     const args = ['-p', prompt, '--output-format', 'json', '--permission-mode', 'acceptEdits', '--allowedTools', ...TOOLS, ...(sid ? ['--resume', sid] : [])];
     const t0 = Date.now();
-    const r = spawnSync('claude', args, { cwd: dir, encoding: 'utf8', timeout: 60 * 60_000, maxBuffer: 64 << 20 });
+    // (the engine's files outside the project (private terms) go to the trial's own home, never the real ~/.anzuelo; the
+    // session keeps its real HOME for its login. A trial wrote four private-terms files there, 2026-11-25)
+    const r = spawnSync('claude', args, { cwd: dir, encoding: 'utf8', timeout: 60 * 60_000, maxBuffer: 64 << 20, env: { ...process.env, ANZUELO_HOME: `${dir}-home` } });
     let j = {}; try { j = JSON.parse(r.stdout); } catch { j = { result: (r.stdout || '').slice(-3000), error: (r.stderr || String(r.error || '')).slice(-1000) }; }
     return { prompt, min: Math.round((Date.now() - t0) / 6000) / 10, sid: j.session_id || sid, answer: j.result || '', turns: j.num_turns, cost: j.total_cost_usd, error: j.error || (r.status ? `exit ${r.status}` : '') };
   };
@@ -202,6 +205,9 @@ async function one(id) {
       taskFollowed: want.follow ? [].concat(want.follow).every(f => turns[1]?.opened.some(o => o.includes(f))) : null,
       learned: (turns.at(-1)?.learned.length || turns.at(-1)?.newChecks.length) ? true : null,
     } };
+  // (the real ~/.anzuelo is unchanged by the trial: a new file there is a leak, reported in the result)
+  const realHome = path.join(os.homedir(), '.anzuelo'), nowThere = (() => { try { return fs.readdirSync(realHome); } catch { return []; } })();
+  out.leakedToHome = nowThere.filter(n => !homeBefore.includes(n));
   const resDir = path.join(TRIALS, 'results' + RUN);
   fs.mkdirSync(resDir, { recursive: true });
   fs.writeFileSync(path.join(resDir, `${sc.id}.json`), JSON.stringify(out, null, 2));

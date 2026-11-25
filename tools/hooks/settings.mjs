@@ -90,7 +90,7 @@ export const secretHit = (text, cfg = config()) => secretRes(cfg).find(p => p.rx
 // itself reads ~/.anzuelo/private-terms.txt), so the project never holds the names it must avoid. Writing one is denied
 // (pretool), a file a command changed is checked at Stop, and the audit sweeps every shared file. Lesson (2026-10-25): a
 // rule written only as prose was forgotten.
-export const homeDir = () => process.env.USERPROFILE || process.env.HOME || '';
+export const homeDir = () => process.env.ANZUELO_HOME || process.env.USERPROFILE || process.env.HOME || ''; // (ANZUELO_HOME: the engine's own home for its files outside the project, so a trial's agent sessions keep their real login: obedience trials wrote private-terms files into the real ~/.anzuelo, 2026-11-25)
 export const privateTermsPath = (cfg = config()) => cfg.privateTermsFile ? String(cfg.privateTermsFile).replace(/^~(?=[\\/])/, homeDir())
   : exists('.starter-template') && homeDir() ? path.join(homeDir(), '.anzuelo', 'private-terms.txt') : '';
 // The folder's .private-terms, or in a git worktree without one (the file is git-ignored) the main folder's.
