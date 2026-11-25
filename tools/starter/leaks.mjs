@@ -17,7 +17,7 @@ const T = os.tmpdir(), HOME = os.homedir();
 const ls = d => { try { return fs.readdirSync(d); } catch { return []; } };
 const mtime = d => { try { return fs.statSync(d).mtimeMs; } catch { return 0; } };
 // (a rise of up to this much is not a leak: other programs use the temp folder too; a chain keeps its own frozen copy)
-export const BUDGET = { temp: 25, tests: 2, cache: 600, nodeCache: 0, transcripts: 0, frozen: 1, processes: 0, pagedMB: 300 };
+export const BUDGET = { temp: 25, tests: 2, cache: 600, nodeCache: 0, transcripts: 0, frozen: 1, anzuelo: 0, processes: 0, pagedMB: 300 };
 
 export function snapshot() {
   const cc = path.join(T, 'anzuelo-compile-cache'), nc = path.join(T, 'node-compile-cache');
@@ -30,6 +30,7 @@ export function snapshot() {
     // (a release runs with its own TEMP under ~/.anzuelo-frozen/tmp-<key>: its test transcripts are named after that path too)
     transcripts: ls(path.join(HOME, '.claude', 'projects')).filter(n => /AppData-Local-Temp|anzuelo-frozen-tmp-/i.test(n)).length,
     frozen: ls(path.join(HOME, '.anzuelo-frozen')).length,
+    anzuelo: ls(path.join(HOME, '.anzuelo')).length, // (the real ~/.anzuelo (private-term lists): a test that writes there leaks into every project's guard, 2026-11-25)
     // (the machine's own temp folder, when a release redirected TEMP: reported only, never judged, since other programs
     // and other projects' sessions write there too. Oversight, 2026-11-15)
     systemTemp: process.env.ANZUELO_SYSTEM_TEMP ? ls(process.env.ANZUELO_SYSTEM_TEMP).length : null,
@@ -56,7 +57,7 @@ export function snapshot() {
 // The rises past their budget, one plain line each ([] when nothing leaked)
 export function compare(before, after, budget = BUDGET) {
   const out = [];
-  for (const k of ['temp', 'tests', 'cache', 'transcripts', 'frozen']) if (after[k] - before[k] > budget[k]) out.push(`${k}: ${before[k]} -> ${after[k]} (budget +${budget[k]})`);
+  for (const k of ['temp', 'tests', 'cache', 'transcripts', 'frozen', 'anzuelo']) if ((after[k] ?? 0) - (before[k] ?? 0) > budget[k]) out.push(`${k}: ${before[k]} -> ${after[k]} (budget +${budget[k]})`);
   const grew = Object.entries(after.nodeCacheAt || {}).filter(([v, t]) => t > (before.nodeCacheAt?.[v] || 0)).map(([v]) => v);
   if (grew.length > budget.nodeCache) out.push(`Node's default compile cache grew: ${grew.join(', ')}`);
   if (after.processes > budget.processes) out.push(`processes: ${after.processes} test processes still running`);
