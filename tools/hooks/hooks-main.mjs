@@ -185,7 +185,7 @@ const PERSONAL = [
   [/[A-Za-z]:[\\/]+Users[\\/]+(?!<|\$|%|USERNAME\b|you(r)?\b|Public\b|Default\b|All Users\b)[A-Za-z0-9._-]+/i, 'a personal Windows path'],
   // (case-sensitive: "/home/user/" and "/Users/you/" are the usual placeholders, but an account named "User" in macOS
   // or Git Bash form ("/c/Users/User") is real. Lesson: the same account's home paths passed in Unix form)
-  // (inside an http(s) URL, /home/ or /Users/ is a web path, not a home folder: a county map's /portal/home/webmap/ link
+  // (inside an http(s) URL, /home/ or /Users/ is a web path, not a home folder: a county map link with a "home" folder in its path
   // failed a project's setup audit, 2026-11-25; a file:// URL still names a local home path)
   [/(?<![A-Za-z]:)(?<!\bhttps?:\/\/[^\s"'<>()\]]*)\/(home|Users)\/(?!<|user\/|you\/|Shared\/|\$)[A-Za-z0-9._-]{2,}\//, 'a personal home path'],
   // first part 10 to 255, every part a real octet, and not a version ("v9.7.0.3", "version 12.1.0.4", "9.7.0.3")
