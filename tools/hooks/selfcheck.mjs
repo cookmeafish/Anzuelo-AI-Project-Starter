@@ -9767,7 +9767,7 @@ if (mineB() && (!TAGS || TAGS.includes('upgrade-kept-quiet'))) {
       'upgrade: a pack engine file the project changed is kept and named in the dry run; one still as shipped is refreshed; a changed core engine file is replaced, its copy saved and named; a core runbook with the project\'s own lessons is merged, not named; an engine rule still as an older release worded it takes the new wording, a reworded one is kept', JSON.stringify({ status: r.status, hasGui, kept, refreshed, coreReplaced, saved: !!savedCopy, coreNamed, fbQuiet, ruleSwap, ruleUpdated, dry: dryOut.split('\n').filter(l => /screenshot|visual-review|hooks-main/.test(l)).slice(0, 4), err: (r.stderr || '').slice(0, 200) }));
   } finally { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); }
 }
-if (mineB()) { // (a rule the project restored to an older wording in its own commit, after holding the engine's newer one, is the
+if (mineB() && (!TAGS || TAGS.includes('upgrade-rule-kept')) && fs.existsSync(path.join(ROOT, 'AGENTS.md')) && spawnSync('git', ['cat-file', '-e', 'dd94e58:AGENTS.md'], { cwd: ROOT }).status === 0) { // (a rule the project restored to an older wording in its own commit, after holding the engine's newer one, is the
   // project's: the upgrade leaves it and lists a review item. Oversight, 2026-11-25: two releases in a row overwrote three
   // rules a project had restored on purpose)
   const dir = copyProject(), g = (...a) => spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', ...a], { cwd: dir, encoding: 'utf8' });
