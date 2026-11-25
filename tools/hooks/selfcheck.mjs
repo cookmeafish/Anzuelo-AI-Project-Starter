@@ -9767,6 +9767,24 @@ if (mineB() && (!TAGS || TAGS.includes('upgrade-kept-quiet'))) {
       'upgrade: a pack engine file the project changed is kept and named in the dry run; one still as shipped is refreshed; a changed core engine file is replaced, its copy saved and named; a core runbook with the project\'s own lessons is merged, not named; an engine rule still as an older release worded it takes the new wording, a reworded one is kept', JSON.stringify({ status: r.status, hasGui, kept, refreshed, coreReplaced, saved: !!savedCopy, coreNamed, fbQuiet, ruleSwap, ruleUpdated, dry: dryOut.split('\n').filter(l => /screenshot|visual-review|hooks-main/.test(l)).slice(0, 4), err: (r.stderr || '').slice(0, 200) }));
   } finally { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); }
 }
+if (mineB()) { // (a rule the project restored to an older wording in its own commit, after holding the engine's newer one, is the
+  // project's: the upgrade leaves it and lists a review item. Oversight, 2026-11-25: two releases in a row overwrote three
+  // rules a project had restored on purpose)
+  const dir = copyProject(), g = (...a) => spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', ...a], { cwd: dir, encoding: 'utf8' });
+  try {
+    fs.rmSync(path.join(dir, '.starter-template'), { force: true });
+    const rule9 = t => (/^9\. \*\*[\s\S]*?(?=^10\. \*\*)/m.exec(t) || [''])[0], starterAg = fs.readFileSync(path.join(ROOT, 'AGENTS.md'), 'utf8');
+    const old9 = rule9(spawnSync('git', ['show', 'dd94e58:AGENTS.md'], { cwd: ROOT, encoding: 'utf8' }).stdout || '');
+    if (old9 && old9 !== rule9(starterAg)) {
+      g('init', '-q'); g('add', '-A'); g('commit', '-q', '-m', 'project, with the engine wording');
+      for (const n of ['AGENTS.md', 'CLAUDE.md']) { const p = path.join(dir, n); if (fs.existsSync(p)) { const t = fs.readFileSync(p, 'utf8'); fs.writeFileSync(p, t.replace(rule9(t), old9)); } }
+      g('commit', '-q', '-am', 'restore our own wording of rule 9');
+      const r = spawnSync(process.execPath, [path.join(ROOT, 'tools/new-project.mjs'), dir, '--upgrade', '--no-selftest'], { encoding: 'utf8', timeout: 600000 });
+      const agNow = fs.readFileSync(path.join(dir, 'AGENTS.md'), 'utf8'), dec = (() => { try { return fs.readFileSync(path.join(dir, 'docs/DECISIONS.md'), 'utf8'); } catch { return ''; } })();
+      report(r.status === 0 && rule9(agNow) === old9 && /- rule-kept: GUI changes pass the screenshot loop/.test(dec), 'upgrade: a rule the project restored to an older wording in its own commit is left as it is and listed as a review item, never overwritten', `${r.status} ${(r.stderr || '').slice(0, 120)} | kept ${rule9(agNow) === old9} | item ${/rule-kept/.test(dec)}`);
+    }
+  } finally { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); }
+}
 if (mineB() && (!TAGS || TAGS.includes('upgrade-clean'))) {
   // REQ: upgrade-clean. An upgrade over uncommitted project work stops before changing anything; --allow-dirty goes on
   // and ends with the engine's files to commit apart. Lesson (a project, 2026-11-12): engine files mixed with a day's work
