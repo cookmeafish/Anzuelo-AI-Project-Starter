@@ -2255,6 +2255,17 @@ const before = ranCount();
 report(healthGaps(acts([user('add a step'), rule, call('Bash', { command: 'node tools/audit.mjs' }, 'audit: PASS (30 sweeps)'), say('Added.')])).length === 0 && ranCount() === before,
   'end: a passing health check the agent ran after the change is enough; it is not run again');
 report(/would run/.test(healthGaps(acts([user('add a step'), rule, say('Added.')]), { run: false })[0] || '') && ranCount() === before, 'end: in shadow the health check is only noted, never run');
+{ // (the health check's audit is scoped to the turn's changed files (AUDIT_CHANGED), and a passing one is reused while no
+  // structural change came after it. Plan fewer-process-starts, Task 5: 3.6 s at each Stop in an 18,738-file project)
+  const stubWas = fs.readFileSync(path.join(dir, 'tools/audit.mjs'), 'utf8'), ranWas = (() => { try { return fs.readFileSync(path.join(dir, 'tools/ran.txt'), 'utf8'); } catch { return ''; } })(), { saveTurn: svh, loadTurn: lth } = await import('./lib.mjs'), keptH = lth('health');
+  put('tools/audit.mjs', `import fs from 'node:fs'; fs.appendFileSync('tools/ran.txt', 'x'); fs.writeFileSync('tools/changed.txt', process.env.AUDIT_CHANGED || ''); console.log('audit: PASS');`);
+  svh('health', { ...keptH, passAt: 0 }); healthGaps(acts([user('add a step'), rule, say('Added.')]));
+  const scoped = (() => { try { return fs.readFileSync(path.join(dir, 'tools/changed.txt'), 'utf8'); } catch { return ''; } })();
+  const ago = (s, r) => { const t = new Date(Date.now() - s * 1000).toISOString(); return Array.isArray(r) ? r.map(x => ({ ...x, timestamp: t })) : { ...r, timestamp: t }; };
+  const b0 = ranCount(); healthGaps(acts([ago(3600, user('add a step')), ago(3500, call('Edit', { file_path: path.join(dir, 'docs/playbooks/export.md'), old_string: 'a', new_string: 'b' })), ago(3400, say('Added.'))])); const reused = ranCount() === b0;
+  const b1 = ranCount(); healthGaps(acts([user('add another step'), rule, say('Added.')])); const afterNew = ranCount() === b1 + 1;
+  svh('health', keptH); put('tools/audit.mjs', stubWas); put('tools/ran.txt', ranWas); fs.rmSync(path.join(dir, 'tools/changed.txt'), { force: true });
+  report(/docs\/playbooks\/export\.md/.test(scoped) && reused && afterNew, 'end: the health check\'s audit gets the turn\'s changed files; a passing audit is reused for a change made before it, and a newer change runs it again', JSON.stringify({ scoped, reused, afterNew })); }
 { // (the agent's own audit run after the change that failed is the result: named from its output, not run again)
   const own = healthGaps(acts([user('add a step'), rule, call('Bash', { command: 'node tools/audit.mjs' }, 'FAIL   9. runbooks are well-formed, routed and checked\n        - docs/playbooks/export.md: no check\naudit: FAIL (30 sweeps, 1 failed)'), say('Added.')]));
   report(own.length === 1 && /runbooks are well-formed/.test(own[0]) && own[0].includes('docs/playbooks/export.md: no check') && ranCount() === before, 'end: a failing health check the agent ran after the change is named from its own output, with its detail lines (the file and what is wrong); it is not run again', JSON.stringify(own));

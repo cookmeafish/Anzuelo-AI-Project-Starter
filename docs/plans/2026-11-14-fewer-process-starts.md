@@ -77,11 +77,11 @@ check (v2/lib.mjs healthGaps, a full `tools/audit.mjs`) took 3,606 ms. The turn'
 files (a plan, a check under docs/checks/), so the audit ran as designed; its cost is the whole audit over a large
 project for a small change. (First read as "set off by another session's writes": wrong, checked with the turn's own
 changed files, 2026-11-24.)
-- [ ] The health check runs only the audit sweeps the changed files can affect (a plan touches the plan and link sweeps,
+- [x] (done 2026-11-25: audit.mjs AUDIT_CHANGED scopes publish safety, writing and knowledge scans to the changed files and times hooks only when a hook file changed; the audit reads each folder once; full output identical on 18,338 files) The health check runs only the audit sweeps the changed files can affect (a plan touches the plan and link sweeps,
       a check file the checks sweeps), not all 34. Test: a turn that changed only a plan runs no file-walking sweep.
-- [ ] A passing audit is reused while no structure file changed since it ran (its time and the files' mtimes kept in
+- [x] (done 2026-11-25: healthGaps keeps passAt and reuses it when the last structural change, by file time or edit call, came before it; v2 test fails on the old code) A passing audit is reused while no structure file changed since it ran (its time and the files' mtimes kept in
       state), so a run of small turns pays for it once. Test: two Stops after one structural change run the audit once.
-- [ ] Re-time on the same turn: the Stop under the 1,000 ms budget.
+- [x] (done 2026-11-25 on a scratch project with 18,338 tracked files, the real one being 24 GB: full audit 3,112 -> 2,900 ms, the Stop's scoped audit 988 ms, a reused one 0) Re-time on the same turn: the Stop under the 1,000 ms budget.
 
 ## Task 4: proof
 - [ ] Recount per suite. Expected: total starts per chain down by at least two thirds.
