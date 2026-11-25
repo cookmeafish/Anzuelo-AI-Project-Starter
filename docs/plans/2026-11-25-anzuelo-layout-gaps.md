@@ -38,8 +38,9 @@ could not pass, and it worked around three of them by hand.
 
 ## Task 3: publish safety and setup
 **Files:** tools/hooks/hooks-main.mjs (PERSONAL), tools/hooks/setup.mjs, tools/hooks/names.mjs, the menu reader
-- [ ] The personal-path pattern skips matches inside a URL (a web path like /portal/home/webmap/ is no home folder).
-      Test: a URL with /home/ in its path passes; a real /home/<user>/ path in a doc still flags.
+- [x] The personal-path pattern skips matches inside a URL (a web path like /portal/home/webmap/ is no home folder).
+      Test: a URL with /home/ in its path passes; a real /home/<user>/ path in a doc still flags. (201bca6, first, as
+      it blocked a project's setup audit; file:// still flags; the test fails on the old code)
 - [ ] names() and menu() read docs/names.json and docs/MENU.md through where(), so `.anzuelo/local` copies count.
 - [ ] setup.mjs does not flag packs/ and library/ as leftovers when they resolve to the engine's own folders.
 - [ ] last-session.json is written when setup runs in a helper (sub-agent) too.
