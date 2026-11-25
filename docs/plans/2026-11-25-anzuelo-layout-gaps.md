@@ -1,0 +1,51 @@
+---
+status: open
+---
+# Plan: the .anzuelo layout, finished in every tool
+
+**Goal:** a project that installs the engine into `.anzuelo/engine` gets every tool working as in a plain project: packs
+and library found, git hooks seen as on, pack files and records in `.anzuelo/local`, setup able to pass without editing
+the owner's files.
+
+**Why:** a project's first install with this layout (2026-11-25, engine 036ca52) reported the gaps below. Its setup audit
+could not pass, and it worked around three of them by hand.
+
+**Confidence:** 7/10. Risk: several tools each resolve paths their own way; the fix is to route them through paths.mjs
+(where / whereWrite), and one shared test project in the .anzuelo layout must cover each.
+
+**How to resume:** `node skills/plan/scripts/plan-tasks.mjs next docs/plans/2026-11-25-anzuelo-layout-gaps.md`.
+
+## Context
+- The .anzuelo layout: engine in `.anzuelo/engine` (a git clone of the starter), the project's engine files in
+  `.anzuelo/local`, paths resolved by tools/hooks/paths.mjs (where, whereWrite, kind). The trial sample "adopted project
+  with the engine in .anzuelo/engine" (tools/trial.mjs) is the place to test each item.
+- Done already: `starter.mjs install --dry-run` writes nothing (8f6f223).
+
+## Task 1: packs and library found from the engine
+**Files:** tools/packs.mjs, tools/skills.mjs, tools/starter.mjs (link), tools/survey.mjs
+- [ ] starterSources() looks in `.anzuelo/engine` first; `starter.mjs link` accepts the engine folder; no hand-written
+      tools/starter.local.json is needed. Test: in the trial's .anzuelo sample, `packs.mjs list` and `skills.mjs list`
+      show the engine's packs and library.
+- [ ] survey.mjs counts only the project's own files, never `.anzuelo/`. Test: the sample's survey count excludes it.
+
+## Task 2: git hooks and pack files in the layout
+**Files:** tools/fit.mjs, tools/packs.mjs
+- [ ] fit.mjs gitHooksOn() accepts `.anzuelo/engine/.githooks` (any hooks path the engine's wire.mjs sets). Test: the
+      sample reads as on.
+- [ ] A pack's records and data folders (docs/knowledge, sources, inbox, outputs, docs/specs, docs/releases) go where
+      paths.mjs kind() puts them: the project's content stays in the project, the engine's records in .anzuelo/local.
+      Decide per folder with the plan's owner; test the result in the sample.
+
+## Task 3: publish safety and setup
+**Files:** tools/hooks/hooks-main.mjs (PERSONAL), tools/hooks/setup.mjs, tools/hooks/names.mjs, the menu reader
+- [ ] The personal-path pattern skips matches inside a URL (a web path like /portal/home/webmap/ is no home folder).
+      Test: a URL with /home/ in its path passes; a real /home/<user>/ path in a doc still flags.
+- [ ] names() and menu() read docs/names.json and docs/MENU.md through where(), so `.anzuelo/local` copies count.
+- [ ] setup.mjs does not flag packs/ and library/ as leftovers when they resolve to the engine's own folders.
+- [ ] last-session.json is written when setup runs in a helper (sub-agent) too.
+
+## Task 4: proof
+- [ ] The trial's .anzuelo sample covers each item above; v2 selftest, old suite and trial pass; release.
+
+## Related
+- [Engine outside the project](2026-11-07-engine-outside-the-project.md)
