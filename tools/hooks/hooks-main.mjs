@@ -5268,7 +5268,7 @@ function cmdStop(data) {
 // it, else one fixed id per project. Check reads the session's transcript when there is one; with none, the routed
 // runbook's whole "Done when" list is for the agent to verify.
 async function v2Cli(cmd) {
-  process.env.ANZUELO_ROOT ||= ROOT;
+  process.env.ANZUELO_ROOT ||= ROOT; if (cmd === 'begin') writeState('last-session.json', { at: new Date().toISOString(), source: 'begin' }); // (begin runs the hooks as a session would: a project installed mid-session, or set up in a helper, had no session start and its setup check never passed, 2026-11-25)
   const lib = await import('./v2/lib.mjs');
   // (the session: --session <id>, else the host's session id, else for "check" the newest turn the prompt hook recorded
   // in the last day, as the old engine (hookedSession). Lesson (the old suite under v2): in a hook-wired session whose

@@ -2902,6 +2902,13 @@ const { noteGaps } = await import('./lib.mjs');
   { const { personalDetails: pd } = await import('../hooks-main.mjs'), who = ['jo', 'smith'].join(''), hp = h => pd(h).some(x => x.what === 'a personal home path');
     const ph = { url: hp('Parcel map: https://maps.example.gov/portal/home/webmap/viewer.html?id=12 (county GIS)'), real: hp(`notes in /home/${who}/projects/a.md`), file: hp(`open file:///home/${who}/notes.md`) };
     report(!ph.url && ph.real && ph.file, 'publish-safety: /home/ inside a web URL is no home path; a real home path and a file:// one still are', JSON.stringify(ph)); }
+  // (`hooks.mjs begin` records a live run (state/last-session.json) as a session start does, so a project installed
+  // mid-session or set up in a helper can pass its setup check. A project's first .anzuelo install, 2026-11-25)
+  if (STARTER_REPO) { const lsF = path.join(root, 'tools/hooks/state/last-session.json'), lsWas = fs.existsSync(lsF) ? fs.readFileSync(lsF, 'utf8') : null;
+    try { fs.rmSync(lsF, { force: true }); spawnSync(process.execPath, [path.join(root, 'tools/hooks/hooks.mjs'), 'begin', 'probe the begin command'], { cwd: root, encoding: 'utf8' });
+      let ls = {}; try { ls = JSON.parse(fs.readFileSync(lsF, 'utf8')); } catch { }
+      report(ls.source === 'begin' && !!ls.at, 'begin: hooks.mjs begin records a live run in state/last-session.json, as a session start does', JSON.stringify(ls)); }
+    finally { lsWas === null ? fs.rmSync(lsF, { force: true }) : fs.writeFileSync(lsF, lsWas); } }
   // (hooks.mjs note appends one line to the notes file with one short output line; no line, the usage. Plan quiet-screen, Task 2)
   if (STARTER_REPO) { const nf = path.join(root, '.cache/turn-notes.md'), kept = fs.existsSync(nf) ? fs.readFileSync(nf, 'utf8') : null, hk = path.join(root, 'tools/hooks/hooks.mjs');
     const ok = spawnSync(process.execPath, [hk, 'note', 'N/A(selftest): the note command'], { cwd: root, encoding: 'utf8' }), none = spawnSync(process.execPath, [hk, 'note'], { cwd: root, encoding: 'utf8' });
