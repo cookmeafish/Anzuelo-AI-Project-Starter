@@ -69,7 +69,7 @@ export function findLibrary() {
 
 // ---------- survey: what is in the project (tools/survey.mjs, the fit checklist, the "later" notices) ----------
 // The project's own files, without the starter's files, dependencies and build output. Read-only.
-const SURVEY_SKIP = /^(\.git|node_modules|\.cache|\.claude|\.agents|\.gemini|\.codex|\.obsidian|\.starter|dist|build|out|target|bin|obj|venv|\.venv|__pycache__|coverage|packs|library)$/;
+const SURVEY_SKIP = /^(\.git|node_modules|\.cache|\.claude|\.agents|\.gemini|\.codex|\.obsidian|\.starter|\.anzuelo|dist|build|out|target|bin|obj|venv|\.venv|__pycache__|coverage|packs|library)$/; // (.anzuelo: the engine and its records are no project files. A project's first .anzuelo install, 2026-11-25)
 export const SURVEY_STARTER = /^(AGENTS|CLAUDE|DIRECTORY|HOW-TO-USE|SETUP-PROMPT)\.md$|^(README|AGENTS|CLAUDE)\.starter\.md$|^skills\/|^tools\/hooks\/|^tools\/(audit|packs|skills|starter|new-project|writing-check|integrity-check|recall|survey|screenshot|fit|dedupe)\.mjs$|^tools\/starter\.local\.json$|^\.githooks\/|^docs\/(checks|playbooks|plans)\/|^docs\/(BRIEF|STATUS|CHANGELOG|DECISIONS|MENU|security|names\.json|foundation|lessons|fit-checklist|recommended-tools|glossary)(\.md)?$|^docs\/names\.json$|^docs\/(releases|specs)\/_TEMPLATE\.md$|^docs\/knowledge\/(README|SOURCES)\.md$|^(inbox|outputs|sources)\/README\.md$|^tools\/starter\/|^tools\/(packs-registry|starter\.local)\.json$|^docs\/feedback-inbox\//;
 // (the pack templates and the starter's own folders are not the project's notes. Lesson: a new project "had" 9 notes)
 export const SURVEY_KINDS = {
