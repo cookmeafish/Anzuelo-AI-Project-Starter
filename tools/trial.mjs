@@ -454,6 +454,22 @@ for (const [name, s] of Object.entries(SAMPLES)) {
         !/left before this is done|"decision":\s*"block"/.test(before.out) && !log.some(i => asks.some(a => i.text.includes(a))) && blocks <= 1 && !/CHANGELOG|STATUS\.md|health check/.test(said) && [before, ...after].every(a => a.ms < 3000),
         JSON.stringify({ before: before.out.slice(0, 200), log: log.map(i => i.text.slice(0, 40)), blocks, ms: [before, ...after].map(a => a.ms), after: after.map(a => a.out.slice(0, 200)) }));
     }
+    // (the .anzuelo layout in a real install: packs and the library found in the engine, git hooks on, setup with no
+    // leftover or starter-copy items, the names file and menu read from .anzuelo/local, a pack's content folders made on
+    // first use. Plan anzuelo-layout-gaps, Task 4: proven in a real install, not only in a linked test copy)
+    {
+      const E = p => JSON.stringify(path.join(dir, '.anzuelo/engine/tools', p)), probe = spawnSync(process.execPath, ['--input-type=module', '-e', `const f = await import(${E('hooks/fit.mjs')}), s = await import(${E('hooks/setup.mjs')}), n = await import(${E('hooks/names.mjs')}), m = await import(${E('hooks/menu.mjs')});
+        console.log(JSON.stringify({ pack: f.findPack('gui')?.kind || null, lib: f.findLibrary()?.kind || null, hooks: f.FIT_FEATURES.find(x => x.item === 'git hooks').present(), setup: s.setupProblems().filter(p => /packs\\/ or library\\/ is still|what happens to the starter/.test(p)), name: n.namesIn(${JSON.stringify(dir)}).PROJECT_NAME || '', menu: Object.keys(m.menuOf(${JSON.stringify(dir)}).codes).length }));`], { cwd: dir, encoding: 'utf8', env: genv });
+      let lay = {}; try { lay = JSON.parse(probe.stdout.trim().split('\n').pop()); } catch { }
+      // (the sample's setup interview is never done, so its setup prompt is set aside for this one install, then put back)
+      const sp = [path.join(dir, '.anzuelo/local/SETUP-PROMPT.md'), path.join(dir, 'SETUP-PROMPT.md')].filter(f => fs.existsSync(f)); for (const f of sp) fs.renameSync(f, `${f}.aside`);
+      const pk = spawnSync(process.execPath, [path.join(dir, '.anzuelo/engine/tools/packs.mjs'), 'install', 'knowledge'], { cwd: dir, encoding: 'utf8', env: genv, timeout: 120000 });
+      for (const f of sp) fs.renameSync(`${f}.aside`, f);
+      const empty = ['inbox', 'outputs', 'sources', 'docs/knowledge'].filter(d => fs.existsSync(path.join(dir, d)));
+      check(name, 'the .anzuelo layout in a real install: packs and the library are found in the engine, git hooks read as on, setup has no leftover or starter-copy items, the names file and menu come from .anzuelo/local, and a pack makes no empty content folders',
+        lay.pack === 'engine' && lay.lib === 'engine' && lay.hooks === true && Array.isArray(lay.setup) && !lay.setup.length && !!lay.name && pk.status === 0 && !empty.length,
+        JSON.stringify({ lay, probeErr: (probe.stderr || '').slice(0, 160), pack: pk.status, empty, packOut: (pk.stdout || pk.stderr || '').slice(0, 160) }));
+    }
   }
   // (its own .claude/settings.local.json merged: every key of the user's kept, the engine's hooks added)
   let local = {}; try { local = JSON.parse(rd('.claude/settings.local.json') || '{}'); } catch { }

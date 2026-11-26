@@ -47,7 +47,7 @@ could not pass, and it worked around three of them by hand.
 - [x] last-session.json is written when setup runs in a helper (sub-agent) too. (2026-11-26: `hooks.mjs begin`, the setup check's own advice, records it as a session start does; v2 case fails on the old code)
 
 ## Task 4: proof
-- [ ] The trial's .anzuelo sample covers each item above; v2 selftest, old suite and trial pass; release.
+- [ ] (2026-11-26: the trial's .anzuelo sample now proves Tasks 1-3 in a real install, one check that fails on the old engine; trial 169/169, v2 480/480, old suite 1744/1744, audit PASS. Left: the two-chain run, after the owner decides on e50aee9) The trial's .anzuelo sample covers each item above; v2 selftest, old suite and trial pass; release.
 
 ## Related
 - [Engine outside the project](2026-11-07-engine-outside-the-project.md)
