@@ -43,7 +43,7 @@ could not pass, and it worked around three of them by hand.
       Test: a URL with /home/ in its path passes; a real /home/<user>/ path in a doc still flags. (201bca6, first, as
       it blocked a project's setup audit; file:// still flags; the test fails on the old code)
 - [x] names() and menu() read docs/names.json and docs/MENU.md through where(), so `.anzuelo/local` copies count. (2026-11-26: namesIn and menuOf fall back to .anzuelo/local/docs when the root has none; v2 case fails on the old code)
-- [ ] setup.mjs does not flag packs/ and library/ as leftovers when they resolve to the engine's own folders.
+- [x] setup.mjs does not flag packs/ and library/ as leftovers when they resolve to the engine's own folders. (2026-11-26: with .anzuelo/engine present, no leftover item and no starter link/keep/remove item; v2 case in a linked .anzuelo app fails on the old code)
 - [ ] last-session.json is written when setup runs in a helper (sub-agent) too.
 
 ## Task 4: proof

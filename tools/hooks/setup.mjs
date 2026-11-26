@@ -86,9 +86,10 @@ export function setupProblems(cfg = config()) {
     probs.push('docs/security.md: "What needs protecting" is all N/A. Every project has something to protect (at least its files and the user\'s accounts): answer each row');
   if (exists('README.starter.md')) probs.push('README.starter.md: merge what helps into README.md (the user\'s README stays), then delete it');
   // the starter's leftovers: the user decides whether the project stays linked to the starter, keeps a copy, or drops it
-  if (!['link', 'keep', 'remove'].includes(own.starter)) probs.push(own.autonomy === 'auto' ? 'decide what happens to the starter (link is the default: packs, skills and upgrades stay available) and run node tools/starter.mjs link | keep | remove'
+  const enginePlaced = fs.existsSync(path.join(ROOT, '.anzuelo', 'engine')); // (the .anzuelo layout: the engine is installed, its packs/ and library/ are its own, and there is no starter copy to link, keep or remove. A project's first .anzuelo install, 2026-11-25)
+  if (!enginePlaced && !['link', 'keep', 'remove'].includes(own.starter)) probs.push(own.autonomy === 'auto' ? 'decide what happens to the starter (link is the default: packs, skills and upgrades stay available) and run node tools/starter.mjs link | keep | remove'
     : 'ask the user what happens to the starter now: link this project to it (recommended), keep a copy of the unused packs and library skills in .starter/, or remove it. Then run node tools/starter.mjs link | keep | remove');
-  if (exists('packs') || exists('library')) probs.push(`packs/ or library/ is still in the project: run node tools/starter.mjs ${own.starter || 'link | keep | remove'}`);
+  if (!enginePlaced && (exists('packs') || exists('library'))) probs.push(`packs/ or library/ is still in the project: run node tools/starter.mjs ${own.starter || 'link | keep | remove'}`);
   return probs;
 }
 

@@ -2859,6 +2859,12 @@ const { noteGaps } = await import('./lib.mjs');
       const o = spawnSync(process.execPath, ['--preserve-symlinks', js], { cwd: A, encoding: 'utf8', env: { ...process.env, ANZUELO_ROOT: A } }); let v = {}; try { v = JSON.parse(o.stdout); } catch { }
       report(v.split === true && (v.gaps || []).length === 1 && /docs\/guide\.md/.test(v.gaps[0]) && !/CLAUDE\.md/.test(v.gaps[0]), 'verbatim: in an adopted app the no-verbatim check leaves out its own CLAUDE.md, and still reads its other files', `${o.stdout}${o.stderr}`.slice(0, 400)); }
     finally { fs.rmSync(A, { recursive: true, force: true }); } }
+  // (setup in the .anzuelo layout never flags the engine's own packs/ and library/ as leftovers, nor asks what happens to
+  // a starter copy there is none of. A project's first .anzuelo install, 2026-11-25)
+  if (STARTER_REPO && process.platform !== 'win32') { const D = fs.mkdtempSync(path.join(os.tmpdir(), 'laysetup-')), js = path.join(D, 'probe.mjs'); try { spawnSync('git', ['init', '-q'], { cwd: D }); fs.mkdirSync(path.join(D, '.anzuelo/local'), { recursive: true }); fs.symlinkSync(root, path.join(D, '.anzuelo/engine'));
+    fs.writeFileSync(js, `const { setupProblems } = await import(${JSON.stringify(path.join(D, '.anzuelo/engine/tools/hooks/setup.mjs'))}); console.log(JSON.stringify(setupProblems()));`);
+    const o = spawnSync(process.execPath, ['--preserve-symlinks', js], { cwd: D, encoding: 'utf8' }); let probs = null; try { probs = JSON.parse(o.stdout); } catch { }
+    report(Array.isArray(probs) && !probs.some(p => /packs\/ or library\/ is still in the project|what happens to the starter/.test(p)), 'setup: in the .anzuelo layout the engine\'s own packs/ and library/ are no leftovers, and there is no starter copy to decide about', JSON.stringify(probs || o.stderr.slice(0, 200)).slice(0, 400)); } finally { fs.rmSync(D, { recursive: true, force: true }); } }
   // (the names file and the menu are read from .anzuelo/local/docs when the project root has none: the .anzuelo layout
   // keeps them there. A project's first .anzuelo install, 2026-11-25)
   { const { namesIn } = await import('../names.mjs'), { menuOf } = await import('../menu.mjs'), D = fs.mkdtempSync(path.join(os.tmpdir(), 'laynames-'));
