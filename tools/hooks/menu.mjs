@@ -6,7 +6,7 @@ import path from 'node:path';
 
 export function menuOf(root) {
   const codes = {}, flags = {};
-  let text = ''; try { text = fs.readFileSync(path.join(root, 'docs/MENU.md'), 'utf8'); } catch { }
+  let text = ''; try { text = fs.readFileSync([path.join(root, 'docs/MENU.md'), path.join(root, '.anzuelo/local/docs/MENU.md')].find(f => fs.existsSync(f)) || path.join(root, 'docs/MENU.md'), 'utf8'); } catch { } // (the .anzuelo layout keeps it in .anzuelo/local. A project's first .anzuelo install, 2026-11-25)
   for (const line of text.split(/\r?\n/)) {
     const m = /^\|\s*`?([A-Z]\d{1,2})`?\s*\|\s*([^|]+?)\s*\|\s*`?([\w.-]+\.md)`?\s*\|\s*([^|]*?)\s*\|/.exec(line);
     if (m) codes[m[1]] = { what: m[2], playbook: m[3], means: m[4] };

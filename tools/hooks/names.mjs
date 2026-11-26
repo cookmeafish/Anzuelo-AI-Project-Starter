@@ -12,7 +12,7 @@ const esc = s => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const readJSON = (f, d) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return d; } };
 
 // The names file's string values, without "_" keys.
-export const namesIn = root => Object.fromEntries(Object.entries(readJSON(path.join(root, NAMES_FILE), {})).filter(([k, v]) => !k.startsWith('_') && typeof v === 'string'));
+export const namesIn = root => Object.fromEntries(Object.entries(readJSON([path.join(root, NAMES_FILE), path.join(root, '.anzuelo', 'local', NAMES_FILE)].find(f => fs.existsSync(f)) || path.join(root, NAMES_FILE), {})).filter(([k, v]) => !k.startsWith('_') && typeof v === 'string')); // (the .anzuelo layout keeps it in .anzuelo/local. A project's first .anzuelo install, 2026-11-25)
 // "_subjects": keys whose value is also a real-world thing the project's content talks about (a project named after a
 // city, a river or a product). Its mentions in content are the subject, not the project's name, so they are not flagged;
 // the markers still refill on a rename. Lesson: a project named after its subject flagged every mention of the subject.

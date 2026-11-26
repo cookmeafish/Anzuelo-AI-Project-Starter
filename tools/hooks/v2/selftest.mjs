@@ -2859,6 +2859,13 @@ const { noteGaps } = await import('./lib.mjs');
       const o = spawnSync(process.execPath, ['--preserve-symlinks', js], { cwd: A, encoding: 'utf8', env: { ...process.env, ANZUELO_ROOT: A } }); let v = {}; try { v = JSON.parse(o.stdout); } catch { }
       report(v.split === true && (v.gaps || []).length === 1 && /docs\/guide\.md/.test(v.gaps[0]) && !/CLAUDE\.md/.test(v.gaps[0]), 'verbatim: in an adopted app the no-verbatim check leaves out its own CLAUDE.md, and still reads its other files', `${o.stdout}${o.stderr}`.slice(0, 400)); }
     finally { fs.rmSync(A, { recursive: true, force: true }); } }
+  // (the names file and the menu are read from .anzuelo/local/docs when the project root has none: the .anzuelo layout
+  // keeps them there. A project's first .anzuelo install, 2026-11-25)
+  { const { namesIn } = await import('../names.mjs'), { menuOf } = await import('../menu.mjs'), D = fs.mkdtempSync(path.join(os.tmpdir(), 'laynames-'));
+    try { const nm0 = namesIn(D), mu0 = Object.keys(menuOf(D).codes).length; fs.mkdirSync(path.join(D, '.anzuelo/local/docs'), { recursive: true });
+      fs.writeFileSync(path.join(D, '.anzuelo/local/docs/names.json'), JSON.stringify({ PROJECT_NAME: 'Garden Log' })); fs.writeFileSync(path.join(D, '.anzuelo/local/docs/MENU.md'), '| Code | What | Runbook | Means |\n|---|---|---|---|\n| A1 | water the beds | garden.md | water every bed |\n');
+      const ln = { none: [nm0.PROJECT_NAME || '', mu0], local: [namesIn(D).PROJECT_NAME, Object.keys(menuOf(D).codes).join()] };
+      report(ln.none[0] === '' && ln.none[1] === 0 && ln.local[0] === 'Garden Log' && ln.local[1] === 'A1', 'layout: the names file and the menu are read from .anzuelo/local/docs when the project root has none', JSON.stringify(ln)); } finally { fs.rmSync(D, { recursive: true, force: true }); } }
   // (the fit checklist reads git's hooks path at the engine's own hooks in the .anzuelo layout as on; another path as off.
   // A project's first .anzuelo install, 2026-11-25)
   if (STARTER_REPO && process.platform !== 'win32') { const D = fs.mkdtempSync(path.join(os.tmpdir(), 'fithooks-')), js = path.join(D, 'probe.mjs'); try { spawnSync('git', ['init', '-q'], { cwd: D }); fs.mkdirSync(path.join(D, '.anzuelo/local'), { recursive: true }); fs.symlinkSync(root, path.join(D, '.anzuelo/engine'));
