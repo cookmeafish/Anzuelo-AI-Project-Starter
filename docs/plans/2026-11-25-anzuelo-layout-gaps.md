@@ -23,7 +23,7 @@ could not pass, and it worked around three of them by hand.
 
 ## Task 1: packs and library found from the engine
 **Files:** tools/packs.mjs, tools/skills.mjs, tools/starter.mjs (link), tools/survey.mjs
-- [ ] starterSources() looks in `.anzuelo/engine` first; `starter.mjs link` accepts the engine folder; no hand-written
+- [x] (2026-11-26: starterSources() adds the installed engine right after the project; findPack and findLibrary find it with no link; v2 case in a linked .anzuelo app fails on the old code. The link no longer needs to accept the engine folder) starterSources() looks in `.anzuelo/engine` first; `starter.mjs link` accepts the engine folder; no hand-written
       tools/starter.local.json is needed. Test: in the trial's .anzuelo sample, `packs.mjs list` and `skills.mjs list`
       show the engine's packs and library.
 - [ ] survey.mjs counts only the project's own files, never `.anzuelo/`. Test: the sample's survey count excludes it.

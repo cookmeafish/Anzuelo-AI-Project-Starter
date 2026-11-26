@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { ROOT, abs, bulkDir, config, exists, list, read, readJSON } from './settings.mjs';
-import { kind, split, where } from './paths.mjs';
+import { kind, split, where, ENGINE } from './paths.mjs';
 import { GENERIC, keyWords } from './near.mjs';
 const envOf = n => process.env[`STARTER_${n}`] ?? process.env[`KS_${n}`];
 const esc = s => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -48,6 +48,7 @@ export function starterLink() {
 let sourcesWarned = false;
 export function starterSources() {
   const out = [{ kind: 'project', dir: ROOT }];
+  if (split) out.push({ kind: 'engine', dir: ENGINE }); // (the .anzuelo layout: the installed engine holds the packs and library; no link or hand-written starter.local.json is needed. A project's first .anzuelo install, 2026-11-25)
   if (fs.existsSync(abs('.starter'))) out.push({ kind: 'kept copy', dir: abs('.starter') });
   const link = starterLink();
   // a development copy (.starter-dev) never feeds a real project: its unfinished changes would arrive with each pack or skill

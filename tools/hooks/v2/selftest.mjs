@@ -2878,7 +2878,11 @@ const { noteGaps } = await import('./lib.mjs');
     fs.writeFileSync(js, `const { FIT_FEATURES } = await import(${JSON.stringify(path.join(D, '.anzuelo/engine/tools/hooks/fit.mjs'))}); console.log(FIT_FEATURES.find(f => f.item === 'git hooks').present());`);
     const on = hp => { spawnSync('git', ['config', 'core.hooksPath', hp], { cwd: D }); return (spawnSync(process.execPath, ['--preserve-symlinks', js], { cwd: D, encoding: 'utf8' }).stdout || '').trim(); };
     const fh = { engine: on('.anzuelo/engine/.githooks'), other: on('elsewhere/hooks') };
-    report(fh.engine === 'true' && fh.other === 'false', 'fit: git\'s hooks path at the engine\'s own .anzuelo/engine/.githooks counts as on; another path does not', JSON.stringify(fh)); } finally { fs.rmSync(D, { recursive: true, force: true }); } }
+    report(fh.engine === 'true' && fh.other === 'false', 'fit: git\'s hooks path at the engine\'s own .anzuelo/engine/.githooks counts as on; another path does not', JSON.stringify(fh));
+    // (and the packs and library are found in the installed engine, with no link or hand-written starter.local.json)
+    fs.writeFileSync(js, `const f = await import(${JSON.stringify(path.join(D, '.anzuelo/engine/tools/hooks/fit.mjs'))}); console.log(JSON.stringify({ pack: f.findPack('gui')?.kind || null, lib: f.findLibrary()?.kind || null }));`);
+    let src = {}; try { src = JSON.parse(spawnSync(process.execPath, ['--preserve-symlinks', js], { cwd: D, encoding: 'utf8' }).stdout); } catch { }
+    report(src.pack === 'engine' && src.lib === 'engine', 'fit: in the .anzuelo layout the packs and the library are found in the installed engine', JSON.stringify(src)); } finally { fs.rmSync(D, { recursive: true, force: true }); } }
   // (`starter.mjs install --dry-run` writes nothing and names what it would do. A project's first install, 2026-11-25: the
   // dry run performed the real install)
   if (STARTER_REPO) { const D = fs.mkdtempSync(path.join(os.tmpdir(), 'dryinst-')); try { spawnSync('git', ['init', '-q'], { cwd: D }); fs.writeFileSync(path.join(D, 'README.md'), '# x\n');
