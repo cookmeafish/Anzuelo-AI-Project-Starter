@@ -125,6 +125,12 @@ Every batch: the pre-chain quick runs; the next batch starts while a chain runs;
 oversight (commit, open count, next batch).
 
 ## Now
+- 2026-11-26 (Linux): released and pushed: engine eebbb55 (origin/main 036ca52). Ready, waiting for the owner's "push
+  main": engine 5ce407a, proof e50aee9 on local main (29 commits ahead). Notice draft: ~/.anzuelo-work/notice-5ce407a.md.
+  On app-port after it, checked (v2 480/480, old suite 1744/1744, trial 168/168, audit PASS) but not in a two-chain run:
+  the .anzuelo-layout fixes (docs/plans/2026-11-25-anzuelo-layout-gaps.md, Tasks 1-3 done). Next: extend the trial's
+  .anzuelo sample to cover those cases (Task 4), then the false-alarm counter (designed in
+  docs/plans/2026-11-13-quiet-screen.md), then a two-chain run once the owner has decided on e50aee9.
 - 2026-11-15 (usage limit): app-port has, unreleased, the reusable-work check, installed-layout command paths, log-done
   matching, paged-after-cleanup, own-TEMP release, hook-text A, C, D. Both chains were started on the newest commit
   (logs ~/.anzuelo-frozen/logs/two-chains-<sha>.txt). Next: if BOTH PASS, push with
