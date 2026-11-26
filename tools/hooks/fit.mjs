@@ -114,7 +114,7 @@ export const FIT_FILE = 'docs/fit-checklist.md';
 const gitHooksOn = () => {
   if (!exists('.git')) return false;
   const hp = (spawnSync('git', ['config', 'core.hooksPath'], { cwd: ROOT, encoding: 'utf8' }).stdout || '').trim();
-  if (hp === '.githooks') return true;
+  if (hp === '.githooks' || /^(?:\.\/)?\.anzuelo[\\/]engine[\\/]\.githooks[\\/]?$/.test(hp)) return true; // (the engine's own hooks in the .anzuelo layout are on too. A project's first .anzuelo install read them as off, 2026-11-25)
   const own = hp || '.git/hooks';
   return ['commit-msg', 'pre-push', 'pre-commit'].every(g => /\.githooks\//.test(read(abs(`${own}/${g}`))));
 };

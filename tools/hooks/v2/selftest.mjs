@@ -2859,6 +2859,13 @@ const { noteGaps } = await import('./lib.mjs');
       const o = spawnSync(process.execPath, ['--preserve-symlinks', js], { cwd: A, encoding: 'utf8', env: { ...process.env, ANZUELO_ROOT: A } }); let v = {}; try { v = JSON.parse(o.stdout); } catch { }
       report(v.split === true && (v.gaps || []).length === 1 && /docs\/guide\.md/.test(v.gaps[0]) && !/CLAUDE\.md/.test(v.gaps[0]), 'verbatim: in an adopted app the no-verbatim check leaves out its own CLAUDE.md, and still reads its other files', `${o.stdout}${o.stderr}`.slice(0, 400)); }
     finally { fs.rmSync(A, { recursive: true, force: true }); } }
+  // (the fit checklist reads git's hooks path at the engine's own hooks in the .anzuelo layout as on; another path as off.
+  // A project's first .anzuelo install, 2026-11-25)
+  if (STARTER_REPO && process.platform !== 'win32') { const D = fs.mkdtempSync(path.join(os.tmpdir(), 'fithooks-')), js = path.join(D, 'probe.mjs'); try { spawnSync('git', ['init', '-q'], { cwd: D }); fs.mkdirSync(path.join(D, '.anzuelo/local'), { recursive: true }); fs.symlinkSync(root, path.join(D, '.anzuelo/engine'));
+    fs.writeFileSync(js, `const { FIT_FEATURES } = await import(${JSON.stringify(path.join(D, '.anzuelo/engine/tools/hooks/fit.mjs'))}); console.log(FIT_FEATURES.find(f => f.item === 'git hooks').present());`);
+    const on = hp => { spawnSync('git', ['config', 'core.hooksPath', hp], { cwd: D }); return (spawnSync(process.execPath, ['--preserve-symlinks', js], { cwd: D, encoding: 'utf8' }).stdout || '').trim(); };
+    const fh = { engine: on('.anzuelo/engine/.githooks'), other: on('elsewhere/hooks') };
+    report(fh.engine === 'true' && fh.other === 'false', 'fit: git\'s hooks path at the engine\'s own .anzuelo/engine/.githooks counts as on; another path does not', JSON.stringify(fh)); } finally { fs.rmSync(D, { recursive: true, force: true }); } }
   // (`starter.mjs install --dry-run` writes nothing and names what it would do. A project's first install, 2026-11-25: the
   // dry run performed the real install)
   if (STARTER_REPO) { const D = fs.mkdtempSync(path.join(os.tmpdir(), 'dryinst-')); try { spawnSync('git', ['init', '-q'], { cwd: D }); fs.writeFileSync(path.join(D, 'README.md'), '# x\n');
