@@ -33,7 +33,7 @@ could not pass, and it worked around three of them by hand.
 - [x] fit.mjs gitHooksOn() accepts `.anzuelo/engine/.githooks` (any hooks path the engine's wire.mjs sets). Test: the
       sample reads as on. (2026-11-26: v2 case in an app whose .anzuelo/engine links to the engine: on for the engine's
       hooks, off for another path; fails on the old code)
-- [ ] A pack's records and data folders (docs/knowledge, sources, inbox, outputs, docs/specs, docs/releases) go where
+- [x] (2026-11-26, decided by oversight under the owner's rules, owner may override: in the .anzuelo layout, an established project adopting the engine, a pack's content folders (inbox, outputs, sources, docs/knowledge, docs/specs, docs/releases) are made on first use, never empty at install; a plain project made from the starter keeps its scaffolding, and existing projects keep their folders. v2 case fails on the old code) A pack's records and data folders (docs/knowledge, sources, inbox, outputs, docs/specs, docs/releases) go where
       paths.mjs kind() puts them: the project's content stays in the project, the engine's records in .anzuelo/local.
       Decide per folder with the plan's owner; test the result in the sample.
 

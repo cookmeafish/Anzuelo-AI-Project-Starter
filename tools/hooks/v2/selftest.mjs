@@ -2902,6 +2902,13 @@ const { noteGaps } = await import('./lib.mjs');
   { const { personalDetails: pd } = await import('../hooks-main.mjs'), who = ['jo', 'smith'].join(''), hp = h => pd(h).some(x => x.what === 'a personal home path');
     const ph = { url: hp('Parcel map: https://maps.example.gov/portal/home/webmap/viewer.html?id=12 (county GIS)'), real: hp(`notes in /home/${who}/projects/a.md`), file: hp(`open file:///home/${who}/notes.md`) };
     report(!ph.url && ph.real && ph.file, 'publish-safety: /home/ inside a web URL is no home path; a real home path and a file:// one still are', JSON.stringify(ph)); }
+  // (a pack installed in the .anzuelo layout makes no empty content folders (inbox, outputs, sources, docs/knowledge,
+  // docs/specs, docs/releases): they are made on first use; its runbooks and checks still arrive. Decided by oversight
+  // 2026-11-26 under the owner's rules: an established project gets surgery, not replacement)
+  if (STARTER_REPO && process.platform !== 'win32') { const D = fs.mkdtempSync(path.join(os.tmpdir(), 'laypack-')); try { spawnSync('git', ['init', '-q'], { cwd: D }); fs.mkdirSync(path.join(D, '.anzuelo/local'), { recursive: true }); fs.symlinkSync(root, path.join(D, '.anzuelo/engine'));
+    const o = spawnSync(process.execPath, ['--preserve-symlinks', '--preserve-symlinks-main', path.join(D, '.anzuelo/engine/tools/packs.mjs'), 'install', 'knowledge'], { cwd: D, encoding: 'utf8', timeout: 120000 });
+    const made = ['inbox', 'outputs', 'sources', 'docs/knowledge'].filter(d => fs.existsSync(path.join(D, d))), got = /added\s+docs\/playbooks\/ingest\.md/.test(o.stdout || '');
+    report(o.status === 0 && !made.length && got && /later\s+inbox\/README\.md/.test(o.stdout || ''), 'packs: in the .anzuelo layout a pack makes no empty content folders (made on first use); its runbooks still arrive', JSON.stringify({ status: o.status, made, got, out: (o.stdout || o.stderr || '').slice(0, 160) })); } finally { fs.rmSync(D, { recursive: true, force: true }); } }
   // (`hooks.mjs begin` records a live run (state/last-session.json) as a session start does, so a project installed
   // mid-session or set up in a helper can pass its setup check. A project's first .anzuelo install, 2026-11-25)
   if (STARTER_REPO) { const lsF = path.join(root, 'tools/hooks/state/last-session.json'), lsWas = fs.existsSync(lsF) ? fs.readFileSync(lsF, 'utf8') : null;

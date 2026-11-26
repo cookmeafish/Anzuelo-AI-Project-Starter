@@ -14,7 +14,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { starterSources, findLibrary, setupCompleteness, usageOf, flushEngineWrites, TEST_GLOBS, onPath } from './hooks/hooks-main.mjs';
-import { PROJECT, where, whereWrite } from './hooks/paths.mjs';
+import { PROJECT, where, whereWrite, split } from './hooks/paths.mjs';
 
 // (pack sources come from the engine; what a pack installs, and the settings it changes, go to the project's own
 // copies: paths.mjs says where each one is)
@@ -90,6 +90,9 @@ function install(names) {
     const p = all.find(x => x.name === n);
     if (!p) { console.log(`unknown pack "${n}". Available: ${all.map(x => x.name).join(', ') || '(none: payloads were pruned; reinstall from the starter)'}`); process.exit(1); }
     for (const f of p.files) {
+      // (in the .anzuelo layout, an established project adopting the engine, the pack's content folders are made on first
+      // use, never empty at install: surgery, not replacement. Decided by oversight 2026-11-26 under the owner's rules)
+      if (split && /^(inbox|outputs|sources|docs\/(knowledge|specs|releases))\//.test(f.split(path.sep).join('/'))) { console.log(`later    ${f} (its folder is made on first use)`); continue; }
       const to = whereWrite(f.split(path.sep).join('/'));
       if (fs.existsSync(to)) { console.log(`kept     ${f} (exists)`); continue; }
       fs.mkdirSync(path.dirname(to), { recursive: true });
