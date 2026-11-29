@@ -2916,6 +2916,13 @@ const { noteGaps } = await import('./lib.mjs');
       let ls = {}; try { ls = JSON.parse(fs.readFileSync(lsF, 'utf8')); } catch { }
       report(ls.source === 'begin' && !!ls.at, 'begin: hooks.mjs begin records a live run in state/last-session.json, as a session start does', JSON.stringify(ls)); }
     finally { lsWas === null ? fs.rmSync(lsF, { force: true }) : fs.writeFileSync(lsF, lsWas); } }
+  // (worth-it: an install run in a scratch folder (mktemp, a cd to a variable or outside the project) adds nothing to the
+  // project; one in the project is weighed, listed once however its steps were spelled. Oversight, 2026-11-26)
+  { const { worthGaps } = await import('../worth.mjs'), P = path.join(os.tmpdir(), 'wproj'), io = { list: () => [], read: () => '', born: () => false, rel: p => path.relative(P, path.resolve(P, String(p))).split(path.sep).join('/'), notesFile: '.cache/turn-notes.md' };
+    const w = cmds => worthGaps({ changed: [], runs: cmds.map(cmd => ({ cmd, error: false })), uses: [], toolsKnown: true, text: '' }, { skillsDir: 'skills' }, io);
+    const scratch = w(['D=$(mktemp -d ~/x/pk-XXXX) && cd $D && git init -q && node .anzuelo/engine/tools/packs.mjs install knowledge', 'cd /elsewhere/test && node tools/packs.mjs install knowledge']);
+    const real = w(['node tools/packs.mjs install knowledge', 'node tools/packs.mjs  install   knowledge']);
+    report(scratch.length === 0 && real.length === 1 && (real[0].msg.match(/packs\.mjs install knowledge/g) || []).length === 1, 'worth-it: an install in a scratch folder adds nothing to the project; one in the project is weighed, listed once', JSON.stringify({ scratch: scratch.length, real: real[0]?.msg.slice(0, 120) })); }
   // (hooks.mjs note appends one line to the notes file with one short output line; no line, the usage. Plan quiet-screen, Task 2)
   if (STARTER_REPO) { const nf = path.join(root, '.cache/turn-notes.md'), kept = fs.existsSync(nf) ? fs.readFileSync(nf, 'utf8') : null, hk = path.join(root, 'tools/hooks/hooks.mjs');
     const ok = spawnSync(process.execPath, [hk, 'note', 'N/A(selftest): the note command'], { cwd: root, encoding: 'utf8' }), none = spawnSync(process.execPath, [hk, 'note'], { cwd: root, encoding: 'utf8' });
