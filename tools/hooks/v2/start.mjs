@@ -51,6 +51,7 @@ import { BASE_REQUIREMENTS } from '../base-checks.mjs';
 import { frictionHint } from './friction.mjs';
 import { esLabelList } from '../labels.mjs';
 import { fitDueByRequest } from '../fit.mjs';
+import { resting } from '../tally.mjs';
 import * as WORKLOG from './worklog.mjs'; const LOG = () => WORKLOG;
 
 // REQ: question-answered (as it arrives). A message that only asks is answered first, in plain words; one typed while a
@@ -261,7 +262,8 @@ function remind(prompt, scheduled = false) {
   // new check)
   const ruleNote = book.name === 'project' && !sore && !scheduled && !relayedRx.test(raw) && (book.matched === 'standing rule' || /\b(from now on|going forward|from here on|make (it|this|that) a rule|new rule|always|never|remember to|de ahora en adelante|a partir de ahora|desde ahora|siempre|nunca)\b/i.test(String(userWords(prompt)).replace(/^\s*>.*$/gm, ' ').replace(/"[^"\n]*"|“[^”\n]*”/g, ' ')))
     ? ' RULE REQUEST: record it with the project-rule skill, and run the new check\'s own scenarios (node tools/hooks/selfcheck.mjs --tags <tag>, not the whole self-test).' : '';
-  const lines = [...menuL, ...(sore ? [sore] : []), ...(friction ? [friction] : []), ...mustLines, ...(es ? [es] : []), ...(praise ? [praise] : []), ...(figures ? [figures] : []), ...(autonomy ? [autonomy] : []), ...(examples ? [examples] : []), ...(shared ? [shared] : []), ...own, `Runbook${relayedRx.test(raw) ? ', only if this message asks for work here' : ''}: open ${book.file} and follow it.${lesson}${ruleNote}`];
+  const restL = (r => r.length ? `Resting (their holds were mostly false alarms, so the end check no longer holds them; still worth a look): ${r.slice(0, 3).map(k => `"${k}..."`).join(', ')}.` : '')(resting(at('tools/hooks/state/check-tally.json'))); // (the false-alarm tally, tally.mjs: what rests is said, never hidden)
+  const lines = [...menuL, ...(restL ? [restL] : []), ...(sore ? [sore] : []), ...(friction ? [friction] : []), ...mustLines, ...(es ? [es] : []), ...(praise ? [praise] : []), ...(figures ? [figures] : []), ...(autonomy ? [autonomy] : []), ...(examples ? [examples] : []), ...(shared ? [shared] : []), ...own, `Runbook${relayedRx.test(raw) ? ', only if this message asks for work here' : ''}: open ${book.file} and follow it.${lesson}${ruleNote}`];
   if (book.items.length) {
     // (and how to hold the answer until it passes, in the same line. Lesson (the user, 2026-11-07): an answer sent back
     // by the end check reached the user twice; the first version must already be the final one)

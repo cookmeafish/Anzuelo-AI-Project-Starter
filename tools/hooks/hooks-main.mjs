@@ -185,9 +185,7 @@ const PERSONAL = [
   [/[A-Za-z]:[\\/]+Users[\\/]+(?!<|\$|%|USERNAME\b|you(r)?\b|Public\b|Default\b|All Users\b)[A-Za-z0-9._-]+/i, 'a personal Windows path'],
   // (case-sensitive: "/home/user/" and "/Users/you/" are the usual placeholders, but an account named "User" in macOS
   // or Git Bash form ("/c/Users/User") is real. Lesson: the same account's home paths passed in Unix form)
-  // (inside an http(s) URL, /home/ or /Users/ is a web path, not a home folder: a county map link with a "home" folder in its path
-  // failed a project's setup audit, 2026-11-25; a file:// URL still names a local home path)
-  [/(?<![A-Za-z]:)(?<!\bhttps?:\/\/[^\s"'<>()\]]*)\/(home|Users)\/(?!<|user\/|you\/|Shared\/|\$)[A-Za-z0-9._-]{2,}\//, 'a personal home path'],
+  [/(?<![A-Za-z]:)(?<!\bhttps?:\/\/[^\s"'<>()\]]*)\/(home|Users)\/(?!<|user\/|you\/|Shared\/|\$)[A-Za-z0-9._-]{2,}\//, 'a personal home path'], // (inside an http(s) URL, /home/ or /Users/ is a web path, not a home folder: a county map link with a "home" folder in its path failed a project's setup audit, 2026-11-25; a file:// URL still names a local home path)
   // first part 10 to 255, every part a real octet, and not a version ("v9.7.0.3", "version 12.1.0.4", "9.7.0.3")
   // Lesson: four-part version numbers in a product's data were flagged as IP addresses.
   [/(?<![\w.]|\bv|\bversions?[\s:=]{1,3}|\bbuild[\s:=]{1,3})(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]\d)(?:\.(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)){3}(?![\w.])(?<!127\.0\.0\.1)/i, 'an IP address', hit => !RESERVED_IP(hit) && !PUBLIC_TEST_IP.has(hit)]
@@ -5476,9 +5474,7 @@ if (isMain) {
   if (cmd === 'log') { const [verb, ...w] = process.argv.slice(3), sid = String(process.env.CLAUDE_CODE_SESSION_ID || '').replace(/[^\w-]/g, '');
     if (!/^(add|done|wait)$/.test(verb || '') || !w.join(' ').trim() || !sid) { console.log('usage: node tools/hooks/hooks.mjs log add|done|wait "<item>" (in a session)'); process.exit(1); }
     process.env.ANZUELO_ROOT ||= ROOT; console.log((await import('./v2/worklog.mjs')).logCommand(sid, verb, w.join(' ').trim())); process.exit(0); }
-  // (a line for the turn's notes (an Issue line, N/A, Learned), appended where the layout keeps them, with one short output
-  // line: no shell redirect, no file shown again. Plan quiet-screen, Task 2)
-  if (cmd === 'note') { const line = process.argv.slice(3).join(' ').trim(); if (!line) { console.log('usage: node tools/hooks/hooks.mjs note "<line>"'); process.exit(1); }
+  if (cmd === 'note') { const line = process.argv.slice(3).join(' ').trim(); if (!line) { console.log('usage: node tools/hooks/hooks.mjs note "<line>"'); process.exit(1); } // (a line for the turn's notes (an Issue line, N/A, Learned), appended where the layout keeps them, with one short output line: no shell redirect, no file shown again. Plan quiet-screen, Task 2)
     const f = whereWrite(NOTES_FILE); fs.mkdirSync(path.dirname(f), { recursive: true }); const t = fs.existsSync(f) ? fs.readFileSync(f, 'utf8') : ''; fs.appendFileSync(f, `${t && !t.endsWith('\n') ? '\n' : ''}${line.replace(/\r?\n/g, ' ')}\n`); console.log('noted'); process.exit(0); }
   if (cmd === 'check') cmdCheck();
   if (cmd === 'cost') cmdCost();

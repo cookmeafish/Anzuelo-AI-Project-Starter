@@ -46,11 +46,7 @@ export function wiringProblems(dir) {
   }
   return [...new Set(out)];
 }
-// A project moved to another machine: a hook or status-line command naming a dead absolute path of a script the project
-// still has (its tail exists here) gets the live path, and off Windows git's core.autocrlf=true in this repository (it
-// writes shell scripts with CRLF) becomes input. Returns what it changed, in words. Run at session start when wiring is
-// broken. Lesson (the move to Linux, 2026-11-23): a project's own "python C:/..." hook exited 2 and blocked every tool.
-export function repairMoved(dir) {
+export function repairMoved(dir) { // (a project moved to another machine: a hook or status-line command naming a dead absolute path of a script the project still has (its tail exists here) gets the live path, and off Windows git's core.autocrlf=true in this repository (it writes shell scripts with CRLF) becomes input. Returns what it changed, in words; run at session start when wiring is broken. Lesson (the move to Linux, 2026-11-23): a project's own "python C:/..." hook exited 2 and blocked every tool)
   const out = [], at = (...p) => path.join(dir, ...p), q = s => JSON.stringify(s).slice(1, -1);
   for (const f of ['.claude/settings.json', '.claude/settings.local.json', '.codex/hooks.json']) {
     let t, j; try { t = fs.readFileSync(at(f), 'utf8'); j = JSON.parse(t); } catch { continue; }

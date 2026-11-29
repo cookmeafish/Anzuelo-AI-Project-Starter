@@ -1,10 +1,5 @@
-// REQ: worth-it, shared by both engines (moved from hooks.mjs unchanged). An addition must make the project better: a
-// new skill, pack or dependency comes with its gain and its cost, weighed. Lesson: "it fits" alone let additions in that
-// made the project noisier or slower than before.
-// x: { changed: [rel], runs: [{ cmd, error }], uses: [{ name, input }], toolsKnown, text: the answer and this turn's
-// messages (in English) plus the turn notes }; cfg: { skillsDir }; io: { list(rel): names, read(rel): text,
-// born(rel): made this turn, rel(path): project-relative, notesFile }.
-// Returns [{ tag: 'worth-it', msg }].
+// REQ: worth-it, shared by both engines. An addition must make the project better: a new skill, pack or dependency comes with its gain and its cost, weighed. Lesson: "it fits" alone let additions in that made the project noisier or slower than before.
+// x: { changed: [rel], runs: [{ cmd, error }], uses: [{ name, input }], toolsKnown, text: the answer and this turn's messages (in English) plus the turn notes }; cfg: { skillsDir }; io: { list(rel): names, read(rel): text, born(rel): made this turn, rel(path): project-relative, notesFile }. Returns [{ tag: 'worth-it', msg }].
 import { WORTH_IT } from './labels.mjs';
 
 export function worthGaps(x, cfg, io) {
