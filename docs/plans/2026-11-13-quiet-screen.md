@@ -176,7 +176,7 @@ What the user saw in that hour, and why:
       armed" hold when the answer names what it waits for (a session held 3 rounds while legitimately waiting on a
       one-minute startup check, 2026-11-15). Test: a turn that arms a watcher and says it waits on it ends with no
       hold; one that arms it and says nothing still gets the line.
-- [ ] (design 2026-11-24, not built; oversight asked for a plan first) Steps:
+- [x] (built 2026-11-29, dfdc772: tools/hooks/tally.mjs; checks are known by the first 48 characters of their line rather than a tag (the saved round-1 items are 60-character keys); resting checks are named in the reminder; the release replay does not print the tally yet, and the outcome recording in end.mjs is covered by the unit test, not end to end. v2 case fails on the old code; 482/482, old suite 1744/1744, trial 169/169) (design 2026-11-24) Steps:
       1. Record: each hold already lands in state/stop-holds.jsonl. Add per item its check tag (stepTags) and, on the
          turn's next Stop, an outcome: "real" when the turn changed a file or ran a command the item names, or the item
          is gone because its evidence now exists; "false" when it was met by evidence present before the hold, waived
