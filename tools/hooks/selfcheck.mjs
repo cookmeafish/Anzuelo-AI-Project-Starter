@@ -9978,6 +9978,13 @@ if (mineB() && (!TAGS || TAGS.includes('upset-learned'))) { // the user sees "ac
     const later = pre(), laterAgain = pre();
     report(/"systemMessage":"[^"]*🚨 acknowledged: the invoice total rounds the wrong way/.test(later) && !/acknowledged/.test(laterAgain),
       'upset-learned: a later complaint appended below an earlier Issue line is acknowledged, once', JSON.stringify([later.slice(0, 300), laterAgain.slice(0, 80)]));
+    // (written with the engine's own note command, as the rules say, which names no notes file: acknowledged too. Lesson
+    // (the user, 2026-12-06): no project whose agent used `hooks.mjs note` ever showed "acknowledged")
+    { const l = `Issue: the menu changes skipped the runbook${R}`; fs.appendFileSync(path.join(dir, '.cache/turn-notes.md'), `${l}\n`);
+      if (V2) fs.appendFileSync(path.join(dir, '.cache/ack1.jsonl'), JSON.stringify({ type: 'assistant', message: { role: 'assistant', content: [{ type: 'tool_use', id: 'snote', name: 'Bash', input: { command: `node .anzuelo/engine/tools/hooks/hooks.mjs note "${l}"` } }] } }) + '\n');
+      const noted = pre(), notedAgain = pre();
+      report(/"systemMessage":"[^"]*🚨 acknowledged: the menu changes skipped the runbook/.test(noted) && !/acknowledged/.test(notedAgain),
+        'upset-learned: an Issue line written with the note command (hooks.mjs note) is acknowledged at the next tool call, once', JSON.stringify([noted.slice(0, 300), notedAgain.slice(0, 80)])); }
   } finally { giveBack(dir); }
 }
 if (mineB() && (!TAGS || TAGS.includes('upset-acknowledged'))) { // REQ: upset-acknowledged. An upset message holds every

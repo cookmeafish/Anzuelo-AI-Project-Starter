@@ -3114,7 +3114,7 @@ export function acknowledgedLine(p, data = {}) {
   // (compared without quotes and backslashes: in a call's JSON, or a shell echo, a quote is escaped. Lesson (2026-11-13):
   // every Issue line that quoted something showed nothing, in every write form)
   const bare = x => String(x).replace(/["'`\\]/g, ''), has = (o, s) => bare(JSON.stringify(o || {})).includes(bare(s));
-  const own = s => !!s && (has(data.tool_input, s) || (() => { try { return transcriptRows(data.transcript_path || '').some(r => r.type === 'assistant' && (r.message?.content || []).some(b => b?.type === 'tool_use' && /turn-notes/.test(JSON.stringify(b.input || {})) && has(b.input, s))); } catch { return false;} })());
+  const own = s => !!s && (has(data.tool_input, s) || (() => { try { return transcriptRows(data.transcript_path || '').some(r => r.type === 'assistant' && (r.message?.content || []).some(b => b?.type === 'tool_use' && /turn-notes|hooks\.mjs["']?\s+note\b/.test(JSON.stringify(b.input || {})) && has(b.input, s))); } catch { return false;} })());
   if (!issue || it.none || !it.ok || (v2at !== null && !own(it.problem.slice(0, 40))) || was.issue === issue || (was.past || []).includes(issue)) return '';
   writeState(ACKED, { turn, issue, past: [...(was.past || []), ...(was.issue && was.turn !== turn ? [was.issue] : [])].slice(-20) });
   return `${brand()} 🚨 acknowledged: ${issue}`;
