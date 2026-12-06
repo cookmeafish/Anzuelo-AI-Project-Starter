@@ -132,8 +132,10 @@ oversight (commit, open count, next batch).
   .anzuelo sample), the false-alarm tally (tools/hooks/tally.mjs, dfdc772) and the scratch-folder worth-it fix. Checks on
   01ff9ec: v2 482/482, old suite 1744/1744, trial 169/169, audit PASS. Both release chains PASS on fea2eb2 (2026-12-06);
   not ff-merged into local main while e50aee9 waits on the owner's "push main". Then c01ad27 (quiet-screen Task 4:
-  narrated promises not logged, a resumed summary is no count asked for). Next: after the owner's push, ff-merge fea2eb2
-  and chain c01ad27+; open in quiet-screen: "one message, one item" (design choice sent to oversight), the tally in the
+  narrated promises not logged, a resumed summary is no count asked for), df32c57 (acknowledged shows for Issue lines
+  written with the note command; it never showed in projects on the newer engine) and quiet-screen Task 4c (lessons
+  from a project session that went badly). Next: after the owner's push, ff-merge fea2eb2, chain the newer commits and
+  upgrade every project so the acknowledgement fix reaches them; open in quiet-screen: "one message, one item" (design choice sent to oversight), the tally in the
   release replay, and the plan.md verify-list decision.
 - 2026-11-15 (usage limit): app-port has, unreleased, the reusable-work check, installed-layout command paths, log-done
   matching, paged-after-cleanup, own-TEMP release, hook-text A, C, D. Both chains were started on the newest commit
