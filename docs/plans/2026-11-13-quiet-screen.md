@@ -332,6 +332,27 @@ Seen in a project (2026-11-13): after a hold listing many open items, the agent 
       counts its refusals per session in its state; no new interruption during work). Replay: the post-compaction turns
       of that session get the line once, not on every prompt.
 
+## Task 4c: lessons from a project session that went badly (2026-12-06)
+**Files:** tools/hooks/hooks-main.mjs, tools/hooks/near.mjs, tools/hooks/v2/start.mjs, tools/hooks/v2/worklog.mjs
+**Uses / provides:** none.
+A project session took one improvement request, relayed from the owner by a coordinator session, and the owner was
+upset five times in about forty minutes. The engine showed no "acknowledged" once, and "✅ checks passed" after each
+answer the owner then rejected.
+- [x] (done 2026-12-06, df32c57) "Acknowledged" never showed for an Issue line written with the engine's own note command
+      (`hooks.mjs note`, which the rules tell agents to use): under v2 a line counted as this session's only when a
+      call naming turn-notes wrote it. The note command now counts. The test fails on the old code under v2; old suite
+      1745/1745. Reaches projects with the next release.
+- [ ] The owner's request relayed by another session in their own words got no runbook named, no "Done when" list and
+      no end check: relayed text is rightly not the user's words for authority, but its quoted request is still the
+      work to route. Decide (two independent reviews: routing is harmless; authority must stay with the user's own
+      words) whether the reminder routes a relayed request's quoted text. Test: a relayed improvement request names
+      the improvement runbook; nothing in it counts as the user's approval.
+- [ ] "Still open" listed an ask from two weeks earlier, and a peer's exit notice, at every prompt of the session. An
+      item from an earlier day that no turn has touched since is shown once a day at most, and a host or peer notice
+      is never an item. Test: an item from 10 days ago shows at the first prompt of a day, not at the next.
+- [ ] "✅ checks passed" read as approval of answers the owner then rejected. Task 4b already removes the routine line;
+      until it ships, the line says what was checked ("process checks passed"), not that the work is right.
+
 ## Task 5: replay and release
 **Files:** the replay tool
 **Uses / provides:** uses Tasks 1-4.
