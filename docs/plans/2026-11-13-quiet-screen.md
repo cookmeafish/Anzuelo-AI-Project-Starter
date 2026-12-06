@@ -287,7 +287,11 @@ Seen in a project (2026-11-13): after a hold listing many open items, the agent 
       later, then, after that, once, when), is narration and not held; a deferred one still is. Test from the real
       turn: the two narrated lines are not held, "I'll add it to the changelog right after that" is; failed on the old
       code; 418/418.)
-- [ ] A promise is tracked only from what a turn hands on: its final answer ("next turn I'll ..."), never the agent's
+- [x] (done 2026-12-06 in the work log itself: each agent text carries the inputs of the tool calls that followed it in
+      the turn; an "I'll ..." with tool calls after it, no word putting it off and every file it names touched is not
+      logged, so the next prompt no longer lists it as open (this session listed "do it now" and "write its fix now").
+      The narration test now also reads the saved log; failed on the old code; 482/482.)
+      A promise is tracked only from what a turn hands on: its final answer ("next turn I'll ..."), never the agent's
       step-by-step narration between tool calls that the same turn then carries out. Seen 2026-11-14: two holds for
       "I'll strip the status letters ..." and "I'll put the comment at the end of the line", both done in the commit a
       few steps later. Test from that turn: two narrated "I'll" lines, then the commit, end with no hold; a final answer
@@ -296,11 +300,17 @@ Seen in a project (2026-11-13): after a hold listing many open items, the agent 
       soon as, once, when, if, unless, until, after <an event>) waits; "right after that" stays open. Test: a waiting
       item, then "I'll do them as soon as it's pushed" and "I'll upgrade the three projects once the release is out",
       leave only a new promise open; failed on the old code with 3; 419/419.)
-- [ ] A promise that restates an item already open or waiting attaches to it, never a new item: before adding one,
+- [x] (done by the box above it: a promise naming an item still open or waiting adds nothing, tested with a waiting item
+      and "I'll do them as soon as it's pushed".)
+      A promise that restates an item already open or waiting attaches to it, never a new item: before adding one,
       match it against the open and waiting items (shared key words). Seen 2026-11-14: an item set to wait ("upgrade
       the projects after the next release"), then the answer said so ("as soon as it's pushed"), and the restatement
       held the turn as a new promise. Test: an item in wait, then an answer restating it: no new item, no hold.
-- [ ] The "deliver exactly N" ask comes only from the user's own request. A number in a peer session's message, a
+- [x] (done 2026-12-06: peer messages, task notices and quotes were already left out; a resumed session's summary now is
+      too, in tools/hooks/near.mjs userWords, so every check reading the user's words skips it. The agent's own text never
+      reaches the count check. Test: a summary's "9 rounds" asks for nothing, a typed "5 questions" still does; failed on
+      the old code; 482/482.)
+      The "deliver exactly N" ask comes only from the user's own request. A number in a peer session's message, a
       resumed-session summary or the agent's own text ("why it allowed 4 rounds", "9 rounds" in a description) is no
       ask. Seen 2026-11-13: two holds for "4 rounds" and "9 rounds" that no one asked for.
 - [ ] Run `node tools/hooks/v2/selftest.mjs`. Expected: the real upset message makes 1 item, and a 3-instruction

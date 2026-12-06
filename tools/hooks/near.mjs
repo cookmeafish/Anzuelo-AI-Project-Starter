@@ -72,7 +72,7 @@ export function userWords(prompt) {
   const out = [];
   let inBlock = false; // a pasted Stop message: its numbered steps run until "For the agent: ... Names: ..." or a blank line
   for (const l of relayedOut(String(prompt || '').replace(/<pasted_content\b[^>]*>[\s\S]*?<\/pasted_content(?:\s[^>]*)?>/gi, ' ').replace(/<pasted_content\b[^>]*\/>/gi, ' ')).split(/\r?\n/)) {
-    if (/^\s*Another Claude session\b/i.test(l)) break; // a relayed message runs to the end: none of it is the user's
+    if (/^\s*Another Claude session\b|^\s*This session is being continued from a previous conversation\b/i.test(l)) break; // a relayed message, or a resumed session's summary, runs to the end: none of it is the user's (a summary's "9 rounds" was held as a count asked for, 2026-11-13. Plan quiet-screen, Task 4)
     if (HOOK_BLOCK.test(l)) { inBlock = true; continue; }
     if (inBlock) { if (!l.trim() || /^\s*for the agent:/i.test(l)) inBlock = false; continue; }
     if (!HOOK_MARK.test(l) && !HOOK_LINE.test(l)) out.push(l);
