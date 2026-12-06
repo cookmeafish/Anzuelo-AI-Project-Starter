@@ -3130,9 +3130,9 @@ if (STARTER_REPO) { // (the starter's upgrade) (upgrades keep what worked: a pro
     // after the turn's start do not)
     const line = (t, cmd) => JSON.stringify({ type: 'assistant', timestamp: t, message: { content: [{ type: 'tool_use', name: 'Bash', input: { command: cmd } }] } });
     const raw = [line('2026-01-01T10:00:00Z', "printf 'Issue: totals round down | runbook: debug\\n' >> .cache/turn-notes.md"), line('2026-01-01T10:05:00Z', "printf 'Issue: none - venting\\n' >> .cache/turn-notes.md"),
-      line('2026-01-01T10:06:00Z', "echo 'Issue: <problem> | runbook: <name>' >> .cache/turn-notes.md"), line('2026-01-01T11:00:00Z', "printf 'Issue: later one\\n' >> .cache/turn-notes.md")].join('\n');
+      line('2026-01-01T10:06:00Z', "echo 'Issue: <problem> | runbook: <name>' >> .cache/turn-notes.md"), line('2026-01-01T11:00:00Z', "printf 'Issue: later one\\n' >> .cache/turn-notes.md"), line('2026-01-01T10:10:00Z', 'node .anzuelo/engine/tools/hooks/hooks.mjs note "Issue: the swaps skipped the runbook | runbook: upgrade"')].join('\n'); // (the engine's note command counts too: its lines were never counted, 2026-12-06)
     const n = issuesBefore(raw, '2026-01-01T10:30:00Z');
-    report(n === 1, 'end: upset again is an Issue line the agent wrote in an earlier turn of the session (not "none", not the template, not this turn\'s)', n);
+    report(n === 2, 'end: upset again is an Issue line the agent wrote in an earlier turn of the session (by the shell or the note command; not "none", not the template, not this turn\'s)', n);
   }
   const keep = ['docs/playbooks/menu.md', 'docs/plans/zz-plan.md'].map(p => [p, (() => { try { return fs.readFileSync(path.join(dir, p), 'utf8'); } catch { return null; } })()]);
   const edit = (f, extra = []) => [call('Edit', { file_path: path.join(dir, f), old_string: 'a', new_string: 'b' }), ...extra];

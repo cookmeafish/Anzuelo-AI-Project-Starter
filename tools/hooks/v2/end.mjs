@@ -346,9 +346,9 @@ export const complaintTurn = acts => {
   return ISSUE.test(notes) || /^\W*Issue:\s*(?!none\b|<)[^\n]*\|\s*runbook:/im.test(acts.said || '') || (acts.calls || []).some(issueWritten)
     || (acts.calls || []).some(c => c.name === 'Read' && /learn-from-upset[\\/]+SKILL\.md$/i.test(String(c.input?.file_path || ''))) || acts.issuesBefore > 0;
 };
-const issueWritten = c => /^(Bash|PowerShell|Write|Edit|MultiEdit)$/.test(c.name) && /turn-notes\.md/.test(JSON.stringify(c.input || {})) && /(^|\\n|["'])\s*Issue:\s*(?!none\b|<)\S/i.test(JSON.stringify(c.input || {}));
+const issueWritten = c => /^(Bash|PowerShell|Write|Edit|MultiEdit)$/.test(c.name) && /turn-notes\.md|hooks\.mjs["']?\s+note\b/.test(JSON.stringify(c.input || {})) && /(^|\\n|["'])\s*Issue:\s*(?!none\b|<)\S/i.test(JSON.stringify(c.input || {}));
 // How many Issue lines the agent wrote in this session before the turn (in the transcript's earlier tool calls).
-export const issuesBefore = (raw, before) => String(raw || '').split('\n').filter(l => { if (!l.includes('turn-notes') || !l.includes('Issue:')) return false;
+export const issuesBefore = (raw, before) => String(raw || '').split('\n').filter(l => { if (!/turn-notes|hooks\.mjs["']?\s+note\b/.test(l) || !l.includes('Issue:')) return false; /* (the engine's note command writes the notes too: its Issue lines were never counted, 2026-12-06) */
   try { const r = JSON.parse(l); return r.type === 'assistant' && (!before || String(r.timestamp || '') < before) && (r.message?.content || []).some(x => x.type === 'tool_use' && issueWritten({ name: x.name, input: x.input })); } catch { return false; } }).length;
 // REQ: empty-answer. A turn that changed files ends with an answer the user can read. Lesson (the old suite under v2):
 // a work turn whose answer was empty was asked only for a Finished section.
