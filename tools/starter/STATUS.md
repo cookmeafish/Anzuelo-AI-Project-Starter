@@ -133,7 +133,8 @@ oversight (commit, open count, next batch).
   01ff9ec: v2 482/482, old suite 1744/1744, trial 169/169, audit PASS. Both release chains PASS on fea2eb2 (2026-12-06);
   not ff-merged into local main while e50aee9 waits on the owner's "push main". Then c01ad27 (quiet-screen Task 4:
   narrated promises not logged, a resumed summary is no count asked for), df32c57 (acknowledged shows for Issue lines
-  written with the note command; it never showed in projects on the newer engine) and quiet-screen Task 4c (lessons
+  written with the note command; it never showed in projects on the newer engine; a2b90a0 the same for the end check's
+  Issue tests. Sweep of every session on this machine: 13 complaints recorded with the note command, none acknowledged) and quiet-screen Task 4c (lessons
   from a project session that went badly). Next: after the owner's push, ff-merge fea2eb2, chain the newer commits and
   upgrade every project so the acknowledgement fix reaches them; open in quiet-screen: "one message, one item" (design choice sent to oversight), the tally in the
   release replay, and the plan.md verify-list decision.
