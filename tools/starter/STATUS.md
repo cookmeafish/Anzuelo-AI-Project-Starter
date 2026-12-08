@@ -10,7 +10,7 @@ docs/STATUS.md, which here is the template new projects start from).
   soak, then quiet-screen Tasks 2-5 with 3b and the Task 4 boxes (docs/plans/2026-11-13-quiet-screen.md), built from
   the real holds in the projects' stop logs and proven by replaying them, ahead of the boundary tasks. Why: false
   holds hit every project every day (that day 14/10/9, 9/8/7 and 5/4/2 items).
-- [ ] After the quiet-screen boxes (oversight, 2026-11-14, from an audit the user asked for: do standing asks become
+- [x] After the quiet-screen boxes (oversight, 2026-11-14, from an audit the user asked for: do standing asks become
   enforced rules?): (1) a requirement row whose tag checks only part of it: project-rule's Done when maps each clause to
   the line or test that checks it, or marks it "judgment" with a Done when line; the audit fails a row of several
   clauses with one tag ("split or map each clause"); test: a 3-clause row with one tag fails. (2) Standing asks phrased
@@ -23,7 +23,9 @@ docs/STATUS.md, which here is the template new projects start from).
   today (6 by-place rules, 4 non-rules). The hand-off was held by this session's outward guard (the old engine; fixed
   in 94f54c7), so oversight had it done here: part (2) DONE 2026-12-08 (STANDING_WHERE in v2 lib.mjs; test fails on
   the old code; v2 493/493; old suite rule-request and route-precision under v2: the same 4 known failures before and
-  after; sweep of 794 real typed messages: none newly routed as a rule). Part (1), the audit's multi-clause rows, next.)
+  after; sweep of 794 real typed messages: none newly routed as a rule). Part (1) DONE 2026-12-08: tools/hooks/reqrows.mjs,
+  read by the audit; rows dated after 2026-12-08 only, so no existing row or project breaks (1 of the starter's 53
+  would have); project-rule's Done when asks for the mapping; a planted bad row failed the audit.)
 - [ ] 1b. (2026-11-14, nonpaged: one release chain leaves +40 MB nonpaged, nearly all tag File (about 100k objects),
   paired one for one with paged tag D2d (a tag in ntoskrnl.exe). Probes, 1,000 starts each: every start of a program
   outside System32 (node.exe, git.exe, even a copy of whoami.exe in a temp folder) leaves one D2d and about one File

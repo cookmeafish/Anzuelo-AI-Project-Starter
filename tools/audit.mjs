@@ -20,6 +20,7 @@ import {
 import { setupProblems } from './hooks/setup.mjs';
 import { listAll, split, ENGINE as ENGINE_DIR, PROJECT as PROJECT_DIR, LOCAL as LOCAL_DIR, keepList, kind, recordMap } from './hooks/paths.mjs';
 import { pending as alwaysPendingIn } from './always.mjs';
+import { clauseRowProblem } from './hooks/reqrows.mjs';
 for (const s of [process.stdout, process.stderr]) try { s._handle?.setBlocking?.(true); } catch { } // (pipe writes are asynchronous off Windows; process.exit() would cut long output. See new-project.mjs)
 // The v2 parity ratchet (see "every REQ tag is enforced and tested"): requirement tags no v2 test names yet, and the day
 // it began. Each port lowers the number in the same commit.
@@ -445,6 +446,8 @@ sweep('every REQ tag is enforced and tested', () => {
       if (day > V2_RATCHET_DAY) for (const t of (c[c.length - 2] || '').split(/[,\s]+/).filter(x => /^[a-z][a-z0-9-]+$/.test(x))) if (!v2tests.includes(t)) fail.push(`requirement row ${c[1]} (${day}) tag ${t} has no v2 test`);
     }
   }
+  // (a row of 3+ clauses checked by one tag: split or map each clause, or mark it "judgment"; rows before the rule are left. Oversight's audit, 2026-11-14)
+  for (const line of String(read(abs('docs/checks/user-requirements.md')) || '').split(/\r?\n/)) { const p = clauseRowProblem(line); if (p) fail.push(p); }
   const warn = legacyScenarios ? ['tools/hooks/legacy-scenarios.txt still holds scenarios from the retired test-hooks.mjs: move them into tools/hooks/project-scenarios.mjs (they do not run until then), then delete it'] : [];
   return { fail, warn: [...warn, ...lowered], note: `${coreTags.size} core + ${reqTags.size} project tags` };
 });

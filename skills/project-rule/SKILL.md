@@ -57,6 +57,7 @@ cheapest level that holds; every extra file and run costs the user time now and 
 - [ ] The rule is in AGENTS.md and has a dated row in the requirements list (when ran: hooks.mjs rule) (file: docs/checks/user-requirements.md)
 - [ ] The answer says what was searched and how many were found and fixed (answer: searched)
 - [ ] The enforcement is named (answer: hook:|Done when|N/A)
+- [ ] A row of 3+ clauses maps each clause to the line or test that checks it (a tag each), or marks the unchecked part "judgment"; the audit fails a row of several clauses with one tag
 - [ ] A new test or check was proved (when ran: hooks.mjs prove) (ran: hooks.mjs prove)
 
 ## Pitfalls
