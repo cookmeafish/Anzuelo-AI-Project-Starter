@@ -22,6 +22,17 @@ export function expectExpr(s) {
     return { got: !!(e.offsetWidth || e.offsetHeight || e.getClientRects().length) }; })()`;
 }
 
+// A press step: {"press": "<key>", "shift": bool, "times": n, "gap": ms} becomes real key events (DevTools
+// Input.dispatchKeyEvent), so keyboard flows are tested as a user types them.
+const KEYS = { Tab: 9, Enter: 13, Escape: 27, Space: 32, ' ': 32, PageUp: 33, PageDown: 34, End: 35, Home: 36, ArrowLeft: 37, ArrowUp: 38, ArrowRight: 39, ArrowDown: 40, Backspace: 8, Delete: 46 };
+export function keyEvents(s) {
+  const key = s.press === 'Space' ? ' ' : s.press, code = KEYS[s.press];
+  if (code === undefined) throw new Error(`press: unknown key "${s.press}" (known: ${Object.keys(KEYS).filter(k => k !== ' ').join(', ')})`);
+  const base = { key, code: s.press === 'Space' || key === ' ' ? 'Space' : s.press, windowsVirtualKeyCode: code, nativeVirtualKeyCode: code, modifiers: s.shift ? 8 : 0 };
+  const out = []; for (let i = 0; i < Math.max(1, Number(s.times) || 1); i++) out.push(key === ' ' || key === 'Enter' ? { type: 'keyDown', ...base, text: key === ' ' ? ' ' : '\r' } : { type: 'rawKeyDown', ...base }, { type: 'keyUp', ...base }); // (a key that types text goes down as keyDown with its text; the rest as rawKeyDown)
+  return out;
+}
+
 const show = v => JSON.stringify(v);
 export function judge(s, r) {
   r = r || {};

@@ -165,6 +165,11 @@ report(r.book?.name === 'export' && /^Runbook: open docs\/playbooks\/export\.md/
 {
   const { route } = await import('./lib.mjs');
   const books = [{ file: 'docs/playbooks/engine.md', name: 'engine', triggers: ['upgrade the engine'], menu: [] }, { file: 'docs/playbooks/project.md', name: 'project', triggers: ['audit', 'sweep'], menu: [] }];
+  // (the gui runbook takes "ui" as a whole word, never inside build, guide, quick or quiet. Plan gui-testing-gaps, Task 7)
+  { const gm = (() => { try { return fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '../../../packs/gui/files/docs/playbooks/gui.md'), 'utf8'); } catch { return null; } })();
+    if (gm !== null) { const re = /^trigger_regex:\s*(.+)$/m.exec(gm)?.[1], gb = [{ file: 'docs/playbooks/gui.md', name: 'gui', triggers: [], triggerRe: re ? new RegExp(re, 'i') : null, menu: [] }];
+      const hits = ['the UI looks cramped on my phone', 'clean up the ui', 'can you make the settings UI clearer?'].map(m => route(m, gb)?.name), miss = ['build the guide quickly', 'keep the build quiet', 'a quick fix for the queue'].map(m => route(m, gb)?.name);
+      report(hits.every(n => n === 'gui') && miss.every(n => n !== 'gui'), 'start: "ui" as a word routes to the gui runbook; build, guide, quick and quiet do not', JSON.stringify({ re, hits, miss })); } }
   const msg = 'Engine upgrade 1a2b3c is ready in your linked starter copy. It fixes the audit sweep. Run node tools/starter.mjs upgrade.';
   report(route(msg, books)?.name === 'engine', 'start: an engine upgrade message goes to the engine runbook, not to a runbook named by words in its list of fixes', route(msg, books)?.name);
   // (named by its version alone. Lesson (a project's report): "upgrade to <hash>" with an audit in its list of fixes went
@@ -4956,6 +4961,12 @@ if (STARTER_REPO) { // (the starter's install and uninstall)
         'gui: the crawl passes a control that changes the page, navigates, sends a request or takes text; flags one that does nothing, throws or blanks the page; skips destructive ones (delete, send, pay, sign out, mail links) unclicked', JSON.stringify(got)); } }
     // (a saved GUI flow fails on a wrong result, not only on a missing element: an expect step names what it wanted and
     // what it got. Plan gui-testing-gaps, Task 2. Judged here against a stand-in page; the browser run is the same expression)
+    // (a press step sends real key events, so keyboard flows can be tested: Tab, Escape, arrows, Home/End, PageUp/Down,
+    // with shift and a repeat count. Plan gui-testing-gaps, Task 7. The events are checked here; focus moves in the browser)
+    { const GK = await guiTool('gui-expect.mjs'); if (GK) { let ev = []; try { ev = GK.keyEvents({ press: 'Tab', shift: true, times: 2 }); } catch { }
+      const esc = (() => { try { return GK.keyEvents({ press: 'Escape' }); } catch { return []; } })(), bad = (() => { try { GK.keyEvents({ press: 'Hyper' }); return 'accepted'; } catch (e) { return e.message; } })();
+      report(ev.length === 4 && ev.map(e => e.type).join() === 'rawKeyDown,keyUp,rawKeyDown,keyUp' && ev.every(e => e.key === 'Tab' && e.windowsVirtualKeyCode === 9 && e.modifiers === 8) && esc.length === 2 && esc[0].windowsVirtualKeyCode === 27 && esc[0].modifiers === 0 && /Hyper/.test(bad),
+        'gui: a press step becomes real key-down and key-up events (Tab with shift, twice; Escape), and an unknown key is refused by name', JSON.stringify({ ev, esc, bad })); } }
     { const GE = await guiTool('gui-expect.mjs'); if (GE) {
       const vm = await import('node:vm'), el = (t, v = '', w = 10) => ({ textContent: t, value: v, offsetWidth: w, offsetHeight: w, getClientRects: () => (w ? [1] : []) });
       const doc = { querySelectorAll: s => ({ '#t': [el(' Hello ')], '.row': [el('a'), el('b')], '#q': [el('', 'hi')], '#gone': [el('x', '', 0)] }[s] || []) };

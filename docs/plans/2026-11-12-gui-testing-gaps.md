@@ -136,9 +136,12 @@ project's local helper server, started for the user, stopped answering partway t
       (`Start-Process explorer.exe -ArgumentList '"<launcher>.cmd"'`) or a start fully outside the tool's job, never as
       a child of the agent's shell. Servers that tests start and stop themselves keep their current start.
 - [ ] Test: a server launched this way still answers after the call that started it has ended.
-- [ ] From a project's own copy of the gui runbook (2026-11-12): add the trigger "ui" (route-test it does not
+- [x] (2026-12-08: "ui" as a whole word in the gui runbook's trigger_regex (triggers of 2 letters are dropped);
+      tested against build, guide, quick and quiet; 1 of 155 typed messages on this machine has it, about screen
+      files; the runbook names frontend-design sections B, E and F) From a project's own copy of the gui runbook (2026-11-12): add the trigger "ui" (route-test it does not
       over-match) and point to the frontend-design skill's feedback, accessibility and spec sections for those asks.
-- [ ] A key-press step in tools/screenshot.mjs (from a project's own addition, 2026-11-15): {"press": "<key>", "shift":
+- [x] (2026-12-08: keyEvents in tools/gui-expect.mjs, a press step in screenshot.mjs; the events are tested; the
+      focus-after-two-Tabs run is owed a browser, blocked like Tasks 1 to 5) A key-press step in tools/screenshot.mjs (from a project's own addition, 2026-11-15): {"press": "<key>", "shift":
       bool, "times": n, "gap": ms} for Tab, Escape, arrows, Home/End, PageUp/PageDown, sent as real key events, so
       keyboard flows can be tested. Test: a fixture page whose focus moves on Tab reports the focused element after
       two presses.

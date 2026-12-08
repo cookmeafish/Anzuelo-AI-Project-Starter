@@ -2,7 +2,7 @@
 name: gui
 summary: Build or change anything visual (an app screen, web page, dashboard, HTML report, form) and prove it looks right with the screenshot review loop
 triggers: gui, user interface, dashboard, web page, webpage, layout, styling, css, look nicer, look better, more modern, user friendly, user-friendly, mobile view, dark mode, light mode, redesign the screen, how it looks, screenshot the page, screenshot the screens, take screenshots, restyle, appearance, look and feel, looks bad, looks off, looks ugly, looks wrong, colours, too small, hard to read, fonts, button size, on my phone, on mobile, cramped, visuals, cluttered, misaligned, overlaps, ugly
-trigger_regex: \b(look|looks|make [\w' ]{0,30}) prettier\b
+trigger_regex: \b(look|looks|make [\w' ]{0,30}) prettier\b|\bui\b
 menu: U1
 checks: core: gui-review-loop, gui-review-report, gui-warnings, gui-flows
 ---
@@ -19,7 +19,8 @@ blocks the answer until fresh screenshots of the final state were taken AND look
 
 ## Steps
 If the project enabled the **frontend-design** library skill, use it for the design decisions before building; this
-runbook and the gui-review-loop then prove the result.
+runbook and the gui-review-loop then prove the result. For a design critique or UI feedback, use its section B; for
+accessibility (keyboard, screen readers), section E; for a developer spec of a screen, section F.
 1. **Read before changing:** the files involved, how the app runs (README or tools/), and existing styles and components.
    Reuse them; don't fork a second design system.
 2. **Make the change.** Plain words in the main UI, options shown progressively (main task first, details behind
@@ -28,7 +29,8 @@ runbook and the gui-review-loop then prove the result.
    icons and borders), and touch targets of at least 44x44 px on phone (WCAG minimum 24x24).
 3. **Run the review loop:** follow the **gui-review-loop** skill (`skills/gui-review-loop/SKILL.md`) until a full
    round finds nothing.
-4. **Test behaviour, not just looks:** drive the main flow with `--steps` (type, click), and check each result with an
+4. **Test behaviour, not just looks:** drive the main flow with `--steps` (type, click, and `press` for the keyboard:
+   `{"press":"Tab","times":2}`, then `{"expect":"#save:focus","count":1}` proves the focus order), and check each result with an
    `expect` step (`{"expect":"#total","text":"3 items"}`, or count, value, visible; `{"eval":"js","equals":v}`): a wrong
    result fails the run (exit 4) with "expected X, got Y", where a bare `eval` only prints. On a new or changed screen,
    also run `--crawl`: it tries every safe control once and fails the run (exit 5) on a dead, erroring or blanking one;

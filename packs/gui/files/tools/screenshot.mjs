@@ -9,6 +9,8 @@
 //   --themes light,dark        prefers-color-scheme (default: both)
 //   --full                     whole page height, not just the viewport
 //   --steps flow.json          interactions: [{"click":"#go"},{"type":"#q","text":"hi"},{"wait":500},{"eval":"js"},{"shot":"after-search"}]
+//                              keys: {"press":"Tab","shift":false,"times":2,"gap":80} (Tab, Enter, Escape, Space,
+//                              arrows, Home, End, PageUp, PageDown, Backspace, Delete), as real key events
 //                              checks: {"expect":"#total","text":"3 items"} (or count / value / visible), {"eval":"js","equals":v};
 //                              a mismatch prints "FAIL ... expected X, got Y" and the run exits 4 (tools/gui-expect.mjs)
 //   --approve                  make this round's shots the approved ones (.cache/gui-review/approved/). Each shot is
@@ -195,6 +197,9 @@ async function webShots(target, steps = [], name = PAGE) {
           const q = JSON.stringify(s.click || s.type || '');
           if (s.click) { const r = await c.send('Runtime.evaluate', { returnByValue: true, expression: `(() => { const e = document.querySelector(${q}); if (!e) return false; e.scrollIntoView({block:'center'}); e.click(); return true; })()` }); if (!r.result.value) warn(`step click: no element ${s.click}`); }
           if (s.type) { const r = await c.send('Runtime.evaluate', { returnByValue: true, expression: `(() => { const e = document.querySelector(${q}); if (!e) return false; e.focus(); e.value = ${JSON.stringify(s.text || '')}; e.dispatchEvent(new Event('input', {bubbles:true})); e.dispatchEvent(new Event('change', {bubbles:true})); return true; })()` }); if (!r.result.value) warn(`step type: no element ${s.type}`); }
+          // (a press step: real key events, for keyboard flows. tools/gui-expect.mjs)
+          if (s.press) { const { keyEvents } = await import('./gui-expect.mjs'); let evs = []; try { evs = keyEvents(s); } catch (e) { expectFails.push(e.message); console.log(`FAIL ${name}: ${e.message}`); }
+            for (let k = 0; k < evs.length; k++) { await c.send('Input.dispatchKeyEvent', evs[k]); if (k % 2) await sleep(s.gap ?? 80); } await sleep(s.wait || 200); if (s.shot) await capture(`${name}-${String(s.shot).replace(/[^\w.-]+/g, '-')}`, w, h, theme); continue; }
           // (an expect step fails the flow on a wrong result, naming what it wanted and got: tools/gui-expect.mjs)
           // (loaded on first use: a copy of this tool without gui-expect.mjs still takes screenshots)
           if (s.expect !== undefined || 'equals' in s) { const { expectExpr, judge } = await import('./gui-expect.mjs'); const r = await c.send('Runtime.evaluate', { returnByValue: true, awaitPromise: true, expression: expectExpr(s) }), bad = judge(s, r.result?.value);
