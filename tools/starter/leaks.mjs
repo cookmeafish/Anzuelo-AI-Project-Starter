@@ -76,9 +76,13 @@ export function snapshot() {
 // run, never pruned
 export function pruneChainLogs(dir, now = Date.now()) {
   const runs = ls(dir).map(f => /^two-chains-(.+)\.txt$/.exec(f)?.[1]).filter(Boolean).map(k => ({ k, t: mtime(path.join(dir, `two-chains-${k}.txt`)) })).sort((a, b) => b.t - a.t);
+  // (a finished stopped run goes at once and takes no newest slot. Lesson (2026-12-08): three stopped test runs kept their
+  // slots and a passed pair's proof logs were removed)
+  const read = k => { try { return fs.readFileSync(path.join(dir, `two-chains-${k}.txt`), 'utf8'); } catch { return ''; } }, isDone = k => fs.existsSync(path.join(dir, `two-chains-${k}.done`));
+  const stopped = runs.filter(r => isDone(r.k) && /^chain A stopped/m.test(read(r.k))), rest = runs.filter(r => !stopped.includes(r));
   let n = 0;
-  for (const { k, t } of runs.slice(3)) {
-    const text = (() => { try { return fs.readFileSync(path.join(dir, `two-chains-${k}.txt`), 'utf8'); } catch { return ''; } })(), age = now - t, done = fs.existsSync(path.join(dir, `two-chains-${k}.done`));
+  for (const { k, t } of [...stopped, ...rest.slice(3)]) {
+    const text = read(k), age = now - t, done = isDone(k);
     const failed = !/^BOTH PASS/m.test(text) && !/^chain A stopped/m.test(text);
     if ((!done && age < 2 * 864e5) || (failed && age < 14 * 864e5)) continue;
     for (const f of [`two-chains-${k}.txt`, `two-chains-${k}.done`, `chain-${k}.log`, `chainB-${k}.log`, `scripts-${k}`]) fs.rmSync(path.join(dir, f), { recursive: true, force: true });
