@@ -2989,6 +2989,13 @@ const { noteGaps } = await import('./lib.mjs');
     const scratch = w(['D=$(mktemp -d ~/x/pk-XXXX) && cd $D && git init -q && node .anzuelo/engine/tools/packs.mjs install knowledge', 'cd /elsewhere/test && node tools/packs.mjs install knowledge']);
     const real = w(['node tools/packs.mjs install knowledge', 'node tools/packs.mjs  install   knowledge']);
     report(scratch.length === 0 && real.length === 1 && (real[0].msg.match(/packs\.mjs install knowledge/g) || []).length === 1, 'worth-it: an install in a scratch folder adds nothing to the project; one in the project is weighed, listed once', JSON.stringify({ scratch: scratch.length, real: real[0]?.msg.slice(0, 120) })); }
+  // (worth-it: in package.json only a new dependency, in any of its four sections, is an addition; a version, script or
+  // metadata change, or a dependency's version moved, is not. Plan quiet-screen, Task 3: a real adopted-app hold)
+  { const { worthGaps } = await import('../worth.mjs'), pkg = JSON.stringify({ name: 'app', version: '1.3.0', scripts: { build: 'vite build' }, engines: { node: '20.1.0' }, dependencies: { react: '^18.3.0' }, devDependencies: { vitest: '^2.0.0', zod: '3.23.0' } }, null, 2);
+    const io = { list: () => [], read: f => f === 'package.json' ? pkg : '', born: () => false, rel: p => String(p), notesFile: '.cache/turn-notes.md' };
+    const w = (o, n) => worthGaps({ changed: ['package.json'], runs: [], uses: [{ name: 'Edit', input: { file_path: 'package.json', old_string: o, new_string: n } }], toolsKnown: true, text: '' }, { skillsDir: 'skills' }, io).length;
+    const got = { version: w('"version": "1.2.0"', '"version": "1.3.0"'), engines: w('"node": "18.0.0"', '"node": "20.1.0"'), bump: w('"react": "^18.2.0"', '"react": "^18.3.0"'), script: w('"build": "vite"', '"build": "vite build"'), added: w('"vitest": "^2.0.0"', '"vitest": "^2.0.0",\n    "zod": "3.23.0"') };
+    report(got.version + got.engines + got.bump + got.script === 0 && got.added === 1, 'worth-it: in package.json only a new dependency is an addition, never a version, script, metadata or a moved dependency version', JSON.stringify(got)); }
   // (hooks.mjs note appends one line to the notes file with one short output line; no line, the usage. Plan quiet-screen, Task 2)
   if (STARTER_REPO) { const nf = path.join(root, '.cache/turn-notes.md'), kept = fs.existsSync(nf) ? fs.readFileSync(nf, 'utf8') : null, hk = path.join(root, 'tools/hooks/hooks.mjs');
     const ok = spawnSync(process.execPath, [hk, 'note', 'N/A(selftest): the note command'], { cwd: root, encoding: 'utf8' }), none = spawnSync(process.execPath, [hk, 'note'], { cwd: root, encoding: 'utf8' });

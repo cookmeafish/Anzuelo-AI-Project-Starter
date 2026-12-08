@@ -13,12 +13,12 @@ export function worthGaps(x, cfg, io) {
     if (!rx) continue;
     const newText = [u.input.content, u.input.new_string, ...(u.input.edits || []).map(e => e.new_string)].filter(Boolean).join('\n');
     const oldText = [u.input.old_string, ...(u.input.edits || []).map(e => e.old_string)].filter(Boolean).join('\n');
-    const fresh = newText.split(/\r?\n/).filter(l => rx.test(l) && !oldText.includes(l.trim()));
+    const deps = f.split('/').pop() !== 'package.json' ? null : (() => { try { const j = JSON.parse(io.read(f) || '{}'); return new Set(['dependencies', 'devDependencies', 'peerDependencies', 'optionalDependencies'].flatMap(k => Object.keys(j[k] || {}))); } catch { return null; } })(); // (package.json: only a dependency the old text did not name, never a version, script or metadata line. Lesson: an adopted app's hold, 2026-11-15)
+    const fresh = newText.split(/\r?\n/).filter(l => rx.test(l) && !oldText.includes(l.trim()) && (!deps || (k => deps.has(k) && !oldText.includes(`"${k}"`))(/"([^"]+)"/.exec(l)[1])));
     // an edit adds what its new text has beyond its old; a whole-file write counts only for a manifest made this turn
     if (fresh.length && (u.input.content == null || io.born(f))) added.push(`${f}: ${fresh[0].trim().slice(0, 40)}`);
   }
-  // the weighing may sit in any message of this turn (Lesson: every re-block demanded it again)
-  // A plain sentence with the gain and the cost counts as much as the "Worth it: <gain> / <cost>" marker.
+  // the weighing may sit in any message of this turn (Lesson: every re-block demanded it again). A plain sentence with the gain and the cost counts as much as the "Worth it: <gain> / <cost>" marker.
   // Lesson: setup answers carried stiff "Worth it: ... / cost: ..." lines in place of a sentence that said the same.
   if ((newSkills.length || added.length) && !WORTH_IT.test(x.text))
     return [{ tag: 'worth-it', msg: `You added ${[...newSkills.map(n => `the ${n} skill`), ...added].slice(0, 4).join(', ')}. Say why it makes this project better and what it costs ` +
