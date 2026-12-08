@@ -7,7 +7,7 @@ import './hooks/hidewin.mjs'; // child processes start hidden (no console window
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { publishCheck, privateDirOf } from './hooks/publish.mjs';
+import { publishCheck, privateDirOf, privateNameMasker } from './hooks/publish.mjs';
 
 const dest = process.argv[2];
 if (!dest) { console.log('usage: node tools/public-copy.mjs <new folder outside the project>'); process.exit(2); }
@@ -21,7 +21,7 @@ const pd = privateDirOf(root);
 const files = spawnSync('git', ['ls-files', '-z'], { cwd: root, encoding: 'utf8' }).stdout.split('\0').filter(f => f && !inside(path.join(root, f), pd));
 // (every file is checked before anything is written: a tracked file deleted on disk never leaves a half-made copy)
 const gone = files.filter(f => { try { fs.lstatSync(path.join(root, f)); return false; } catch { return true; } });
-if (gone.length) { console.log(`public copy: not made. ${gone.length} tracked file(s) are missing on disk (deleted but not committed): commit or restore them first:\n${gone.map(f => `- ${f}`).join('\n')}`); process.exit(1); }
+if (gone.length) { console.log(`public copy: not made. ${gone.length} tracked file(s) are missing on disk (deleted but not committed): commit or restore them first:\n${gone.map(f => `- ${privateNameMasker(root)(f)}`).join('\n')}`); process.exit(1); } // (a private file name shows by its label)
 for (const f of files) {
   const from = path.join(root, f), out = path.join(to, f); fs.mkdirSync(path.dirname(out), { recursive: true });
   if (fs.lstatSync(from).isSymbolicLink()) fs.symlinkSync(fs.readlinkSync(from), out); // (a link stays a link; its target is not copied)

@@ -32,8 +32,9 @@ const BINARY = /\.(png|jpe?g|gif|webp|ico|pdf|zip|gz|woff2?|ttf|mp[34]|mov|wasm|
 const git = (root, args, opts = {}) => spawnSync('git', args, { cwd: root, maxBuffer: 1 << 30, ...opts });
 const gitText = (root, args) => String(git(root, args, { encoding: 'utf8' }).stdout || '');
 const readJSON = f => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return {}; } };
-// (a possessive 's goes; any other apostrophe inside a word joins it: "don't" reads "dont", never the name Don)
-export const norm = s => String(s).replace(/(\p{L})['’]s(?![\p{L}])/gu, '$1').replace(/(\p{L})['’](?=\p{L})/gu, '$1').replace(/(\p{Ll})(\p{Lu})/gu, '$1 $2').toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+// (a possessive 's and a contraction tail after a name, 'll 'd 've 're 'm, go: "Tim'll" reads Tim; any other
+// apostrophe inside a word joins it: "don't" reads "dont", never the name Don)
+export const norm = s => String(s).replace(/(\p{L})['’](?:s|ll|d|ve|re|m)(?![\p{L}])/giu, '$1').replace(/(\p{L})['’](?=\p{L})/gu, '$1').replace(/(\p{Ll})(\p{Lu})/gu, '$1 $2').toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 const words = s => norm(s).split(' ').filter(Boolean);
 const distinctive = w => !COMMON.has(w) && !/^\d+$/.test(w) && w.length >= 3;
 const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -227,18 +228,24 @@ const shownName = f => f.replace(/\n/g, '\\n').replace(/\r/g, '\\r'); // (a file
 
 // The project's files whose own path names a private item, in git's order (git ls-files): the one list behind every
 // #n label, in the commit check, the audit and --names alike
+// (tracked files first, then untracked ones git doesn't ignore: the audit's sweeps list those too)
 function privatePaths(root, term) {
-  return gitText(root, ['-c', 'core.quotepath=off', 'ls-files', '-z']).split('\0').filter(f => f && term(pathWords(f)));
+  const ls = extra => gitText(root, ['-c', 'core.quotepath=off', 'ls-files', '-z', ...extra]).split('\0').filter(f => f && term(pathWords(f)));
+  return [...ls([]), ...ls(['--others', '--exclude-standard'])];
 }
 const label = n => `(private-named file #${n}; list them with: node tools/hooks/publish.mjs --names)`;
+const UNNUMBERED = '(a private name)';
 
-// For the audit: each printed line with every occurrence of a private path (exact string, spaces included, with or
-// without :line) replaced by its --names label. Longest paths first, so one path inside another never splits it.
+// For the audit and public-copy: each printed line with every occurrence of a private path (exact string, spaces
+// included, with or without :line) replaced by its --names label, longest first so one path inside another never
+// splits it. Then whatever is left that holds a private name (a broken-link target, a basename, a relative form) is
+// replaced word by word with an unnumbered label.
 export function privateNameMasker(root) {
   root = path.resolve(root);
-  const list = privatePaths(root, privateMatcher(root, config(root), []));
+  const term = privateMatcher(root, config(root), []), list = privatePaths(root, term);
   const byLength = list.map((p, i) => [p, label(i + 1)]).sort((a, b) => b[0].length - a[0].length);
-  return line => byLength.reduce((s, [p, lb]) => s.split(p).join(lb), String(line));
+  return line => byLength.reduce((s, [p, lb]) => s.split(p).join(lb), String(line))
+    .replace(/[^\s'"`()<>,;]+/g, tok => { const p = tok.replace(/[:.,]+$/, ''); return p && term(pathWords(p)) ? `${UNNUMBERED}${tok.slice(p.length)}` : tok; });
 }
 
 export function publishCheck({ root, staged = false, message = '', files: withFiles = true, log = '', sid } = {}) {

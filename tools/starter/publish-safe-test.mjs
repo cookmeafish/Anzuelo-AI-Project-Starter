@@ -174,6 +174,10 @@ try {
   report([1, 2, 3, 4, 7, 8, 10, 11, 16].every(n => L(n).some(h => h.level === 'refuse')), 'publish-safe: items from a numbered list, a table row, "Name: description", "Name - description", "Name — description", a long item (by its distinctive words), a plural, camelCase with a number, and a markdown link\'s text are refused', JSON.stringify(ri.hits));
   report(L(5).length === 1 && L(5)[0].level === 'flag' && !L(6).length && !L(9).length && !L(12).length, 'publish-safe: a single everyday-word item only flags; an item on the generic list and description words never count', JSON.stringify(ri.hits.filter(h => [5, 6, 9, 12].includes(h.line))));
   report(L(13).some(h => h.level === 'refuse') && !L(14).length, 'publish-safe: an item split over two lines is refused at its first line', JSON.stringify(ri.hits.filter(h => h.line >= 13)));
+  // (lines joined only when their numbers are next to each other: added lines 1 and 3 around an unchanged line 2)
+  const gp = fixture('gap', { clean: true, items: '- Wexford Amber Lantern Crate Company\n' }); put(gp, 'docs/w.md', 'keep\n'); git(gp, 'add', '-A'); git(gp, 'commit', '-q', '-m', 'x');
+  stage(gp, { 'docs/w.md': 'the amber crate\nkeep\nfrom wexford lantern company\n' });
+  report(!check({ root: gp, staged: true }).hits.some(h => h.kind === 'item'), 'publish-safe: added lines with an unchanged line between them are never joined', JSON.stringify(check({ root: gp, staged: true }).hits));
   report(at(ri, 'docs/g.md', 1).some(h => h.level === 'refuse') && at(ri, 'docs/g.md', 3).some(h => h.level === 'refuse'), 'publish-safe: an item\'s name alone (no description nearby) is refused for "Name — description" and "Name - description"', JSON.stringify(at(ri, 'docs/g.md')));
   report(L(17).some(h => h.level === 'refuse') && L(20).some(h => h.level === 'refuse'), 'publish-safe: an item split over 3 lines is refused at its first line, and lines are joined even when the next one already flags on its own', JSON.stringify(ri.hits.filter(h => h.line >= 17 && h.line <= 21)));
   report(L(22).length === 1 && L(22)[0].level === 'flag' && L(23).length === 1 && L(23)[0].level === 'flag' && !L(24).length, 'publish-safe: an item run together (brindlecoveharbor, getzephyrine.com) is flagged like a typed term; an item inside a longer word never counts', JSON.stringify(ri.hits.filter(h => h.line >= 22)));
@@ -203,6 +207,9 @@ try {
   const mdFiles = tracked.length ? tracked : fs.readdirSync(STARTER, { recursive: true }).filter(f => /\.md$/.test(f) && !/(^|[\\/])(\.git|node_modules|\.cache|state)([\\/]|$)/.test(f));
   report(mdFiles.length > 100, 'publish-safe: the starter-docs tests below read the starter\'s own .md files', `${mdFiles.length} files`);
   const sm = lib?.termsMatcher?.(SHORT), shortHits = sm ? mdFiles.flatMap(f => { try { return fs.readFileSync(path.join(STARTER, f), 'utf8').split('\n').filter(l => sm(l) === 'refuse').map(l => SHORT.filter(t => lib.termsMatcher([t])(l) === 'refuse')).flat(); } catch { return []; } }) : ['(no matcher)'];
+  const tails = ["Tim'll come", 'Ann’ve left', "Tim're here", "Ann'd say", "Tim'M fine"];
+  report(!!sm && tails.every(l => sm(l) === 'refuse') && lib.termsMatcher(['Birch', 'Marsh'])('two Birches') === 'refuse' && lib.termsMatcher(['Marsh'])('the Marshes') === 'refuse' && lib.termsMatcher(['Birch'])('Birchs') === null,
+    'publish-safe: a name with a contraction tail (\'ll \'ve \'re \'d \'m) counts; "es" after ch and sh (Birches, Marshes)', JSON.stringify(sm ? tails.map(sm) : null));
   report(shortHits.length === 0 && sm?.("I don't know") === null && sm?.('Tims and Dons') === 'refuse' && lib.termsMatcher(['Fox'])('two foxes') === 'refuse', 'publish-safe: 40 common short names refuse nothing in the starter\'s own docs (no "times" for Tim, no "don\'t" for Don), while their plurals still count', [...new Set(shortHits)].join(',') + ` (${shortHits.length} lines)`);
   // (the reviewers' case: one term must not turn the starter's own text into dozens of refusals)
   const am = lib?.termsMatcher?.(['Andrea', 'Easton']);
@@ -253,6 +260,9 @@ try {
   fs.rmSync(path.join(fl, 'docs/t.md'));
   const pg = spawnSync(process.execPath, [path.join(STARTER, 'tools/public-copy.mjs'), path.join(T, 'copy3')], { cwd: fl, encoding: 'utf8' });
   report(pg.status === 1 && /missing on disk/.test(pg.stdout) && !fs.existsSync(path.join(T, 'copy3')), 'publish-safe: a tracked file deleted on disk stops public-copy before anything is written', JSON.stringify({ status: pg.status, out: pg.stdout.slice(0, 200) }));
+  const pm = fixture('pcmissing', { clean: true, cfg: { publishable: false } }); put(pm, 'docs/quillmere-lamp.md', 'x\n'); git(pm, 'add', '-A'); git(pm, 'commit', '-q', '-m', 'x'); fs.rmSync(path.join(pm, 'docs/quillmere-lamp.md'));
+  const ph = spawnSync(process.execPath, [path.join(STARTER, 'tools/public-copy.mjs'), path.join(T, 'copy4')], { cwd: pm, encoding: 'utf8' }); shown.push(ph.stdout + ph.stderr);
+  report(ph.status === 1 && /missing on disk/.test(ph.stdout) && /private-named file #1/.test(ph.stdout) && !/quillmere/i.test(ph.stdout + ph.stderr), 'publish-safe: public-copy lists a missing private-named file by its label, never its name', (ph.stdout + ph.stderr).slice(0, 300));
 
   // 16. the audit's publish sweep: neutral labels, the notes
   // (the audit runs on the folder its engine sits in, so its sweep is pinned by what it prints: each hit's place)
@@ -268,6 +278,16 @@ try {
   report(nm.length === 3 && qi && oi && di && status === `FAIL  33. notes: ${label(qi)}` && detail === `        - ${label(oi)}:12 links to nothing; ${label(qi)} again; docs/fine.md and v1.2/notes.md are fine; ${label(di)}`
     && /console\.log\(mask\(`\$\{paint/.test(fs.readFileSync(path.join(STARTER, 'tools/audit.mjs'), 'utf8')) && /for \(const l of r\.lines\) console\.log\(mask\(/.test(fs.readFileSync(path.join(STARTER, 'tools/audit.mjs'), 'utf8')),
     'publish-safe: the audit replaces every occurrence of each private path (with a space, with :12) with its --names label, on status and detail lines; other dotted paths stay', JSON.stringify({ nm, status, detail }));
+  // (untracked files come after the tracked ones, numbered; what is left, a link target or a basename, gets an
+  // unnumbered label; the same path twice in a line is replaced both times)
+  put(mp, 'notes/ostrander-kettle-draft.md', 'x\n'); put(mp, 'docs/a\nquillmere lamp.md', 'x\n');
+  const nm2 = spawnSync(process.execPath, [path.join(STARTER, 'tools/hooks/publish.mjs'), '--names'], { cwd: mp, encoding: 'utf8' }).stdout.trim().split('\n');
+  const mk2 = lib?.privateNameMasker?.(mp), ui = nm2.findIndex(l => l.endsWith(' notes/ostrander-kettle-draft.md')) + 1;
+  const left = mk2 ? mk2('- broken link: ../quillmere-lamp.md; see notes/ostrander-kettle-draft.md and docs/a quillmere lamp.md, then docs/a quillmere lamp.md') : ''; shown.push(left);
+  report(nm2.length === 5 && ui === 5 && nm2.slice(0, 3).join('\n') === nm.join('\n') && left === `- broken link: (a private name); see ${label(5)} and ${label(qi)}, then ${label(qi)}`,
+    'publish-safe: an untracked private file is numbered after the tracked ones; a leftover private link target gets an unnumbered label; a path repeated in a line is replaced each time', JSON.stringify({ nm2, left }));
+  report(nm2.some(l => /^#\d+ docs\/a\\nquillmere lamp\.md$/.test(l)) && !nm2.some(l => /^quillmere/.test(l)), '--names prints a file name with a line break on one line, escaped', JSON.stringify(nm2));
+  fs.rmSync(path.join(mp, 'notes'), { recursive: true }); fs.rmSync(path.join(mp, 'docs/a\nquillmere lamp.md'));
   const rm = check({ root: mp }), pl = rm.hits.find(h => h.kind === 'path' && h.file === 'docs/a quillmere lamp.md');
   git(mp, 'commit', '-q', '-m', 'x'); put(mp, 'docs/b-ostrander-kettle.md', 'y\n'); git(mp, 'add', '-A');
   const rsl = check({ root: mp, staged: true }).hits.find(h => h.kind === 'path');
@@ -321,10 +341,10 @@ try {
   const apr = spawnSync(process.execPath, [path.join(STARTER, 'tools/new-project.mjs'), ap, '--adopt'], { encoding: 'utf8', env: { ...process.env, ANZUELO_SESSION_GATE: 'off' } });
   report(apr.status === 0 && fs.existsSync(path.join(ap, 'private/items.md')) && git(ap, 'check-ignore', '-q', 'private/items.md').status === 0 && git(ap, 'check-ignore', '-q', 'private/generic.txt').status === 0 && git(ap, 'ls-files', 'private/README.md').stdout.trim() === 'private/README.md',
     'publish-safe: adopting a project that tracks private/ ignores only private/items.md and private/generic.txt, and its own private/ files stay tracked', JSON.stringify({ status: apr.status, out: (apr.stdout + apr.stderr).slice(-300) }));
-  const at2 = path.join(T, 'adopt2'); fs.mkdirSync(at2); git(at2, 'init', '-q'); put(at2, 'private/items.md', '- Velmora Tide\n'); put(at2, 'README.md', '# app\n'); git(at2, 'add', '-A'); git(at2, 'commit', '-q', '-m', 'base');
+  const at2 = path.join(T, 'adopt2'); fs.mkdirSync(at2); git(at2, 'init', '-q'); put(at2, 'private/items.md', '- Velmora Tide\n'); put(at2, 'private/generic.txt', 'Tide\n'); put(at2, 'README.md', '# app\n'); git(at2, 'add', '-A'); git(at2, 'commit', '-q', '-m', 'base');
   const atr = spawnSync(process.execPath, [path.join(STARTER, 'tools/new-project.mjs'), at2, '--adopt'], { encoding: 'utf8', env: { ...process.env, ANZUELO_SESSION_GATE: 'off' } });
-  report(atr.status === 0 && /private\/items\.md is tracked by git[\s\S]*git rm --cached private\/items\.md/.test(atr.stdout + atr.stderr) && git(at2, 'ls-files', 'private/items.md').stdout.trim() === 'private/items.md',
-    'publish-safe: adopting a project that already tracks private/items.md says so and gives the git rm --cached command, without running it', JSON.stringify({ status: atr.status, out: (atr.stdout + atr.stderr).slice(-300) }));
+  report(atr.status === 0 && /private\/items\.md is tracked by git[\s\S]*git rm --cached private\/items\.md/.test(atr.stdout + atr.stderr) && /private\/generic\.txt is tracked by git[\s\S]*git rm --cached private\/generic\.txt/.test(atr.stdout + atr.stderr) && git(at2, 'ls-files', 'private').stdout.trim().split('\n').length === 2,
+    'publish-safe: adopting a project that already tracks private/items.md and generic.txt says so for each and gives the git rm --cached command, without running it', JSON.stringify({ status: atr.status, out: (atr.stdout + atr.stderr).slice(-300) }));
   const gi = fs.readFileSync(path.join(STARTER, 'tools/starter/gitignore.project'), 'utf8');
   report(/^private\/$/m.test(gi) && /privateItems\(log\)/.test(fs.readFileSync(path.join(STARTER, 'tools/new-project.mjs'), 'utf8')), 'publish-safe: new and upgraded projects git-ignore private/ and get an empty private/items.md', '');
 
