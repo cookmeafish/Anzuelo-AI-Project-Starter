@@ -361,7 +361,8 @@ export function onPrompt(data) {
   // ask each round. Oversight, 2026-11-12: each round of a recurring manager prompt became an open ask)
   const scheduled = !!real && fired;
   let stillOpen = ''; if (sid && (real || process.env.V2_LOG_TEST)) try { const now = new Date().toISOString(), W = LOG();
-    const left = W.update(sid, { msgs: scheduled ? [] : [{ text: data.prompt || '', at: now }] }).filter(i => i.at < now);
+    const logged = W.update(sid, { msgs: scheduled ? [] : [{ text: data.prompt || '', at: now }] }).filter(i => i.at < now), day = new Date().toLocaleDateString('sv'), sf = at(`tools/hooks/state/v2-shown.${String(sid).replace(/[^\w-]/g, '').slice(0, 64)}`), seen = (() => { try { return fs.readFileSync(sf, 'utf8').trim(); } catch { return ''; } })(), left = W.daily(logged,seen, day);
+    if (seen !== day && left.length > W.daily(logged,day, day).length && !process.env.V2_NO_STATE) try { fs.mkdirSync(path.dirname(sf), { recursive: true }); fs.writeFileSync(sf, day); } catch { } // (an item from an earlier day shows once a day, at the first prompt that has one. Plan quiet-screen, Task 4c)
     if (left.length) stillOpen = `Still open from earlier in this session (do these too, or say they are declined or wait on the user):\n${W.openLines(left)}`;
     // (and on a new turn, the project's queue: its next open item, one line)
     const q = !open ? W.queueOpen(f => { try { return fs.readFileSync(at(f), 'utf8'); } catch { return ''; } })[0] : null;

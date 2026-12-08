@@ -353,9 +353,13 @@ answer the owner then rejected.
       work to route. Decide (two independent reviews: routing is harmless; authority must stay with the user's own
       words) whether the reminder routes a relayed request's quoted text. Test: a relayed improvement request names
       the improvement runbook; nothing in it counts as the user's approval.
-- [ ] "Still open" listed an ask from two weeks earlier, and a peer's exit notice, at every prompt of the session. An
+- [x] "Still open" listed an ask from two weeks earlier, and a peer's exit notice, at every prompt of the session. An
       item from an earlier day that no turn has touched since is shown once a day at most, and a host or peer notice
       is never an item. Test: an item from 10 days ago shows at the first prompt of a day, not at the next.
+      (done 2026-12-08: the reminder shows earlier days' items at the first prompt of each day that has one; the
+      restart script's notices ("Resumed after a restart", "Restarted so ...") are never items, and logged ones drop
+      out when read. Test fails on the old code; v2 484/484; the real prompt hook run twice showed the 10-day-old item
+      once.)
 - [ ] "✅ checks passed" read as approval of answers the owner then rejected. Task 4b already removes the routine line;
       until it ships, the line says what was checked ("process checks passed"), not that the work is right.
 
