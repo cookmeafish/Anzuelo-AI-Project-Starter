@@ -81,7 +81,10 @@ docs/STATUS.md, which here is the template new projects start from).
   the .anzuelo layout by a trial on a copy of a large public repository.
 - [ ] 2b. Fix proof (item 3's first part), then the rest as queued. Includes: the health check says "fails after this
   change" for audit failures that were there before the turn (found 2026-11-12 once a test fixture really had a turn):
-  hold only what the turn's change broke, or name the rest as already there.
+  hold only what the turn's change broke, or name the rest as already there. (Health part met, checked 2026-12-08:
+  v2 lib.mjs holds only failures new since the project's last run before the turn, says "after this change" only when
+  a passing run before lacked it; v2 test "a health failure the last run before the turn had is already there".
+  Fix proof still open.)
 - [ ] 3. The rewrite's remaining parts:
   - [ ] fix proof;
   - [x] the subagent guard; (ef7b085: never refuses)
