@@ -339,7 +339,7 @@ Seen in a project (2026-11-13): after a hold listing many open items, the agent 
       fails on the old code: the guard's record, the first prompt's line, none at the next, none when zero; v2 490/490.
       The end check's record of a caught turn got its test the same day (a turn held for a real miss, then passed:
       tallied once; a verify-list-only hold: not); it fails without the record line; v2 492/492.)
-- [ ] Run `node tools/hooks/v2/selftest.mjs`. Expected: a turn with a real catch shows one "caught" line naming it; a
+- [x] Run `node tools/hooks/v2/selftest.mjs`. Expected: a turn with a real catch shows one "caught" line naming it; a
       clean turn shows nothing; the daily line appears once and only with nonzero counts; ALL PASS.
 - [x] After a compaction, the reminder brings back the one-line file-edit rule once with the summary (start.mjs). Oversight's
       replay, 2026-11-15: three refused shell edits in three minutes right after a compaction.
@@ -398,5 +398,13 @@ answer the owner then rejected.
 **Uses / provides:** uses Tasks 1-4.
 - [ ] Replay the real hour. Expected: the acknowledgement shows each time, no old notes are shown, at most one hold per
       answer, and 0 venting items.
+      (2026-12-08, partly: the Windows hour is gone, so the Linux bad hour stands in (a project session, 2026-12-06
+      18:29-19:20, 5 upset messages). v2-replay.mjs, read-only, every session of that project since 12-06: 36 typed
+      requests, 7 holds (0.19 per answer), round 1 only, so "at most one per answer" holds by the replay's design.
+      Work log on that hour's 11 typed messages: 1 item each (they had made up to 3 each). NOT met as written: "0
+      venting items". The design two reviews chose keeps one item per message, because these messages also carry real
+      asks; dropping them to 0 would lose those asks. For oversight: accept 1 per message, or decide otherwise. The
+      acknowledgement and old-notes parts are covered by df32c57, a2b90a0 and 9ebf960 and their tests, not by this
+      replay, which does not model them.)
 - [ ] Run `node tools/audit.mjs`, then release through both chains and upgrade the projects. Expected: audit PASS and
       every chain step passing.
