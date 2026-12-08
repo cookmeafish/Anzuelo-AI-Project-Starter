@@ -103,6 +103,14 @@ keeps every character that is not a letter or digit, and Task 1's test checks th
       covers that layout's replay) The post-upgrade check runs the suite inside the project and says plainly which behavior broke there.
 - [x] (ac89d52, 2026-12-08: TRIAL: PASS 173 of 173, the replay kept in all 4 samples) Run `node tools/trial.mjs`. Expected: the upgraded sample projects run the suite, and `TRIAL: PASS`.
 
+**Resume notes (2026-12-08, two gaps oversight asked closed before queue item 5):**
+- [ ] The rule "a later commit to a fixture names its behavior" gets a negative-case test: a temp git repo (no
+      project hooks) with a fixture committed, then changed in a commit whose message does not name it; the check
+      must fail. Move the check out of run.mjs's main block into an exported function first, so the test can call it.
+- [ ] The .anzuelo/engine upgrade (`splitUpgrade` in tools/starter.mjs, before its `return w.status`) runs
+      `run.mjs --project PROJECT` from ENGINE when ENGINE has it, and prints the behaviors that broke, as the
+      plain upgrade in new-project.mjs does. Prove it with the trial (an .anzuelo/engine sample) and v2 selftest.
+
 ## Task 5: fixtures for every behavior
 **Files:** tools/starter/real-turns/fixtures/, tools/starter/user-contract.md
 **Uses / provides:** uses Tasks 1-4.
