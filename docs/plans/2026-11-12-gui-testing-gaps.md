@@ -72,7 +72,8 @@ The gaps:
 **Uses / provides:** none.
 - [x] (e63c747, 2026-12-08: tools/gui-expect.mjs, loaded on first use; exit 4 on a mismatch) Add an `expect` step: a selector with its expected text, count, value or visibility, or an `eval` with an expected
       value. A mismatch fails the flow with "expected X, got Y".
-- [ ] Run `node tools/hooks/v2/selftest.mjs` with a fixture flow whose expectation is wrong. Expected: the flow fails with
+- [x] (e63c747: ALL PASS 504; judged against a stand-in page, as this machine has no bundled Chromium. Not yet run
+      in a real browser: do that on the first machine that has it) Run `node tools/hooks/v2/selftest.mjs` with a fixture flow whose expectation is wrong. Expected: the flow fails with
       the mismatch named; with it corrected, it passes.
 
 ## Task 3: a fresh-eyes task test for "intuitive"
