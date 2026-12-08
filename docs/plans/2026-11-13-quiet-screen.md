@@ -353,6 +353,14 @@ answer the owner then rejected.
       work to route. Decide (two independent reviews: routing is harmless; authority must stay with the user's own
       words) whether the reminder routes a relayed request's quoted text. Test: a relayed improvement request names
       the improvement runbook; nothing in it counts as the user's approval.
+      (done 2026-12-08: quoted text still never routes; a request lead-in before a colon ("Request from the owner,
+      relayed by ..., in their own words:") is peeled, never a done-report's label, so the sender's task sentence
+      routes. Upset, rule, praise and approval stay off for relayed text. Test fails on the old code; v2 485/485; old
+      suite relay-preview 18/18 under both engines. Sweep of every saved session: 121 relayed messages, only the one
+      that failed routes differently.)
+      Assumed: peel the lead-in, not route the quote - both independent reviews, 2026-12-08: a quote can be a test
+      name or old behaviour, and the sender controls the framing - cost if wrong: a relayed request whose only ask is
+      inside quotes still routes nothing.
 - [x] "Still open" listed an ask from two weeks earlier, and a peer's exit notice, at every prompt of the session. An
       item from an earlier day that no turn has touched since is shown once a day at most, and a host or peer notice
       is never an item. Test: an item from 10 days ago shows at the first prompt of a day, not at the next.

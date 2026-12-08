@@ -64,7 +64,7 @@ export function relayRequestText(s, cfg = {}) {
   const bare = /^(?:please\s+)?(?:upgrade|update|actualiza)\s*(?=$|[.!,]|\s+(?:when|once|now|again|after|before|at|if|whenever|cuando|ahora)\b)/i;
   // (a label before a colon is no task verb: "Test: (fails on the old engine)" names a test, "Steps: commit ..." starts
   // with its verb after it. Lesson (a field report): a relayed upgrade note's "Test:" line routed to the debug skill)
-  const unlabeled = x => x.trim().replace(/^[\s\-*>]*\**\p{L}[\p{L} ]{0,20}\**:\s*/u, '');
+  const unlabeled = x => x.trim().replace(/^[\s\-*>]*[^:\n"]{0,160}\b(?:request|asks?|asked|wants?|relayed|own words)\b[^:\n"]{0,100}:\s*/i, m => /\b(?:fixed|done|pushed|released|merged|tests?|checks?|steps|notes?)\b/i.test(m) ? m : '').replace(/^[\s\-*>]*\**\p{L}[\p{L} ]{0,20}\**:\s*/u, ''); // (a request lead-in, "Request from the owner, relayed by ..., in their own words:", is peeled too, never a done-report's label; quoted text still never routes. Two independent reviews, 2026-12-08: a relayed owner request named no runbook)
   return String(s || '').split(/(?<=[.!?])\s+|\r?\n/).map(x => bare.test(x.trim()) ? 'upgrade the starter.' : x)
     .filter(x => starts.test(unlabeled(x)) || asks.test(x) || /upgrade the starter/.test(x)).join(' ').trim();
 }
