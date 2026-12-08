@@ -18,19 +18,17 @@ import { fileURLToPath } from 'node:url';
 const STARTER = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 const WORD = /[\p{L}\p{N}]+/gu;
 
-// The public vocabulary: only the words the hooks match on: the default settings (upset, rule and routing words), the
-// runbooks' and skills' trigger lines, and the engine's own markers. Never a name: the values in docs/names.json and
-// the words of the project folders on this machine are always scrubbed (comments' ordinary words let project text
-// through: a first recording kept a project's feature and file words).
+// The public vocabulary: the engine's own markers and shell command names, nothing else. Never a name: the values in
+// docs/names.json and the words of the project folders on this machine are always scrubbed. Ordinary words are
+// scrubbed too, even the routing triggers: taken together and in order, with lengths kept, they sketch what a private
+// project is about, and the starter is published (oversight's privacy call, 2026-12-08; a first recording kept a
+// project's domain words). Where a hook needs a trigger word to fire, the fixture gets a synthetic sentence in that
+// slot instead, and is marked "synthetic trigger" (synthesize()).
 const MARKERS = 'issue runbook fixed when learned rule lesson one off check skill engine none still open missing not done yet question for you finished root cause acknowledged caught blocked paused waits wait promise your log add note from now on always never remember'.split(' ');
 export function engineVocab(root = STARTER, extraNames = []) {
   const words = new Set(MARKERS), add = t => { for (const w of String(t).match(WORD) || []) words.add(w.toLowerCase()); };
-  try { add(JSON.stringify(JSON.parse(fs.readFileSync(path.join(root, 'tools/hooks/defaults.json'), 'utf8')))); } catch { }
   // (shell words the guard matches; not the hooks' code words, which kept a project's own words, such as what it tracks)
   add('cd cat echo printf python python3 node npm npx git sed awk perl tee rm mv cp mkdir touch chmod EOF bash sh hooks mjs tools');
-  for (const dir of ['docs/playbooks', 'skills']) { const base = path.join(root, dir); if (!fs.existsSync(base)) continue;
-    for (const e of fs.readdirSync(base)) { const f = dir === 'skills' ? path.join(base, e, 'SKILL.md') : path.join(base, e);
-      try { if (/\.md$/.test(f)) add((/^triggers:\s*(.*)$/m.exec(fs.readFileSync(f, 'utf8')) || [])[1] || ''); } catch { } } }
   const names = [...extraNames]; try { names.push(...Object.values(JSON.parse(fs.readFileSync(path.join(root, 'docs/names.json'), 'utf8')))); } catch { }
   for (const d of ['/data/projects', path.join(process.env.HOME || '', '.claude/projects')]) { try { names.push(...fs.readdirSync(d)); } catch { } }
   for (const n of names) for (const w of String(n).match(WORD) || []) words.delete(w.toLowerCase());
@@ -40,6 +38,14 @@ export function engineVocab(root = STARTER, extraNames = []) {
 const shape = w => [...w].map(ch => /\p{N}/u.test(ch) ? '0' : /[A-Za-z]/.test(ch) ? (ch === ch.toUpperCase() ? 'X' : 'x') : (ch === ch.toUpperCase() && ch !== ch.toLowerCase() ? 'Ñ' : 'ñ')).join('');
 // (a character outside the basic plane, such as a letter from another script written as a pair, keeps its length too)
 const keepLen = (w, s) => [...w].map((ch, i) => ch.length === 2 ? s[i] + s[i] : s[i]).join('');
+// A synthetic sentence in one slot of a fixture (a dotted path into it, such as "input.prompt"), for a hook that needs
+// a trigger word the scrubber removed; the fixture says so, so nobody takes the sentence for the user's.
+export function synthesize(fx, slot, sentence) {
+  const keys = slot.split('.'), last = keys.pop(), parent = keys.reduce((o, k) => o?.[k], fx);
+  if (!parent || !(last in parent)) throw new Error(`no slot ${slot} in the fixture`);
+  parent[last] = sentence; fx.synthetic = [...new Set([...(fx.synthetic || []), slot])]; fx.note = 'synthetic trigger: the named slots hold invented sentences, not the user\'s';
+  return fx;
+}
 export const scrub = (text, vocab) => String(text).replace(WORD, w => vocab.has(w.toLowerCase()) ? w : keepLen(w, shape(w)));
 
 // Every string in a value is scrubbed, except the keys and the fields that carry structure, not words.
@@ -79,7 +85,11 @@ function selfTest() {
   if (v.type !== 'user' || v.uuid !== 'abc-1' || v.message.content[0].text !== 'Xxxxxx') fails.push(`value scrub: ${JSON.stringify(v)}`);
   // (the real vocabulary keeps the hooks' words and drops names: a name given to it is scrubbed even if a trigger uses it)
   const real = engineVocab(STARTER, ['Zorbex Debug']);
-  if (!real.has('issue') || !real.has('runbook') || real.has('debug') || real.has('zorbex')) fails.push('vocabulary: keeps the markers and drops names');
+  if (!real.has('issue') || !real.has('runbook') || !real.has('python3') || real.has('debug') || real.has('zorbex')) fails.push('vocabulary: keeps the markers and shell words, drops names');
+  // (ordinary words, even routing triggers and default upset words, are scrubbed: oversight's privacy call, 2026-12-08)
+  for (const w of ['budget', 'roadmap', 'server', 'ugh', 'proofread']) if (real.has(w)) fails.push(`vocabulary keeps an ordinary word: ${w}`);
+  const syn = synthesize({ input: { prompt: 'Xxxx xxx' } }, 'input.prompt', 'from now on, always add a total row');
+  if (syn.input.prompt !== 'from now on, always add a total row' || !syn.synthetic.includes('input.prompt') || !/synthetic trigger/.test(syn.note)) fails.push('synthesize: the slot and the mark');
   console.log(fails.length ? `RECORD SELF-TEST: FAIL\n${fails.map(f => `  - ${f}`).join('\n')}` : 'RECORD SELF-TEST: PASS');
   return fails.length ? 1 : 0;
 }
