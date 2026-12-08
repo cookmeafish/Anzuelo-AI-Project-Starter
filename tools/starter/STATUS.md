@@ -86,9 +86,11 @@ docs/STATUS.md, which here is the template new projects start from).
   hold only what the turn's change broke, or name the rest as already there. (Health part met, checked 2026-12-08:
   v2 lib.mjs holds only failures new since the project's last run before the turn, says "after this change" only when
   a passing run before lacked it; v2 test "a health failure the last run before the turn had is already there".
-  Fix proof still open.)
+  Fix proof still open: waiting for data, not work. The replay of real fix turns found 8 on this machine; the plan
+  (docs/plans/2026-11-12-fix-proof.md) reruns it at 20+, and builds the check only if the replay shows it would have
+  caught real misses without false holds.)
 - [ ] 3. The rewrite's remaining parts:
-  - [ ] fix proof;
+  - [ ] fix proof; (the only open part of item 3; it waits on the same data as 2b: 20+ real fix turns to replay)
   - [x] the subagent guard; (ef7b085: never refuses)
   - [x] format items never hold; (found done 2026-12-08: v2 test "format items never hold: a work turn with no Finished
     section is not held for it")
@@ -110,7 +112,11 @@ docs/STATUS.md, which here is the template new projects start from).
   independent reviewers picked over a new rule 19 or routing alone; debug got narrow trigger phrases (807 real
   messages swept: none newly routed); requirement row 54; no automatic end check until the fix-proof replay has 20+
   real fix turns)
-- [ ] 5. GUI testing gaps.
+- [ ] 5. GUI testing gaps. (2026-12-08: every box that needs no browser or Windows is done: expect steps e63c747,
+  crawl eb5423d, fresh eyes a3a88dd, accessibility scan b7ff283, before and after 5839f8c + 43dbade, keys and the "ui"
+  trigger 8931a7e, detached app start 55b5687, the gui-driven end check d1e54e9. Left: the real-browser runs of
+  Tasks 1, 2, 4 and 5 (Chromium is blocked by AppArmor here: the owner's decision), Task 6's Windows UI Automation
+  and a Windows run of open-app.mjs (no Windows machine here). Plan: docs/plans/2026-11-12-gui-testing-gaps.md)
 - [ ] 6. The orchestrator feature (my plan is coming).
 - [ ] 7. The .anzuelo migration of every project but the starter, with its audit check.
 - [ ] 8. No-leaks 3-6 and the soak.
