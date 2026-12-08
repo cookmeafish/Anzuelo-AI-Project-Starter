@@ -5259,10 +5259,13 @@ if (STARTER_REPO) { // (the starter's install and uninstall)
   // (a release's own temp folder, tmp-<key>, goes when no live chain holds it (its .chain-pid process is gone, or it has
   // none), whatever its age: a killed chain's exit trap never ran. Oversight, 2026-12-08: a crashed run's folder stayed)
   { const lm = await import('../../starter/leaks.mjs'), fz = testDir('frozen-');
-    for (const k of ['live', 'dead', 'nopid']) fs.mkdirSync(path.join(fz, `tmp-${k}`, 'anzuelo-tests'), { recursive: true });
-    fs.writeFileSync(path.join(fz, 'tmp-live', '.chain-pid'), String(process.pid)); fs.writeFileSync(path.join(fz, 'tmp-dead', '.chain-pid'), '999999999'); fs.mkdirSync(path.join(fz, 'rel-x'));
+    // (and the pid's start time, where the system gives one: a dead chain's pid reused by another process is no chain)
+    for (const k of ['live', 'dead', 'nopid', 'reused']) fs.mkdirSync(path.join(fz, `tmp-${k}`, 'anzuelo-tests'), { recursive: true });
+    const st = (() => { try { return fs.readFileSync(`/proc/${process.pid}/stat`, 'utf8').split(')').pop().trim().split(/\s+/)[19]; } catch { return ''; } })();
+    fs.writeFileSync(path.join(fz, 'tmp-live', '.chain-pid'), `${process.pid} ${st}`); fs.writeFileSync(path.join(fz, 'tmp-dead', '.chain-pid'), '999999999'); fs.mkdirSync(path.join(fz, 'rel-x'));
+    fs.writeFileSync(path.join(fz, 'tmp-reused', '.chain-pid'), `${process.pid} 1`);
     const removed = typeof lm.pruneChainTemps === 'function' ? lm.pruneChainTemps(fz) : null, left = fs.readdirSync(fz).sort().join(',');
-    report(removed === 2 && left === 'rel-x,tmp-live', 'leaks: a release temp folder held by a live chain stays; one whose chain is gone, or that names none, is removed; nothing else is touched', JSON.stringify({ removed, left })); }
+    report(removed === (st ? 3 : 2) && left === (st ? 'rel-x,tmp-live' : 'rel-x,tmp-live,tmp-reused'), 'leaks: a release temp folder held by a live chain stays; one whose chain is gone, that names none, or whose pid now belongs to a later process, is removed; nothing else is touched', JSON.stringify({ removed, left, st })); }
   // (trial rounds: the newest ones keep their temp projects, transcript folders and frozen copy for judging; older
   // rounds' are removed, and nothing else in those folders. Lesson (2026-11-12): 714 trial transcript folders piled up)
   const { pruneRounds, slug } = await import('../../starter/trials/prune.mjs'), w = testDir('trialprune-');

@@ -28,7 +28,7 @@ if [ -n "${ANZUELO_RELEASE_DRY:-}" ]; then cat "$HERE/frozen-chain.sh"; echo "st
 # (the release runs with its own temp folder, and the leak check judges that folder (and Node's default compile cache,
 # which lives in it): other projects' sessions write to the machine's temp folder while a release runs, and their files
 # failed a chain whose own tests had all passed. The machine's folder is still read, reported only. Oversight, 2026-11-15)
-TT="$HOME/.anzuelo-frozen/tmp-$KEY"; rm -rf "$TT"; mkdir -p "$TT"; echo $$ > "$TT/.chain-pid" # (the pid: a later run's prune keeps a temp folder only while its chain lives)
+TT="$HOME/.anzuelo-frozen/tmp-$KEY"; rm -rf "$TT"; mkdir -p "$TT"; echo "$$ $(awk '{ print $22 }' /proc/$$/stat 2>/dev/null)" > "$TT/.chain-pid" # (pid and start time: a later run's prune keeps a temp folder only while its chain lives)
 export ANZUELO_SYSTEM_TEMP="$(cygpath -w "${TEMP:-/tmp}" 2>/dev/null || echo "${TEMP:-/tmp}")"
 TW="$(cygpath -w "$TT" 2>/dev/null || echo "$TT")"; export TEMP="$TW" TMP="$TW" TMPDIR="$TT"
 # (off Windows: the kernel's unreclaimable slab stands for the pool, as in leaks.mjs. The move to Linux, 2026-11-23)

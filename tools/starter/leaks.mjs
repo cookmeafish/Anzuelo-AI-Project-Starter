@@ -91,11 +91,13 @@ export function pruneChainLogs(dir, now = Date.now()) {
 // gone or none written, whatever its age (a killed chain's exit trap never runs). Safe at a chain's start: one release
 // runs at a time, and the new one wrote its own pid first. Oversight, 2026-12-08: a crashed run's folder stayed
 export function pruneChainTemps(frozen) {
-  const alive = pid => { try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; } };
+  // (with the start time written beside the pid (Linux /proc stat field 22), a pid a later process reuses is no chain)
+  const started = pid => { try { return fs.readFileSync(`/proc/${pid}/stat`, 'utf8').split(')').pop().trim().split(/\s+/)[19] || ''; } catch { return ''; } };
+  const alive = (pid, st) => { try { process.kill(pid, 0); } catch (e) { if (e.code !== 'EPERM') return false; } return !st || !started(pid) || started(pid) === st; };
   let n = 0;
   for (const d of ls(frozen).filter(f => /^tmp-/.test(f))) {
-    const pid = Number((() => { try { return fs.readFileSync(path.join(frozen, d, '.chain-pid'), 'utf8'); } catch { return ''; } })().trim());
-    if (pid > 0 && alive(pid)) continue;
+    const [p, st] = (() => { try { return fs.readFileSync(path.join(frozen, d, '.chain-pid'), 'utf8'); } catch { return ''; } })().trim().split(/\s+/), pid = Number(p);
+    if (pid > 0 && alive(pid, st)) continue;
     fs.rmSync(path.join(frozen, d), { recursive: true, force: true }); n++;
   }
   return n;
