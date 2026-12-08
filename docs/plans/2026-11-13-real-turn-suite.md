@@ -75,7 +75,10 @@ keeps every character that is not a letter or digit, and Task 1's test checks th
       before the compare. On a real guard recording, scrubbed to the markers and shell words only: PASS in both
       layouts, so the hook still fires on the thinned text; with its expected icon changed: FAIL in both, exit 1.
       File extensions are kept as structure: a scrubbed ".ts" no longer looked like a code file to the guard.)
-- [ ] Run `node tools/starter/real-turns/run.mjs` with the old quote-unaware acknowledgement check put back. Expected:
+- [ ] (2026-12-08: waiting for data. No transcript on this machine holds a real acknowledgement (0 hook outputs with
+      "acknowledged:" across all 16), and an expected line written from the code under test proves nothing (Watch for).
+      The first real acknowledgement after the next upgrade, in any project, is recorded, with a synthetic quoted Issue
+      sentence in its slot if the real one carries no quote.) Run `node tools/starter/real-turns/run.mjs` with the old quote-unaware acknowledgement check put back. Expected:
       FAIL on the quoted Issue line in every write form, where the old tests passed. With the fix: `REAL TURNS: PASS`.
 
 ## Task 3: the contract
