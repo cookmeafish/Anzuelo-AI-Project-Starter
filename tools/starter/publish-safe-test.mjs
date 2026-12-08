@@ -154,7 +154,13 @@ try {
   const sc = path.join(T, 'msg-v.txt'); fs.writeFileSync(sc, `tune the main item\n# ------------------------ >8 ------------------------\n+about ${ITEMS[0]}\n`); const g4 = guard(good, 'commit-msg', sc);
   shown.push(g1.stderr, g2.stderr, g3.stderr, g4.stderr);
   report(g1.status === 1 && /publish-safe/.test(g1.stderr) && g2.status === 1 && /publish-safe/.test(g2.stderr), 'publish-safe: git-guard pre-commit and commit-msg refuse through the check', JSON.stringify({ g1: [g1.status, g1.stderr.slice(0, 160)], g2: [g2.status, g2.stderr.slice(0, 160)] }));
-  report(g3.status === 0 && g4.status === 0, 'publish-safe: a clean commit passes the hook, and commit -v\'s diff below the scissors line is not the message', JSON.stringify({ g3: [g3.status, g3.stderr.slice(0, 200)], g4: [g4.status, g4.stderr.slice(0, 200)] }));
+  const quiet = fixture('quiet', { clean: true, history: false, priv: false }), g5 = guard(quiet, 'pre-commit'), g6 = guard(quiet, 'commit-msg', sc);
+  report(g5.status === 0 && g6.status === 0 && !/publish check/.test(g5.stderr + g6.stderr), 'publish-safe: the commit hooks stay silent unless they refuse or flag (the "no history" and "no private half" notes are for the audit and public-copy; rule 18)', JSON.stringify({ g5: g5.stderr.slice(0, 200), g6: g6.stderr.slice(0, 200) }));
+  // (the audit's private-terms sweep matches .private-terms exactly as the hook does: one shared matcher)
+  const ptr = lib?.plainTermsRe?.(['ab12', 'zeph']);
+  report(!!ptr && ptr.test('see ab12-notes') && ptr.test('zeph_x') && !ptr.test('xab12y') && !ptr.test('zephyrine') && /plainTermsRe\(terms\)/.test(fs.readFileSync(path.join(STARTER, 'tools/audit.mjs'), 'utf8')),
+    'publish-safe: a .private-terms entry matches joined by - or _ but never inside a longer word, in the hook and in the audit\'s sweep alike', '');
+  report(g3.status === 0 && g4.status === 0,'publish-safe: a clean commit passes the hook, and commit -v\'s diff below the scissors line is not the message', JSON.stringify({ g3: [g3.status, g3.stderr.slice(0, 200)], g4: [g4.status, g4.stderr.slice(0, 200)] }));
 
   // 13. public-copy: refuses with file:line on a refusal; copies with the flags listed; links and missing files
   const pc = spawnSync(process.execPath, [path.join(STARTER, 'tools/public-copy.mjs'), path.join(T, 'copy1')], { cwd: bad, encoding: 'utf8' }); shown.push(pc.stdout, pc.stderr);

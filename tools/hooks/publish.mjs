@@ -41,6 +41,9 @@ export function privateDirOf(root) {
   if (fs.existsSync(own)) return own;
   const m = mainFolder(root); return m ? path.join(m, path.relative(root, own)) : own;
 }
+// .private-terms entries, here and in the audit's sweep alike: never inside a longer word (a short entry matched inside
+// license wording), but joined by - or _ yes (a slug)
+export const plainTermsRe = terms => terms.length ? new RegExp(`(?<![\\p{L}\\p{N}])(?:${terms.map(esc).join('|')})(?![\\p{L}\\p{N}])`, 'iu') : null;
 const lines = f => { try { return fs.readFileSync(f, 'utf8').split(/\r?\n/).map(l => l.trim()).filter(l => l && !l.startsWith('#')); } catch { return []; } };
 
 // Refused terms. The typed lists match as the audit matches them (forbiddenTerms as whole words not joined by a hyphen,
@@ -62,8 +65,7 @@ function matchers(root, cfg, notes) {
   const t = [...new Set(typed.map(String).filter(Boolean))], s = [...new Set(items.filter(ok).map(norm).filter(Boolean))];
   const word = t.length ? new RegExp(`(?<![\\p{L}\\p{N}_-])(?:${t.map(esc).join('|')})(?![\\p{L}\\p{N}_-])`, 'iu') : null;
   const named = s.length ? new RegExp(`(?:^| )(?:${s.map(esc).join('|')})(?: |$)`) : null;
-  // (.private-terms: not inside a longer word (a short term matched inside license wording), but joined by - or _ yes)
-  const plain = sub.length ? new RegExp(`(?<![\\p{L}\\p{N}])(?:${sub.map(esc).join('|')})(?![\\p{L}\\p{N}])`, 'iu') : null;
+  const plain = plainTermsRe(sub);
   if (!word && !named && !plain) return null;
   return l => (word && word.test(l)) || (plain && plain.test(l)) || (named && named.test(norm(l)));
 }
@@ -184,7 +186,9 @@ export function publishCheck({ root, staged = false, message = '', files: withFi
 export function commitGate(opts) {
   const root = gitText(process.cwd(), ['rev-parse', '--show-toplevel']).trim() || process.cwd();
   const r = publishCheck({ root, ...opts });
-  if (r.text) console.error(r.text);
+  // (silent unless it refuses or flags: the notes on a missing history or private half are for the audit and
+  // public-copy, never a notice during work. Rule 18; oversight, 2026-12-08)
+  if (r.hits.length) console.error(r.text.split('\n').filter(l => !r.notes.some(n => l.endsWith(n))).join('\n'));
   if (r.hits.some(h => h.level === 'refuse')) { console.error('commit rejected (publish-safe): move each refused part to the private half (or write it in generic words), then commit again.'); process.exit(1); }
 }
 
