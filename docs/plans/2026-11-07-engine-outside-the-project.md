@@ -135,7 +135,8 @@ A run that is stuck sets `status: blocked - <reason>` with `Tried:` and `Options
 - [x] Test: in a temp project, `git status --porcelain` after wiring lists only `.gitignore`.
       (selfcheck `layout-split`: a committed project with its own Stop hook; after wiring twice, status is
       `M .gitignore` alone, its settings.json is unchanged, and the hooks and audit pass from the engine.)
-- [ ] Run `node tools/hooks/selfcheck.mjs`. Expected: 0 failed, the wiring test included.
+- [x] Run `node tools/hooks/selfcheck.mjs`. Expected: 0 failed, the wiring test included.
+      (2026-12-08: the full old suite runs in every release chain; chain A passed on 94f54c7, chain B fail=0.)
 
 ### Task 4: install, setup and the private-repository question
 **Files:** `tools/starter.mjs`, `SETUP-PROMPT.md`, `skills/project-bootstrap/SKILL.md`, `tools/hooks/hooks.mjs` (setup gate)
@@ -153,7 +154,8 @@ A run that is stuck sets `status: blocked - <reason>` with `Tried:` and `Options
 - [x] Test: the setup gate fails until the answer is recorded; both answers pass.
       (selfcheck `layout-split`, install scenario: an existing README is kept, the gate asks, yes makes the repository,
       no records false, and each clears the gate.)
-- [ ] Run `node tools/hooks/selfcheck.mjs`. Expected: 0 failed, both answers tested.
+- [x] Run `node tools/hooks/selfcheck.mjs`. Expected: 0 failed, both answers tested.
+      (2026-12-08: the same release-chain run, 94f54c7.)
 
 ### Task 5: upgrades never touch what the project made
 **Files:** `tools/starter.mjs`, `docs/playbooks/engine.md`, `tools/hooks/selfcheck.mjs`
@@ -179,7 +181,8 @@ A run that is stuck sets `status: blocked - <reason>` with `Tried:` and `Options
 - [x] Test: a local copy of a default runbook survives an upgrade that changes the default, the upgrade lists it for
       a merge, and the copy is used until merged. Run `node tools/hooks/selfcheck.mjs`. Expected: 0 failed.
       (selfcheck, engine-readonly scenario: one copy merged, one clash listed and kept, the guard, the hashes.)
-- [ ] Run `node tools/hooks/selfcheck.mjs`. Expected: 0 failed, the hash test included.
+- [x] Run `node tools/hooks/selfcheck.mjs`. Expected: 0 failed, the hash test included.
+      (2026-12-08: the same release-chain run, 94f54c7.)
 
 ### Task 6: records split and docs
 **Files:** `AGENTS.md`, `README.md`, `SETUP-PROMPT.md`, `DIRECTORY.md`, `docs/checks/layout-standards.md`, `docs/playbooks/engine.md`
@@ -205,8 +208,14 @@ A run that is stuck sets `status: blocked - <reason>` with `Tried:` and `Options
       (2026-11-08: sent to both. The steps include a clean-tree check, a backup tag, a one-command rollback, tests and
       audit before and after with counts compared, a transcript probe that the reminder and the end check fire from
       `.anzuelo/engine`, the private-repository question to the user, and no push without the user's OK.)
-- [ ] Confirm in each: `git status` shows no engine files, and a work turn gets the reminder and the end check.
+- [x] Confirm in each: `git status` shows no engine files, and a work turn gets the reminder and the end check.
+      (2026-12-08, read-only, all four projects on this layout: `git status --porcelain` lists no engine file and git
+      tracks nothing under .anzuelo/; each one's latest session shows the reminder (3 to 31 times) and the end check
+      (15 to 64 times).)
 - [ ] In each project, run `git status --porcelain` and its own selfcheck. Expected: no engine files listed, 0 failed.
+      (2026-12-08: git status part met, as above. The selfcheck part is left to the post-upgrade check, which runs
+      each project's v2 self-test at the next upgrade (released in 1d); running it from here would write into
+      other sessions' projects.)
 
 ### Task 8: nothing of the starter outside .anzuelo/ (2026-11-12, the user's rule via oversight)
 Changes Task 6's choice: the project records the starter makes (docs/BRIEF.md, docs/CHANGELOG.md, docs/DECISIONS.md,
@@ -215,13 +224,13 @@ collide or mix with them. Assumed: a project already installed with them in its 
 (no forced move); new installs put them in `.anzuelo/local/`.
 **Files:** `tools/hooks/paths.mjs`, `tools/starter.mjs`, `tools/audit.mjs`, `tools/hooks/setup.mjs` (adoption review),
 `tools/hooks/selfcheck.mjs`
-- [ ] paths.mjs: the records are local; read from the project only when the project's own copy is the one in use
+- [x] (done 2026-11-12 in 0fd5872, tests in 7868fdb; ticked 2026-12-08) paths.mjs: the records are local; read from the project only when the project's own copy is the one in use
       (older installs), and config `recordPaths` maps a record to the project's own equivalent (such as
       `"docs/CHANGELOG.md": "CHANGELOG.md"`). Test: a fresh install has none of them outside `.anzuelo/`.
-- [ ] Install: `.anzuelo/` is ignored through `.git/info/exclude`; `.gitignore` is touched only with `--gitignore yes`
+- [x] (done in 0fd5872, test in 7868fdb) Install: `.anzuelo/` is ignored through `.git/info/exclude`; `.gitignore` is touched only with `--gitignore yes`
       (the user agrees at install). Test: git status after install shows nothing.
-- [ ] Adoption review: where the project has its own CHANGELOG, docs/ or decision records, one item proposes using it
+- [x] (done in 0fd5872: setup.mjs proposes the project's own CHANGELOG, decision records or SECURITY.md) Adoption review: where the project has its own CHANGELOG, docs/ or decision records, one item proposes using it
       (`recordPaths`) instead of a second one. Test.
-- [ ] Audit: an installed project has no starter-made file outside `.anzuelo/` except the wiring (CLAUDE.local.md,
+- [x] (done in 0fd5872: the audit fails an untracked engine record in the project's folders) Audit: an installed project has no starter-made file outside `.anzuelo/` except the wiring (CLAUDE.local.md,
       git-ignored host settings, skill mirrors) and an agreed `.gitignore` line. Test that it fails on a stray record.
 - [ ] Then the adoption trial's agent part on the public-repo copy (v2, `.anzuelo` layout).
