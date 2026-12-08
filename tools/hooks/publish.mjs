@@ -32,11 +32,15 @@ const BINARY = /\.(png|jpe?g|gif|webp|ico|pdf|zip|gz|woff2?|ttf|mp[34]|mov|wasm|
 const git = (root, args, opts = {}) => spawnSync('git', args, { cwd: root, maxBuffer: 1 << 30, ...opts });
 const gitText = (root, args) => String(git(root, args, { encoding: 'utf8' }).stdout || '');
 const readJSON = f => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return {}; } };
-export const norm = s => String(s).replace(/(\p{Ll})(\p{Lu})/gu, '$1 $2').toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+// (a possessive 's goes; any other apostrophe inside a word joins it: "don't" reads "dont", never the name Don)
+export const norm = s => String(s).replace(/(\p{L})['’]s(?![\p{L}])/gu, '$1').replace(/(\p{L})['’](?=\p{L})/gu, '$1').replace(/(\p{Ll})(\p{Lu})/gu, '$1 $2').toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 const words = s => norm(s).split(' ').filter(Boolean);
 const distinctive = w => !COMMON.has(w) && !/^\d+$/.test(w) && w.length >= 3;
 const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-const SUFFIX = '(?:e?s|\\d+)?'; // (a plural or a number after the name still counts)
+// (a plural or a number after the name still counts. "es" only after s, x, z, ch or sh: otherwise short names become
+// stems of ordinary words, Tim in "times", Lin in "lines")
+const word = t => `${esc(t)}(?:${/(?:s|x|z|ch|sh)$/.test(t) ? 'es' : 's'}|\\d+)?`;
+const phrase = ts => new RegExp(`(?:^| )(?:${ts.map(word).join('|')})(?= |$)`);
 // The main folder of a git worktree ('' in the main folder itself): git-ignored files live only there
 const mainFolder = root => { const m = gitText(root, ['rev-parse', '--path-format=absolute', '--git-common-dir']).trim(); const d = m ? path.dirname(m) : ''; return d && path.resolve(d) !== path.resolve(root) ? d : ''; };
 // The project's engine files as the engine finds them (split layout: .anzuelo/local, or state kept outside the project)
@@ -62,21 +66,30 @@ const straight = s => s.replace(/[’‘]/g, "'");
 export function termsMatcher(terms) {
   const all = [...new Set(terms.map(s => straight(String(s).trim())).filter(s => /[\p{L}\p{N}]/u.test(s)))]; if (!all.length) return null;
   const sym = all.filter(x => SYM.test(x)).map(x => x.toLowerCase()), t = [...new Set(all.filter(x => !SYM.test(x)).map(norm).filter(Boolean))];
-  const re = t.length ? new RegExp(`(?:^| )(?:${t.map(esc).join('|')})${SUFFIX}(?= |$)`) : null;
-  const joined = t.map(x => ({ flat: x.replace(/ /g, ''), multi: x.includes(' ') })).filter(x => x.flat.length >= 4);
+  const re = t.length ? phrase(t) : null, together = runTogether(t);
   return l => {
     const s = unlink(l), low = straight(s.toLowerCase());
     if (sym.some(x => low.includes(x)) || (re && re.test(norm(s)))) return 'refuse';
-    // (a domain or handle has a separator between letters; a word ending in a period does not. A single-word term needs
-    // 6+ letters here, so a short one never turns up inside an ordinary longer word)
-    for (const tok of low.split(/\s+/)) {
-      const site = /[\p{L}\p{N}][.@/][\p{L}\p{N}]/u.test(tok), parts = tok.split(/[.@/:]+/).map(p => p.replace(/[^\p{L}\p{N}]/gu, ''));
-      if (joined.some(j => (j.multi || (site && j.flat.length >= 6)) && parts.some(p => p.includes(j.flat)))) return 'flag';
+    return together(s) ? 'flag' : null;
+  };
+}
+// A name run together (flag only, a known gap): a multi-word name written as one token (quillmerelamp), or a
+// single-word name of 6+ letters inside a domain or handle (getquillmere.com). A domain or handle has a separator
+// between letters; a word ending in a period does not. Shorter run-together forms (under 4 letters) are left out:
+// they turn up inside ordinary words.
+function runTogether(normed) {
+  const joined = normed.map(x => ({ flat: x.replace(/ /g, ''), multi: x.includes(' ') })).filter(x => x.flat.length >= 4);
+  return l => {
+    if (!joined.length) return false;
+    for (const tok of straight(String(l).toLowerCase()).split(/\s+/)) {
+      const site = /[\p{L}\p{N}][.@/][\p{L}\p{N}]/u.test(tok), parts = tok.split(/[.@/:]+/).map(p => norm(p).replace(/ /g, ''));
+      if (joined.some(j => (j.multi || (site && j.flat.length >= 6)) && parts.some(p => p.includes(j.flat)))) return true;
     }
-    return null;
+    return false;
   };
 }
 const worst = (...ls) => ls.includes('refuse') ? 'refuse' : ls.includes('flag') ? 'flag' : null;
+const RANK = { refuse: 2, flag: 1, null: 0 };
 
 // The private half's items: items.md or items.txt at its top. A line is a bullet, a numbered line, a table row or a
 // plain line; "Name: description" and "Name | ..." give the name. An item needs a distinctive word (not a common word,
@@ -86,7 +99,7 @@ function itemsMatcher(pd, notes) {
   if (!fs.existsSync(pd)) { notes.push('no private half: only the typed private lists were checked'); return null; }
   const files = ['items.md', 'items.txt'].map(n => path.join(pd, n)).filter(f => fs.existsSync(f));
   if (!files.length) { notes.push('no items list in the private half (items.md): only the typed private lists were checked'); return null; }
-  const generic = new Set(listFile(path.join(pd, 'generic.txt'), notes, 'the generic list').map(norm)), items = []; let skipped = 0;
+  const generic = new Set(listFile(path.join(pd, 'generic.txt'), notes, 'the generic list').map(norm)), items = [], short = []; let skipped = 0;
   for (const f of files) for (const raw of listFile(f, notes, 'a private items file')) {
     if (/^\|?\s*:?-{3,}/.test(raw)) continue; // (a table's separator row)
     const cell = raw.startsWith('|') ? raw.split('|').map(c => c.trim()).find(Boolean) || '' : raw;
@@ -94,12 +107,14 @@ function itemsMatcher(pd, notes) {
     const w = words(name), d = w.filter(distinctive);
     if (!d.length || generic.has(norm(name))) { if (!generic.has(norm(name))) skipped++; continue; }
     const everyday = w.length === 1 && EVERYDAY.includes(w[0]); // (the built-in list and generic.txt only: oversight, 2026-12-08)
-    items.push(w.length <= 4 ? { re: new RegExp(`(?:^| )${esc(w.join(' '))}${SUFFIX}(?= |$)`), level: everyday ? 'flag' : 'refuse' }
-      : { all: d.map(x => new RegExp(`(?:^| )${esc(x)}${SUFFIX}(?= |$)`)), level: 'refuse' });
+    if (w.length <= 4) short.push(w.join(' '));
+    items.push(w.length <= 4 ? { re: phrase([w.join(' ')]), level: everyday ? 'flag' : 'refuse' }
+      : { all: d.map(x => phrase([x])), level: 'refuse' });
   }
   if (skipped) notes.push(`${skipped} items line(s) skipped: no distinctive word (a common word, a date or a number)`);
   if (!items.length) return null;
-  return l => { const n = norm(unlink(l)); let got = null; for (const it of items) if (it.re ? it.re.test(n) : it.all.every(r => r.test(n))) { if (it.level === 'refuse') return 'refuse'; got = 'flag'; } return got; };
+  const together = runTogether(short); // (run together, like typed terms: flagged)
+  return l => { const s = unlink(l), n = norm(s); let got = null; for (const it of items) if (it.re ? it.re.test(n) : it.all.every(r => r.test(n))) { if (it.level === 'refuse') return 'refuse'; got = 'flag'; } return got || (together(s) ? 'flag' : null); };
 }
 
 // The user's own words, in full ("said"; older lines only have the short "prompt"), with pasted material, fenced and
@@ -210,14 +225,20 @@ const config = root => ({ ...DEFAULTS, ...readJSON(where(root)('tools/hooks/conf
 const pathWords = f => f.replace(/[-_./\\]+/g, ' ');
 const shownName = f => f.replace(/\n/g, '\\n').replace(/\r/g, '\\r'); // (a file name with a line break stays one line)
 
-// For the audit: every printed line, with each path that holds a private name shown as a neutral #n label
+// The project's files whose own path names a private item, in git's order (git ls-files): the one list behind every
+// #n label, in the commit check, the audit and --names alike
+function privatePaths(root, term) {
+  return gitText(root, ['-c', 'core.quotepath=off', 'ls-files', '-z']).split('\0').filter(f => f && term(pathWords(f)));
+}
+const label = n => `(private-named file #${n}; list them with: node tools/hooks/publish.mjs --names)`;
+
+// For the audit: each printed line with every occurrence of a private path (exact string, spaces included, with or
+// without :line) replaced by its --names label. Longest paths first, so one path inside another never splits it.
 export function privateNameMasker(root) {
-  const term = privateMatcher(path.resolve(root), config(root), []), seen = new Map();
-  return line => String(line).replace(/[^\s'"`()<>,;]*[\/.][^\s'"`()<>,;]*/g, tok => {
-    const p = tok.replace(/[:.,]+$/, ''); if (!term(pathWords(p))) return tok;
-    if (!seen.has(p)) seen.set(p, seen.size + 1);
-    return `(private-named file #${seen.get(p)}; list them with: node tools/hooks/publish.mjs --names)${tok.slice(p.length)}`;
-  });
+  root = path.resolve(root);
+  const list = privatePaths(root, privateMatcher(root, config(root), []));
+  const byLength = list.map((p, i) => [p, label(i + 1)]).sort((a, b) => b[0].length - a[0].length);
+  return line => byLength.reduce((s, [p, lb]) => s.split(p).join(lb), String(line));
 }
 
 export function publishCheck({ root, staged = false, message = '', files: withFiles = true, log = '', sid } = {}) {
@@ -231,12 +252,20 @@ export function publishCheck({ root, staged = false, message = '', files: withFi
   for (const [f, t] of named) hits.push({ file: f, line: null, kind: 'path', level: lvl(t) });
   for (const [f, rows] of files) {
     if (/^\.private-terms$/.test(f) || FORBID_EXEMPT.test(f)) continue;
-    if (!LICENSES.test(f)) rows.forEach(({ n, l }, k) => {
-      let t = term(l);
-      // (a name split over two lines, as the quote check joins them: reported at its first line)
-      const nx = rows[k + 1]; if (!t && nx && nx.n === n + 1 && !term(nx.l)) t = term(`${l} ${nx.l}`);
-      if (t) hits.push({ file: f, line: n, kind: 'item', level: lvl(t) });
-    });
+    if (!LICENSES.test(f)) {
+      // (a name split over up to 3 lines, as the quote check joins them, is reported at its first line when the join
+      // finds more than its lines do alone; joined even when a line already flags on its own)
+      const own = rows.map(r => term(r.l));
+      rows.forEach(({ n, l }, k) => {
+        // (a join counts only when it needs this line: a name wholly on the next lines is theirs)
+        let t = own[k], text = l, rest = '';
+        for (let j = 1; j <= 2 && rows[k + j]?.n === n + j; j++) {
+          text += ` ${rows[k + j].l}`; rest += ` ${rows[k + j].l}`; const got = term(text);
+          if (RANK[got] > RANK[worst(...own.slice(k, k + j + 1), j > 1 ? term(rest) : null)]) t = worst(t, got);
+        }
+        if (t) hits.push({ file: f, line: n, kind: 'item', level: lvl(t) });
+      });
+    }
     for (const q of quotes(rows, user, asked)) hits.push({ file: f, line: q.line, kind: 'quote', level: q.words >= REFUSE_AT && !q.asked ? refuse : 'flag' });
     const tl = transcriptLine(rows); if (tl) hits.push({ file: f, line: tl, kind: 'transcript', level: 'flag' });
   }
@@ -246,8 +275,9 @@ export function publishCheck({ root, staged = false, message = '', files: withFi
     for (const q of quotes(rows, user, asked)) hits.push({ file: '(commit message)', line: q.line, kind: 'message', level: q.words >= REFUSE_AT && !q.asked ? refuse : 'flag' });
   }
   // (a file whose own name is private is shown by its place in that list, never by its name: here and in the audit)
-  const order = [...named.keys()];
-  for (const h of hits) h.place = `${named.has(h.file) ? `(file name #${order.indexOf(h.file) + 1} of the private-named files; list them with: node tools/hooks/publish.mjs --names)` : shownName(h.file)}${h.line ? `:${h.line}` : ''}`;
+  // (numbered as --names lists them; a staged name git doesn't list yet comes after)
+  const order = privatePaths(root, term); for (const f of named.keys()) if (!order.includes(f)) order.push(f);
+  for (const h of hits) h.place = `${named.has(h.file) ? label(order.indexOf(h.file) + 1) : shownName(h.file)}${h.line ? `:${h.line}` : ''}`;
   const KIND = { item: 'names a private item', path: 'private item in the file name', message: 'private item or quote in the commit message', quote: "quotes the user's own words", transcript: 'looks like pasted third-party text (check this)' };
   const n = l => hits.filter(h => h.level === l).length;
   const text = [...(hits.length ? [`publish check: ${n('refuse')} refused, ${n('flag')} to check, ${n('warn')} warning(s) (places only; the private text is not shown)`, ...hits.map(h => `- ${h.place} ${KIND[h.kind]}${h.level === 'refuse' || h.level === 'warn' ? ` [${h.level}]` : ''}`)] : []), ...notes.map(x => `publish check: ${x}`)].join('\n');
@@ -266,8 +296,8 @@ export function commitGate(opts) {
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const root = gitText(process.cwd(), ['rev-parse', '--show-toplevel']).trim() || process.cwd();
+  if (process.argv.includes('--names')) { privatePaths(root, privateMatcher(root, config(root), [])).forEach((f, i) => console.log(`#${i + 1} ${shownName(f)}`)); process.exit(0); } // (asked for by the user, on their own screen)
   const r = publishCheck({ root, staged: process.argv.includes('--staged') });
-  if (process.argv.includes('--names')) { r.secretNames.forEach((f, i) => console.log(`#${i + 1} ${f}`)); process.exit(0); } // (asked for by the user, on their own screen)
   if (r.text) console.log(r.text);
   process.exit(r.hits.some(h => h.level === 'refuse') ? 1 : 0);
 }

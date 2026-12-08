@@ -165,6 +165,9 @@ const dest = path.resolve(target);
 // The private half's items list (plan publish-safe-by-design): git-ignored, made empty with one comment line saying what
 // goes in it, so the commit check has a list to read. Never overwritten; a split install keeps it in .anzuelo/local.
 const privateItems = log => {
+  // (a list git already tracks stays tracked: untracking it is the user's call, so the agent only says how)
+  if (fs.existsSync(path.join(dest, '.git'))) for (const t of (spawnSync('git', ['ls-files', '--', 'private/items.md', 'private/generic.txt'], { cwd: dest, encoding: 'utf8' }).stdout || '').split('\n').filter(Boolean))
+    log.push(`note     ${t} is tracked by git, so its private names would be committed. To stop tracking it (the file stays on disk): git rm --cached ${t}`);
   const f = path.join(dest, 'private', 'items.md'); if (fs.existsSync(f) || fs.existsSync(path.join(dest, '.anzuelo', 'engine'))) return;
   // (a project that tracks its own private/ folder keeps doing so: only the two lists the check reads are ignored, file
   // by file, so they never enter git)

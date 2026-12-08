@@ -49,6 +49,8 @@ flagged it.
   word for word is refused; they reword it or commit with the hook off (oversight, 2026-12-08).
 - A private name run together into a handle or domain (quillmerelamp, getquillmere.com) is flagged, never refused:
   matching inside a longer word refused ordinary words (oversight, 2026-12-08).
+- A short name that is a camelCase or _-joined part of an ordinary identifier is refused by design ("Hub" in GitHub,
+  "Max" in maxParagraphWords, "val" in cross_val_score): word parts count (oversight, 2026-12-08).
 Each gap gets a test that records the limit (expected to pass, so a later fix shows up as a change).
 
 ## Tasks (numbered in oversight's order: fixtures, config key, check, private store, requirements, public copy, rule)
