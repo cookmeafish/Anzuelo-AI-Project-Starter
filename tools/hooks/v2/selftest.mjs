@@ -2648,6 +2648,13 @@ if (STARTER_REPO) { // (the release push stops at its first failed step: a refus
   const lines = String(r.stdout || '').split('\n').filter(l => /^(PASS|FAIL) /.test(l));
   report(lines.length === 5 && lines.every(l => l.startsWith('PASS')), 'release: push-release.sh stops at a refused merge and pushes nothing; a plans-only divergence and a fast-forward push; the release scripts parse whole before running and run as committed, not from the working checkout', lines.join(' | ') || String(r.stderr || r.error || '').slice(0, 200));
 }
+if (STARTER_REPO) { // (no module but the hook entry imports hooks.mjs or hooks-main.mjs; the ones left are listed and the list
+  // only shrinks as each moves to the shared modules. Plan engine-v2-only, step 1b: "no module imports hooks.mjs")
+  const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
+  const LEFT = ['tools/fit.mjs', 'tools/new-project.mjs', 'tools/packs.mjs', 'tools/recall.mjs', 'tools/skills.mjs', 'tools/starter.mjs', 'tools/survey.mjs', 'tools/writing-check.mjs'], IMP = /^\s*(?:import\b[^'"\n]*from|(?:const|let)\s[^=\n]*=\s*await\s+import\()\s*['"](?:\.{1,2}\/)*(?:hooks\/)?hooks(?:-main)?\.mjs['"]/m;
+  const files = fs.readdirSync(path.join(root, 'tools'), { recursive: true }).map(f => 'tools/' + String(f).split(path.sep).join('/')).filter(f => f.endsWith('.mjs') && !/^tools\/hooks\/(hooks|hooks-main|selfcheck)\.mjs$|^tools\/hooks\/v2\/selftest\.mjs$/.test(f));
+  const importers = files.filter(f => { try { return IMP.test(fs.readFileSync(path.join(root, f), 'utf8')); } catch { return false; } });
+  report(importers.every(f => LEFT.includes(f)) && LEFT.every(f => importers.includes(f)), 'engine-v2-only 1b: no module imports the old hook entry except the listed ones, and each listed one still does (the list shrinks as each moves)', JSON.stringify({ importers })); }
 if (STARTER_REPO) { // (the starter's own text; a project may have no AGENTS.md)
   const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
   const { V2_SESSION } = await import('../hooks-main.mjs');
