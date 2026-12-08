@@ -17,6 +17,11 @@ docs/STATUS.md, which here is the template new projects start from).
   as "every/each/all <thing> ... (in|across) the app / on every page / everywhere" count as standing requirements like
   always/never/must, and the end check keeps them until the row exists (3 of the last 6 had no row after an hour);
   test from the phrasing pattern in general terms.
+  (2026-12-08: part (2)'s gap found: "every X has/should" already routes as a standing rule, but an instruction by place
+  ("use the brand font on every page", "... across the whole app", "... everywhere") routes nowhere. Drafted for the
+  local AI: a two-way task on app-port, tools/hooks/v2/lib.mjs only, no new lines, with a 10-case node test that fails
+  today (6 by-place rules, 4 non-rules). The hand-off was held by this session's outward guard (the old engine; fixed
+  in 94f54c7), so it waits for the release. Part (1), the audit's multi-clause rows, not started.)
 - [ ] 1b. (2026-11-14, nonpaged: one release chain leaves +40 MB nonpaged, nearly all tag File (about 100k objects),
   paired one for one with paged tag D2d (a tag in ntoskrnl.exe). Probes, 1,000 starts each: every start of a program
   outside System32 (node.exe, git.exe, even a copy of whoami.exe in a temp folder) leaves one D2d and about one File
