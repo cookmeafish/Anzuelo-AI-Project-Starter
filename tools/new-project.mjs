@@ -162,6 +162,13 @@ if (flag('--self-install')) {
 }
 if (!target) { console.log(usageOf(import.meta.url)); process.exit(1); }
 const dest = path.resolve(target);
+// The private half's items list (plan publish-safe-by-design): git-ignored, made empty with one comment line saying what
+// goes in it, so the commit check has a list to read. Never overwritten; a split install keeps it in .anzuelo/local.
+const privateItems = log => {
+  const f = path.join(dest, 'private', 'items.md'); if (fs.existsSync(f) || fs.existsSync(path.join(dest, '.anzuelo', 'engine'))) return;
+  log.push('created  private/items.md (git-ignored)');
+  if (!dry) { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, '# Private items: one name per line (your own products, clients, people, places). Git-ignored; a commit that names one is refused.\n'); }
+};
 // An ignore pattern that matches files the project already commits is never added: ignoring them would push the user
 // to untrack their own files (e.g. a CLAUDE.md they keep in git). Lesson: adopting such a project flagged its CLAUDE.md.
 // A tracked file the ignore list itself re-includes ("!.env.example" after ".env.*") doesn't count. Lesson: a repo that
@@ -604,6 +611,7 @@ if (flag('--upgrade') || (auto && madeFromStarter)) {
   const tmpl =fs.readFileSync(path.join(STARTER, 'tools', 'starter', 'gitignore.project'), 'utf8').split(/\r?\n/), tmplNeg = tmpl.filter(l => l.startsWith('!'));
   const want = tmpl.filter(l => l && !l.startsWith('#') && !have.includes(l) && !['CLAUDE.md', '.claude/'].includes(l) && (l.startsWith('!') || !tracked(l, tmplNeg)));
   if (want.length) { log.push(`appended .gitignore (${want.join(', ')})`); if (!dry) fs.appendFileSync(gi, '\n# Project starter\n' + want.join('\n') + '\n'); }
+  privateItems(log);
   // Files the engine generates and an older release let into git (skill copies, hook state) leave the index; the files
   // stay on disk. The user's own files are never untracked. Lesson: a project tracked .claude/skills and its hook state,
   // so git hygiene and the push check failed after every upgrade.
@@ -1023,6 +1031,7 @@ for (const f of files) {
       const add = keep.filter(l => l && !l.startsWith('#') && !have.includes(l));
       if (add.length) { log.push(`appended .gitignore (${add.length} lines)`); if (!dry) fs.appendFileSync(gi, '\n# Project starter\n' + add.join('\n') + '\n'); }
     }
+    privateItems(log);
     continue;
   }
   if (f === '.gitignore') continue; // the starter's own ignore list; projects get gitignore.project

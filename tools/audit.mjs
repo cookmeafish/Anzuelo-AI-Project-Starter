@@ -18,7 +18,7 @@ import {
   starterOnlyChars,
 } from './hooks/hooks-main.mjs';
 import { setupProblems } from './hooks/setup.mjs';
-import { plainTermsRe } from './hooks/publish.mjs';
+import { termsMatcher } from './hooks/publish.mjs';
 import { listAll, split, ENGINE as ENGINE_DIR, PROJECT as PROJECT_DIR, LOCAL as LOCAL_DIR, keepList, kind, recordMap } from './hooks/paths.mjs';
 import { pending as alwaysPendingIn } from './always.mjs';
 import { clauseRowProblem, tagsInText, contractProblems } from './hooks/reqrows.mjs';
@@ -546,14 +546,14 @@ sweep('publish safety (no personal or machine details)', () => {
   const termsFile = privateTermsListFile(ROOT);
   if (isTemplate && !fs.existsSync(termsFile)) fail.push('.private-terms is missing, so no private term was checked: copy it from the starter\'s main folder (it is git-ignored)');
   const terms = read(termsFile).split(/\r?\n/).map(s => s.trim()).filter(s => s && !s.startsWith('#'));
-  const termsRe = plainTermsRe(terms); // (matched as the commit check matches them: never inside a longer word)
+  const termsHit = termsMatcher(terms); // (matched exactly as the commit check matches them: one matcher)
   for (const f of all.filter(f => !ignored.has(f) && f !== '.private-terms')) {
     const text = read(abs(f));
     // agent wiring with a home path: say how to make it machine-neutral (Lesson: a project's own hook commands under
     // C:/Users/<name> failed with no hint how to fix them)
     const wiring = /(^|\/)\.(claude|codex|gemini)\/settings(\.local)?\.json$|(^|\/)\.codex\/hooks\.json$/.test(f);
     for (const { what, hit } of personalDetails(text)) fail.push(`${f}: ${what} ("${hit.slice(0, 40)}")${wiring ? ': write hook commands relative to the project ("$CLAUDE_PROJECT_DIR/<path>" for Claude Code) so the wiring is the same on every machine and names no account' : ''}`);
-    if (termsRe?.test(text)) fail.push(`${f}: contains a private term from .private-terms`);
+    if (termsHit?.(text)) fail.push(`${f}: contains a private term from .private-terms`);
     // Lesson: a fake key in a test fixture made every project's first full commit fail the secret check. Build such
     // strings at runtime instead of writing them out.
     // A key prefix counts only at the start of a word (Lesson: "...isk-assessment-..." in a file name read as a key).
@@ -567,7 +567,7 @@ sweep('publish safety (no personal or machine details)', () => {
 // path) is still found here. Places only, never the private text. Plan publish-safe-by-design (2026-12-08)
 if (isRepo) await (async () => { const { publishCheck } = await import('./hooks/publish.mjs'); sweep('publish check (private items, quotes of the user, pasted text)', () => {
   const r = publishCheck({ root: ROOT });
-  const line = h => `${h.file}${h.line ? `:${h.line}` : ''} (${h.kind})`;
+  const line = h => `${h.place} (${h.kind})`; // (a private file name shows as its neutral #n label, as at commit time)
   return { fail: r.hits.filter(h => h.level === 'refuse').map(h => `${line(h)}: move it to the private half or write it in generic words`), warn: r.hits.filter(h => h.level !== 'refuse').map(h => `${line(h)}: check this`), note: r.notes.join('; ') || undefined };
 }); })();
 

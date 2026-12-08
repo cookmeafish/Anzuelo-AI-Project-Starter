@@ -6,6 +6,8 @@ tools/hooks/state/*
 .gemini/
 .agents/
 .private-terms
+# The private half: notes about the user's own items, data and people, and the items list the commit check reads
+private/
 
 # The starter's leftovers kept for later (tools/starter.mjs keep) and the link to the starter folder (a path on this
 # machine)

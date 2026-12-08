@@ -4398,7 +4398,7 @@ const HISTORY = path.join(STATE, 'history.jsonl'), HISTORY_MAX = 2000;
 function recordHistory(x, key) {
   if (!x.workTurn || envOf('BENCH') || DRY_STATE) return;
   const answer = x.answer.split(EN_COPIES)[0].split(/^#{1,6}\s*\**finished\b/im)[0].replace(/\s+/g, ' ').trim().slice(0, 400);
-  appendHistory(HISTORY, { key, at: today(), prompt: x.prompt.replace(/\s+/g, ' ').slice(0, 300), used: [...x.usedPb, ...x.usedSkills].map(p => p.name), changed: x.changed.slice(0, 12), answer });
+  appendHistory(HISTORY, { key, at: today(), prompt: x.prompt.replace(/\s+/g, ' ').slice(0, 300), said: String(x.prompt).slice(0, 8000),used: [...x.usedPb, ...x.usedSkills].map(p => p.name), changed: x.changed.slice(0, 12), answer });
 }
 // (the matcher and the RECALL line: tools/hooks/history.mjs, shared with engine v2; moved whole 2026-11-10)
 export const recallMatches = (text, limit = 3) => recallMatchesIn(HISTORY, text, limit);
