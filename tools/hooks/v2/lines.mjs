@@ -5,10 +5,8 @@ import { at, notesOf } from './lib.mjs';
 import { clip } from '../writing.mjs';
 
 const json = f => { try { return JSON.parse(fs.readFileSync(at(f), 'utf8')); } catch { return {}; } };
-export const LINE_KINDS = { daily: '📊', upset: '🚨', question: '💬', rule: '📜', runbook: '📖', skill: '⚡', checklist: '✅', passed: '✅', praise: '🌟',
-  pause: '⏸️', scope: '🔒', 'left-open': '📌', 'new-task': '🌱', session: '🟢', resumed: '🔁',
-  critical: '❗', blocked: '🛡️', upgrade: '🔄', plan: '🗺️', routine: '⏰', inbox: '📥', feedback: '📨', harden: '🔧', stale: '🕰️',
-  lesson: '🧠', asking: '❓', 'not-fit': '🚫' };
+import { LINE_KINDS, visibleWith } from '../userlines.mjs'; // (one filter for both engines: plan step 1b)
+export { LINE_KINDS };
 // REQ: engine-parity. What becomes of each kind under v2: "v2: <function>" where it is shown, "dropped: <why>" decided
 // with the user, "open: <why>" not shown yet (named in the v2-only plan). A kind with no entry fails the self-test.
 // Lesson (the user): a project moved to v2 lost its end-of-turn lines unseen; nothing compared what each engine showed.
@@ -19,18 +17,7 @@ export const V2_SHOWS = { upset: 'v2: acknowledgedLine, passLine', passed: 'v2: 
   ...Object.fromEntries(['upgrade', 'plan', 'routine', 'inbox', 'feedback', 'harden', 'stale'].map(k => [k, 'dropped: a chore the agent does, shown as "running" or "improving" (the user)'])),
   rule: 'v2: passLine', 'new-task': 'v2: passLine', pause: 'v2: onPrompt', /* (2026-12-08, two independent reviews: these three kept, the five next dropped, each reason in the upgrade notice) */ praise: 'dropped: praise is saved as a rule or a lesson, and shows as 📜 or 🧠', scope: 'dropped: an "on duty" line at every prompt; mixing people\'s data is still refused and shows as 🛡️', 'left-open': 'dropped: the agent gets the still-open list itself, and 📊 sums up the day', asking: 'dropped: a question already starts with "Question for you:" in the answer', 'not-fit': 'dropped: the answer itself says which runbook did not fit and why' };
 export const brand = () => `⚓ ${json('docs/names.json').STARTER_NAME || 'Project checks'}`;
-const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-
-// The text with the hidden kinds taken out: a whole line when it starts with one, else its " · " part.
-export function visible(text, set = json('tools/hooks/config.json').userLines ?? true) {
-  if (set === false || !text) return '';
-  const hide = new Set([].concat(set?.hide || []).map(String));
-  const icons = Object.entries(LINE_KINDS).filter(([k]) => hide.has(k)).map(([, i]) => i);
-  // ("passed" hides the "checks passed" part; the checklist count beside it is the runbook's)
-  const off = seg => /checks passed/.test(seg) ? hide.has('passed') : icons.some(i => seg.replace(new RegExp(`^${esc(brand())}\\s*`), '').startsWith(i));
-  return String(text).split('\n').map(line => { const segs = line.split(' · '); return off(segs[0]) ? '' : segs.filter((s, i) => !i || !off(s)).join(' · '); })
-    .filter(Boolean).join('\n');
-}
+export const visible = (text, set = json('tools/hooks/config.json').userLines ?? true) => visibleWith(text, set, brand());
 
 // The problem of the turn's last "Issue: <problem> | runbook: ... | fixed when: ..." line ("Issue: none" is no issue).
 export const issueOf = notes => {

@@ -2623,25 +2623,11 @@ export function promptUserLine(hints, p = '') {
 // Each kind of line the user can turn off by its name: config "userLines" is true (all, the default), false (none), or
 // {"hide": ["praise", "skill", ...]} (the status-lines runbook changes it). Lesson (the user): "i dont wanna force these
 // icons tho ... a runbook to disable them if the user doesn't want a specific one or 2 of them or all of them".
-export const LINE_KINDS = { upset: '🚨', question: '💬', rule: '📜', runbook: '📖', skill: '⚡', checklist: '✅', passed: '✅', praise: '🌟',
-  pause: '⏸️', scope: '🔒', 'left-open': '📌', 'new-task': '🌱', session: '🟢', resumed: '🔁',
-  critical: '❗', blocked: '🛡️', upgrade: '🔄', plan: '🗺️', routine: '⏰', inbox: '📥', feedback: '📨', harden: '🔧', stale: '🕰️',
-  lesson: '🧠', asking: '❓', 'not-fit': '🚫' };
+export { LINE_KINDS };
 // The lines' mark: the anchor and the starter's name from docs/names.json, as the Stop banner has it (REQ: name-var)
 const brand = () => `⚓ ${names().STARTER_NAME || 'Project checks'}`;
-export function visibleLines(text, cfg = config()) {
-  const set = cfg.userLines ?? true;
-  if (set === false || !text) return '';
-  const hide = new Set([].concat(set?.hide || []).map(String));
-  const icons = new Set(Object.entries(LINE_KINDS).filter(([k]) => hide.has(k)).map(([, i]) => i));
-  // (a "checklist" count inside the runbook line is the runbook's; "passed" hides the whole end-of-turn line)
-  const off = seg => [...icons].some(i => seg.replace(new RegExp(`^${esc(brand())}\\s*`), '').startsWith(i)) && !(seg.includes('✅') && !hide.has('passed') && /checks passed/.test(seg));
-  return String(text).split('\n').map(line => {
-    const segs = line.split(' · ');
-    if (off(segs[0])) return '';
-    return segs.filter((s, i) => !i || !off(s)).join(' · ');
-  }).filter(Boolean).join('\n');
-}
+// (one filter for both engines, v2's, in userlines.mjs: plan step 1b)
+export const visibleLines = (text, cfg = config()) => visibleWith(text, cfg.userLines ?? true, brand());
 // The line the user sees when a session starts: only what needs the user. Being on duty, intact files and the agent's
 // own chores (an upgrade to review, an open plan, a runbook to harden, the inbox) are implied: the agent gets them as
 // notices and acts on them, and the user sees what it does ("running", "improving" a named runbook). Lesson (the user):
@@ -4540,6 +4526,7 @@ export const stopLogLine = e => `${clock(e.at)}  request ${e.request ? clock(e.r
 // definition, in pause.mjs, shared with engine v2.
 export { PAUSE_ASK } from './pause.mjs';
 import { PAUSE_ASK } from './pause.mjs';
+import { LINE_KINDS, visibleWith } from './userlines.mjs';
 const paused0 = x => PAUSE_ASK.test(userText(x.prompt || ''));
 // (REQ: external-stop: tools/hooks/extstop.mjs, shared with engine v2)
 export const externalStopSteps = (data, cfg = config()) => extStop(data, cfg, { ROOT, bench: !!envOf('BENCH') });

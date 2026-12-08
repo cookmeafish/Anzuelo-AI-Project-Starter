@@ -126,7 +126,9 @@ docs/STATUS.md, which here is the template new projects start from).
   and a Windows run of open-app.mjs (no Windows machine here). Plan: docs/plans/2026-11-12-gui-testing-gaps.md)
 - [ ] 6. The orchestrator feature (my plan is coming).
 - [ ] 7. The .anzuelo migration of every project but the starter, with its audit check.
-- [ ] 8. No-leaks 3-6 and the soak.
+- [ ] 8. No-leaks 3-6 and the soak. (2026-12-08: Tasks 1-4, 6 and 7 done, plus the release logs and temp folders
+  capped; left: Task 5's per-suite pool count, and Task 8's soak, which waits on a fresh restart by the owner.
+  docs/plans/2026-11-12-no-leaks.md)
 - [ ] 9. Upgrade project three.
 - [ ] 10. Phase B.
 - [ ] 11. Text audit 3-5.
@@ -157,6 +159,9 @@ Phase A, open v2 tests to 0, in batches of about 15 (one chain per batch, releas
   After the restart: v2 selftest (speed must pass), two chains with the 5-minute pool log, release, notices, prune.
 - [ ] Phase B, plan step 1b (2026-11-12): the guard takes nothing from hooks-main through use() (state, shell, runs,
   transcript, setupinfo, setup modules). Next: the user lines (one visible() filter, v2's), then the CLI.
+  (Checked 2026-12-08: the guard's only use() hand-in left is H.upsetUnacknowledged (v2/guard.mjs line 230), which runs
+  under the old engine only and goes with it (plan engine-v2-only). Its helpers come from shared modules (makeGates,
+  makeProof, makeLaunchers). So 1b is done for v2; the user lines are next.)
 - [ ] Oversight decisions to carry out (2026-11-12): the held message shows the accepted not-fit wording
   ("<runbook> doesn't fit this task: <why>") with a test that it clears the items; the knowledge pack's deliverable.md
   one-word triggers (guide, proposal, checklist) become phrases, after a read-only router diff over the knowledge-pack
