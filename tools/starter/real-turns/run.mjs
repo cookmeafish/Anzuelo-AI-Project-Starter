@@ -5,6 +5,7 @@
 // (docs/plans/2026-11-13-real-turn-suite.md, Task 2)
 //   node tools/starter/real-turns/run.mjs [<fixtures dir>] [--keep]
 // Prints REAL TURNS: PASS (n) or one FAIL line per fixture and layout; exit 1 on any FAIL.
+import '../../hooks/hidewin.mjs'; // child processes start hidden (no console windows)
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
