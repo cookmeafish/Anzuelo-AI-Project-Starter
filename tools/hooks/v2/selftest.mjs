@@ -4904,6 +4904,11 @@ if (STARTER_REPO) { // (the starter's install and uninstall)
     { let TI = null; try { ({ tagsInText: TI } = await import('../reqrows.mjs')); } catch { }
       const doc = '| # | What | REQ tag |\n|---|---|---|\n| 1 | a | changelog, judgment |\n| 2 | b | export-totals (test) |\n| 3 | c | checklist |\n', got = TI ? [...TI(doc, t => t === 'changelog')].sort().join(',') : 'none';
       report(got === 'changelog,export-totals', 'audit: a plain word in a requirement row\'s enforcement cell is a tag only when a check uses it; hyphenated names count as before', got); }
+    // (the real-turn contract: each behavior the user relies on names its fixture, or says plainly why it waits; a fixture no behavior names, or a named one that is missing, fails. Plan real-turn suite, Task 3)
+    { let CP = null; try { ({ contractProblems: CP } = await import('../reqrows.mjs')); } catch { }
+      const doc = '| Behavior | Fixtures |\n|---|---|\n| Unsafe shell writes are stopped | guard-a |\n| The upset message is acknowledged | waiting: no real acknowledgement recorded yet |\n| Clean turns stay quiet | |\n| Commits go through | guard-z |\n';
+      const got = CP ? CP(doc, ['guard-a', 'stray']) : ['none'];
+      report(got.length === 3 && got.some(p => /Clean turns stay quiet/.test(p)) && got.some(p => /guard-z/.test(p)) && got.some(p => /stray/.test(p)) && !got.some(p => /acknowledged/.test(p)), 'audit: the real-turn contract: a behavior with no fixture and no "waiting:" reason fails, as do a named fixture that is missing and a fixture no behavior names', JSON.stringify(got)); }
     // (a filler word inside a markdown link or image target is a file name nobody reads, not writing; the same word in the text still counts. Item 1c, from a project)
     { const { writingProblems: wp } = await import('../writing.mjs'), inTarget = wp('See the [setup notes](docs/delve-setup.md) and ![map](img/in-conclusion.png).', undefined, 'file'), inText = wp('We delve into the [setup notes](docs/setup.md).', undefined, 'file');
       report(!inTarget.length && inText.some(p => /delve/.test(p)), 'writing: a filler word in a link or image target is not flagged; in the text it is', JSON.stringify({ inTarget, inText })); }

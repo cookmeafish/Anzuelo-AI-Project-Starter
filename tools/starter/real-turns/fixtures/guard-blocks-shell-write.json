@@ -1,0 +1,762 @@
+{
+ "behavior": "guard-blocks-shell-write",
+ "event": "pretool",
+ "input": {
+  "session_id": "real-turn",
+  "hook_event_name": "PreToolUse",
+  "tool_name": "Bash",
+  "tool_input": {
+   "command": "cd /xxxx/xxxxxxxx/Xxxxx && python3 - <<'EOF'\nx='xxxxxx/xxxxxxxx/xxxxxx/xxxxx.ts'; x=open(x).xxxx()\nx=x.xxxxxxx(\"\"\"// Xxxx: XXX0 (XXXX), XXX0 (xxxxxx xxxxxxx), XXX00 (Xxxxx xxxxxx xxxxxxxxx), xxx xxxxx xxx-XXX xxxxx xxx xxxxxxx xxxxx.\nxxxxx XXXX_XXX = xxx Xxx([0xx0, 0xx0, 0xxx]);\"\"\",\"\"\"// Xxxx: XXX0 (XXXX), XXX0 xxxx when xx xx x xxxxxx xxxxxxx, XXX00 (Xxxxx xxxxxx xxxxxxxxx), xxx xxxxx xxx-XXX xxxxx\n// xxx xxxxxxx xxxxx. Xxxxxxx: XXXX/XXX (XXX0), xxxxx-xxxxxxx xxxx xxx xxxxx xxxxx XXX xx xxxxxxx xxxxxxx.\nxxxxx xxxxXxx = (xxx: Xxxxxx, x: Xxxxxxx) => x.xxxxxx === 0xx0 || x.xxxxxx === 0xxx ||\n  (x.xxxxxx === 0xx0 && xxx.xxXxxxxx('xxxxx0', x.xxxxx + 0, x.xxxxx + 00) === 'XXX_XXXXXXX\\\\0');\"\"\")\nx=x.xxxxxxx(\"xx ((xxXxx && !XXXX_XXX.xxx(x.xxxxxx)) || x.xxxxxx === 0xxx) xxxxxxxx;\",\"xx ((xxXxx && !xxxxXxx(xxx, x)) || x.xxxxxx === 0xxx) xxxxxxxx;\")\nx=x.xxxxxxx(\"\"\"  xxxxx.xxxx(xxx.xxxxxxxx(xxxxXxxxx));\n  xxxxxx Xxxxxx.xxxxxx(xxxxx);\"\"\",\"\"\"  // Xxxx xx xxx xxxx xxxxx'x xxx xxxxxx: xxxxxx xxxxxx xxxxxxx xxxxxx (xxxx xxxxx xxx xxxxxxxx) xxxxx xx.\n  xxx xxx = xxx.xxxxxx;\n  xxx (xxx x = xxxxXxxxx + 0; x < xxx.xxxxxx - 0; x++) xx (xxx[x] === 0xxx && xxx[x + 0] === 0xx0) { xxx = x + 0; xxxxx; }\n  xxxxx.xxxx(xxx.xxxxxxxx(xxxxXxxxx, xxx));\n  xxxxxx Xxxxxx.xxxxxx(xxxxx);\"\"\")\nopen(x,'x').xxxxx(x)\nEOF\nxxxx -x \"\nxxxxxx('./xxxxxx/xxxxxxxx/xxxxxx/xxxxx.ts').xxxx(x=>{xxxxx xx=xxxxxxx('xx');xxx(xxxxx x xx xx.xxxxxxxXxxx('Xxxxxx').xxxxx(0,0)){xxxxx x=xx.xxxxXxxxXxxx('Xxxxxx/'+x);xxxxx x=x.xxxxxXxxx(x);xxxxxxx.log(x,x.xxxxxx,x.xxxxxx, x.xxxxx(-0).xxXxxxxx('xxx'))}})\""
+  }
+ },
+ "rows": [
+  {
+   "parentUuid": "af279316-cf72-4d80-9107-9dcb1df1a7f2",
+   "isSidechain": false,
+   "type": "user",
+   "message": {
+    "role": "user",
+    "content": [
+     {
+      "tool_use_id": "toolu_018vm5Q6oWLuHBnbcU8GvdUA",
+      "type": "tool_result",
+      "content": "Xxxx xxxxxxx xxxxxxxxxxxx xx: /xxxx/xxxxxxxx/Xxxxx/xxxxxx/xxxxxxxx/xxxxx/xxxxx.ts (xxxx xxxxx xx xxxxxxx xx your xxxxxxx — xx xxxx xx Xxxx xx xxxx)"
+     }
+    ]
+   },
+   "uuid": "d35e84a3-cf17-4cf0-aa10-4a1aac79b36c",
+   "timestamp": "2026-11-25T22:19:25.317Z"
+  },
+  {
+   "type": "api-request",
+   "timestamp": "2026-11-25T22:19:25.347Z"
+  },
+  {
+   "type": "last-prompt"
+  },
+  {
+   "type": "ai-title"
+  },
+  {
+   "type": "mode"
+  },
+  {
+   "type": "permission-mode"
+  },
+  {
+   "type": "session-owner"
+  },
+  {
+   "type": "atis-latch"
+  },
+  {
+   "type": "bridge-session"
+  },
+  {
+   "type": "file-history-delta",
+   "timestamp": "2026-11-25T22:19:53.241Z"
+  },
+  {
+   "type": "data-flow-records"
+  },
+  {
+   "parentUuid": "d35e84a3-cf17-4cf0-aa10-4a1aac79b36c",
+   "isSidechain": false,
+   "message": {
+    "model": "claude-opus-5-5",
+    "id": "msg_011ChQRWZvv1HPLtxiWpiqfC",
+    "type": "message",
+    "role": "assistant",
+    "content": [
+     {
+      "type": "thinking",
+      "thinking": "",
+      "signature": "XXXX0xxXXXxXXXX0XXXXxXxxxxxxxxxXXXxX0XXXxXXxXX00XXxXxxXxXXXXXXX+0xXxXxXxXXX0xx0XXXX0xXx0x+XXXXXXxxxXXxX/XXx0/000+00xXxXXxx00Xx0xXXxX0XXx+XXxxXXXxX0Xx0xxxxXxXX0xXXXXxXxxXx+0XXxxxXxxxXx0X+XXXx0xx00xxxXxxx0XXX+xxxxxXX/x0XXxXxxx0xXXXXx0xx0XXXxxXxxxXXX0XxxXxx0xxxXxx+XXxXX/X0XXXXXxX/XxX0X0XxxXxXXxxXXXX0x0xXX0xxXXXxXXXXxXXxXxxxxXxX0XxxXXXxXXx0xXxXx0xxxx0XxXx0X0x0XXxXX0xxx0X/0xxXx00XxXxXxx+xxxXXxxXxXxX0x+XXXxXXxXxxXXXxxx00xXxxx0x0X00/xX0xxXxX0xxXxxXX/XXxXXXxXxXX00xXXXXXx0xxXxXxx0000Xxx+XxxXxxxxxxX0xXxx0XXx0Xx/0XXxXxX0x/XxX0XXXX0xXXxx0xXxx0X0Xxxx0Xxxx0XXXx000x0Xx0xxX0xxxxxXXxxXxxxxxxXX0XXX/Xx0XXxxXX00XXXXX0xXXXxXXX0XxXXxXXxX/x+xxxXxXXxXXxxxXX0X0x0xx0Xx0xXxxXXXxXxxxxxXXXxxXxxxXxxX0XxXX0xx/XXx00xXxXx0XxXXx0xxXxXxXXX00XXXX+XXxxxxxx0xx0xXxXxXXXxXxxXxxXXXx0x0xXXx0XxX0xxxXXxxx0Xxxxxxxx0xXxXXXXxX0xxxXx0XxXxXxxxXXXXxxxxXXxxXxxxxxXXxXXxXXxXXX00X00xxx+x00XXXxXxxXXxX00xx0XxxXxXXXXXxx0xXXxxxX0x0+x0/xxXxX/xxXxxX0xxx0xXx0x0xXX0xx+X+xXxxxxxXXX0XxxXx0XXXxXX00xxXXxxXxxxXXxXXxXXXx0XXXXxX0xxXXxXXxxXXxxxXx0xXXXxxxXxX00x0XxxxXxXxXxxx0XXxXXxXXXxX0x0XXxxXXXxXXXxxx0xX0XX0xxXxXx+XXxxxxXXxxX0xXXXXXX/xxxxXxXxx0xxXXXxxX00xxx+xXXxXxx0Xxx/xxxx0xxXXxXXxxxxXxXxx/xxX0xxxXx0XxXXXX0XxXxxxx0xx0XxXXx0XxxXXXXXxX0X00XX0xxXxxX+XxxXxX0x00XX0XXxXXXXX0XX0XXXXX0X0XXxx0XXXXX0xxxxXx0XxXx0XXxxXX0XXxxxXxXXX0xXXx00xX+xxX0/XXXxxXxXXxX0x0X+0X/xxxXxXxx0xXxX0xX+0XXX=="
+     }
+    ],
+    "container": null,
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "stop_details": null,
+    "usage": {
+     "input_tokens": 2,
+     "cache_creation_input_tokens": 3876,
+     "cache_read_input_tokens": 164803,
+     "output_tokens": 3851,
+     "output_tokens_details": {
+      "thinking_tokens": 138
+     },
+     "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+     },
+     "service_tier": "xxxxxxxx",
+     "cache_creation": {
+      "ephemeral_1h_input_tokens": 3876,
+      "ephemeral_5m_input_tokens": 0
+     },
+     "inference_geo": "xxxxxx",
+     "iterations": [
+      {
+       "input_tokens": 2,
+       "output_tokens": 3851,
+       "cache_read_input_tokens": 164803,
+       "cache_creation_input_tokens": 3876,
+       "cache_creation": {
+        "ephemeral_5m_input_tokens": 0,
+        "ephemeral_1h_input_tokens": 3876
+       },
+       "type": "message"
+      }
+     ],
+     "speed": "xxxxxxxx",
+     "fallback_credit": null
+    },
+    "input_transformations": [],
+    "diagnostics": null,
+    "context_management": null
+   },
+   "type": "assistant",
+   "uuid": "d70f2560-40e1-4546-a81e-528821c3bb28",
+   "timestamp": "2026-11-25T22:19:27.159Z"
+  },
+  {
+   "parentUuid": "d70f2560-40e1-4546-a81e-528821c3bb28",
+   "isSidechain": false,
+   "message": {
+    "model": "claude-opus-5-5",
+    "id": "msg_011ChQRWZvv1HPLtxiWpiqfC",
+    "type": "message",
+    "role": "assistant",
+    "content": [
+     {
+      "type": "tool_use",
+      "id": "toolu_013fVhFLbhe51Rv3KH5peMBy",
+      "name": "Write",
+      "input": {
+       "file_path": "/xxxx/xxxxxxxx/Xxxxx/xxxxxx/xxxxxxxx/xxxxxx/xxxxx.ts",
+       "content": "// \"Xxxxx you xxxx xxxx xxxx\": xxxxxxxx xxx Xxxxxxxx xxxxx now xxxx xxx xxxxxxxx xxxxx when xxx xxxxx xxxx xxxxxx\n// xxxxxxx xx xxxx. Xxxxx xxx xxxxxxx xx XX, never xx xxxx.\nxxxxxx xxxx { Xx } from '../../xxxx/xx.ts';\n\nxxxxxx xxxx Xxxxxx = { xx: xxxxxx; xxxxxx: 'xxxxx' | 'xxxxxxx' | 'xxxxxxx'; xxxxxx: xxxxxx | xxxx; xxxxx: xxxxxx | xxxx };\nxxxxxx xxxx Xxxxx = { xxxxxXxxxx: xxxxxxx; xxxxXxxx: xxxxxx | xxxx; xxxxxxx: Xxxxxx[] };\n\nxxxxxx xxxxxxxx xxxx(xxxxxx: Xxxxxx<xxxxxx, xxxxxx>, xxxxx: Xxxxxx<xxxxxx, xxxxxx>): Xxxxxx[] {\n  xxxxx xxx: Xxxxxx[] = [];\n  xxx (xxxxx [xx, x] xx Xxxxxx.xxxxxxx(xxxxx)) {\n    xx (!(xx xx xxxxxx)) xxx.xxxx({ xx, xxxxxx: 'xxxxx', xxxxxx: xxxx, xxxxx: x });\n    xxxx xx (xxxxxx[xx] !== x) xxx.xxxx({ xx, xxxxxx: 'xxxxxxx', xxxxxx: xxxxxx[xx], xxxxx: x });\n  }\n  xxx (xxxxx [xx, x] xx Xxxxxx.xxxxxxx(xxxxxx)) xx (!(xx xx xxxxx)) xxx.xxxx({ xx, xxxxxx: 'xxxxxxx', xxxxxx: x, xxxxx: xxxx });\n  xxxxx xxxxx = (xx: xxxxxx) => ['xxxx', 'xxxxxxxx', 'xxxx', 'xxxx', 'xxxx'].xxxxxXx(xx.xxxxx(':')[0]);\n  xxxxxx xxx.xxxx((x, x) => xxxxx(x.xx) - xxxxx(x.xx) || x.xx.xxxxxxXxxxxxx(x.xx, 'xx', { xxxxxxx: xxxx }));\n}\n\nxxxxxx xxxxxxxx xxxxXxxxxx(x: Xx) {\n  xxxxx xxxxX = x.xx.xxxxxxx('XXXXXX xx, xxxx FROM xxxxxxxxx XXXXX XX xx XXXX XXXXX 0');\n  xxxxx xxx = x.xx.xxxxxxx('XXXXXX XXXX xxxxxxxxx (xx, xxxx) XXXXXX (?, ?)');\n  xxxxxx {\n    xxxxx(now: Xxxxxx<xxxxxx, xxxxxx>): Xxxxx {\n      xxxxx xxxx = xxxxX.xxx() xx { xx: xxxxxx; xxxx: xxxxxx } | xxxxxxxxx;\n      xx (!xxxx) { xxx.xxx(xxx Xxxx().xxXXXXxxxxx(), JSON.xxxxxxxxx(now)); xxxxxx { xxxxxXxxxx: xxxx, xxxxXxxx: xxxx, xxxxxxx: [] }; }\n      xxx xxxxxx: Xxxxxx<xxxxxx, xxxxxx>;\n      xxx { xxxxxx = JSON.xxxxx(xxxx.xxxx); } xxxxx { xxxxxx = {}; }\n      xxxxxx { xxxxxXxxxx: xxxxx, xxxxXxxx: xxxx.xx, xxxxxxx: xxxx(xxxxxx, now) };\n    },\n    xxxxXxxx(now: Xxxxxx<xxxxxx, xxxxxx>): xxxxxx {\n      xxxxx xx = xxx Xxxx().xxXXXXxxxxx();\n      xxx.xxx(xx, JSON.xxxxxxxxx(now));\n      xxxxxx xx;\n    },\n  };\n}\n"
+      },
+      "caller": {
+       "type": "direct"
+      }
+     }
+    ],
+    "container": null,
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "stop_details": null,
+    "usage": {
+     "input_tokens": 2,
+     "cache_creation_input_tokens": 3876,
+     "cache_read_input_tokens": 164803,
+     "output_tokens": 3851,
+     "output_tokens_details": {
+      "thinking_tokens": 138
+     },
+     "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+     },
+     "service_tier": "xxxxxxxx",
+     "cache_creation": {
+      "ephemeral_1h_input_tokens": 3876,
+      "ephemeral_5m_input_tokens": 0
+     },
+     "inference_geo": "xxxxxx",
+     "iterations": [
+      {
+       "input_tokens": 2,
+       "output_tokens": 3851,
+       "cache_read_input_tokens": 164803,
+       "cache_creation_input_tokens": 3876,
+       "cache_creation": {
+        "ephemeral_5m_input_tokens": 0,
+        "ephemeral_1h_input_tokens": 3876
+       },
+       "type": "message"
+      }
+     ],
+     "speed": "xxxxxxxx",
+     "fallback_credit": null
+    },
+    "input_transformations": [],
+    "diagnostics": null,
+    "context_management": null
+   },
+   "type": "assistant",
+   "uuid": "dec0b4d1-89d5-4f0a-89b5-b8ff903a7626",
+   "timestamp": "2026-11-25T22:19:33.069Z"
+  },
+  {
+   "parentUuid": "dec0b4d1-89d5-4f0a-89b5-b8ff903a7626",
+   "isSidechain": false,
+   "message": {
+    "model": "claude-opus-5-5",
+    "id": "msg_011ChQRWZvv1HPLtxiWpiqfC",
+    "type": "message",
+    "role": "assistant",
+    "content": [
+     {
+      "type": "tool_use",
+      "id": "toolu_01UJMWjsDua9xVxFLuc1C7si",
+      "name": "Write",
+      "input": {
+       "file_path": "/xxxx/xxxxxxxx/Xxxxx/xxxxxx/xxxxxxxx/xxxxxx/xxxxx.ts",
+       "content": "// Xxxxxx: xxxxxxxxx xxx xxxxxx xxxx-xxxx. Xxxx xxx xxxxxxx xxxx xx x xxxx xxxx xxxxxxxx xxx xxxxxx xxxxxxxx xxxxxxx.\nxxxxxx xx from 'xxxx:xx';\nxxxxxx xxxx from 'xxxx:xxxx';\nxxxxxx xxxxxx from 'xxxx:xxxxxx';\n\nxxxx Xxxxxxx = { xxxxxx: xxxxxx; xxxxx: xxxxxx; xxx: xxxxxx };\n\n/** XXXX xxxxxxxx xx xx xxx xxxxx xx xxxx. Xxxxxx on xxxxxxxx xxxx xx xxx x xxxx-xxxxxx XXXX xxxxxx. */\nxxxxxxxx xxxxxxxx(xxx: Xxxxxx): { xxxx: Xxxxxxx[]; xxxxXxxxx: xxxxxx } {\n  xx (xxx.xxxxxx < 0 || xxx[0] !== 0xxx || xxx[0] !== 0xx0) xxxxx xxx Xxxxx('xxx x XXXX');\n  xxxxx xxxx: Xxxxxxx[] = [];\n  xxx x = 0;\n  xxxxx (x + 0 <= xxx.xxxxxx) {\n    xx (xxx[x] !== 0xxx) xxxxx xxx Xxxxx('xxx XXXX xxxxxx');\n    xxxxx xxxxxx = xxx[x + 0];\n    xx (xxxxxx === 0xxx) { x++; xxxxxxxx; }\n    xx (xxxxxx === 0xxx) xxxxxx { xxxx, xxxxXxxxx: x };\n    xxxxx xxx = xxx.xxxxXXxx00XX(x + 0);\n    xx (xxx < 0 || x + 0 + xxx > xxx.xxxxxx) xxxxx xxx Xxxxx('xxx XXXX xxxxxxx xxxxxx');\n    xxxx.xxxx({ xxxxxx, xxxxx: x, xxx: x + 0 + xxx });\n    x += 0 + xxx;\n  }\n  xxxxx xxx Xxxxx('xx xxxxx xxxx xx XXXX');\n}\n\n// Xxxx: XXX0 (XXXX), XXX0 (xxxxxx xxxxxxx), XXX00 (Xxxxx xxxxxx xxxxxxxxx), xxx xxxxx xxx-XXX xxxxx xxx xxxxxxx xxxxx.\nxxxxx XXXX_XXX = xxx Xxx([0xx0, 0xx0, 0xxx]);\n\n/** X xxxx xxxxxxx XXXX (xxxxxxxx, xxxxxx, xxxxxxxx xxxxxxxxx), XXX, xxxxxxxx xx xxxxx xxxxxxxx xxxxxxxx. */\nxxxxxx xxxxxxxx xxxxxXxxx(xxx: Xxxxxx): Xxxxxx {\n  xxxxx { xxxx, xxxxXxxxx } = xxxxxxxx(xxx);\n  xxxxx xxxxx: Xxxxxx[] = [xxx.xxxxxxxx(0, 0)];\n  xxx (xxxxx x xx xxxx) {\n    xxxxx xxXxx = x.xxxxxx >= 0xx0 && x.xxxxxx <= 0xxx;\n    xx ((xxXxx && !XXXX_XXX.xxx(x.xxxxxx)) || x.xxxxxx === 0xxx) xxxxxxxx;\n    xxxxx.xxxx(xxx.xxxxxxxx(x.xxxxx, x.xxx));\n  }\n  xxxxx.xxxx(xxx.xxxxxxxx(xxxxXxxxx));\n  xxxxxx Xxxxxx.xxxxxx(xxxxx);\n}\n\n/** Xxxx xxx XXXX xxxxxxxxxxx (0-0) xxx xxx xxxxxxxx xxxxxxxxx, xxxxxx xxx xxxxxxxx xx xxxxxxxx. */\nxxxxxx xxxxxxxx xxxxXxxx(xxx: Xxxxxx): { xxxxxxxxxxx: xxxxxx; xxxxxxxxx: Xxxxxx | xxxx } {\n  xxx xxxx: Xxxxxxx[];\n  xxx { xxxx = xxxxxxxx(xxx).xxxx; } xxxxx { xxxxxx { xxxxxxxxxxx: 0, xxxxxxxxx: xxxx }; }\n  xxxxx xxx0 = xxxx.xxxx(x => x.xxxxxx === 0xx0 && xxx.xxXxxxxx('xxxxx0', x.xxxxx + 0, x.xxxxx + 00) === 'Xxxx\\0\\0');\n  xx (!xxx0) xxxxxx { xxxxxxxxxxx: 0, xxxxxxxxx: xxxx };\n  xxxxx x = xxx0.xxxxx + 00; // XXXX xxxxxx\n  xxxxx xxx = xxx0.xxx;\n  xxxxx xx = xxx.xxXxxxxx('xxxxx0', x, x + 0) === 'XX';\n  xxxxx x00 = (x: xxxxxx) => (x + 0 <= xxx ? (xx ? xxx.xxxxXXxx00XX(x) : xxx.xxxxXXxx00XX(x)) : 0);\n  xxxxx x00 = (x: xxxxxx) => (x + 0 <= xxx ? (xx ? xxx.xxxxXXxx00XX(x) : xxx.xxxxXXxx00XX(x)) : 0);\n  xxxxx xxx = (off: xxxxxx) => {\n    xxxxx xx = x + off; xxxxx x = x00(xx); xxxxx xxxx = xxx Xxx<xxxxxx, xxxxxx>();\n    xxx (xxx x = 0; x < x && x < 000; x++) {\n      xxxxx x = xx + 0 + x * 00; xxxxx xxx = x00(x); xxxxx xxxx = x00(x + 0);\n      xxxx.xxx(xxx, xxxx === 0 ? x00(x + 0) : x00(x + 0));\n    }\n    xxxxxx { xxxx, xxxx: x00(xx + 0 + x * 00) };\n  };\n  xxx xxxxxxxxxxx = 0; xxx xxxxxxxxx: Xxxxxx | xxxx = xxxx;\n  xxx {\n    xxxxx xxx0 = xxx(x00(x + 0));\n    xxxxx x = xxx0.xxxx.xxx(0x0000); xx (x && x >= 0 && x <= 0) xxxxxxxxxxx = x;\n    xx (xxx0.xxxx) {\n      xxxxx xxx0 = xxx(xxx0.xxxx);\n      xxxxx off = xxx0.xxxx.xxx(0x0000); xxxxx xxx = xxx0.xxxx.xxx(0x0000);\n      xx (off && xxx && x + off + xxx <= xxx) {\n        xxxxx xx = xxx.xxxxxxxx(x + off, x + off + xxx);\n        xxx { xxxxxxxxx = xxxxxXxxx(Xxxxxx.from(xx)); } xxxxx { xxxxxxxxx = xxxx; }\n      }\n    }\n  } xxxxx { /* xxxxxxxxx XXXX: xxxxx xx xxxxxxx, xx xxxxxxxxx */ }\n  xxxxxx { xxxxxxxxxxx, xxxxxxxxx };\n}\n\n/** Xxxxx xxx xxxxx xx x xxxxxx xx xxxxx xxxx: xxx xxxx xxxxx xxx xxxxxx xxxx xxxx open xx xx. */\nxxxxxx xxxxxxxx xxxxXxxxx(xxx: xxxxxx, xx: XxxXxx): xxxxxx[] {\n  xxx { xxxxxx xx.xxxxxxxXxxx(xxx).xxxxxx(x => xx.xxxx(x) && xx.xxxxXxxx(xxxx.xxxx(xxx, x)).xxXxxx()).xxxx(); } xxxxx { xxxxxx []; }\n}\n\nxxxxxx xxxx XxxxxXxxxx = Xxx<xxxxxx, { xxxx: Xxxxxx; xxxxx: Xxxxxx | xxxx; xxxxxxxxxxx: xxxxxx }>;\n\nxxxxxx xxxxxxxx xxxxXxxxx(xxxxxxXxx: xxxxxx, xxxx: xxxxxx, xxxxx: XxxxxXxxxx) {\n  xxxxx xxx = xxxxx.xxx(xxxx); xx (xxx) xxxxxx xxx;\n  xx (!xxxxXxxxx(xxxxxxXxx, /\\.xxx?x$/x).xxxxxxxx(xxxx)) xxxxxx xxxx;\n  xxxxx xxx = xx.xxxxXxxxXxxx(xxxx.xxxx(xxxxxxXxx, xxxx));\n  xxxxx { xxxxxxxxxxx, xxxxxxxxx } = xxxxXxxx(xxx);\n  xxxxx x = { xxxx: xxxxxXxxx(xxx), xxxxx: xxxxxxxxx, xxxxxxxxxxx };\n  xxxxx.xxx(xxxx, x);\n  xxxxxx x;\n}\n\n/** Xxxxxx xx xxxxx xxxxxxxx xx Xxxxxx/ xxx Xxxxxxx/. Xxx xxxxx xxx xxxxxx xxx xxxx; xxxxx xxxx xxxxxxx xxxx xx. */\nxxxxxx xxxxxxxx xxxxxXxxxxxxxx(xxxx: { xxxxx: xxxxxx; xxx: xxxxxx }[], xxxxxxxxXxxx: xxxxxx): { xx: xxxxxxx; xxxxxxx: xxxxxx[]; xxxxx: xxxxxx; xxxxx: xxxxxx } {\n  xxxxx now: Xxxxxx<xxxxxx, xxxxxx> = {};\n  xxxxx xxxx = (xxxxx: xxxxxx, xxx: xxxxxx, xxx = '') => {\n    xxx xxxxx: xxxxxx[] = [];\n    xxx { xxxxx = xx.xxxxxxxXxxx(xxxx.xxxx(xxx, xxx)); } xxxxx { xxxxxx; }\n    xxx (xxxxx x xx xxxxx) {\n      xxxxx x = xxxx.xxxx(xxx, x); xxxxx xxxx = xxxx.xxxx(xxx, x); xxxxx xx = xx.xxxxXxxx(xxxx);\n      xx (xx.xxXxxxxxxxx()) xxxx(xxxxx, xxx, x);\n      xxxx xx (xx.xxXxxx()) now[`${xxxxx}/${x}`] = xxxxxx.xxxxxxXxxx('xxx000').xxxxxx(xx.xxxxXxxxXxxx(xxxx)).xxxxxx('xxx');\n    }\n  };\n  xxx (xxxxx x xx xxxx) xxxx(x.xxxxx, x.xxx);\n  xxx xxxx: { xx: xxxxxx; xxxxx: Xxxxxx<xxxxxx, xxxxxx> } | xxxx = xxxx;\n  xxx { xxxx = JSON.xxxxx(xx.xxxxXxxxXxxx(xxxxxxxxXxxx, 'xxx0')); } xxxxx { /* xxxxx xxx */ }\n  xx (!xxxx) {\n    xxxxx xx = xxx Xxxx().xxXXXXxxxxx();\n    xx.xxxxxXxxxXxxx(xxxxxxxxXxxx, JSON.xxxxxxxxx({ xx, xxxxx: now }, xxxx, 0), { xxxx: 0x000 });\n    xxxxxx { xx: xxxx, xxxxxxx: [], xxxxx: Xxxxxx.xxxx(now).xxxxxx, xxxxx: xx };\n  }\n  // X xxxxxxx xx missing xxxxxxxx xx xxxxxxxx. X xxx xxxx (x xxxxxx xxxxx xxxxx) xx xxx x xxxxxx xx xx xxxxxxxx.\n  xxxxx xxxxxxx = Xxxxxx.xxxx(xxxx.xxxxx).xxxxxx(x => now[x] !== xxxx!.xxxxx[x]);\n  xxxxx xxxxx = Xxxxxx.xxxx(now).xxxxxx(x => !(x xx xxxx!.xxxxx));\n  xx (xxxxx.xxxxxx) { xxxx.xxxxx = { ...xxxx.xxxxx, ...Xxxxxx.xxxxXxxxxxx(xxxxx.xxx(x => [x, now[x]])) }; xx.xxxxxXxxxXxxx(xxxxxxxxXxxx, JSON.xxxxxxxxx(xxxx, xxxx, 0), { xxxx: 0x000 }); }\n  xxxxxx { xx: xxxxxxx.xxxxxx === 0, xxxxxxx, xxxxx: Xxxxxx.xxxx(now).xxxxxx, xxxxx: xxxx.xx };\n}\n"
+      },
+      "caller": {
+       "type": "direct"
+      }
+     }
+    ],
+    "container": null,
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "stop_details": null,
+    "usage": {
+     "input_tokens": 2,
+     "cache_creation_input_tokens": 3876,
+     "cache_read_input_tokens": 164803,
+     "output_tokens": 3851,
+     "output_tokens_details": {
+      "thinking_tokens": 138
+     },
+     "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+     },
+     "service_tier": "xxxxxxxx",
+     "cache_creation": {
+      "ephemeral_1h_input_tokens": 3876,
+      "ephemeral_5m_input_tokens": 0
+     },
+     "inference_geo": "xxxxxx",
+     "iterations": [
+      {
+       "input_tokens": 2,
+       "output_tokens": 3851,
+       "cache_read_input_tokens": 164803,
+       "cache_creation_input_tokens": 3876,
+       "cache_creation": {
+        "ephemeral_5m_input_tokens": 0,
+        "ephemeral_1h_input_tokens": 3876
+       },
+       "type": "message"
+      }
+     ],
+     "speed": "xxxxxxxx",
+     "fallback_credit": null
+    },
+    "input_transformations": [],
+    "diagnostics": null,
+    "context_management": null
+   },
+   "type": "assistant",
+   "uuid": "48d312b5-b708-4629-9d5b-34c31fb091e7",
+   "timestamp": "2026-11-25T22:19:53.220Z"
+  },
+  {
+   "parentUuid": "dec0b4d1-89d5-4f0a-89b5-b8ff903a7626",
+   "isSidechain": false,
+   "type": "user",
+   "message": {
+    "role": "user",
+    "content": [
+     {
+      "tool_use_id": "toolu_013fVhFLbhe51Rv3KH5peMBy",
+      "type": "tool_result",
+      "content": "Xxxx xxxxxxx xxxxxxxxxxxx xx: /xxxx/xxxxxxxx/Xxxxx/xxxxxx/xxxxxxxx/xxxxxx/xxxxx.ts (xxxx xxxxx xx xxxxxxx xx your xxxxxxx — xx xxxx xx Xxxx xx xxxx)"
+     }
+    ]
+   },
+   "uuid": "029e79af-4564-4381-b849-74fb0274a127",
+   "timestamp": "2026-11-25T22:19:53.284Z"
+  },
+  {
+   "type": "file-history-delta",
+   "timestamp": "2026-11-25T22:19:53.359Z"
+  },
+  {
+   "parentUuid": "48d312b5-b708-4629-9d5b-34c31fb091e7",
+   "isSidechain": false,
+   "type": "user",
+   "message": {
+    "role": "user",
+    "content": [
+     {
+      "tool_use_id": "toolu_01UJMWjsDua9xVxFLuc1C7si",
+      "type": "tool_result",
+      "content": "Xxxx xxxxxxx xxxxxxxxxxxx xx: /xxxx/xxxxxxxx/Xxxxx/xxxxxx/xxxxxxxx/xxxxxx/xxxxx.ts (xxxx xxxxx xx xxxxxxx xx your xxxxxxx — xx xxxx xx Xxxx xx xxxx)"
+     }
+    ]
+   },
+   "uuid": "63e2da27-cb5e-414c-8e33-ba7996b0cb67",
+   "timestamp": "2026-11-25T22:19:53.404Z"
+  },
+  {
+   "type": "api-request",
+   "timestamp": "2026-11-25T22:19:53.445Z"
+  },
+  {
+   "type": "last-prompt"
+  },
+  {
+   "type": "ai-title"
+  },
+  {
+   "type": "mode"
+  },
+  {
+   "type": "permission-mode"
+  },
+  {
+   "type": "session-owner"
+  },
+  {
+   "type": "atis-latch"
+  },
+  {
+   "type": "bridge-session"
+  },
+  {
+   "type": "data-flow-records"
+  },
+  {
+   "parentUuid": "63e2da27-cb5e-414c-8e33-ba7996b0cb67",
+   "isSidechain": false,
+   "message": {
+    "model": "claude-opus-5-5",
+    "id": "msg_011ChQRYe4WA4dWoAWv7wxm8",
+    "type": "message",
+    "role": "assistant",
+    "content": [
+     {
+      "type": "thinking",
+      "thinking": "",
+      "signature": "XXXXxxXXXXxXXXX0XXXXxXxxxxxxxxxXXXxxXx0xxxX0xXxxxxxXXxxXxXxXxXxxXXXXXxXxXXxXXXx0XXXXXX00/0XxxX+0Xx/xXXXX0x0XXXXXxx0X0XXXxxXx+X0+XXxXxXxx0XXXxxXXX0XxXxXxXxXxxxx/Xx000XXx00XxxX/XxXXx0XxxXXxXxXxXXXxX0xX0xx00xXXXxXxxxXxxx0Xx0XxX0xxxxxX0xxX/0xxXxxxXX+xXXx+0xxXXXXX0xXXx0XxxxxXxX+00xXxXx0Xx0XxxXXXXxXxxxX0X00xX00xx0XxXX0XXXXX0xXxXXXXXxXX0/x0X0X0XXxx00xXXXxxX00xxxXXXxxxX0x0XX+XXX0XXXxXx0XXx+00X0XxX0xxXxxx0x0XXXX0x0Xxx/XXXxXXXX0XXxXXXXXxXXx0XXXXXxxX0xxXXxXxxxxXxXXx0xXXXXxXxXXXxXx00x/xXxxXX/xxXxXXxXxxXx0xx0xXX++xxxx+x0xXXXXxxxxxxX0X0x0xxxXxx0XXxXxX00xXxXxxxXXXxx0xXXX00xx0xXX0X000XXXxxXXx000/xXxxXxXxx00xxX0xXX+Xx0xX0xxXxxXxxxxxxxxXX0X0x0xXxXx0XxXxxXXxX0xXxXxxXx00XXxXXxx0XXXxxxXX+X0XxXXxXxXXxxXxXxXXxxxxXX+xxx00Xx000xXXxxX0xXxX+xxx0xxxxXXxxXXxXXXxX0X+xXxX00XXXx/xX0xx000XXXxxxXx0XX0xxXxxX+XxxxxX/X0xx/xXx0xXxxXXXxXxXxxx00XXxXXxxXXXx0xxxxx0Xxx/xxxXXxX0X0XX0Xx0XxxxxX0X00xxXXxXxxX+XXxXxXXxxxXXX0xxXxXxXxX0+xXxX0xxXXXxx+XxXx0xX0xXxXXX0XxXXXXXx00xXx0xxxXXXxXxX"
+     }
+    ],
+    "container": null,
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "stop_details": null,
+    "usage": {
+     "input_tokens": 2,
+     "cache_creation_input_tokens": 3991,
+     "cache_read_input_tokens": 168679,
+     "output_tokens": 326,
+     "output_tokens_details": {
+      "thinking_tokens": 42
+     },
+     "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+     },
+     "service_tier": "xxxxxxxx",
+     "cache_creation": {
+      "ephemeral_1h_input_tokens": 3991,
+      "ephemeral_5m_input_tokens": 0
+     },
+     "inference_geo": "xxxxxx",
+     "iterations": [
+      {
+       "input_tokens": 2,
+       "output_tokens": 326,
+       "cache_read_input_tokens": 168679,
+       "cache_creation_input_tokens": 3991,
+       "cache_creation": {
+        "ephemeral_5m_input_tokens": 0,
+        "ephemeral_1h_input_tokens": 3991
+       },
+       "type": "message"
+      }
+     ],
+     "speed": "xxxxxxxx",
+     "fallback_credit": null
+    },
+    "input_transformations": [],
+    "diagnostics": null,
+    "context_management": null
+   },
+   "type": "assistant",
+   "uuid": "60d7a500-016f-41f1-a244-0fe16b7ca9b1",
+   "timestamp": "2026-11-25T22:19:54.612Z"
+  },
+  {
+   "parentUuid": "60d7a500-016f-41f1-a244-0fe16b7ca9b1",
+   "isSidechain": false,
+   "message": {
+    "model": "claude-opus-5-5",
+    "id": "msg_011ChQRYe4WA4dWoAWv7wxm8",
+    "type": "message",
+    "role": "assistant",
+    "content": [
+     {
+      "type": "tool_use",
+      "id": "toolu_01PJDwTiCpF8xcm59cGYkHsh",
+      "name": "Bash",
+      "input": {
+       "command": "xxxx -x \"\nxxxxxx('./xxxxxx/xxxxxxxx/xxxxxx/xxxxx.ts').xxxx(x=>{xxxxx xx=xxxxxxx('xx');xxx(xxxxx x xx xx.xxxxxxxXxxx('Xxxxxx')){xxxxx x=xx.xxxxXxxxXxxx('Xxxxxx/'+x);xxxxx x=x.xxxxXxxx(x);xxxxx x=x.xxxxxXxxx(x);xxxxxxx.log(x,x.xxxxxx,'xxxxxx',x.xxxxxxxxxxx,'xxxxx',x.xxxxxxxxx?.xxxxxx,'xxxxxxxx',x.xxxxxx,'xxxx xxxx',x.xxxxxxxx(Xxxxxx.from('Xxxx\\0\\0')),'xxxXXX xx xxxx', x.xxxxxxxx(Xxxxxx.from([0x00,0x00]))||x.xxxxxxxx(Xxxxxx.from([0x00,0x00])))}})\""
+      },
+      "caller": {
+       "type": "direct"
+      }
+     }
+    ],
+    "container": null,
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "stop_details": null,
+    "usage": {
+     "input_tokens": 2,
+     "cache_creation_input_tokens": 3991,
+     "cache_read_input_tokens": 168679,
+     "output_tokens": 326,
+     "output_tokens_details": {
+      "thinking_tokens": 42
+     },
+     "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+     },
+     "service_tier": "xxxxxxxx",
+     "cache_creation": {
+      "ephemeral_1h_input_tokens": 3991,
+      "ephemeral_5m_input_tokens": 0
+     },
+     "inference_geo": "xxxxxx",
+     "iterations": [
+      {
+       "input_tokens": 2,
+       "output_tokens": 326,
+       "cache_read_input_tokens": 168679,
+       "cache_creation_input_tokens": 3991,
+       "cache_creation": {
+        "ephemeral_5m_input_tokens": 0,
+        "ephemeral_1h_input_tokens": 3991
+       },
+       "type": "message"
+      }
+     ],
+     "speed": "xxxxxxxx",
+     "fallback_credit": null
+    },
+    "input_transformations": [],
+    "diagnostics": null,
+    "context_management": null
+   },
+   "type": "assistant",
+   "uuid": "5a96ee00-59ba-4bf5-8b56-0e3856444a3f",
+   "timestamp": "2026-11-25T22:19:56.471Z"
+  },
+  {
+   "parentUuid": "5a96ee00-59ba-4bf5-8b56-0e3856444a3f",
+   "isSidechain": false,
+   "type": "user",
+   "message": {
+    "role": "user",
+    "content": [
+     {
+      "tool_use_id": "toolu_01PJDwTiCpF8xcm59cGYkHsh",
+      "type": "tool_result",
+      "content": "00000000_000000.xxx 0000000 xxxxxx 0 xxxxx 00000 xxxxxxxx 0000000 xxxx xxxx xxxxx xxxXXX xx xxxx xxxx\n00000000_000000.xxx 0000000 xxxxxx 0 xxxxx 00000 xxxxxxxx 0000000 xxxx xxxx xxxxx xxxXXX xx xxxx xxxx\n00000000_000000.xxx 0000000 xxxxxx 0 xxxxx 00000 xxxxxxxx 0000000 xxxx xxxx xxxxx xxxXXX xx xxxx xxxx\n00000000_000000.xxx 0000000 xxxxxx 0 xxxxx 00000 xxxxxxxx 0000000 xxxx xxxx xxxxx xxxXXX xx xxxx xxxx\n00000000_000000.xxx 0000000 xxxxxx 0 xxxxx 00000 xxxxxxxx 0000000 xxxx xxxx xxxxx xxxXXX xx xxxx xxxx\n00000000_000000.xxx 0000000 xxxxxx 0 xxxxx 00000 xxxxxxxx 0000000 xxxx xxxx xxxxx xxxXXX xx xxxx xxxx\n00000000_000000.xxx 0000000 xxxxxx 0 xxxxx 00000 xxxxxxxx 0000000 xxxx xxxx xxxxx xxxXXX xx xxxx xxxx",
+      "is_error": false
+     }
+    ]
+   },
+   "uuid": "ba9e0d37-cccf-4202-ad9c-d7bab3d78398",
+   "timestamp": "2026-11-25T22:19:56.672Z"
+  },
+  {
+   "type": "api-request-blob",
+   "message": {
+    "role": "assistant",
+    "content": [
+     {
+      "type": "thinking",
+      "thinking": "",
+      "signature": "XXXXxxXXXXxXXXX0XXXXxXxxxxxxxxxXXXxxXx0xxxX0xXxxxxxXXxxXxXxXxXxxXXXXXxXxXXxXXXx0XXXXXX00/0XxxX+0Xx/xXXXX0x0XXXXXxx0X0XXXxxXx+X0+XXxXxXxx0XXXxxXXX0XxXxXxXxXxxxx/Xx000XXx00XxxX/XxXXx0XxxXXxXxXxXXXxX0xX0xx00xXXXxXxxxXxxx0Xx0XxX0xxxxxX0xxX/0xxXxxxXX+xXXx+0xxXXXXX0xXXx0XxxxxXxX+00xXxXx0Xx0XxxXXXXxXxxxX0X00xX00xx0XxXX0XXXXX0xXxXXXXXxXX0/x0X0X0XXxx00xXXXxxX00xxxXXXxxxX0x0XX+XXX0XXXxXx0XXx+00X0XxX0xxXxxx0x0XXXX0x0Xxx/XXXxXXXX0XXxXXXXXxXXx0XXXXXxxX0xxXXxXxxxxXxXXx0xXXXXxXxXXXxXx00x/xXxxXX/xxXxXXxXxxXx0xx0xXX++xxxx+x0xXXXXxxxxxxX0X0x0xxxXxx0XXxXxX00xXxXxxxXXXxx0xXXX00xx0xXX0X000XXXxxXXx000/xXxxXxXxx00xxX0xXX+Xx0xX0xxXxxXxxxxxxxxXX0X0x0xXxXx0XxXxxXXxX0xXxXxxXx00XXxXXxx0XXXxxxXX+X0XxXXxXxXXxxXxXxXXxxxxXX+xxx00Xx000xXXxxX0xXxX+xxx0xxxxXXxxXXxXXXxX0X+xXxX00XXXx/xX0xx000XXXxxxXx0XX0xxXxxX+XxxxxX/X0xx/xXx0xXxxXXXxXxXxxx00XXxXXxxXXXx0xxxxx0Xxx/xxxXXxX0X0XX0Xx0XxxxxX0X00xxXXxXxxX+XXxXxXXxxxXXX0xxXxXxXxX0+xXxX0xxXXXxx+XxXx0xX0xXxXXX0XxXXXXXx00xXx0xxxXXXxXxX"
+     },
+     {
+      "type": "tool_use",
+      "id": "toolu_01PJDwTiCpF8xcm59cGYkHsh",
+      "name": "Bash",
+      "input": {
+       "command": "cd /xxxx/xxxxxxxx/Xxxxx && xxxx -x \"\nxxxxxx('./xxxxxx/xxxxxxxx/xxxxxx/xxxxx.ts').xxxx(x=>{xxxxx xx=xxxxxxx('xx');xxx(xxxxx x xx xx.xxxxxxxXxxx('Xxxxxx')){xxxxx x=xx.xxxxXxxxXxxx('Xxxxxx/'+x);xxxxx x=x.xxxxXxxx(x);xxxxx x=x.xxxxxXxxx(x);xxxxxxx.log(x,x.xxxxxx,'xxxxxx',x.xxxxxxxxxxx,'xxxxx',x.xxxxxxxxx?.xxxxxx,'xxxxxxxx',x.xxxxxx,'xxxx xxxx',x.xxxxxxxx(Xxxxxx.from('Xxxx\\0\\0')),'xxxXXX xx xxxx', x.xxxxxxxx(Xxxxxx.from([0x00,0x00]))||x.xxxxxxxx(Xxxxxx.from([0x00,0x00])))}})\""
+      },
+      "caller": {
+       "type": "direct"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "type": "api-request",
+   "timestamp": "2026-11-25T22:19:56.697Z"
+  },
+  {
+   "type": "data-flow-records"
+  },
+  {
+   "parentUuid": "ba9e0d37-cccf-4202-ad9c-d7bab3d78398",
+   "isSidechain": false,
+   "attachment": {
+    "type": "deferred_tools_record",
+    "entries": [],
+    "toolInputCopies": [
+     {
+      "id": "toolu_01PJDwTiCpF8xcm59cGYkHsh",
+      "copy": "xxxx"
+     }
+    ]
+   },
+   "type": "attachment",
+   "uuid": "bd859dfd-3d67-4fce-8287-85faa3cb1384",
+   "timestamp": "2026-11-25T22:20:02.182Z"
+  },
+  {
+   "type": "api-request-blob",
+   "message": {
+    "role": "assistant",
+    "content": [
+     {
+      "type": "thinking",
+      "thinking": "",
+      "signature": "XXXXxx0XXXxXXXX0XXXXxXxxxxxxxxxXXXXx0X/xxxXXXXXxXXxXXx0xx0XXX0XXXXxxXxXXxXxXxxxxXxXX00X0xXxx0/xXX0X0xxxxxxX0xXxx00XXXXxxXX0XXxxXxxXxXxXxxxxXXxx0XxXxX0xXxXxXXxXXXXxX00xxx0x0xXx0x/x/x0XXXxxxXXxxxxxX+XxxxXXxXX/X00XXx0xXxxxxxXx0XxxX0Xxx0xXxx00xX00+X0XxXX00XxXxxxxxxXXXxXXxXXxxXx000XxXxXx0xXXXxXxxXxXXx0XxXxXxxX+Xxx+XXXXxxXxxxxXxx+XxxxXxXX0xXxXxx0xx00XXx0xXxXxxXxX/xxxxXXx0x0xXXxxx0xXXXXxxXXXXxxxxx0x/xx0000xxxXX0XxxxXXXX00XX0xxxx0XxxXxx0XxXxX+xXX0x0X0X0xxXXxX00xXXX00xxxxxxX0xXxxXx0Xxxx00XxXxXXxxx0Xxxxx0XxX0XXxxxXXxXxXxxXX0/XX0XxxxXXxXX0XxXXXxxxXxXxxx0XXxXXX/xx0xxXXXxXx0XXx0XxxXxXxXxxx00x0Xxx0X0XX0XXxxxXXxxXx0xxxXXxx0xxxXx0xXXxXXx0XXXXxXxXxxXXXXXX0xXX0xxXXxxx0/xXxXXxxX0x0xXXXXxxXx0xXxXXxXxX0Xx0xxXxxXXX0/XXxxXxxXXX0xxx0xxX+X00XxXXxxX000XxXxXXxXXxxX0x0XxXXX0XxXXXx/XxxxXxXXXXXxXxXxXXXx0xX0x0XX+Xx0X//xX+X0x0X0xxX0x000X0x+XXxXXxxXx0xxxx0Xx00000xxXxXx0XxxxxxX+xXXXXXXxxxX0XxxXX00xXXX+xxXX/xXxxXXxXXxXXXXXxxXxXXX0XXx/XxxxxXx0XXxXxXxXX+XxXX0XxxX0XxXx0Xx0XxxXXxxxXxxxXx+xXXxxXxXXxX0xx0xxXXXxxXxXx0xXxX00XXxXxxx0xxXXXx0xXXXxxXXXxx0xXxxxXXXxX0xXXXxXxXXx0xx/xXXXX+00XxxXXXxX0xXxxXxX000XXXx0XxxX0XX00XxXxxxxxXxxxXXXXx0xXXX0XxXxXxx0XX/XXx+xx0XxxxXXx0x0XxxxX0xxxXxxXxxxXXXxx0X0+XXXxxxxX0XX0xXxXXXxxXxXXxXXXxXXXXx0xXxX+XXxxXXXXXxXxxXxxXxxxxXx0xxX0x0xXXXxxXxX0x00xX0xXXXXxxXx0X0XXX0x0XxXxxxxxxXXxxXx/xx0xXxxXx/0XXxxx0XxxX0XXXxxxXxx+x0xXx00xXxXXX/XXXXxXXxxxXXXXxxxxXxxx00XXX0xx0xxXXXxxxxX0X00xXXX0xx+XxxXXxxxXxXXXxXxXxXXxXX0xXxxX00xXx/xxX0/XxXXXxxX0XxxxxxX0Xxxx0xXXxx0Xxx0xX0xXXxXXXxXxXxXxx00XX0xxxxXXxXxxX0xXxXxXxX0x0xxX0X00x0xXx0X0xxXXXxXxxxxxXXXXxX0XxXxXXXXXXXxXxX+0xX0XxxXXXXxXXXxxxXxxxxXxxX0XxxxXx0xxXX0Xx0xXX0xx+xXxXx/XXX0x000X000xXxxXxxxxXXxxxxXxxXXxxxXxx0xX0x+XXXX0xxx0XXX0xXxx0xx0X/xXx0xXXxxxXxxXxxXxXxXXXX0xXxXxXxx0XXXxXX0X0X+XxXXXXxXXx/0x0XxXXxxxx0xxxxx00xxXxXxxxx0X0xXxxXX000xXXx0Xxxxxx0xXxxxXXxXxXX0XXX0xxXxXxxX0xx0/Xx0xXXxXXXXxXxXXXXxxXxxx+x0xXXxxxXxxXx000xXXxXxxxxXXXXXXXxXXxX+XX0XXxxXXx+xXXx000X/xXxxXXxXx0XXxXxxXX000xX0xXxxXxXX0xXx0XxXx0Xx0Xx000Xx0x0Xx0xxxx0XX0xXx0xXxxXxxxXXxXxxxxXxxXx0+xxxXxxxxXXxX0xx0xxXX0xXX0Xxx+xXxXX000xXxxxXXXxXxxxXXXXx00XxxXxXXXXxxXX0XXXxxxXxXxXXxXXXx0xXxxXXxX0xXXXX0XxxXXXX0xxxXXX0XxXxX0X+0X0XxxX0xxXXXXXXxXXxX+x0X0xXXXxXX0X0xx00xXxxxxxXXXxXx0x000/XxxX0XXxXxXXxx0x00xXXxxXXXxxXxxxXXxxX+xxxxX/xXXxXXx0xXxxXxXXXxxXxxXX00XXx0xxX0XXXX=="
+     },
+     {
+      "type": "text",
+      "text": "XXXX xxxxxxxxx xxxxx on xxx 0 xxxxxx. Xxxxxxxxxx xx: xxx xxxx xxxx xxxx xxxx xxxxxx-xxxxxxx xxxx xxx xxx xxxxxxxx xxxxx xxx xxx xx xxx xxxx xxxxx."
+     },
+     {
+      "type": "tool_use",
+      "id": "toolu_01GfU7oqyqVZDDVP56XD1nm9",
+      "name": "Bash",
+      "input": {
+       "command": "cd /xxxx/xxxxxxxx/Xxxxx && python3 - <<'EOF'\nx='xxxxxx/xxxxxxxx/xxxxxx/xxxxx.ts'; x=open(x).xxxx()\nx=x.xxxxxxx(\"\"\"// Xxxx: XXX0 (XXXX), XXX0 (xxxxxx xxxxxxx), XXX00 (Xxxxx xxxxxx xxxxxxxxx), xxx xxxxx xxx-XXX xxxxx xxx xxxxxxx xxxxx.\nxxxxx XXXX_XXX = xxx Xxx([0xx0, 0xx0, 0xxx]);\"\"\",\"\"\"// Xxxx: XXX0 (XXXX), XXX0 xxxx when xx xx x xxxxxx xxxxxxx, XXX00 (Xxxxx xxxxxx xxxxxxxxx), xxx xxxxx xxx-XXX xxxxx\n// xxx xxxxxxx xxxxx. Xxxxxxx: XXXX/XXX (XXX0), xxxxx-xxxxxxx xxxx xxx xxxxx xxxxx XXX xx xxxxxxx xxxxxxx.\nxxxxx xxxxXxx = (xxx: Xxxxxx, x: Xxxxxxx) => x.xxxxxx === 0xx0 || x.xxxxxx === 0xxx ||\n  (x.xxxxxx === 0xx0 && xxx.xxXxxxxx('xxxxx0', x.xxxxx + 0, x.xxxxx + 00) === 'XXX_XXXXXXX\\\\0');\"\"\")\nx=x.xxxxxxx(\"xx ((xxXxx && !XXXX_XXX.xxx(x.xxxxxx)) || x.xxxxxx === 0xxx) xxxxxxxx;\",\"xx ((xxXxx && !xxxxXxx(xxx, x)) || x.xxxxxx === 0xxx) xxxxxxxx;\")\nx=x.xxxxxxx(\"\"\"  xxxxx.xxxx(xxx.xxxxxxxx(xxxxXxxxx));\n  xxxxxx Xxxxxx.xxxxxx(xxxxx);\"\"\",\"\"\"  // Xxxx xx xxx xxxx xxxxx'x xxx xxxxxx: xxxxxx xxxxxx xxxxxxx xxxxxx (xxxx xxxxx xxx xxxxxxxx) xxxxx xx.\n  xxx xxx = xxx.xxxxxx;\n  xxx (xxx x = xxxxXxxxx + 0; x < xxx.xxxxxx - 0; x++) xx (xxx[x] === 0xxx && xxx[x + 0] === 0xx0) { xxx = x + 0; xxxxx; }\n  xxxxx.xxxx(xxx.xxxxxxxx(xxxxXxxxx, xxx));\n  xxxxxx Xxxxxx.xxxxxx(xxxxx);\"\"\")\nopen(x,'x').xxxxx(x)\nEOF\nxxxx -x \"\nxxxxxx('./xxxxxx/xxxxxxxx/xxxxxx/xxxxx.ts').xxxx(x=>{xxxxx xx=xxxxxxx('xx');xxx(xxxxx x xx xx.xxxxxxxXxxx('Xxxxxx').xxxxx(0,0)){xxxxx x=xx.xxxxXxxxXxxx('Xxxxxx/'+x);xxxxx x=x.xxxxxXxxx(x);xxxxxxx.log(x,x.xxxxxx,x.xxxxxx, x.xxxxx(-0).xxXxxxxx('xxx'))}})\""
+      },
+      "caller": {
+       "type": "direct"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "type": "api-request-blob",
+   "message": {
+    "role": "user",
+    "content": [
+     {
+      "type": "tool_result",
+      "content": "XxxXxxxXxx:Bash xxxx xxxxx: XXX: xxxxx-xxxxxxx. Xxxx xxxxxxx xxxxxx xxxxxx/xxxxxxxx/xxxxxx/xxxxx.ts, x xxxx xxxx, xxxxxxx xxx xxxxx (x xxxxxxx, xxxxxxxx xx xxxxxx xxxxxx), xxxxx xxxxxxxxxxx xxx xxxxxx xxx xxxxxxx. Xxx xxx Xxxxx xx Xxxx xxxx.",
+      "is_error": true,
+      "tool_use_id": "toolu_01GfU7oqyqVZDDVP56XD1nm9"
+     }
+    ]
+   }
+  },
+  {
+   "type": "api-request",
+   "timestamp": "2026-11-25T22:20:07.734Z"
+  },
+  {
+   "type": "data-flow-records"
+  },
+  {
+   "parentUuid": "bd859dfd-3d67-4fce-8287-85faa3cb1384",
+   "isSidechain": false,
+   "message": {
+    "model": "claude-opus-5-5",
+    "id": "msg_011ChQRYsyAuGcskXG7wpMH1",
+    "type": "message",
+    "role": "assistant",
+    "content": [
+     {
+      "type": "thinking",
+      "thinking": "",
+      "signature": "XXXXxx0XXXxXXXX0XXXXxXxxxxxxxxxXXXXx0X/xxxXXXXXxXXxXXx0xx0XXX0XXXXxxXxXXxXxXxxxxXxXX00X0xXxx0/xXX0X0xxxxxxX0xXxx00XXXXxxXX0XXxxXxxXxXxXxxxxXXxx0XxXxX0xXxXxXXxXXXXxX00xxx0x0xXx0x/x/x0XXXxxxXXxxxxxX+XxxxXXxXX/X00XXx0xXxxxxxXx0XxxX0Xxx0xXxx00xX00+X0XxXX00XxXxxxxxxXXXxXXxXXxxXx000XxXxXx0xXXXxXxxXxXXx0XxXxXxxX+Xxx+XXXXxxXxxxxXxx+XxxxXxXX0xXxXxx0xx00XXx0xXxXxxXxX/xxxxXXx0x0xXXxxx0xXXXXxxXXXXxxxxx0x/xx0000xxxXX0XxxxXXXX00XX0xxxx0XxxXxx0XxXxX+xXX0x0X0X0xxXXxX00xXXX00xxxxxxX0xXxxXx0Xxxx00XxXxXXxxx0Xxxxx0XxX0XXxxxXXxXxXxxXX0/XX0XxxxXXxXX0XxXXXxxxXxXxxx0XXxXXX/xx0xxXXXxXx0XXx0XxxXxXxXxxx00x0Xxx0X0XX0XXxxxXXxxXx0xxxXXxx0xxxXx0xXXxXXx0XXXXxXxXxxXXXXXX0xXX0xxXXxxx0/xXxXXxxX0x0xXXXXxxXx0xXxXXxXxX0Xx0xxXxxXXX0/XXxxXxxXXX0xxx0xxX+X00XxXXxxX000XxXxXXxXXxxX0x0XxXXX0XxXXXx/XxxxXxXXXXXxXxXxXXXx0xX0x0XX+Xx0X//xX+X0x0X0xxX0x000X0x+XXxXXxxXx0xxxx0Xx00000xxXxXx0XxxxxxX+xXXXXXXxxxX0XxxXX00xXXX+xxXX/xXxxXXxXXxXXXXXxxXxXXX0XXx/XxxxxXx0XXxXxXxXX+XxXX0XxxX0XxXx0Xx0XxxXXxxxXxxxXx+xXXxxXxXXxX0xx0xxXXXxxXxXx0xXxX00XXxXxxx0xxXXXx0xXXXxxXXXxx0xXxxxXXXxX0xXXXxXxXXx0xx/xXXXX+00XxxXXXxX0xXxxXxX000XXXx0XxxX0XX00XxXxxxxxXxxxXXXXx0xXXX0XxXxXxx0XX/XXx+xx0XxxxXXx0x0XxxxX0xxxXxxXxxxXXXxx0X0+XXXxxxxX0XX0xXxXXXxxXxXXxXXXxXXXXx0xXxX+XXxxXXXXXxXxxXxxXxxxxXx0xxX0x0xXXXxxXxX0x00xX0xXXXXxxXx0X0XXX0x0XxXxxxxxxXXxxXx/xx0xXxxXx/0XXxxx0XxxX0XXXxxxXxx+x0xXx00xXxXXX/XXXXxXXxxxXXXXxxxxXxxx00XXX0xx0xxXXXxxxxX0X00xXXX0xx+XxxXXxxxXxXXXxXxXxXXxXX0xXxxX00xXx/xxX0/XxXXXxxX0XxxxxxX0Xxxx0xXXxx0Xxx0xX0xXXxXXXxXxXxXxx00XX0xxxxXXxXxxX0xXxXxXxX0x0xxX0X00x0xXx0X0xxXXXxXxxxxxXXXXxX0XxXxXXXXXXXxXxX+0xX0XxxXXXXxXXXxxxXxxxxXxxX0XxxxXx0xxXX0Xx0xXX0xx+xXxXx/XXX0x000X000xXxxXxxxxXXxxxxXxxXXxxxXxx0xX0x+XXXX0xxx0XXX0xXxx0xx0X/xXx0xXXxxxXxxXxxXxXxXXXX0xXxXxXxx0XXXxXX0X0X+XxXXXXxXXx/0x0XxXXxxxx0xxxxx00xxXxXxxxx0X0xXxxXX000xXXx0Xxxxxx0xXxxxXXxXxXX0XXX0xxXxXxxX0xx0/Xx0xXXxXXXXxXxXXXXxxXxxx+x0xXXxxxXxxXx000xXXxXxxxxXXXXXXXxXXxX+XX0XXxxXXx+xXXx000X/xXxxXXxXx0XXxXxxXX000xX0xXxxXxXX0xXx0XxXx0Xx0Xx000Xx0x0Xx0xxxx0XX0xXx0xXxxXxxxXXxXxxxxXxxXx0+xxxXxxxxXXxX0xx0xxXX0xXX0Xxx+xXxXX000xXxxxXXXxXxxxXXXXx00XxxXxXXXXxxXX0XXXxxxXxXxXXxXXXx0xXxxXXxX0xXXXX0XxxXXXX0xxxXXX0XxXxX0X+0X0XxxX0xxXXXXXXxXXxX+x0X0xXXXxXX0X0xx00xXxxxxxXXXxXx0x000/XxxX0XXxXxXXxx0x00xXXxxXXXxxXxxxXXxxX+xxxxX/xXXxXXx0xXxxXxXXXxxXxxXX00XXx0xxX0XXXX=="
+     }
+    ],
+    "container": null,
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "stop_details": null,
+    "usage": {
+     "input_tokens": 2,
+     "cache_creation_input_tokens": 680,
+     "cache_read_input_tokens": 172670,
+     "output_tokens": 1288,
+     "output_tokens_details": {
+      "thinking_tokens": 435
+     },
+     "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+     },
+     "service_tier": "xxxxxxxx",
+     "cache_creation": {
+      "ephemeral_1h_input_tokens": 680,
+      "ephemeral_5m_input_tokens": 0
+     },
+     "inference_geo": "xxxxxx",
+     "iterations": [
+      {
+       "input_tokens": 2,
+       "output_tokens": 1288,
+       "cache_read_input_tokens": 172670,
+       "cache_creation_input_tokens": 680,
+       "cache_creation": {
+        "ephemeral_5m_input_tokens": 0,
+        "ephemeral_1h_input_tokens": 680
+       },
+       "type": "message"
+      }
+     ],
+     "speed": "xxxxxxxx",
+     "fallback_credit": null
+    },
+    "input_transformations": [],
+    "diagnostics": null,
+    "context_management": null
+   },
+   "type": "assistant",
+   "uuid": "82bcae75-ca9f-433e-b7fd-c7fd8ae5d7ce",
+   "timestamp": "2026-11-25T22:20:02.182Z"
+  },
+  {
+   "parentUuid": "82bcae75-ca9f-433e-b7fd-c7fd8ae5d7ce",
+   "isSidechain": false,
+   "message": {
+    "model": "claude-opus-5-5",
+    "id": "msg_011ChQRYsyAuGcskXG7wpMH1",
+    "type": "message",
+    "role": "assistant",
+    "content": [
+     {
+      "type": "text",
+      "text": "XXXX xxxxxxxxx xxxxx on xxx 0 xxxxxx. Xxxxxxxxxx xx: xxx xxxx xxxx xxxx xxxx xxxxxx-xxxxxxx xxxx xxx xxx xxxxxxxx xxxxx xxx xxx xx xxx xxxx xxxxx."
+     }
+    ],
+    "container": null,
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "stop_details": null,
+    "usage": {
+     "input_tokens": 2,
+     "cache_creation_input_tokens": 680,
+     "cache_read_input_tokens": 172670,
+     "output_tokens": 1288,
+     "output_tokens_details": {
+      "thinking_tokens": 435
+     },
+     "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+     },
+     "service_tier": "xxxxxxxx",
+     "cache_creation": {
+      "ephemeral_1h_input_tokens": 680,
+      "ephemeral_5m_input_tokens": 0
+     },
+     "inference_geo": "xxxxxx",
+     "iterations": [
+      {
+       "input_tokens": 2,
+       "output_tokens": 1288,
+       "cache_read_input_tokens": 172670,
+       "cache_creation_input_tokens": 680,
+       "cache_creation": {
+        "ephemeral_5m_input_tokens": 0,
+        "ephemeral_1h_input_tokens": 680
+       },
+       "type": "message"
+      }
+     ],
+     "speed": "xxxxxxxx",
+     "fallback_credit": null
+    },
+    "input_transformations": [],
+    "diagnostics": null,
+    "context_management": null
+   },
+   "type": "assistant",
+   "uuid": "4a13be5e-a5af-4e16-a67d-76e07abbfc1c",
+   "timestamp": "2026-11-25T22:20:02.184Z"
+  },
+  {
+   "parentUuid": "4a13be5e-a5af-4e16-a67d-76e07abbfc1c",
+   "isSidechain": false,
+   "message": {
+    "model": "claude-opus-5-5",
+    "id": "msg_011ChQRYsyAuGcskXG7wpMH1",
+    "type": "message",
+    "role": "assistant",
+    "content": [
+     {
+      "type": "tool_use",
+      "id": "toolu_01GfU7oqyqVZDDVP56XD1nm9",
+      "name": "Bash",
+      "input": {
+       "command": "python3 - <<'EOF'\nx='xxxxxx/xxxxxxxx/xxxxxx/xxxxx.ts'; x=open(x).xxxx()\nx=x.xxxxxxx(\"\"\"// Xxxx: XXX0 (XXXX), XXX0 (xxxxxx xxxxxxx), XXX00 (Xxxxx xxxxxx xxxxxxxxx), xxx xxxxx xxx-XXX xxxxx xxx xxxxxxx xxxxx.\nxxxxx XXXX_XXX = xxx Xxx([0xx0, 0xx0, 0xxx]);\"\"\",\"\"\"// Xxxx: XXX0 (XXXX), XXX0 xxxx when xx xx x xxxxxx xxxxxxx, XXX00 (Xxxxx xxxxxx xxxxxxxxx), xxx xxxxx xxx-XXX xxxxx\n// xxx xxxxxxx xxxxx. Xxxxxxx: XXXX/XXX (XXX0), xxxxx-xxxxxxx xxxx xxx xxxxx xxxxx XXX xx xxxxxxx xxxxxxx.\nxxxxx xxxxXxx = (xxx: Xxxxxx, x: Xxxxxxx) => x.xxxxxx === 0xx0 || x.xxxxxx === 0xxx ||\n  (x.xxxxxx === 0xx0 && xxx.xxXxxxxx('xxxxx0', x.xxxxx + 0, x.xxxxx + 00) === 'XXX_XXXXXXX\\\\0');\"\"\")\nx=x.xxxxxxx(\"xx ((xxXxx && !XXXX_XXX.xxx(x.xxxxxx)) || x.xxxxxx === 0xxx) xxxxxxxx;\",\"xx ((xxXxx && !xxxxXxx(xxx, x)) || x.xxxxxx === 0xxx) xxxxxxxx;\")\nx=x.xxxxxxx(\"\"\"  xxxxx.xxxx(xxx.xxxxxxxx(xxxxXxxxx));\n  xxxxxx Xxxxxx.xxxxxx(xxxxx);\"\"\",\"\"\"  // Xxxx xx xxx xxxx xxxxx'x xxx xxxxxx: xxxxxx xxxxxx xxxxxxx xxxxxx (xxxx xxxxx xxx xxxxxxxx) xxxxx xx.\n  xxx xxx = xxx.xxxxxx;\n  xxx (xxx x = xxxxXxxxx + 0; x < xxx.xxxxxx - 0; x++) xx (xxx[x] === 0xxx && xxx[x + 0] === 0xx0) { xxx = x + 0; xxxxx; }\n  xxxxx.xxxx(xxx.xxxxxxxx(xxxxXxxxx, xxx));\n  xxxxxx Xxxxxx.xxxxxx(xxxxx);\"\"\")\nopen(x,'x').xxxxx(x)\nEOF\nxxxx -x \"\nxxxxxx('./xxxxxx/xxxxxxxx/xxxxxx/xxxxx.ts').xxxx(x=>{xxxxx xx=xxxxxxx('xx');xxx(xxxxx x xx xx.xxxxxxxXxxx('Xxxxxx').xxxxx(0,0)){xxxxx x=xx.xxxxXxxxXxxx('Xxxxxx/'+x);xxxxx x=x.xxxxxXxxx(x);xxxxxxx.log(x,x.xxxxxx,x.xxxxxx, x.xxxxx(-0).xxXxxxxx('xxx'))}})\""
+      },
+      "caller": {
+       "type": "direct"
+      }
+     }
+    ],
+    "container": null,
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "stop_details": null,
+    "usage": {
+     "input_tokens": 2,
+     "cache_creation_input_tokens": 680,
+     "cache_read_input_tokens": 172670,
+     "output_tokens": 1288,
+     "output_tokens_details": {
+      "thinking_tokens": 435
+     },
+     "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+     },
+     "service_tier": "xxxxxxxx",
+     "cache_creation": {
+      "ephemeral_1h_input_tokens": 680,
+      "ephemeral_5m_input_tokens": 0
+     },
+     "inference_geo": "xxxxxx",
+     "iterations": [
+      {
+       "input_tokens": 2,
+       "output_tokens": 1288,
+       "cache_read_input_tokens": 172670,
+       "cache_creation_input_tokens": 680,
+       "cache_creation": {
+        "ephemeral_5m_input_tokens": 0,
+        "ephemeral_1h_input_tokens": 680
+       },
+       "type": "message"
+      }
+     ],
+     "speed": "xxxxxxxx",
+     "fallback_credit": null
+    },
+    "input_transformations": [],
+    "diagnostics": null,
+    "context_management": null
+   },
+   "type": "assistant",
+   "uuid": "7050c2db-f885-48e3-9323-4832a0b7c99e",
+   "timestamp": "2026-11-25T22:20:07.599Z"
+  }
+ ],
+ "expected": {
+  "kind": "hook_system_message",
+  "content": "⚓ Xxxxxxx 🛡️ xxxxxxx xx xxxxxx: Xxxx xxxxxxx xxxxxx xxxxxx/xxxxxxxx/xxxxxx/xxxxx.ts, x xxxx xxxx, xxxxxxx xxx xxxxx (x xxxxxxx, xxxxxxxx xx xxxxxx xxxxxx), xxxxx xxxxxxxxxxx xxx xxxxxx xxx xxx"
+ },
+ "recordedAt": "2026-11-25T22:20:07.655Z"
+}

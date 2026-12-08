@@ -20,7 +20,7 @@ import {
 import { setupProblems } from './hooks/setup.mjs';
 import { listAll, split, ENGINE as ENGINE_DIR, PROJECT as PROJECT_DIR, LOCAL as LOCAL_DIR, keepList, kind, recordMap } from './hooks/paths.mjs';
 import { pending as alwaysPendingIn } from './always.mjs';
-import { clauseRowProblem, tagsInText } from './hooks/reqrows.mjs';
+import { clauseRowProblem, tagsInText, contractProblems } from './hooks/reqrows.mjs';
 for (const s of [process.stdout, process.stderr]) try { s._handle?.setBlocking?.(true); } catch { } // (pipe writes are asynchronous off Windows; process.exit() would cut long output. See new-project.mjs)
 // The v2 parity ratchet (see "every REQ tag is enforced and tested"): requirement tags no v2 test names yet, and the day
 // it began. Each port lowers the number in the same commit.
@@ -428,6 +428,8 @@ sweep('every REQ tag is enforced and tested', () => {
   // REQ: engine-parity, a ratchet while the old engine's behaviors move to v2: the count of requirement tags no v2 test
   // names may only go down (each port lowers V2_UNTESTED in the same commit), and a requirement row dated after the
   // ratchet began needs its v2 test at once. At 0 it is a plain rule. (The user, 2026-11-08: everything works in v2)
+  // (the real-turn contract, in the starter: each behavior names its fixture or why it waits. Plan real-turn suite, Task 3)
+  if (exists('tools/starter/user-contract.md')) { const fxDir = abs('tools/starter/real-turns/fixtures'), fx = fs.existsSync(fxDir) ? fs.readdirSync(fxDir).filter(f => f.endsWith('.json')).map(f => f.slice(0, -5)) : []; fail.push(...contractProblems(read(abs('tools/starter/user-contract.md')), fx)); }
   if (isTemplate && exists('tools/hooks/v2/selftest.mjs')) {
     const v2tests = read(abs('tools/hooks/v2/selftest.mjs')), untested = [...docTags].filter(t => !v2tests.includes(t));
     if (untested.length > V2_UNTESTED) fail.push(`${untested.length} requirement tags have no v2 test, more than the ${V2_UNTESTED} allowed (${V2_UNTESTED_FILE}): add the v2 test for the new one`);

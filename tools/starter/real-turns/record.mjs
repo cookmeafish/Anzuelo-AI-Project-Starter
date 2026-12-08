@@ -57,6 +57,7 @@ export const scrubValue = (v, vocab, key = '') => typeof v === 'string' ? (STRUC
   : Array.isArray(v) ? v.map(x => scrubValue(x, vocab, key))
   : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, scrubValue(x, vocab, k)])) : v;
 
+const ROW_KEYS = new Set(['type', 'message', 'attachment', 'timestamp', 'uuid', 'parentUuid', 'isMeta', 'isSidechain']); // (not toolUseResult: the host's copy of a tool's output; the hooks read it in the message)
 const EVENTS = { UserPromptSubmit: 'prompt', PreToolUse: 'pretool', PostToolUse: 'posttool', Stop: 'stop' };
 
 export function record(transcript, behavior, at, vocab = engineVocab()) {
@@ -71,7 +72,7 @@ export function record(transcript, behavior, at, vocab = engineVocab()) {
     ...(event === 'prompt' ? { prompt: lastPrompt } : {}), ...(call ? { tool_name: call.name, tool_input: call.input } : {}), ...(event === 'stop' ? { stop_hook_active: false } : {}) };
   // (the rows of this turn only, from the last typed prompt: what the hooks read for one turn; at most 400)
   const start = before.map((r, i) => [r, i]).filter(([r]) => r.type === 'user' && typeof r.message?.content === 'string').pop()?.[1] ?? 0;
-  const keep = before.slice(Math.max(start, before.length - 400)).map(r => scrubValue(Object.fromEntries(Object.entries(r).filter(([key]) => !/^(cwd|gitBranch|session_?[iI]d|sessionId)$/.test(key))), vocab));
+  const keep = before.slice(Math.max(start, before.length - (/^(pretool|posttool)$/.test(event) ? 40 : 400))).map( /* (the guard and the after-tool hook read the call and a little context: 40 rows) */r => scrubValue(Object.fromEntries(Object.entries(r).filter(([key]) => ROW_KEYS.has(key))), vocab)); // (only the fields the hooks read: no host bookkeeping, paths or ids)
   return { behavior, event, input: scrubValue(input, vocab), rows: keep, expected: { kind: a.type, content: scrub(a.content ?? '', vocab) }, recordedAt: rows[k].timestamp };
 }
 

@@ -19,6 +19,23 @@ export function tagsInText(text, isKnown = () => false) {
   }
   return out;
 }
+// The real-turn contract (tools/starter/user-contract.md): a table of the behaviors the user relies on, each naming the
+// fixture(s) that replay it, or "waiting: <why>" when no real recording exists yet. Problems: a behavior with neither,
+// a named fixture that is missing, a fixture no behavior names. (Plan real-turn suite, Task 3)
+export function contractProblems(text, fixtures) {
+  const out = [], named = new Set(), have = new Set(fixtures);
+  for (const line of String(text).split(/\r?\n/)) {
+    const c = line.split('|').map(x => x.trim());
+    if (!line.startsWith('|') || /^\|\s*-/.test(line) || c.length < 4 || /^behavior$/i.test(c[1])) continue;
+    const cell = c[2] || '';
+    if (/^waiting:\s*\S/i.test(cell)) continue;
+    const fx = cell.split(/[,\s]+/).filter(x => /^[a-z0-9][a-z0-9-]*$/.test(x));
+    if (!fx.length) { out.push(`contract: "${c[1]}" names no fixture and no "waiting: <why>"`); continue; }
+    for (const f of fx) { named.add(f); if (!have.has(f)) out.push(`contract: "${c[1]}" names fixture ${f}, which is missing`); }
+  }
+  for (const f of fixtures) if (!named.has(f)) out.push(`contract: fixture ${f} is named by no behavior`);
+  return out;
+}
 export function clauseRowProblem(line) {
   const c = String(line).split('|').map(x => x.trim());
   if (c.length < 6 || !/^\d+$/.test(c[1] || '')) return '';
