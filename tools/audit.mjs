@@ -18,7 +18,7 @@ import {
   starterOnlyChars,
 } from './hooks/hooks-main.mjs';
 import { setupProblems } from './hooks/setup.mjs';
-import { termsMatcher } from './hooks/publish.mjs';
+import { termsMatcher, privateNameMasker } from './hooks/publish.mjs';
 import { listAll, split, ENGINE as ENGINE_DIR, PROJECT as PROJECT_DIR, LOCAL as LOCAL_DIR, keepList, kind, recordMap } from './hooks/paths.mjs';
 import { pending as alwaysPendingIn } from './always.mjs';
 import { clauseRowProblem, tagsInText, contractProblems } from './hooks/reqrows.mjs';
@@ -553,7 +553,7 @@ sweep('publish safety (no personal or machine details)', () => {
     // C:/Users/<name> failed with no hint how to fix them)
     const wiring = /(^|\/)\.(claude|codex|gemini)\/settings(\.local)?\.json$|(^|\/)\.codex\/hooks\.json$/.test(f);
     for (const { what, hit } of personalDetails(text)) fail.push(`${f}: ${what} ("${hit.slice(0, 40)}")${wiring ? ': write hook commands relative to the project ("$CLAUDE_PROJECT_DIR/<path>" for Claude Code) so the wiring is the same on every machine and names no account' : ''}`);
-    if (termsHit?.(text)) fail.push(`${f}: contains a private term from .private-terms`);
+    if (termsHit?.(text) === 'refuse') fail.push(`${f}: contains a private term from .private-terms`);
     // Lesson: a fake key in a test fixture made every project's first full commit fail the secret check. Build such
     // strings at runtime instead of writing them out.
     // A key prefix counts only at the start of a word (Lesson: "...isk-assessment-..." in a file name read as a key).
@@ -760,10 +760,12 @@ let failed = 0;
 // Status word in color only for a person at a terminal (writing-standards.md "In the terminal"); pipes get plain text.
 const COLOR = process.stdout.isTTY && !process.env.NO_COLOR;
 const paint = s => COLOR ? `\x1b[${{ PASS: 32, FAIL: 31, WARN: 33 }[s.trim()] || 0}m${s}\x1b[0m` : s;
+// (every line it prints shows a path holding a private name as a neutral #n label, whichever sweep wrote it)
+const mask = (() => { try { return privateNameMasker(ROOT); } catch { return s => s; } })();
 results.forEach((r, i) => {
   if (r.status === 'FAIL') failed++;
-  console.log(`${paint(r.status.padEnd(4))}  ${String(i + 1).padStart(2)}. ${r.name}${r.note ? `  (${r.note})` : ''}`);
-  for (const l of r.lines) console.log(`        - ${l}`);
+  console.log(mask(`${paint(r.status.padEnd(4))}  ${String(i + 1).padStart(2)}. ${r.name}${r.note ? `  (${r.note})` : ''}`));
+  for (const l of r.lines) console.log(mask(`        - ${l}`));
 });
 console.log(`\naudit: ${paint(failed ? 'FAIL' : 'PASS')} (${results.length} sweeps, ${failed} failed, ${results.filter(r => r.status === 'WARN').length} warnings)`);
 // Lesson: an agent cut the audit's output to its last lines, and the name of the failing self-test was lost.

@@ -22,8 +22,8 @@ export const RUN = 6, REFUSE_AT = 8; // (words in a quote run: flagged from 6, r
 export const TRANSCRIPT_LINES = 3; // (timestamped speaker lines in a row that read as a pasted transcript)
 const FUNCTION_WORDS = 'a an the and or but if of to in on at by for with from as is are was were be been it its this that these those i me my we our you your he she they them his her their not no do does did so than then there here what which who when where how all any each both some such can will would should could just only also very about into over after before up down out off again now';
 const DATES = 'monday tuesday wednesday thursday friday saturday sunday january february march april may june july august september october november december today tomorrow yesterday week month year';
-// (a short list of everyday words a private item can share; a single-word item that is one only flags. With the
-// engine's own vocabulary below, no dictionary dependency is needed)
+// (a short list of everyday words a private item can share; a single-word item that is one only flags. No dictionary
+// dependency; the user's own generic.txt adds more)
 const EVERYDAY = 'todo done call note notes list item items plan task tasks home house kitchen garden office room door table chair bed car bank shop store market target grace hope joy faith rose lily daisy apple orange lemon bread milk water coffee tea dinner lunch breakfast school work team family friend mother father sister brother baby dog cat bird fish book books paper letter phone email money price sale gift party game games music song movie film photo picture story news report doctor nurse church park beach river lake road street city town country world state north south east west spring summer autumn fall winter morning evening night light dark red blue green black white gold silver star sun moon fire stone wood iron glass paint color design project code test data file files user users people name names'.split(' ');
 const COMMON = new Set(`${FUNCTION_WORDS} ${DATES}`.split(' '));
 const LICENSES = /^(LICENSE|LICENSE\.md|LICENSE\.txt|COPYING)$/; // (only the project's own license names its copyright holder on purpose)
@@ -50,19 +50,33 @@ export function privateDirOf(root) {
 }
 const listFile = (f, notes, what) => { try { return fs.readFileSync(f, 'utf8').split(/\r?\n/).map(l => l.trim()).filter(l => l && !l.startsWith('#')); } catch (e) { if (e.code !== 'ENOENT') notes.push(`${what} could not be read: skipped`); return []; } };
 
-// One matcher for typed terms, in the commit check and the audit's sweeps alike (oversight, 2026-12-08: the stronger
-// one). A term of 6+ letters matches anywhere, even inside a longer word or camelCase; a shorter one as a whole word,
-// joined by - or _ or split by camelCase, with a plural or a number after it.
-// A term with a symbol (C++, F#) matches only as written: normalizing it away matched a different term.
+// One matcher for typed terms, in the commit check and the audit's sweeps alike: 'refuse', 'flag' or null.
+// Refused: the term's words as whole word parts, the text split at spaces, camelCase, -, _, . and other marks (never
+// flattened across a space or a line: "and rea" is not Andrea), with a plural or a number after the last word. A term
+// with a symbol (C++, F#) matches only as written. Flagged (a known gap, never refused): a token holding the term run
+// together, for a multi-word term (quillmerelamp) or in a handle or domain (getquillmere.com). A bare substring of a
+// longer word never counts ("Cambridge" for bridge). A term with no letter or digit ("---") is dropped.
+const SYM = /[^\p{L}\p{N}\s._'’‘-]/u;
+const unlink = s => String(s).replace(/\[([^\]]*)\]\([^)]*\)/g, '$1'); // (a markdown link reads as its text)
+const straight = s => s.replace(/[’‘]/g, "'");
 export function termsMatcher(terms) {
-  const all = [...new Set(terms.map(s => String(s).trim()).filter(Boolean))]; if (!all.length) return null;
-  const sym = all.filter(x => /[^\p{L}\p{N}\s._-]/u.test(x)).map(x => x.toLowerCase()), t = all.filter(x => !/[^\p{L}\p{N}\s._-]/u.test(x));
-  if (!t.length) return l => sym.some(x => String(l).toLowerCase().includes(x));
-  const longT = t.filter(x => norm(x).replace(/ /g, '').length >= 6), shortT = t.filter(x => !longT.includes(x));
-  const raw = longT.map(x => x.toLowerCase()), flat = longT.map(x => norm(x).replace(/ /g, ''));
-  const re = shortT.length ? new RegExp(`(?:^| )(?:${shortT.map(x => esc(norm(x))).join('|')})${SUFFIX}(?= |$)`) : null;
-  return l => { const s = String(l), low = s.toLowerCase(); if (raw.some(x => low.includes(x)) || sym.some(x => low.includes(x))) return true; const n = norm(s); return flat.some(x => n.replace(/ /g, '').includes(x)) || !!(re && re.test(n)); };
+  const all = [...new Set(terms.map(s => straight(String(s).trim())).filter(s => /[\p{L}\p{N}]/u.test(s)))]; if (!all.length) return null;
+  const sym = all.filter(x => SYM.test(x)).map(x => x.toLowerCase()), t = [...new Set(all.filter(x => !SYM.test(x)).map(norm).filter(Boolean))];
+  const re = t.length ? new RegExp(`(?:^| )(?:${t.map(esc).join('|')})${SUFFIX}(?= |$)`) : null;
+  const joined = t.map(x => ({ flat: x.replace(/ /g, ''), multi: x.includes(' ') })).filter(x => x.flat.length >= 4);
+  return l => {
+    const s = unlink(l), low = straight(s.toLowerCase());
+    if (sym.some(x => low.includes(x)) || (re && re.test(norm(s)))) return 'refuse';
+    // (a domain or handle has a separator between letters; a word ending in a period does not. A single-word term needs
+    // 6+ letters here, so a short one never turns up inside an ordinary longer word)
+    for (const tok of low.split(/\s+/)) {
+      const site = /[\p{L}\p{N}][.@/][\p{L}\p{N}]/u.test(tok), parts = tok.split(/[.@/:]+/).map(p => p.replace(/[^\p{L}\p{N}]/gu, ''));
+      if (joined.some(j => (j.multi || (site && j.flat.length >= 6)) && parts.some(p => p.includes(j.flat)))) return 'flag';
+    }
+    return null;
+  };
 }
+const worst = (...ls) => ls.includes('refuse') ? 'refuse' : ls.includes('flag') ? 'flag' : null;
 
 // The private half's items: items.md or items.txt at its top. A line is a bullet, a numbered line, a table row or a
 // plain line; "Name: description" and "Name | ..." give the name. An item needs a distinctive word (not a common word,
@@ -72,20 +86,20 @@ function itemsMatcher(pd, notes) {
   if (!fs.existsSync(pd)) { notes.push('no private half: only the typed private lists were checked'); return null; }
   const files = ['items.md', 'items.txt'].map(n => path.join(pd, n)).filter(f => fs.existsSync(f));
   if (!files.length) { notes.push('no items list in the private half (items.md): only the typed private lists were checked'); return null; }
-  const generic = new Set(listFile(path.join(pd, 'generic.txt'), notes, 'the generic list').map(norm)), vocab = engineVocab(), items = []; let skipped = 0;
+  const generic = new Set(listFile(path.join(pd, 'generic.txt'), notes, 'the generic list').map(norm)), items = []; let skipped = 0;
   for (const f of files) for (const raw of listFile(f, notes, 'a private items file')) {
     if (/^\|?\s*:?-{3,}/.test(raw)) continue; // (a table's separator row)
     const cell = raw.startsWith('|') ? raw.split('|').map(c => c.trim()).find(Boolean) || '' : raw;
-    const name = cell.replace(/^(?:[-*+]|\d+[.)])\s+(?:\[.\]\s+)?/, '').split(/\s[:|]\s|:\s|\|/)[0].trim();
+    const name = cell.replace(/^(?:[-*+]|\d+[.)])\s+(?:\[.\]\s+)?/, '').split(/\s[:|\-–—]\s|:\s|\|/)[0].trim();
     const w = words(name), d = w.filter(distinctive);
     if (!d.length || generic.has(norm(name))) { if (!generic.has(norm(name))) skipped++; continue; }
-    const everyday = w.length === 1 && (EVERYDAY.includes(w[0]) || vocab.has(w[0]));
+    const everyday = w.length === 1 && EVERYDAY.includes(w[0]); // (the built-in list and generic.txt only: oversight, 2026-12-08)
     items.push(w.length <= 4 ? { re: new RegExp(`(?:^| )${esc(w.join(' '))}${SUFFIX}(?= |$)`), level: everyday ? 'flag' : 'refuse' }
       : { all: d.map(x => new RegExp(`(?:^| )${esc(x)}${SUFFIX}(?= |$)`)), level: 'refuse' });
   }
   if (skipped) notes.push(`${skipped} items line(s) skipped: no distinctive word (a common word, a date or a number)`);
   if (!items.length) return null;
-  return l => { const n = norm(l); let got = null; for (const it of items) if (it.re ? it.re.test(n) : it.all.every(r => r.test(n))) { if (it.level === 'refuse') return 'refuse'; got = 'flag'; } return got; };
+  return l => { const n = norm(unlink(l)); let got = null; for (const it of items) if (it.re ? it.re.test(n) : it.all.every(r => r.test(n))) { if (it.level === 'refuse') return 'refuse'; got = 'flag'; } return got; };
 }
 
 // The user's own words, in full ("said"; older lines only have the short "prompt"), with pasted material, fenced and
@@ -93,7 +107,7 @@ function itemsMatcher(pd, notes) {
 // an indented or ;-ended line with code punctuation); ordinary sentences stay
 const CODEISH = /^\s*at \S+ \(?\S+:\d+(:\d+)?\)?\s*$|^\s*\w*(Error|Exception):\s|^\s*(Traceback \(|npm ERR!)|^\s*File ".*", line \d+|^(\s{4,}|\t).*[=(){};]|[=(){}].*[;{}]\s*$|^\s*\$ \S/;
 export function userText(s) {
-  return String(s || '').replace(/<pasted_content[\s\S]*?<\/pasted_content>/g, '\n').replace(/```[\s\S]*?(```|$)/g, '\n').replace(/`[^`\n]*`/g, ' ')
+  return unlink(String(s || '')).replace(/<pasted_content[\s\S]*?<\/pasted_content>/g, '\n').replace(/```[\s\S]*?(```|$)/g, '\n').replace(/`[^`\n]*`/g, ' ')
     .split(/\r?\n/).filter(l => !/^\s*>/.test(l) && !CODEISH.test(l)).join('\n');
 }
 const runsOf = s => { const w = words(s), out = []; for (let i = 0; i + RUN <= w.length; i++) out.push(w.slice(i, i + RUN).join(' ')); return out; };
@@ -117,11 +131,11 @@ function userRuns(root, notes, log) {
 function askedRuns(root, sid = String(process.env.CLAUDE_CODE_SESSION_ID || '').replace(/[^A-Za-z0-9_-]/g, '')) {
   if (!sid) return new Set();
   const tr = readJSON(path.join(path.dirname(where(root)('tools/hooks/state/history.jsonl')), `v2-turn.${sid}.json`)).transcript; if (!tr) return new Set();
-  const since = Date.parse(gitText(root, ['log', '-1', '--format=%cI']).trim()) || 0, out = new Set();
+  const out = new Set(); // (every request of this session, however many commits came after it: oversight, 2026-12-08)
   let rows = []; try { rows = fs.readFileSync(tr, 'utf8').trim().split('\n'); } catch { }
   for (const l of rows) {
     let j; try { j = JSON.parse(l); } catch { continue; }
-    if (j.type !== 'user' || (j.sessionId && j.sessionId !== sid) || (Date.parse(j.timestamp || '') || 0) <= since) continue;
+    if (j.type !== 'user' || (j.sessionId && j.sessionId !== sid)) continue;
     const c = j.message?.content, text = typeof c === 'string' ? c : Array.isArray(c) ? c.filter(x => x.type === 'text').map(x => x.text).join('\n') : '';
     for (const r of runsOf(userText(text))) out.add(r);
   }
@@ -129,21 +143,19 @@ function askedRuns(root, sid = String(process.env.CLAUDE_CODE_SESSION_ID || '').
 }
 
 // The engine's own text (its rules, runbooks and skills): a run that is also there is the engine's, not the user's,
-// and a word used there is an everyday word
 let engineMemo = null;
 function engineText() {
   if (engineMemo) return engineMemo;
-  const runs = new Set(), vocab = new Set(), files = ['AGENTS.md', 'HOW-TO-USE.md'];
+  const runs = new Set(), files = ['AGENTS.md', 'HOW-TO-USE.md'];
   for (const d of ['docs/playbooks', 'docs/checks', 'skills']) { try { for (const f of fs.readdirSync(path.join(ENGINE, d), { recursive: true })) if (/\.md$/.test(f) && !/user-requirements/.test(f)) files.push(path.join(d, f)); } catch { } }
-  for (const f of files) { let t = ''; try { t = fs.readFileSync(path.join(ENGINE, f), 'utf8'); } catch { continue; } for (const r of runsOf(t)) runs.add(r); for (const w of words(t)) vocab.add(w); }
-  return (engineMemo = { runs, vocab });
+  for (const f of files) { let t = ''; try { t = fs.readFileSync(path.join(ENGINE, f), 'utf8'); } catch { continue; } for (const r of runsOf(t)) runs.add(r); }
+  return (engineMemo = { runs });
 }
-const engineVocab = () => engineText().vocab;
 
 // Quote runs in numbered lines [{ n, l }]: [{ line, words, asked }] for each stretch of the user's words
 function quotes(rows, user, asked) {
   if (!user.size && !asked.size) return [];
-  const toks = []; for (const { n, l } of rows) for (const w of words(l)) toks.push({ w, n });
+  const toks = []; for (const { n, l } of rows) for (const w of words(unlink(straight(l)))) toks.push({ w, n });
   const eng = engineText().runs, out = [], key = j => toks.slice(j, j + RUN).map(t => t.w).join(' ');
   const at = j => { const r = key(j); return (user.has(r) || asked.has(r)) && !eng.has(r); };
   for (let i = 0; i + RUN <= toks.length;) {
@@ -186,22 +198,45 @@ function contents(root, staged) {
   return { names, files: pick.map(f => [f, added(git(root, [...DIFF, ...DIFF_TEXT, '--', f]).stdout || Buffer.alloc(0))]) };
 }
 
-export function publishCheck({ root, staged = false, message = '', files: withFiles = true, log = '', sid } = {}) {
-  root = path.resolve(root);
-  const cfg = { ...DEFAULTS, ...readJSON(where(root)('tools/hooks/config.json')) }, notes = [];
-  const refuse = cfg.publishable === false ? 'warn' : 'refuse', lvl = l => l === 'refuse' ? refuse : l;
+// The project's private names as one matcher ('refuse', 'flag' or null): the typed lists and the items list
+function privateMatcher(root, cfg, notes) {
   const typed = [].concat(cfg.forbiddenTerms || [], listFile(privateTermsListFile(root), notes, '.private-terms'));
   if (cfg.privateTermsFile) typed.push(...listFile(String(cfg.privateTermsFile).replace(/^~(?=[\\/])/, homeDir()), notes, 'the private terms file'));
   else if (fs.existsSync(path.join(root, '.starter-template')) && homeDir()) typed.push(...listFile(path.join(homeDir(), '.anzuelo', 'private-terms.txt'), notes, 'the private terms file'));
   const tm = termsMatcher(typed), im = itemsMatcher(privateDirOf(root), notes);
-  const term = l => (tm && tm(l)) ? 'refuse' : im ? im(l) : null;
+  return l => worst(tm ? tm(l) : null, im ? im(l) : null);
+}
+const config = root => ({ ...DEFAULTS, ...readJSON(where(root)('tools/hooks/config.json')) });
+const pathWords = f => f.replace(/[-_./\\]+/g, ' ');
+const shownName = f => f.replace(/\n/g, '\\n').replace(/\r/g, '\\r'); // (a file name with a line break stays one line)
+
+// For the audit: every printed line, with each path that holds a private name shown as a neutral #n label
+export function privateNameMasker(root) {
+  const term = privateMatcher(path.resolve(root), config(root), []), seen = new Map();
+  return line => String(line).replace(/[^\s'"`()<>,;]*[\/.][^\s'"`()<>,;]*/g, tok => {
+    const p = tok.replace(/[:.,]+$/, ''); if (!term(pathWords(p))) return tok;
+    if (!seen.has(p)) seen.set(p, seen.size + 1);
+    return `(private-named file #${seen.get(p)}; list them with: node tools/hooks/publish.mjs --names)${tok.slice(p.length)}`;
+  });
+}
+
+export function publishCheck({ root, staged = false, message = '', files: withFiles = true, log = '', sid } = {}) {
+  root = path.resolve(root);
+  const cfg = config(root), notes = [];
+  const refuse = cfg.publishable === false ? 'warn' : 'refuse', lvl = l => l === 'refuse' ? refuse : l;
+  const term = privateMatcher(root, cfg, notes);
   const user = userRuns(root, notes, log), asked = staged || message ? askedRuns(root, sid) : new Set(), hits = [];
   const { names, files } = withFiles ? contents(root, staged) : { names: [], files: [] };
-  const named = new Map(); for (const f of names) { const t = term(f.replace(/[-_./]+/g, ' ')); if (t) named.set(f, t); }
+  const named = new Map(); for (const f of names) { const t = term(pathWords(f)); if (t) named.set(f, t); }
   for (const [f, t] of named) hits.push({ file: f, line: null, kind: 'path', level: lvl(t) });
   for (const [f, rows] of files) {
     if (/^\.private-terms$/.test(f) || FORBID_EXEMPT.test(f)) continue;
-    if (!LICENSES.test(f)) for (const { n, l } of rows) { const t = term(l); if (t) hits.push({ file: f, line: n, kind: 'item', level: lvl(t) }); }
+    if (!LICENSES.test(f)) rows.forEach(({ n, l }, k) => {
+      let t = term(l);
+      // (a name split over two lines, as the quote check joins them: reported at its first line)
+      const nx = rows[k + 1]; if (!t && nx && nx.n === n + 1 && !term(nx.l)) t = term(`${l} ${nx.l}`);
+      if (t) hits.push({ file: f, line: n, kind: 'item', level: lvl(t) });
+    });
     for (const q of quotes(rows, user, asked)) hits.push({ file: f, line: q.line, kind: 'quote', level: q.words >= REFUSE_AT && !q.asked ? refuse : 'flag' });
     const tl = transcriptLine(rows); if (tl) hits.push({ file: f, line: tl, kind: 'transcript', level: 'flag' });
   }
@@ -212,7 +247,7 @@ export function publishCheck({ root, staged = false, message = '', files: withFi
   }
   // (a file whose own name is private is shown by its place in that list, never by its name: here and in the audit)
   const order = [...named.keys()];
-  for (const h of hits) h.place = `${named.has(h.file) ? `(file name #${order.indexOf(h.file) + 1} of the private-named files; list them with: node tools/hooks/publish.mjs --names)` : h.file}${h.line ? `:${h.line}` : ''}`;
+  for (const h of hits) h.place = `${named.has(h.file) ? `(file name #${order.indexOf(h.file) + 1} of the private-named files; list them with: node tools/hooks/publish.mjs --names)` : shownName(h.file)}${h.line ? `:${h.line}` : ''}`;
   const KIND = { item: 'names a private item', path: 'private item in the file name', message: 'private item or quote in the commit message', quote: "quotes the user's own words", transcript: 'looks like pasted third-party text (check this)' };
   const n = l => hits.filter(h => h.level === l).length;
   const text = [...(hits.length ? [`publish check: ${n('refuse')} refused, ${n('flag')} to check, ${n('warn')} warning(s) (places only; the private text is not shown)`, ...hits.map(h => `- ${h.place} ${KIND[h.kind]}${h.level === 'refuse' || h.level === 'warn' ? ` [${h.level}]` : ''}`)] : []), ...notes.map(x => `publish check: ${x}`)].join('\n');

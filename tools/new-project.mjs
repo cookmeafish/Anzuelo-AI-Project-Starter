@@ -166,6 +166,14 @@ const dest = path.resolve(target);
 // goes in it, so the commit check has a list to read. Never overwritten; a split install keeps it in .anzuelo/local.
 const privateItems = log => {
   const f = path.join(dest, 'private', 'items.md'); if (fs.existsSync(f) || fs.existsSync(path.join(dest, '.anzuelo', 'engine'))) return;
+  // (a project that tracks its own private/ folder keeps doing so: only the two lists the check reads are ignored, file
+  // by file, so they never enter git)
+  const own = fs.existsSync(path.join(dest, '.git')) && (spawnSync('git', ['ls-files', '--', 'private'], { cwd: dest, encoding: 'utf8' }).stdout || '').trim();
+  if (own) {
+    const gi = path.join(dest, '.gitignore'), have = fs.existsSync(gi) ? fs.readFileSync(gi, 'utf8').split(/\r?\n/) : [];
+    const add = ['private/items.md', 'private/generic.txt'].filter(l => !have.includes(l));
+    if (add.length) { log.push(`appended .gitignore (${add.join(', ')}): the project tracks private/ itself, so only the check's two lists are ignored`); if (!dry) fs.appendFileSync(gi, `${have.length && have[have.length - 1] !== '' ? '\n' : ''}# The private lists the commit check reads\n${add.join('\n')}\n`); }
+  }
   log.push('created  private/items.md (git-ignored)');
   if (!dry) { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, '# Private items: one name per line (your own products, clients, people, places). Git-ignored; a commit that names one is refused.\n'); }
 };

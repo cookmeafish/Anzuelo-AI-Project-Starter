@@ -88,12 +88,14 @@ try {
   const fm = fixture('format', { clean: true });
   stage(fm, { 'docs/a.md': `${LATE}\n`, 'docs/b.md': `${FENCED}\n`, 'docs/c.md': `${QUOTED}\n`, 'docs/d.md': `${ASKED}\n`, 'docs/p.md': `${PASTED}\n`,
     'docs/e.md': 'shelf list exactly as I arranged it last winter with both kettles\n', 'docs/f.md': 'lantern shelf list exactly as I arranged it last winter with both kettles\n',
+    'docs/lk.md': 'lantern shelf [list](https://example.org/a) exactly as I arranged it last winter with both kettles on the top row\n',
     ...Object.fromEntries(PLAIN.map((p, i) => [`docs/g${i + 1}.md`, `${p}\n`])),'docs/h.md': CODE.join('\n') + '\n', 'docs/t2.md': '[00:01:12] HOST: hi there\n[00:01:15] GUEST: hello again\n' });
   const rf = check({ root: fm, staged: true });
   report(has(rf, 'quote', 'docs/a.md', 'refuse'), 'publish-safe: words past the first 300 characters of a logged message are checked (the full "said")', JSON.stringify(rf.hits));
   report(!at(rf, 'docs/b.md').length && !at(rf, 'docs/c.md').length && !at(rf, 'docs/d.md').length && !at(rf, 'docs/p.md').length, 'publish-safe: fenced code, "> " quoted lines, pasted blocks and inline code in a message are not the user\'s words', JSON.stringify(rf.hits));
   report(has(rf, 'quote', 'docs/e.md', 'flag') && !has(rf, 'quote', 'docs/e.md', 'refuse'), 'publish-safe: a quote of 7 distinctive words is flagged, not refused', JSON.stringify(at(rf, 'docs/e.md')));
-  report(has(rf, 'quote', 'docs/f.md', 'refuse'), 'publish-safe: a quote of exactly 8 distinctive words is refused', JSON.stringify(at(rf, 'docs/f.md')));
+  report(has(rf, 'quote', 'docs/lk.md', 'refuse'), 'publish-safe: a quote broken by a markdown link is read by the link\'s text', JSON.stringify(at(rf, 'docs/lk.md')));
+  report(has(rf, 'quote', 'docs/f.md', 'refuse'),'publish-safe: a quote of exactly 8 distinctive words is refused', JSON.stringify(at(rf, 'docs/f.md')));
   report([1, 2, 3].every(n => at(rf, `docs/g${n}.md`, 1).some(h => h.kind === 'quote')), 'publish-safe: ordinary sentences that start "at the", "Error ..." or end in ";" are still the user\'s words', JSON.stringify(rf.hits.filter(h => /g\d/.test(h.file))));
   report(!at(rf, 'docs/h.md').length, 'publish-safe: code, an error line and a stack line in a message are not the user\'s words', JSON.stringify(at(rf, 'docs/h.md')));
   report(!at(rf, 'docs/t2.md').length, 'publish-safe: two timestamped lines are not yet a transcript', JSON.stringify(at(rf, 'docs/t2.md')));
@@ -140,7 +142,10 @@ try {
   const ra = msg(ASKED);
   report(ra.hits.some(h => h.kind === 'message' && h.level === 'flag') && !has(ra, 'message', null, 'refuse'), 'publish-safe: a commit message quoting this session\'s request since the last commit (text the user asked for) is flagged, not refused', JSON.stringify(ra.hits));
   report(has(ra, 'quote', 'docs/r.md', 'flag') && !has(ra, 'quote', 'docs/r.md', 'refuse'), 'publish-safe: a staged file quoting this session\'s request (text the user asked to have written) is flagged, not refused', JSON.stringify(ra.hits));
-  report(has(msg(OLD_ASK), 'message', null, 'refuse') && has(msg(OTHER), 'message', null, 'refuse'), 'publish-safe: a request from before the last commit, or from another session, is not "asked for": refused', '');
+  const ro2 = msg(OLD_ASK);
+  report(ro2.hits.some(h => h.kind === 'message' && h.level === 'flag') && !has(ro2, 'message', null, 'refuse'), 'publish-safe: a request of this session stays "asked for" after a commit in between: flagged', JSON.stringify(ro2.hits));
+  report(has(msg(OTHER), 'message', null, 'refuse'), 'publish-safe: a request from another session is not "asked for": refused', '');
+  report(has(check({ root: cm, staged: true, message: OLD_ASK, sid: '' }), 'message', null, 'refuse'), 'publish-safe known gap: with no session id (Codex, a terminal) a dictated message is refused', '');
 
   // 7. only the lines a commit adds count
   const ad = fixture('added', { clean: true }); git(ad, 'commit', '-q', '-m', 'base');
@@ -162,25 +167,34 @@ try {
   report(agents && !at(re, 'docs/engine.md').length, 'publish-safe: words the user shares with the engine\'s own rules are the engine\'s, not a quote', JSON.stringify(at(re, 'docs/engine.md')));
 
   // 9. items: list formats, long items, common single words, the generic list, items.txt
-  const fmt = fixture('items', { clean: true, items: '# My items\n1. Brindlecove Harbor\n| Saltmarsh Ledger | a notebook |\n|---|---|\n- Tamberlyn Press: the old printing shop\n- Wexford Amber Lantern Crate Company\n- Kitchen\n- Quorvenna\n- Monday\n' });
+  const fmt = fixture('items', { clean: true, items: '# My items\n1. Brindlecove Harbor\n| Saltmarsh Ledger | a notebook |\n|---|---|\n- Tamberlyn Press: the old printing shop\n- Wexford Amber Lantern Crate Company\n- Kitchen\n- Quorvenna\n- Monday\n- Fernwick Abbey - the stone gate\n- Galloran Mews — a quiet yard\n- Obsidian\n' });
   put(fmt, 'private/generic.txt', 'Quorvenna\n');
-  stage(fmt, { 'docs/i.md': 'visit Brindlecove Harbor\nsee the Saltmarsh Ledger\nprinted at Tamberlyn Press\nthe amber crate from wexford lantern company\nthe kitchen sink\nQuorvenna\nBrindlecove Harbors\nbrindlecoveHarbor2\na notebook from an old printing shop\n' });
+  stage(fmt, { 'docs/i.md': 'visit Brindlecove Harbor\nsee the Saltmarsh Ledger\nprinted at Tamberlyn Press\nthe amber crate from wexford lantern company\nthe kitchen sink\nQuorvenna\nBrindlecove Harbors\nbrindlecoveHarbor2\na notebook from an old printing shop\nat Fernwick Abbey\nat Galloran Mews\nthe stone gate and a quiet yard\nwe met at Brindlecove\nHarbor today\nnotes in obsidian\nsee [Saltmarsh Ledger](https://example.org/x)\n' });
   const ri = check({ root: fmt, staged: true }), L = n => at(ri, 'docs/i.md', n);
-  report([1, 2, 3, 4, 7, 8].every(n => L(n).some(h => h.level === 'refuse')), 'publish-safe: items from a numbered list, a table row, "Name: description", a long item (by its distinctive words), a plural and camelCase with a number are refused', JSON.stringify(ri.hits));
-  report(L(5).length === 1 && L(5)[0].level === 'flag' && !L(6).length && !L(9).length, 'publish-safe: a single everyday-word item only flags; an item on the generic list and description words never count', JSON.stringify(ri.hits));
+  report([1, 2, 3, 4, 7, 8, 10, 11, 16].every(n => L(n).some(h => h.level === 'refuse')), 'publish-safe: items from a numbered list, a table row, "Name: description", "Name - description", "Name — description", a long item (by its distinctive words), a plural, camelCase with a number, and a markdown link\'s text are refused', JSON.stringify(ri.hits));
+  report(L(5).length === 1 && L(5)[0].level === 'flag' && !L(6).length && !L(9).length && !L(12).length, 'publish-safe: a single everyday-word item only flags; an item on the generic list and description words never count', JSON.stringify(ri.hits));
+  report(L(13).some(h => h.level === 'refuse') && !L(14).length, 'publish-safe: an item split over two lines is refused at its first line', JSON.stringify(ri.hits.filter(h => h.line >= 13)));
+  report(L(15).some(h => h.level === 'refuse'), 'publish-safe: a single-word item that is a tool or brand name (not an everyday word) is refused: only the built-in list and generic.txt make a word everyday', JSON.stringify(L(15)));
   report(ri.notes.some(n => /1 items line\(s\) skipped/.test(n)), 'publish-safe: an items line with no distinctive word (a weekday) is skipped with a note', JSON.stringify(ri.notes));
   const tx = fixture('itemstxt', { clean: true, priv: false }); put(tx, 'private/items.txt', 'Velmora Tide\n'); stage(tx, { 'docs/v.md': 'at Velmora Tide\n' });
   report(has(check({ root: tx, staged: true }), 'item', 'docs/v.md', 'refuse'), 'publish-safe: items.txt is read like items.md', '');
 
   // 10. typed terms: one matcher, stronger, in the hook and the audit
-  const tp = fixture('typed', { clean: true, cfg: { publishable: true, forbiddenTerms: ['Oxl'], privateTermsFile: path.join(T, 'pt.txt') } });
+  const tp = fixture('typed', { clean: true, cfg: { publishable: true, forbiddenTerms: ['Oxl', 'Andrea', 'Easton', 'bridge', "O'Kelvane", '---', '-', '...'], privateTermsFile: path.join(T, 'pt.txt') } });
   fs.writeFileSync(path.join(T, 'pt.txt'), 'Harrowgate\n'); put(tp, '.private-terms', 'Pemb\n');
-  stage(tp, { 'docs/o.md': 'visit oxls\noxl_notes\nboxloft\nmyHarrowgateRoad\npemb-notes\npembroke\n' });
-  const rt = check({ root: tp, staged: true }), O = n => at(rt, 'docs/o.md', n).some(h => h.level === 'refuse');
-  report(O(1) && O(2) && !O(3) && O(4) && O(5) && !O(6), 'publish-safe: typed terms match with a plural, joined by _ or -, a 6+ letter term inside camelCase, a short one never inside a longer word (forbiddenTerms, privateTermsFile, .private-terms)', JSON.stringify(rt.hits));
-  const tm = lib?.termsMatcher?.(['ab12', 'Harrowgate']);
-  report(!!tm && tm('see ab12-notes') && tm('ab12s') && !tm('xab12y') && tm('theharrowgateroad') && /termsMatcher\(terms\)/.test(fs.readFileSync(path.join(STARTER, 'tools/audit.mjs'), 'utf8')),
-    'publish-safe: the audit\'s private-terms sweep uses the same matcher as the hook', '');
+  stage(tp, { 'docs/o.md': 'visit oxls\noxl_notes\nboxloft\nmyHarrowgateRoad\npemb-notes\npembroke\nand rea the east one\nCambridge abridged\ntwo bridges\nO’Kelvane’s mill\n--- - ...\ngetharrowgate.com\ntheharrowgateroad\nsee pembroke). and https://example.org/pembroke-notes\n' });
+  const rt = check({ root: tp, staged: true }), O = n => at(rt, 'docs/o.md', n).some(h => h.level === 'refuse'), F = n => at(rt, 'docs/o.md', n).some(h => h.level === 'flag');
+  report(O(1) && O(2) && !O(3) && O(4) && O(5) && !O(6) && O(9) && O(10), 'publish-safe: typed terms match with a plural, joined by _ or -, split by camelCase, with curly or straight apostrophes, never inside a longer word (forbiddenTerms, privateTermsFile, .private-terms)', JSON.stringify(rt.hits));
+  report(!at(rt, 'docs/o.md', 7).length && !at(rt, 'docs/o.md', 8).length && !at(rt, 'docs/o.md', 11).length, 'publish-safe: a term never spans a space ("and rea" is not Andrea, "the east one" not Easton), never matches inside a longer word (Cambridge, abridged), and a term with no letter ("---") is dropped', JSON.stringify(rt.hits.filter(h => [7, 8, 11].includes(h.line))));
+  report(!at(rt, 'docs/o.md', 14).length, 'publish-safe: a short term inside a longer word is never flagged, even before a period or inside a web address', JSON.stringify(at(rt, 'docs/o.md', 14)));
+  report(F(12) && !O(12) && !at(rt, 'docs/o.md', 13).length,'publish-safe: a term run into a domain (a known gap) is flagged, not refused; run into a plain word, it does not count', JSON.stringify(rt.hits.filter(h => h.line >= 12)));
+  const tm = lib?.termsMatcher?.(['ab12', 'Quillmere Lamp']);
+  report(!!tm && tm('see ab12-notes') === 'refuse' && tm('ab12s') === 'refuse' && !tm('xab12y') && tm('quillmerelamp') === 'flag' && /termsMatcher\(terms\)/.test(fs.readFileSync(path.join(STARTER, 'tools/audit.mjs'), 'utf8')),
+    'publish-safe: the audit\'s private-terms sweep uses the same matcher as the hook (a multi-word term run together is flagged)', '');
+  // (the reviewers' case: one term must not turn the starter's own text into dozens of refusals)
+  const am = lib?.termsMatcher?.(['Andrea', 'Easton']), mdFiles = spawnSync('git', ['ls-files', '*.md'], { cwd: STARTER, encoding: 'utf8' }).stdout.split('\n').filter(Boolean);
+  const starterHits = am ? mdFiles.filter(f => { try { return fs.readFileSync(path.join(STARTER, f), 'utf8').split('\n').some(l => am(l) === 'refuse'); } catch { return false; } }).length : -1;
+  report(starterHits === 0, 'publish-safe: two test names refuse nothing in the starter\'s own docs', `${starterHits} files`);
 
   // 11. a messy private half (to-dos, dates, weekdays) gives no refusal on ordinary text
   const ms = fixture('messy', { clean: true, items: '- Monday\n- 2026\n- call bank\n- todo\n- [ ] fix list\n- plan\n' });
@@ -229,6 +243,13 @@ try {
 
   // 16. the audit's publish sweep: neutral labels, the notes
   // (the audit runs on the folder its engine sits in, so its sweep is pinned by what it prints: each hit's place)
+  // (every audit line, from any sweep, shows a path holding a private name by a neutral label)
+  const mk = lib?.privateNameMasker?.(bad), masked = mk ? mk('- docs/notes/quillmere-lamp.md: links to nothing; docs/plans/2026-12-01-tune.md is fine') : ''; shown.push(masked);
+  report(/private-named file #1/.test(masked) && !/quillmere/i.test(masked) && /2026-12-01-tune\.md/.test(masked) && /console\.log\(mask\(`\$\{paint/.test(fs.readFileSync(path.join(STARTER, 'tools/audit.mjs'), 'utf8')),
+    'publish-safe: every line the audit prints shows a path holding a private name as a neutral #n label (sweep 23, the notes sweep, any)', masked);
+  const nl = fixture('newline', { clean: true }); stage(nl, { 'docs/a\nb.md': `about ${ITEMS[0]}\n` });
+  const rnl = check({ root: nl, staged: true }).hits.find(h => h.kind === 'item');
+  report(!!rnl && rnl.place.includes('\\n') && !rnl.place.includes('\n'), 'publish-safe: a file name with a line break is printed on one line, escaped', JSON.stringify(rnl));
   const places = r1.hits.map(h => h.place || '').join('\n'); shown.push(places);
   report(/file name #1/.test(places) && /docs\/plans\/2026-12-01-tune\.md:3/.test(places) && /const line = h => `\$\{h\.place\}/.test(fs.readFileSync(path.join(STARTER, 'tools/audit.mjs'), 'utf8')),
     'publish-safe: the audit\'s publish sweep lists each hit by place, a private file name by its neutral label', places.slice(0, 300));
@@ -265,6 +286,15 @@ try {
   report(has(check({ root: st, staged: true }), 'item', 'docs/y.md', 'refuse') && !has(check({ root: st2, staged: true }), 'item', 'docs/y.md'), 'publish-safe: the staged content counts, not the working tree', '');
 
   // 20. a new project gets the private half's empty items list, git-ignored
+  // (run for real: a new project, and adopting one that already tracks its own private/ folder)
+  const np = path.join(T, 'newproj'), npr = spawnSync(process.execPath, [path.join(STARTER, 'tools/new-project.mjs'), np], { encoding: 'utf8', env: { ...process.env, ANZUELO_SESSION_GATE: 'off' } });
+  if (!fs.existsSync(path.join(np, '.git'))) git(np, 'init', '-q');
+  report(npr.status === 0 && fs.existsSync(path.join(np, 'private/items.md')) && git(np, 'check-ignore', '-q', 'private/items.md').status === 0,
+    'publish-safe: a new project gets an empty private/items.md, git-ignored', JSON.stringify({ status: npr.status, err: (npr.stderr || '').slice(0, 200) }));
+  const ap = path.join(T, 'adopt'); fs.mkdirSync(ap); git(ap, 'init', '-q'); put(ap, 'private/README.md', 'our own private notes folder\n'); put(ap, 'README.md', '# app\n'); git(ap, 'add', '-A'); git(ap, 'commit', '-q', '-m', 'base');
+  const apr = spawnSync(process.execPath, [path.join(STARTER, 'tools/new-project.mjs'), ap, '--adopt'], { encoding: 'utf8', env: { ...process.env, ANZUELO_SESSION_GATE: 'off' } });
+  report(apr.status === 0 && fs.existsSync(path.join(ap, 'private/items.md')) && git(ap, 'check-ignore', '-q', 'private/items.md').status === 0 && git(ap, 'check-ignore', '-q', 'private/generic.txt').status === 0 && git(ap, 'ls-files', 'private/README.md').stdout.trim() === 'private/README.md',
+    'publish-safe: adopting a project that tracks private/ ignores only private/items.md and private/generic.txt, and its own private/ files stay tracked', JSON.stringify({ status: apr.status, out: (apr.stdout + apr.stderr).slice(-300) }));
   const gi = fs.readFileSync(path.join(STARTER, 'tools/starter/gitignore.project'), 'utf8');
   report(/^private\/$/m.test(gi) && /privateItems\(log\)/.test(fs.readFileSync(path.join(STARTER, 'tools/new-project.mjs'), 'utf8')), 'publish-safe: new and upgraded projects git-ignore private/ and get an empty private/items.md', '');
 

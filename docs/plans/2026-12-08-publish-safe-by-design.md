@@ -45,6 +45,10 @@ flagged it.
 - The user's words are read from one log, the engine's own `tools/hooks/state/history.jsonl` (every host's hook writes
   it); messages typed while the hooks were off, and the hosts' own transcript logs, are not read (oversight, 2026-12-08).
 - Terms derived from git-ignored data are not checked yet: Task 3b, with its own fail-first test.
+- With no session id (Codex, a plain terminal) no request counts as "asked for": a commit message the user dictated
+  word for word is refused; they reword it or commit with the hook off (oversight, 2026-12-08).
+- A private name run together into a handle or domain (quillmerelamp, getquillmere.com) is flagged, never refused:
+  matching inside a longer word refused ordinary words (oversight, 2026-12-08).
 Each gap gets a test that records the limit (expected to pass, so a later fix shows up as a change).
 
 ## Tasks (numbered in oversight's order: fixtures, config key, check, private store, requirements, public copy, rule)
