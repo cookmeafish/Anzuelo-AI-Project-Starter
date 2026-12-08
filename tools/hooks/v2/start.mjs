@@ -5,7 +5,6 @@ import path from 'node:path';
 import { tail, route, skillBooks, saveTurn, loadTurn, isSpanish, ROOT, at, quoteCheckOn, projectConfig, checkOff, snapshotLater, notesMark, runbooks, routeEnglish, engineChecks, doneWhen, ALWAYS, SMALL_SKIP, scopeLine } from './lib.mjs';
 import { closestRunbook, coreRunbook, isTaskRequest, userWords, AUTONOMY_WORDS, ownEnds, EXAMPLE_CLASS, multiPart } from '../near.mjs';
 import { isPraise } from '../praise.mjs';
-import { visible, brand } from './lines.mjs';
 import { NUMBERS_ASK } from '../trace.mjs';
 import { openPlansOf } from '../planreq.mjs';
 import { expandMenuOf, menuLines } from '../menu.mjs';
@@ -375,7 +374,8 @@ export function onPrompt(data) {
   let daily = ''; const df = at('tools/hooks/state/v2-daily-shown'), tf = at('tools/hooks/state/v2-tally.jsonl'), today = new Date().toLocaleDateString('sv');
   if (real || process.env.V2_LOG_TEST || sid) try { if ((fs.existsSync(df) ? fs.readFileSync(df, 'utf8').trim() : '') !== today && fs.existsSync(tf) && !process.env.V2_NO_STATE) {
     const yday = new Date(Date.now() - 864e5).toLocaleDateString('sv'), rows = fs.readFileSync(tf, 'utf8').split('\n').filter(Boolean).map(l => { try { return JSON.parse(l); } catch { return {}; } }), n = k => rows.filter(r => r.d === yday && r.k === k).length, c = n('c'), b = n('b');
-    if (c + b) daily = visible(`${brand()} 📊 yesterday: caught ${c} miss${c === 1 ? '' : 'es'}, blocked ${b} unsafe action${b === 1 ? '' : 's'}`);
+    const rd = f => { try { return JSON.parse(fs.readFileSync(at(f), 'utf8')); } catch { return {}; } }, ul = rd('tools/hooks/config.json').userLines ?? true, off = ul === false || [].concat(ul?.hide || []).map(String).includes('daily'); // (as lines.mjs visible(), read here only when a summary is due: importing lines.mjs put the prompt hook over its speed budget)
+    if (c + b && !off) daily = (`⚓ ${rd('docs/names.json').STARTER_NAME || 'Project checks'} 📊 yesterday: caught ${c} miss${c === 1 ? '' : 'es'}, blocked ${b} unsafe action${b === 1 ? '' : 's'}`);
     fs.writeFileSync(df, today); fs.writeFileSync(tf, rows.filter(r => r.d >= yday).map(r => JSON.stringify(r)).join('\n') + (rows.some(r => r.d >= yday) ? '\n' : '')); } } catch { }
   return all || daily ? { ...(daily ? { systemMessage: daily } : {}), ...(all ? { hookSpecificOutput: { hookEventName: 'UserPromptSubmit', additionalContext: all } } : {}) } : null;
 }

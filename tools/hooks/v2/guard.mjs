@@ -229,7 +229,9 @@ export function pretoolHits(data, cfg) {
   const name = data.tool_name || '', inp = data.tool_input || {};
   if (engineOf() !== 'v2' && H) add(H.upsetUnacknowledged(name, inp, data.transcript_path || '')); // TODO(1e): v1 only, goes with v1
   // REQ: outward-gate (MCP tools): a service's tool that sends, posts, creates or deletes needs the user's OK.
-  if (/^mcp__/.test(name) && OUTWARD_MCP.test(name.replace(/^mcp__[^_]+(?:_[^_]+)*?__/, '')) && !isSuspended('check:outward-gate')) {
+  // (judged by destination: a two-way task to a server on this machine (config localMcpServers) sends nothing out; a one-way task keeps its ask-first rule. Owner's standing choice, 2026-12-08: local AI first)
+  const localMcp = [].concat(config().localMcpServers || []).some(s => name.startsWith(`mcp__${s}__`)) && String(inp.mode || 'two_way') !== 'one_way';
+  if (/^mcp__/.test(name) && !localMcp && OUTWARD_MCP.test(name.replace(/^mcp__[^_]+(?:_[^_]+)*?__/, '')) && !isSuspended('check:outward-gate')) {
     const prompt = (turn(data.transcript_path || '') || {}).prompt || '';
     if (!re(config().outwardOk).test(prompt)) add(`REQ: outward-gate. ${name} acts outside the project (it sends, posts, creates or deletes something). Rule 6: that needs the user's OK in this request. Draft it and ask first.`);
   }
