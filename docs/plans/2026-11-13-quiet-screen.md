@@ -334,8 +334,9 @@ Seen in a project (2026-11-13): after a hold listing many open items, the agent 
       clean turn shows nothing; the daily line appears once and only with nonzero counts; ALL PASS.
 - [x] After a compaction, the reminder brings back the one-line file-edit rule once with the summary (start.mjs). Oversight's
       replay, 2026-11-15: three refused shell edits in three minutes right after a compaction.
-- [ ] After a second shell-hygiene refusal in a session, the next prompt's reminder carries the same line once (the guard
-      counts its refusals per session in its state; no new interruption during work). Replay: the post-compaction turns
+- [x] After a second shell-hygiene refusal in a session, the next prompt's reminder carries the same line once (the guard
+      counts its refusals per session in its state; no new interruption during work). (done 2026-12-08: test fails on
+      the old code; v2 486/486.) Replay: the post-compaction turns
       of that session get the line once, not on every prompt.
 
 ## Task 4c: lessons from a project session that went badly (2026-12-06)

@@ -48,6 +48,8 @@ export const BROWSER_CODE =/executablePath\s*[:=]|channel\s*:\s*['"](chrome|msed
 const PRETOOL_MAX = 6;
 export function pretoolDecision(data, cfg = config()) {
   const hits = pretoolHits(data, cfg).filter(h => IN_WORK_GUARDS.test(h));
+  // (each shell-edit refusal is counted per session; the next reminder after the second carries the file-edit rule once. Plan quiet-screen, Task 4b)
+  if (SID && !process.env.V2_NO_STATE && hits.some(h => /^REQ: shell-hygiene\b/.test(h))) try { fs.mkdirSync(abs('tools/hooks/state'), { recursive: true }); fs.appendFileSync(abs(`tools/hooks/state/v2-hygiene.${String(SID).replace(/[^\w-]/g, '').slice(0, 64)}`), '1'); } catch { }
   if (hits.length < 2) return hits[0] || null;
   const shown = hits.slice(0, PRETOOL_MAX), more = hits.length - shown.length;
   return `This tool call breaks ${hits.length} rules. Fix all of them before trying again:\n` +
