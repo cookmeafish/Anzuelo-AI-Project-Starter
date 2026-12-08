@@ -281,8 +281,14 @@ Seen in a project (2026-11-13): after a hold listing many open items, the agent 
 ## Task 4: one message, one ask
 **Files:** tools/hooks/v2/worklog.mjs
 **Uses / provides:** none.
-- [ ] A user message is one item unless it lists separate instructions. Venting and complaints are not tracked
-      sentence by sentence; the turn's work closes them.
+- [x] A user message is one item unless it lists separate instructions. Venting and complaints are not tracked
+      sentence by sentence; the turn's work closes them. (done 2026-12-08: venting and description fold into one item;
+      a list line or a sentence opening with an ask word ("also", "please", "fix", "and rename") starts another; a
+      long item closes when an answer sentence names 3 of its key words. Test fails on the old code; v2 483/483. Sweep
+      of every saved session: 136 messages, 207 items before, 152 after, none lost all its asks.)
+      Assumed: the hybrid both independent reviews chose over plain folding (one "fixed" sentence would close a whole
+      message and lose its second ask) and over today's split (one upset message, four items) - two reviews, 2026-12-08
+      - cost if wrong: an ask written without an ask word beside another ask is folded into it and closes with it.
 - [x] (done as: an "I'll ..." the turn went on to carry out with later tool calls, with no word putting it off (next,
       later, then, after that, once, when), is narration and not held; a deferred one still is. Test from the real
       turn: the two narrated lines are not held, "I'll add it to the changelog right after that" is; failed on the old
