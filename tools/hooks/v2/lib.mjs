@@ -852,7 +852,7 @@ export function screenGaps(acts) {
   // (by the packs the project has, as the old engine, not by whether a screenshot tool is on disk: a copied or leftover
   // tool is no gui pack. Lesson (a release run): a project with the tool but without the pack was asked for screenshots,
   // never for the pack)
-  if (!checkOff('gui-pack') && ![].concat(cfg.packs || []).includes('gui')) { const p = guiReview(turnX(), cfg, io).gaps.filter(g => g.tag === 'gui-pack'); if (p.length) return p.map(g => g.msg); }
+  if (!checkOff('gui-pack') && !waivedTag('gui-pack', acts) /* (the waiver its own message offers. Lesson: an adopted app's hold) */ && ![].concat(cfg.packs || []).includes('gui')) { const p = guiReview(turnX(), cfg, io).gaps.filter(g => g.tag === 'gui-pack'); if (p.length) return p.map(g => g.msg); }
   if (!fs.existsSync(at('tools/screenshot.mjs'))) return [];
   const screen = p => { const r = relp(p); return SCREEN.test(r) && !NOT_SCREEN.test(r) && !/^(\.\.|[a-z]:)/i.test(r); };
   const i = acts.calls.map((c, k) => [c, k]);

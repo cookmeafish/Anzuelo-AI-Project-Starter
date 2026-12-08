@@ -2252,6 +2252,14 @@ const css = call('Edit', { file_path: path.join(dir, 'web/site.css'), old_string
 const shoot = call('Bash', { command: 'node tools/screenshot.mjs --file web/index.html' }, 'SCREENSHOT: .cache/gui-review/1/index.png');
 const look = call('Read', { file_path: path.join(dir, '.cache/gui-review/1/index.png') });
 report(screenGaps(acts([user('make the header blue'), css, say('Done.')])).length === 0, 'end: a project with no screenshot tool is not asked for screenshots');
+// (a project with no gui pack that turned the screen checks off, or waived the pack, is not asked for it: an adopted
+// app's own way of checking its screens stands. Plan quiet-screen, Task 3; Assumed reading, oversight 2026-12-08)
+{ const cf = path.join(dir, 'tools/hooks/config.json'), was = fs.readFileSync(cf, 'utf8'), cfgNoGui = { ...JSON.parse(was), packs: [], guiFiles: ['web/**/*.css'] };
+  put('web/site.css', 'b'); const g = (extra = {}, notes = null) => { put('tools/hooks/config.json', JSON.stringify({ ...cfgNoGui, ...extra })); if (notes) put('.cache/turn-notes.md', notes);
+    const a = acts([user('make the header blue'), css, say('Done.')]); if (notes) a.at = new Date(Date.now() - 60000).toISOString(); const n = screenGaps(a).filter(m => /no gui pack/.test(m)).length; fs.rmSync(path.join(dir, '.cache/turn-notes.md'), { force: true }); return n; };
+  const got = { asked: g(), off: g({ suspended: [{ item: 'check:gui-pack', why: 'the app has its own screenshot tests' }] }), waived: g({}, 'N/A(gui-pack): the app checks its screens with its own scripts\n') };
+  fs.writeFileSync(cf, was); fs.rmSync(path.join(dir, 'web/site.css'), { force: true });
+  report(got.asked === 1 && got.off === 0 && got.waived === 0, 'end: screens changed with no gui pack ask for it, but not when the project turned the check off or waived it', JSON.stringify(got)); }
 put('tools/screenshot.mjs', '// shots\n');
 report(screenGaps(acts([user('make the header blue'), css, say('Done.')])).length === 1, 'end: a changed screen with no screenshots is named');
 report(screenGaps(acts([user('make the header blue'), css, shoot, say('Done.')])).length === 1, 'end: screenshots taken but never looked at do not count');

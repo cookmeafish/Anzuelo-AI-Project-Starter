@@ -129,7 +129,7 @@ What the user saw in that hour, and why:
       In an adopted app, the no-verbatim check never reads the app's own rules files: rule 14 is for text the starter
       shares, and an app may quote its user, dated, on purpose (2026-11-15: a false hold on the app's own CLAUDE.md).
       Test: an adopted copy whose CLAUDE.md gains a quoted line gets no hold.
-- [ ] A real adopted-app hold of 3 items, all already met (2026-11-15), replays to no items: (1) in package.json only
+- [x] A real adopted-app hold of 3 items, all already met (2026-11-15), replays to no items: (1) in package.json only
       new or changed dependencies (dependencies, devDependencies, peer, optional) count as an addition for the
       worth-it check, never the version, scripts or metadata; (2) a review agent whose brief or report covers security
       meets the security item, not only the security-review skill by name; (3) with no gui pack in an adopted app,
@@ -143,6 +143,11 @@ What the user saw in that hour, and why:
       report covers security meets the item". Both tests failed on the old code. (3) open: "adoption item 12" does not
       resolve; SETUP-PROMPT.md's item 12 is where the engine sits, not screens, and the original hold's text is not on
       this machine. Needs the hold (or which setting the project used to turn screen checks off) before it can be built.)
+      (3) done 2026-12-08. Assumed: it meant the gui-pack item stays quiet when the project turned it off (a suspended
+      check) or waived it - oversight searched every transcript on this machine and found no record of the hold - cost
+      if wrong: a different screen setting stays unbuilt until the hold turns up. The pinning test found the waiver the
+      item's own message offers was ignored on the newer engine; fixed in v2 lib.mjs screenGaps, v2 test "screens
+      changed with no gui pack ask for it, but not when the project turned the check off or waived it".
 - [x] (done 2026-11-24: route() and the rule note skip quoted text ("> " lines, quotations), and a prompt a schedule of
       the session fires is never a rule request (d9cac50 and this commit); test: quoted "always" gets no rule note, a
       plain "from now on always" does, the scheduled round none; fails on the old start.mjs. The scheduled check stands
