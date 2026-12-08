@@ -101,7 +101,7 @@ keeps every character that is not a letter or digit, and Task 1's test checks th
       "BROKE here: <the behavior, as the contract words it>". Proven: PASS in a healthy project, and in a copy with its
       hooks emptied, the behavior named, exit 1. Not yet in the .anzuelo/engine upgrade (splitUpgrade): the trial
       covers that layout's replay) The post-upgrade check runs the suite inside the project and says plainly which behavior broke there.
-- [ ] Run `node tools/trial.mjs`. Expected: the upgraded sample projects run the suite, and `TRIAL: PASS`.
+- [x] (ac89d52, 2026-12-08: TRIAL: PASS 173 of 173, the replay kept in all 4 samples) Run `node tools/trial.mjs`. Expected: the upgraded sample projects run the suite, and `TRIAL: PASS`.
 
 ## Task 5: fixtures for every behavior
 **Files:** tools/starter/real-turns/fixtures/, tools/starter/user-contract.md
