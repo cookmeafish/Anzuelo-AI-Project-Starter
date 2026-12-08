@@ -17,7 +17,7 @@ export const V2_SHOWS = { upset: 'v2: acknowledgedLine, passLine', passed: 'v2: 
   checklist: 'dropped: the end check verifies the runbook items itself; the count was the optional v1 ledger', daily: 'v2: onPrompt',
   session: 'dropped: no "on duty" line (the user)', resumed: 'dropped: intact files are implied (the user)',
   ...Object.fromEntries(['upgrade', 'plan', 'routine', 'inbox', 'feedback', 'harden', 'stale'].map(k => [k, 'dropped: a chore the agent does, shown as "running" or "improving" (the user)'])),
-  ...Object.fromEntries(['rule', 'praise', 'pause', 'scope', 'left-open', 'new-task', 'asking', 'not-fit'].map(k => [k, 'open: v1 showed it at the prompt or the end; not in v2 yet'])) };
+  rule: 'v2: passLine', 'new-task': 'v2: passLine', pause: 'v2: onPrompt', /* (2026-12-08, two independent reviews: these three kept, the five next dropped, each reason in the upgrade notice) */ praise: 'dropped: praise is saved as a rule or a lesson, and shows as 📜 or 🧠', scope: 'dropped: an "on duty" line at every prompt; mixing people\'s data is still refused and shows as 🛡️', 'left-open': 'dropped: the agent gets the still-open list itself, and 📊 sums up the day', asking: 'dropped: a question already starts with "Question for you:" in the answer', 'not-fit': 'dropped: the answer itself says which runbook did not fit and why' };
 export const brand = () => `⚓ ${json('docs/names.json').STARTER_NAME || 'Project checks'}`;
 const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
@@ -37,7 +37,7 @@ export const issueOf = notes => {
   const t = ([...String(notes).matchAll(/^[\s>*_-]*issue\s*:\s*(.+)$/gim)].pop()?.[1] || '').replace(/\s+/g, ' ').trim();
   return /^none\b/i.test(t) ? '' : clip(t.split('|')[0]);
 };
-const LEARNED = /^[\s>*_-]*learned\s*\((?:one-off|lesson|rule|check|skill|engine)\)\s*:\s*.+?\s*(?:→|->)\s*`?([^`\s,;]+)/gim;
+const LEARNED = /^[\s>*_-]*learned\s*\((one-off|lesson|rule|check|skill|engine)\)\s*:\s*.+?\s*(?:→|->)\s*`?([^`\s,;]+)/gim; // (group 1 the kind: a rule shows as 📜, as v1)
 
 // The line for a turn that passed the end check, each part only on this turn's own evidence (the user's rule,
 // 2026-11-12: show only what really happened): ✅ when the end check really checked something, 📖 when the runbook it
@@ -52,8 +52,8 @@ export function passText({ acts = {}, turn = {}, rounds = 0, evidence = {} } = {
   const written = new Set(evidence.written || []), issue = issueOf(notes) ? '' : issueOf(String(acts.said || '').replace(/\*\*/g, ''));
   const made = [...written].filter(f => /^docs\/playbooks\/[\w-]+\.md$/.test(f) && calls.some(c => c.name === 'Write' && String(c.input?.file_path || '').replace(/\\/g, '/').endsWith(f)));
   // (a lesson line counts only for a file this turn changed: an old "learned → x" names nothing done now)
-  const learned = [...new Set([...`${acts.said || ''}\n${notes}`.matchAll(LEARNED)].map(m => m[1]).filter(f => [...written].some(w => w === f || w.endsWith(`/${f}`))))];
-  const parts = [...made.slice(0, 2).map(f => `🌱 new runbook made: ${f}`), ...(learned.length ? [`🧠 lesson saved in ${learned.slice(0, 2).join(', ')}`] : [])], held = rounds && Array.isArray(turn.firstItems) ? turn.firstItems.map(s => String(s).replace(/^(?:Check|Still open|Missing|Not done yet)\s*:\s*/i, '').replace(/^"|"$/g, '').trim()).filter(Boolean) : []; // (show value, not activity: no routine "✅ passed" or "📖 followed" line; a turn the end check held and the agent then fixed says what was caught. Plan quiet-screen, Task 4b: the passed line read as approval of answers the owner then rejected)
+  const lm = [...`${acts.said || ''}\n${notes}`.matchAll(LEARNED)].filter(m => [...written].some(w => w === m[2] || w.endsWith(`/${m[2]}`))), pick = r => [...new Set(lm.filter(m => (m[1].toLowerCase() === 'rule') === r).map(m => m[2]))], rules = pick(true), learned = pick(false);
+  const parts = [...made.slice(0, 2).map(f => `🌱 new runbook made: ${f}`), ...(rules.length ? [`📜 rule saved in ${rules.slice(0, 2).join(', ')}`] : []), ...(learned.length ? [`🧠 lesson saved in ${learned.slice(0, 2).join(', ')}`] : [])], held = rounds && Array.isArray(turn.firstItems) ? turn.firstItems.map(s => String(s).replace(/^(?:Check|Still open|Missing|Not done yet)\s*:\s*/i, '').replace(/^"|"$/g, '').trim()).filter(Boolean) : []; // (show value, not activity: no routine "✅ passed" or "📖 followed" line; a turn the end check held and the agent then fixed says what was caught. Plan quiet-screen, Task 4b: the passed line read as approval of answers the owner then rejected)
   const ok = held.length ? [`${A} caught: ${held[0]}${held.length > 1 ? ` (+${held.length - 1} more)` : ''}`, ...parts] : parts.length ? [`${A} ${parts.shift()}`, ...parts] : [];
   return [issue ? `${A} 🚨 acknowledged: ${issue}` : '', ok.join(' · ')].filter(Boolean).join('\n');
 }

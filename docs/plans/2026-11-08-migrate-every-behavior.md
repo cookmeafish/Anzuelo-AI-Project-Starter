@@ -87,7 +87,15 @@ replaces that with "port each one, or ask"), [clean exit](2026-11-08-clean-exit.
   request's blocked rounds, mapped to tags by engine-check message and the runbooks' "(hook: ...)" labels).
 - [ ] Port each group into its v2 module, with its test run under v2. The size budget (2,000 lines) still holds:
       when it does not fit, the overrun is reported, never solved by dropping behavior.
-- [ ] `V2_SHOWS` in `tools/hooks/v2/lines.mjs` has no "open" kind left.
+- [x] `V2_SHOWS` in `tools/hooks/v2/lines.mjs` has no "open" kind left.
+      (2026-12-08: the 8 open kinds decided, each by two independent reviews given the v1 line and the owner's "show
+      only what it does" rule. Kept: 📜 rule saved (passLine; a "learned (rule)" line shows 📜, a lesson stays 🧠),
+      ⏸️ paused (onPrompt, a typed pause only), 🌱 new runbook (already in passLine, only the label was open). Dropped,
+      each reason in V2_SHOWS and the upgrade notice: 🌟 praise (shown as 📜 or 🧠), 🔒 scope (an every-prompt "on
+      duty" line; mixing data still shows 🛡️), 📌 left-open (the agent gets the list; 📊 sums up the day), ❓ asking
+      (the answer's "Question for you:"), 🚫 not-fit (the answer says it). The reviewers split on praise and not-fit,
+      settled on the code: v2's 🧠 already fires on the lesson a praise saves, and the end check already makes the
+      answer name a runbook that did not fit. Tests fail on the old code; v2 502/502.)
 
 ## Task 4: prove it on real data
 - [ ] Replay the real sessions of the linked projects (their transcripts, read-only) through v2's hooks and compare
