@@ -6,7 +6,12 @@
 // best history match in full and the next ones in one line each; --all lists every match.
 import fs from 'node:fs';
 import path from 'node:path';
-import { ROOT, read, usageOf, keyWords, recallMatches } from './hooks/hooks-main.mjs';
+import { ROOT, read, usageOf } from './hooks/settings.mjs';
+import { keyWords } from './hooks/near.mjs';
+import { recallMatchesIn } from './hooks/history.mjs';
+import { STATE } from './hooks/state.mjs';
+// (the shared modules, not the old hook entry: plan engine-v2-only, step 1b)
+const recallMatches = (text, limit = 3) => recallMatchesIn(path.join(STATE, 'history.jsonl'), text, limit);
 
 const args = process.argv.slice(2);
 const q = args.filter(a => !a.startsWith('--')).join(' ').trim();
