@@ -325,9 +325,13 @@ Seen in a project (2026-11-13): after a hold listing many open items, the agent 
 ## Task 4b: show value, not activity
 **Files:** tools/hooks/v2/lines.mjs, tools/hooks/v2/end.mjs
 **Uses / provides:** uses Task 3's evidence.
-- [ ] The routine "✅ checks passed (after N fix rounds) · 📖 …" line is gone. In its place, one line only when the engine
+- [x] The routine "✅ checks passed (after N fix rounds) · 📖 …" line is gone. In its place, one line only when the engine
       changed the outcome this turn: "⚓ <brand> caught: <what, in plain words>" (a real miss the agent then fixed), or
       "🛡️ blocked: <unsafe action>". A turn where nothing was caught shows nothing.
+      (done 2026-12-08 for the end line: a held-then-fixed turn shows "caught: <the first held item> (+N more)"; a clean
+      pass shows nothing; 🌱 and 🧠 stay. Tests fail on the old code; v2 489/489; old suite prompt-visible and
+      statusline under v2 fail the same 2 known tests as before. The guard's refusals already tell the agent as they
+      happen, so "blocked" is left to the daily summary below.)
 - [ ] Once a day, at the first prompt of the day, one line sums up the day before: "⚓ <brand> yesterday: caught N
       misses, blocked M unsafe actions". Shown only when N + M > 0, and it can be turned off (status-lines).
 - [ ] Run `node tools/hooks/v2/selftest.mjs`. Expected: a turn with a real catch shows one "caught" line naming it; a

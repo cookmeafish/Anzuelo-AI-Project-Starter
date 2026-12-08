@@ -3330,7 +3330,10 @@ if (STARTER_REPO) { // (the starter's upgrade) (upgrades keep what worked: a pro
   const onlyRead = passLine({ acts: planActs, turn: { runbook: 'docs/playbooks/plan.md' }, evidence: { checked: true, book: '', written: ['docs/plans/p.md'] } });
   const notesOnly = passLine({ acts: acts([user('the totals are wrong'), call('Edit', { file_path: path.join(dir, '.cache/turn-notes.md'), old_string: 'a', new_string: 'b' }), say('Looking into it.')]), turn: {}, evidence: { checked: false, written: [] } });
   const saidIssue = passLine({ acts: acts([user('the totals are wrong'), say('Issue: the totals skip refunds; refunds were added after the report was built | runbook: debug | fixed when: totals match the ledger')]), turn: {}, evidence: {} });
-  report(/🌱 new runbook made: docs\/playbooks\/shopping-list\.md/.test(made) && !/📖/.test(made) && /📖 the plan runbook was followed/.test(used) && !/🌱/.test(used)
+  // (show value, not activity: no routine "✅ passed" or "📖 followed"; a turn the end check held and the agent then fixed says what was caught. Plan quiet-screen, Task 4b)
+  const caught = passLine({ acts: planActs, turn: { runbook: 'docs/playbooks/plan.md', firstItems: ['Check: Add a dated line to docs/CHANGELOG.md', 'Still open: "rename the totals"'] }, rounds: 1, evidence: { checked: true, book: 'docs/playbooks/plan.md', written: [] } }), clean = passLine({ acts: planActs, turn: {}, rounds: 0, evidence: { checked: true, book: 'docs/playbooks/plan.md', written: [] } });
+  report(/^⚓ .+? caught: Add a dated line to docs\/CHANGELOG\.md \(\+1 more\)$/.test(caught) && clean === '', 'visible: a turn the end check held and the agent fixed shows "caught: <what>"; a clean pass shows nothing', JSON.stringify({ caught, clean }));
+  report(/🌱 new runbook made: docs\/playbooks\/shopping-list\.md/.test(made) && !/📖/.test(made) && !/📖|✅/.test(used) && !/🌱/.test(used)
     && /🧠 lesson saved in docs\/plans\/p\.md$/.test(used) && !/STATUS/.test(used) && !/📖/.test(onlyRead) && notesOnly === '' && /🚨 acknowledged: the totals skip refunds$/.test(saidIssue) && !/fixed/.test(saidIssue),
     'visible: each part of the end line only on this turn\'s evidence: made, followed (items met), a lesson file changed now, checks over real work; an Issue said, whole and short, never "fixed"', JSON.stringify({ made, used, onlyRead, notesOnly, saidIssue }));
   // (the summary is the first clause, cut at a word: never mid-word, never an open bracket)
@@ -4182,8 +4185,8 @@ report(!printed.length && logged.length === 2 && /Runbook: open docs\/playbooks\
     const shownW = (() => { try { return JSON.parse(w).systemMessage || ''; } catch { return ''; } })();
     // (the Issue line in the notes was shown as "acknowledged" when written: the end line does not repeat it, and never says
     // "fixed" unproven. Oversight, 2026-11-12: the acknowledgement showed twice, and "fixed" on a leak not yet proven)
-    report(!/🚨/.test(shownW) && /⚓ Anzuelo ✅ process checks passed/.test(shownW) /* (says what was checked, not that the work is right: read as approval of answers the owner then rejected. Plan quiet-screen, Task 4c) */ && q === '',
-      'visible: under v2 a work turn that passes shows the checks passed, without repeating the acknowledgement or saying "fixed"; a question shows nothing', [w.slice(0, 300), q.slice(0, 200)]);
+    report(!/🚨|✅/.test(shownW) /* (no routine passed line: it read as approval of answers the owner then rejected. Plan quiet-screen, Tasks 4b and 4c) */ && q === '',
+      'visible: under v2 a work turn that passes shows no routine passed line and does not repeat the acknowledgement or say "fixed"; a question shows nothing', [w.slice(0, 300), q.slice(0, 200)]);
     // (an upgrade proves the engine runs in the project with its own hooks; the probe leaves no state behind)
     const { probeEngine } = await import('../hooks-main.mjs');
     const c3 = testDir('anzuelo-v2-probe-');

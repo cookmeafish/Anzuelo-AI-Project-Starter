@@ -51,10 +51,9 @@ export function passText({ acts = {}, turn = {}, rounds = 0, evidence = {} } = {
   const A = brand(), calls = acts.calls || [], notes = notesOf({ ...acts, at: turn.at, notesAt: turn.notesAt, notesSha: turn.notesSha });
   const written = new Set(evidence.written || []), issue = issueOf(notes) ? '' : issueOf(String(acts.said || '').replace(/\*\*/g, ''));
   const made = [...written].filter(f => /^docs\/playbooks\/[\w-]+\.md$/.test(f) && calls.some(c => c.name === 'Write' && String(c.input?.file_path || '').replace(/\\/g, '/').endsWith(f)));
-  const book = evidence.book && !made.includes(evidence.book) ? evidence.book.replace(/^.*?([\w-]+)(?:\/SKILL)?\.md$/, '$1') : '';
   // (a lesson line counts only for a file this turn changed: an old "learned → x" names nothing done now)
   const learned = [...new Set([...`${acts.said || ''}\n${notes}`.matchAll(LEARNED)].map(m => m[1]).filter(f => [...written].some(w => w === f || w.endsWith(`/${f}`))))];
-  const parts = [...(book ? [`📖 the ${book} runbook was followed`] : []), ...made.slice(0, 2).map(f => `🌱 new runbook made: ${f}`), ...(learned.length ? [`🧠 lesson saved in ${learned.slice(0, 2).join(', ')}`] : [])];
-  const ok = evidence.checked ? [`${A} ✅ process checks passed${rounds ? ` after ${rounds} fix round${rounds > 1 ? 's' : ''}` : ''}`, ...parts] : parts.length ? [`${A} ${parts.shift()}`, ...parts] : [];
+  const parts = [...made.slice(0, 2).map(f => `🌱 new runbook made: ${f}`), ...(learned.length ? [`🧠 lesson saved in ${learned.slice(0, 2).join(', ')}`] : [])], held = rounds && Array.isArray(turn.firstItems) ? turn.firstItems.map(s => String(s).replace(/^(?:Check|Still open|Missing|Not done yet)\s*:\s*/i, '').replace(/^"|"$/g, '').trim()).filter(Boolean) : []; // (show value, not activity: no routine "✅ passed" or "📖 followed" line; a turn the end check held and the agent then fixed says what was caught. Plan quiet-screen, Task 4b: the passed line read as approval of answers the owner then rejected)
+  const ok = held.length ? [`${A} caught: ${held[0]}${held.length > 1 ? ` (+${held.length - 1} more)` : ''}`, ...parts] : parts.length ? [`${A} ${parts.shift()}`, ...parts] : [];
   return [issue ? `${A} 🚨 acknowledged: ${issue}` : '', ok.join(' · ')].filter(Boolean).join('\n');
 }
