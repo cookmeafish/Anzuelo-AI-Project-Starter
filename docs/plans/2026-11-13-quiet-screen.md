@@ -138,6 +138,11 @@ What the user saw in that hour, and why:
       (2026-12-08: still open, none of the three is built (no commit or test found). Test-checkable coding: goes to the
       local AI under the owner's standing choice once the outward-guard fix (94f54c7) is released, since this
       session's engine still holds the hand-off.)
+      (2026-12-08, done here as oversight asked for held hand-offs: (1) 52c8d95, worth.mjs, v2 test "in package.json
+      only a new dependency is an addition"; (2) 49ba0f8, v2 lib.mjs securityGaps, v2 test "a review agent whose brief or
+      report covers security meets the item". Both tests failed on the old code. (3) open: "adoption item 12" does not
+      resolve; SETUP-PROMPT.md's item 12 is where the engine sits, not screens, and the original hold's text is not on
+      this machine. Needs the hold (or which setting the project used to turn screen checks off) before it can be built.)
 - [x] (done 2026-11-24: route() and the rule note skip quoted text ("> " lines, quotations), and a prompt a schedule of
       the session fires is never a rule request (d9cac50 and this commit); test: quoted "always" gets no rule note, a
       plain "from now on always" does, the scheduled round none; fails on the old start.mjs. The scheduled check stands
