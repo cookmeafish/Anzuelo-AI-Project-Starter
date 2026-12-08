@@ -7,6 +7,7 @@
 //     { hits: [{ file, line, kind: 'item'|'quote'|'transcript'|'path'|'message', level: 'refuse'|'warn'|'flag' }], text }
 //     (text is what the hook prints: places and counts only, never the private string)
 //   tools/public-copy.mjs <dest>  (run in the project: exit 1 with file:line per hit when anything is flagged)
+import '../hooks/hidewin.mjs'; // child processes start hidden (no console windows)
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -51,6 +52,10 @@ const check = (o) => lib?.publishCheck ? lib.publishCheck(o) : { hits: [], text:
 const has = (res, kind, file, level) => res.hits.some(h => h.kind === kind && (!file || h.file === file) && (!level || h.level === level));
 
 try {
+  // 0. the setting (Task 2): every project starts publishable, so the commit check refuses; a project can switch it off
+  const defaults = JSON.parse(fs.readFileSync(path.join(STARTER, 'tools/hooks/defaults.json'), 'utf8'));
+  report(defaults.publishable === true, 'publish-safe: "publishable" defaults to true in the engine defaults', JSON.stringify({ publishable: defaults.publishable }));
+
   // 1. leaks caught: the 4 kinds, plus a file name and the commit message
   const bad = fixture('bad'), r1 = check({ root: bad, staged: true, message: `tune ${ITEMS[0]}` });
   report(lib?.publishCheck && has(r1, 'item', 'docs/plans/2026-12-01-tune.md', 'refuse') && has(r1, 'item', 'docs/CHANGELOG.md', 'refuse') && has(r1, 'item', 'tools/score.mjs', 'refuse'),

@@ -9,6 +9,7 @@
   "promoteAfterUses": 3,
   "pruneAfterDays": 60,
   "autonomy": "ask",
+  "publishable": true,
   "gitignoreMustIgnore": [".env",".env.local","server.pem","server.key",".cache/x","node_modules/x",".private-terms","tools/starter.local.json",".claude/settings.local.json",".codex/hooks.json",".claude/skills/debug/SKILL.md","tools/hooks/state/history.jsonl","tools/hooks/state/turn.json",".obsidian/app.json","tools/hooks/state/runs.jsonl","tools/hooks/state/stop-details.md","tools/hooks/state/engine-writes.json",".gemini/settings.json",".agents/skills/debug/SKILL.md"],
   "gitignoreMustKeep": ["README.md","AGENTS.md",".gitignore",".env.example","tools/hooks/wire.mjs","tools/hooks/hooks.mjs","tools/hooks/config.json","tools/hooks/requirements.json","tools/hooks/state/runbook-usage.json"],
   "injectionIgnore": ["docs/security.md","skills/security-review/**","skills/research/references.md","skills/skill-finder/references.md",".claude/skills/**"],
