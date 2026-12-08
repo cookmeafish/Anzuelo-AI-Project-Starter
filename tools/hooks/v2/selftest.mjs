@@ -4269,8 +4269,8 @@ report(!printed.length && logged.length === 2 && /Runbook: open docs\/playbooks\
     // left none)
     const hist = (() => { try { return fs.readFileSync(path.join(c4, 'tools/hooks/state/history.jsonl'), 'utf8').split('\n').filter(Boolean).map(l => JSON.parse(l)); } catch { return []; } })();
     fs.rmSync(c4, { recursive: true, force: true });
-    report(hist.length === 1 && /the notes have a typo/i.test(hist[0].prompt || '') && (hist[0].changed || []).includes('notes.md'),
-      'end: a passing work turn leaves one line in tools/hooks/state/history.jsonl (its request, what it changed); a question leaves none', JSON.stringify(hist).slice(0, 400));
+    report(hist.length === 1 && /the notes have a typo/i.test(hist[0].prompt || '') && (hist[0].changed || []).includes('notes.md') && String(hist[0].said).trim() === 'UGH the notes have a typo AGAIN, fix it',
+      'end: a passing work turn leaves one line in tools/hooks/state/history.jsonl (its request, what it changed, and the request in full as "said" for the publish check); a question leaves none', JSON.stringify(hist).slice(0, 400));
     const shownW = (() => { try { return JSON.parse(w).systemMessage || ''; } catch { return ''; } })();
     // (the Issue line in the notes was shown as "acknowledged" when written: the end line does not repeat it, and never says
     // "fixed" unproven. Oversight, 2026-11-12: the acknowledgement showed twice, and "fixed" on a leak not yet proven)

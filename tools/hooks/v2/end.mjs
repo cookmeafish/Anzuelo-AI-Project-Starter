@@ -312,7 +312,7 @@ function onStopIn(data, opts = {}) {
   if (!out && passed && !opts.shadow && worked(passed.acts) && !process.env.STARTER_BENCH) try {
     const a = passed.acts, books = [...runbooks(), ...skillBooks({ parts: true })];
     appendHistory(at('tools/hooks/state/history.jsonl'), { key: `${data.session_id || 'x'}|${passed.turn.at || ''}`, at: new Date().toISOString().slice(0, 10),
-      prompt: String(userWordsOf(a.heard || '')).replace(/\s+/g, ' ').slice(0, 300), used: [...new Set(books.filter(b => opened(b, a)).map(b => b.name))],
+      prompt: String(userWordsOf(a.heard || '')).replace(/\s+/g, ' ').slice(0, 300), said: String(userWordsOf(a.heard || '')).slice(0, 8000),used: [...new Set(books.filter(b => opened(b, a)).map(b => b.name))],
       changed: changedOf(a).slice(0, 12), answer: String(a.answer || '').split(/^#{1,6}\s*\**finished\b/im)[0].replace(/\s+/g, ' ').trim().slice(0, 400) });
   } catch { }
   // (a turn that passed tells the user what the engine did, where the host shows it: opts.show. REQ: prompt-visible)
