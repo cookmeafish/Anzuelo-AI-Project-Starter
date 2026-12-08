@@ -369,6 +369,15 @@ answer the owner then rejected.
       restart script's notices ("Resumed after a restart", "Restarted so ...") are never items, and logged ones drop
       out when read. Test fails on the old code; v2 484/484; the real prompt hook run twice showed the 10-day-old item
       once.)
+- [x] (done 2026-12-08, oversight's report) A 12-day-old pause item, shown as "(03:17)", was read as minutes old and
+      stopped a session's work. An earlier day's item now shows its date, one over 3 days old its age ("2026-11-26
+      03:17, 12 days ago"). A pause or stop-all instruction is never an item (a state, not an ask; the reply and the
+      conversation carry it), and one logged before drops out when read; "stop the cron job" and "wait for the build
+      then deploy" stay tasks. Tests fail on the old code; v2 488/488. Sweep of every saved session: only the two pause
+      messages lose their items.
+      Assumed: never log a pause, rather than close it on later work or on "resume" - two independent reviews,
+      2026-12-08: later work is not always a resume, and "resume" may never be said - cost if wrong: a live pause is
+      not listed, so the agent relies on the conversation to keep it.
 - [x] "✅ checks passed" read as approval of answers the owner then rejected. Task 4b already removes the routine line;
       until it ships, the line says what was checked ("process checks passed"), not that the work is right.
       (done 2026-12-08 for v2: the line reads "✅ process checks passed"; the status bar and the old suite's v2 test
