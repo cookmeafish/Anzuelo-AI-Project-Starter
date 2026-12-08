@@ -70,7 +70,7 @@ The gaps:
 ## Task 2: flows that assert
 **Files:** packs/gui/files/tools/screenshot.mjs, packs/gui/files/docs/playbooks/gui.md
 **Uses / provides:** none.
-- [ ] Add an `expect` step: a selector with its expected text, count, value or visibility, or an `eval` with an expected
+- [x] (e63c747, 2026-12-08: tools/gui-expect.mjs, loaded on first use; exit 4 on a mismatch) Add an `expect` step: a selector with its expected text, count, value or visibility, or an `eval` with an expected
       value. A mismatch fails the flow with "expected X, got Y".
 - [ ] Run `node tools/hooks/v2/selftest.mjs` with a fixture flow whose expectation is wrong. Expected: the flow fails with
       the mismatch named; with it corrected, it passes.
