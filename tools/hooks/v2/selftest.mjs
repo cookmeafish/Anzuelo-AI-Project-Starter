@@ -670,6 +670,7 @@ report(missing(turn, acts(good)).length === 0, 'end: a turn that met every check
   const { toVerify } = await import('./end.mjs');
   // (routed from the prompt: the runbook a turn is held to is the routed one, or the one the answer says it followed)
   for (const s of ['verify1', 'verify2', 'verify3']) (await import('./start.mjs')).onPrompt({ session_id: s, prompt: 'add a csv export' });
+  const tallyF = (await import('./lib.mjs')).at('tools/hooks/state/v2-tally.jsonl'), tallyHad = fs.existsSync(tallyF) ? fs.readFileSync(tallyF, 'utf8') : null; fs.rmSync(tallyF, { force: true });
   const v = toVerify(turn, acts(good)), stop = onStop({ transcript_path: transcript(good), session_id: 'verify1' });
   report(v?.file === 'docs/playbooks/export.md' && v.items.map(i => i.n).join() === '4' && /reads well for a person, which only a reader can judge$/.test(v.items[0].text)
     && /Check that these items of docs\/playbooks\/export\.md are really done[\s\S]*\n4\. The output reads well/.test(stop?.reason || '') && !/Not done yet/.test(stop?.reason || ''),
@@ -677,6 +678,12 @@ report(missing(turn, acts(good)).length === 0, 'end: a turn that met every check
   report(toVerify(turn, acts([user('what does the csv export do?'), read, say('It writes one row per order.')])) === null && toVerify({ runbook: null }, acts([user('fix it'), edit, say('Fixed.')])) === null
     && onStop({ stop_hook_active: true, transcript_path: transcript(good), session_id: 'verify1' }) === null,
     'end: a question, a turn with no runbook, and the repeat Stop get no verify list');
+  // (a turn the end check held and that then passed is tallied as caught, for the next day's summary. Plan quiet-screen, Task 4b; oversight, 2026-12-08: this record had no test)
+  { const verifyOnly = (() => { try { return fs.readFileSync(tallyF, 'utf8'); } catch { return ''; } })(); // (a hold that was only the verify list named no miss: not caught)
+    (await import('./start.mjs')).onPrompt({ session_id: 'caught1', prompt: 'add a csv export' });
+    const held = onStop({ transcript_path: transcript([user('add a csv export'), edit, say('Added the csv export.')]), session_id: 'caught1' }), fixed = onStop({ stop_hook_active: true, transcript_path: transcript(good), session_id: 'caught1' });
+    const got = (() => { try { return fs.readFileSync(tallyF, 'utf8'); } catch { return ''; } })(); if (tallyHad === null) fs.rmSync(tallyF, { force: true }); else fs.writeFileSync(tallyF, tallyHad);
+    report(verifyOnly === '' && !!held && fixed === null && got.trim().split('\n').filter(l => /"k":"c"/.test(l)).length === 1 && got.includes(`"d":"${new Date().toLocaleDateString('sv')}"`), 'end: a turn held for a real miss and then passed is tallied once as caught, with today\'s date; a verify-list-only hold is not', JSON.stringify({ verifyOnly, held: String(held?.reason || held).slice(0, 120), fixed, got, turn: (({ rounds, firstItems }) => ({ rounds, firstItems }))((await import('./lib.mjs')).loadTurn('caught1') || {}) })); }
   // (a turn that ran the check on its draft saw the list there: the real stop does not send it back for it again, while
   // the draft check itself still shows it)
   const drafted = [...good.slice(0, -1), call('Bash', { command: 'node tools/hooks/hooks.mjs check --answer-file .cache/answer.md' }, 'CHECK: ...'), good.at(-1)];

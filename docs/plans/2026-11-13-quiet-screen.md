@@ -337,7 +337,8 @@ Seen in a project (2026-11-13): after a hold listing many open items, the agent 
       (done 2026-12-08: "⚓ <brand> 📊 yesterday: ...", hidden by the "daily" kind. The guard tallies each refusal and
       the end check each held-then-fixed turn in tools/hooks/state/v2-tally.jsonl, kept to yesterday and today. Test
       fails on the old code: the guard's record, the first prompt's line, none at the next, none when zero; v2 490/490.
-      NOT tested: the end check's own record of a caught turn (one line in end.mjs, beside the caught line).)
+      The end check's record of a caught turn got its test the same day (a turn held for a real miss, then passed:
+      tallied once; a verify-list-only hold: not); it fails without the record line; v2 492/492.)
 - [ ] Run `node tools/hooks/v2/selftest.mjs`. Expected: a turn with a real catch shows one "caught" line naming it; a
       clean turn shows nothing; the daily line appears once and only with nonzero counts; ALL PASS.
 - [x] After a compaction, the reminder brings back the one-line file-edit rule once with the summary (start.mjs). Oversight's
