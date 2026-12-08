@@ -100,7 +100,8 @@ replaces that with "port each one, or ask"), [clean exit](2026-11-08-clean-exit.
 ## Task 4: prove it on real data
 - [ ] Replay the real sessions of the linked projects (their transcripts, read-only) through v2's hooks and compare
       with what v1 showed in them: every line kind v1 showed, v2 shows on the same turn.
-- [ ] Turn the replay into a self-test on saved samples, so the next change cannot drop a behavior again.
+- [x] (moved 2026-12-08 to docs/plans/2026-11-13-real-turn-suite.md, which builds exactly this, with scrubbed
+      real hook inputs, a behaviour list the audit enforces, and the gate in both chains; one build, not two) Turn the replay into a self-test on saved samples, so the next change cannot drop a behavior again.
 
 ## Task 5: release
 - [ ] Full self-test, trial and audit pass in the main folder, then on a frozen copy; push; upgrade the linked
