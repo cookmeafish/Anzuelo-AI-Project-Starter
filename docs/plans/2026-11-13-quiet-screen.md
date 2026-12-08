@@ -319,8 +319,8 @@ Seen in a project (2026-11-13): after a hold listing many open items, the agent 
       The "deliver exactly N" ask comes only from the user's own request. A number in a peer session's message, a
       resumed-session summary or the agent's own text ("why it allowed 4 rounds", "9 rounds" in a description) is no
       ask. Seen 2026-11-13: two holds for "4 rounds" and "9 rounds" that no one asked for.
-- [ ] Run `node tools/hooks/v2/selftest.mjs`. Expected: the real upset message makes 1 item, and a 3-instruction
-      message makes 3; ALL PASS.
+- [x] Run `node tools/hooks/v2/selftest.mjs`. Expected: the real upset message makes 1 item, and a 3-instruction
+      message makes 3; ALL PASS. (2026-12-08: the one-item test covers both; 485/485.)
 
 ## Task 4b: show value, not activity
 **Files:** tools/hooks/v2/lines.mjs, tools/hooks/v2/end.mjs
@@ -348,7 +348,7 @@ answer the owner then rejected.
       (`hooks.mjs note`, which the rules tell agents to use): under v2 a line counted as this session's only when a
       call naming turn-notes wrote it. The note command now counts. The test fails on the old code under v2; old suite
       1745/1745. Reaches projects with the next release.
-- [ ] The owner's request relayed by another session in their own words got no runbook named, no "Done when" list and
+- [x] The owner's request relayed by another session in their own words got no runbook named, no "Done when" list and
       no end check: relayed text is rightly not the user's words for authority, but its quoted request is still the
       work to route. Decide (two independent reviews: routing is harmless; authority must stay with the user's own
       words) whether the reminder routes a relayed request's quoted text. Test: a relayed improvement request names
