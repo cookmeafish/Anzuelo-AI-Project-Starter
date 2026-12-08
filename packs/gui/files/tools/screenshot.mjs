@@ -11,6 +11,9 @@
 //   --steps flow.json          interactions: [{"click":"#go"},{"type":"#q","text":"hi"},{"wait":500},{"eval":"js"},{"shot":"after-search"}]
 //                              checks: {"expect":"#total","text":"3 items"} (or count / value / visible), {"eval":"js","equals":v};
 //                              a mismatch prints "FAIL ... expected X, got Y" and the run exits 4 (tools/gui-expect.mjs)
+//   --crawl                    try every visible control once (fresh load each), at the first size and theme; dead,
+//                              erroring or blanking ones print "FAIL crawl" and the run exits 5; destructive ones
+//                              (delete, send, pay, sign out, mail links) are listed, never clicked (tools/gui-crawl.mjs)
 //   --flows [docs/checks/flows] every saved flow in the folder, one run each (named after the file). A flow file is a
 //                              steps list, or {"page": "<url or file>", "steps": [...]}; without "page" it runs on
 //                              --url / --file. --pages a,b runs only the flows named a.json, b.json (the pages touched)
@@ -37,7 +40,7 @@ const args = process.argv.slice(2);
 const opt = (k, d) => { const i = args.indexOf(k); return i >= 0 && args[i + 1] !== undefined && !args[i + 1].startsWith('--') ? args[i + 1] : d; };
 const has = k => args.includes(k);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const warns = [], shots = [], expectFails = [];
+const warns = [], shots = [], expectFails = [], crawlFails = [];
 const warn = m => { warns.push(m); console.log('WARN ' + m); };
 
 const round = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
@@ -134,13 +137,14 @@ async function webShots(target, steps = [], name = PAGE) {
     const tab = await (await fetch(`http://127.0.0.1:${port}/json/new?about:blank`, { method: 'PUT' })).json();
     const c = new CDP(tab.webSocketDebuggerUrl);
     await c.open();
-    const consoleErrors = [];
+    const consoleErrors = []; let requests = 0;
     c.handlers.push(m => {
+      if (m.method === 'Network.requestWillBeSent') requests++;
       if (m.method === 'Runtime.exceptionThrown') consoleErrors.push(m.params.exceptionDetails?.exception?.description?.split('\n')[0] || m.params.exceptionDetails?.text);
       if (m.method === 'Runtime.consoleAPICalled' && m.params.type === 'error') consoleErrors.push(m.params.args.map(a => a.value ?? a.description ?? '').join(' '));
       if (m.method === 'Log.entryAdded' && m.params.entry.level === 'error') consoleErrors.push(`${m.params.entry.text} ${m.params.entry.url || ''}`.trim());
     });
-    await Promise.all(['Page.enable', 'Runtime.enable', 'Log.enable'].map(x => c.send(x)));
+    await Promise.all(['Page.enable', 'Runtime.enable', 'Log.enable', ...(has('--crawl') ? ['Network.enable'] : [])].map(x => c.send(x)));
     const sizes = opt('--sizes', '1400x900,390x844').split(',').map(s => s.trim().split('x').map(Number));
     const themes = opt('--themes', 'light,dark').split(',').map(s => s.trim());
     const settle = Number(opt('--settle', '700'));
@@ -185,6 +189,22 @@ async function webShots(target, steps = [], name = PAGE) {
           if (s.eval) { const r = await c.send('Runtime.evaluate', { returnByValue: true, awaitPromise: true, expression: s.eval }); if (r.exceptionDetails) warn(`step eval threw: ${r.exceptionDetails.exception?.description?.split('\n')[0]}`); else if (r.result.value !== undefined) console.log(`EVAL ${JSON.stringify(r.result.value).slice(0, 300)}`); }
           await sleep(s.wait || 300);
           if (s.shot) await capture(`${name}-${String(s.shot).replace(/[^\w.-]+/g, '-')}`, w, h, theme);
+        }
+        // --crawl: every safe control, once each from a fresh load, at the first size and theme (tools/gui-crawl.mjs)
+        if (has('--crawl') && w === sizes[0][0] && h === sizes[0][1] && theme === themes[0]) {
+          const G = await import('./gui-crawl.mjs'), ev = async e => (await c.send('Runtime.evaluate', { returnByValue: true, awaitPromise: true, expression: e }))?.result?.value;
+          const fresh = async () => { const l = c.once('Page.loadEventFired'); await c.send('Page.navigate', { url: target }); await l; await sleep(settle); };
+          await fresh(); const ctls = (await ev(G.listExpr)) || [], res = { works: 0, dead: 0, error: 0, blank: 0, skipped: 0 };
+          for (const ctl of ctls.slice(0, 200)) {
+            if (G.isDestructive(ctl)) { res.skipped++; console.log(`CRAWL skipped (destructive) ${ctl.tag} "${ctl.text}"`); continue; }
+            await fresh(); await ev(G.listExpr); const before = await ev(G.stateExpr), e0 = consoleErrors.length, r0 = requests;
+            const act = (await ev(G.actExpr(ctl.i))) || {}; await sleep(500);
+            // (a click that navigates can end the page mid-read: read again once it has loaded)
+            const after = (await ev(G.stateExpr)) || (await sleep(1000), await ev(G.stateExpr)) || { url: '(navigated)', sig: '', blank: false };
+            const v = G.classify(ctl, before, after, consoleErrors.slice(e0), requests - r0, act); res[v.result]++;
+            if (v.result !== 'works') { crawlFails.push(`${name}: ${v.result} ${ctl.tag} "${ctl.text}"`); console.log(`FAIL crawl ${name}: ${v.result}: ${ctl.tag} "${ctl.text}": ${v.why}`); }
+          }
+          console.log(`CRAWL: ${ctls.length} control(s) on ${name}: ${res.works} work, ${res.dead} dead, ${res.error} with errors, ${res.blank} blank the page, ${res.skipped} skipped as destructive`);
         }
       }
     }
@@ -335,4 +355,4 @@ console.log(`GUI-SHOT: ${shots.length} screenshot(s), ${warns.length} warning(s)
 console.log(!shots.length ? '' : sheets.length
   ? 'NEXT: Read the contact sheet(s) above (each shows up to 8 screenshots, captioned), open a single screenshot full size only to check a detail, list what is wrong (docs/checks/visual-review.md), fix, and run this again until a full round finds nothing.'
   : 'NEXT: Read every screenshot above, list what is wrong (docs/checks/visual-review.md), fix, and run this again until a full round finds nothing.');
-process.exit(expectFails.length ? 4 : shots.length ? 0 : 1); // (4: a flow's expectation failed)
+process.exit(expectFails.length ? 4 : crawlFails.length ? 5 : shots.length ? 0 : 1); // (4: a flow's expectation failed; 5: the crawl found a dead, erroring or blanking control)

@@ -25,6 +25,11 @@
       "Used by tools/screenshot.mjs"
     ],
     [
+      "`tools/gui-crawl.mjs`",
+      "The control crawl (screenshot.mjs --crawl): every safe control tried once",
+      "Destructive controls are never clicked"
+    ],
+    [
       "`.cache/gui-review/`",
       "Screenshots of each review round",
       "Never committed (hook: gui-review-loop)"

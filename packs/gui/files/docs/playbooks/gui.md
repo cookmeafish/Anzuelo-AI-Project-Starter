@@ -30,7 +30,9 @@ runbook and the gui-review-loop then prove the result.
    round finds nothing.
 4. **Test behaviour, not just looks:** drive the main flow with `--steps` (type, click), and check each result with an
    `expect` step (`{"expect":"#total","text":"3 items"}`, or count, value, visible; `{"eval":"js","equals":v}`): a wrong
-   result fails the run (exit 4) with "expected X, got Y", where a bare `eval` only prints.
+   result fails the run (exit 4) with "expected X, got Y", where a bare `eval` only prints. On a new or changed screen,
+   also run `--crawl`: it tries every safe control once and fails the run (exit 5) on a dead, erroring or blanking one;
+   destructive controls are listed, never clicked. Fix each one it names, or say why it is meant to do nothing.
    Save a flow worth repeating as `docs/checks/flows/<page>.json`; every later change to that page reruns it
    (`node tools/screenshot.mjs --flows --pages <page>`). Syntax-check the scripts you changed (`node --check <file>`
    for JS, otherwise the project's linter).

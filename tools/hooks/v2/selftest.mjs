@@ -4904,15 +4904,35 @@ if (STARTER_REPO) { // (the starter's install and uninstall)
     { let TI = null; try { ({ tagsInText: TI } = await import('../reqrows.mjs')); } catch { }
       const doc = '| # | What | REQ tag |\n|---|---|---|\n| 1 | a | changelog, judgment |\n| 2 | b | export-totals (test) |\n| 3 | c | checklist |\n', got = TI ? [...TI(doc, t => t === 'changelog')].sort().join(',') : 'none';
       report(got === 'changelog,export-totals', 'audit: a plain word in a requirement row\'s enforcement cell is a tag only when a check uses it; hyphenated names count as before', got); }
+    // (the crawl tries every safe control and flags the dead and erroring ones; destructive ones are listed, never
+    // clicked. Plan gui-testing-gaps, Task 1. The judging is tested here; the in-page listing runs in the browser)
+    // (a gui pack tool is found where it lives: the starter's packs/, or tools/ in a project with the pack; a project
+    // without the pack skips these. Lesson (the trial, 2026-12-08): a packs/ path failed in every sample project)
+    const guiTool = async f => { const r = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..'), p = [path.join(r, 'packs/gui/files/tools', f), path.join(r, 'tools', f)].find(x => fs.existsSync(x)); return p ? import((await import('node:url')).pathToFileURL(p).href) : null; };
+    { const GC = await guiTool('gui-crawl.mjs'); if (GC) {
+      const st = (url, sig, blank = false) => ({ url, sig, blank }), b = st('/a', '1');
+      const got = GC ? [
+        GC.classify({ tag: 'button', text: 'Show details' }, b, st('/a', '2'), [], 0),
+        GC.classify({ tag: 'button', text: 'Refresh' }, b, st('/a', '1'), [], 0),
+        GC.classify({ tag: 'button', text: 'Load' }, b, st('/a', '1'), ['TypeError: x is undefined'], 0),
+        GC.classify({ tag: 'button', text: 'Delete account' }, b, b, [], 0),
+        GC.classify({ tag: 'a', text: 'Docs', href: '/docs' }, b, st('/docs', '3'), [], 0),
+        GC.classify({ tag: 'button', text: 'Save' }, b, st('/a', '1'), [], 1),
+        GC.classify({ tag: 'button', text: 'Open' }, b, st('/a', '', true), [], 0),
+        GC.classify({ tag: 'input', type: 'text', text: 'Search' }, b, b, [], 0, { accepted: true }),
+        ...['Enviar', 'Sign out', 'Pay now', 'Eliminar', 'Unsubscribe'].map(t => GC.isDestructive({ tag: 'button', text: t })),
+        GC.isDestructive({ tag: 'a', text: 'Write to us', href: 'mailto:a@b.c' }), GC.isDestructive({ tag: 'button', text: 'Next page' })] : ['none'];
+      report(GC && got.slice(0, 8).map(x => x.result).join() === 'works,dead,error,skipped,works,works,blank,works' && /TypeError/.test(got[2].why) && got.slice(8, 14).every(Boolean) && got[14] === false,
+        'gui: the crawl passes a control that changes the page, navigates, sends a request or takes text; flags one that does nothing, throws or blanks the page; skips destructive ones (delete, send, pay, sign out, mail links) unclicked', JSON.stringify(got)); } }
     // (a saved GUI flow fails on a wrong result, not only on a missing element: an expect step names what it wanted and
     // what it got. Plan gui-testing-gaps, Task 2. Judged here against a stand-in page; the browser run is the same expression)
-    { let GE = null; try { GE = await import('../../../packs/gui/files/tools/gui-expect.mjs'); } catch { }
+    { const GE = await guiTool('gui-expect.mjs'); if (GE) {
       const vm = await import('node:vm'), el = (t, v = '', w = 10) => ({ textContent: t, value: v, offsetWidth: w, offsetHeight: w, getClientRects: () => (w ? [1] : []) });
       const doc = { querySelectorAll: s => ({ '#t': [el(' Hello ')], '.row': [el('a'), el('b')], '#q': [el('', 'hi')], '#gone': [el('x', '', 0)] }[s] || []) };
       const inPage = s => GE.judge(s, vm.runInNewContext(GE.expectExpr(s), { document: doc }));
       const got = GE ? [inPage({ expect: '#t', text: 'Clicked' }), inPage({ expect: '#t', text: 'Hello' }), inPage({ expect: '.row', count: 3 }), inPage({ expect: '.row', count: 2 }), inPage({ expect: '#q', value: 'hi' }), inPage({ expect: '#gone', visible: true }), inPage({ expect: '#none', text: 'x' }), inPage({ eval: '1+1', equals: 2 }), inPage({ eval: '1+1', equals: 3 })] : ['none'];
       report(GE && /expected text "Clicked", got "Hello"/.test(got[0]) && got[1] === null && /expected count 3, got 2/.test(got[2]) && got[3] === null && got[4] === null && /expected visible true, got false/.test(got[5]) && /no element matches #none/.test(got[6]) && got[7] === null && /expected 3, got 2/.test(got[8]),
-        'gui: an expect step fails a flow on a wrong text, count, value, visibility or eval result, naming what it expected and what it got, and passes when they match', JSON.stringify(got)); }
+        'gui: an expect step fails a flow on a wrong text, count, value, visibility or eval result, naming what it expected and what it got, and passes when they match', JSON.stringify(got)); } }
     // (the real-turn contract: each behavior the user relies on names its fixture, or says plainly why it waits; a fixture no behavior names, or a named one that is missing, fails. Plan real-turn suite, Task 3)
     { let CP = null; try { ({ contractProblems: CP } = await import('../reqrows.mjs')); } catch { }
       const doc = '| Behavior | Fixtures |\n|---|---|\n| Unsafe shell writes are stopped | guard-a |\n| The upset message is acknowledged | waiting: no real acknowledgement recorded yet |\n| Clean turns stay quiet | |\n| Commits go through | guard-z |\n';

@@ -60,10 +60,14 @@ The gaps:
 ## Task 1: crawl every control (safe mode)
 **Files:** packs/gui/files/tools/screenshot.mjs, its tests
 **Uses / provides:** provides the control report to Task 6.
-- [ ] `--crawl`: on each page, list every visible button, link, menu item, tab, checkbox and input. Exercise each safe
+- [x] (2026-12-08: tools/gui-crawl.mjs + screenshot.mjs --crawl, exit 5 on a dead, erroring or blanking control.
+      Assumed: crawl at the first size and theme only, from a fresh load per control, at most 200 controls - one pass
+      proves each control works; cost if wrong: a control broken only on phone is missed) `--crawl`: on each page, list every visible button, link, menu item, tab, checkbox and input. Exercise each safe
       one (click, toggle, type a sample value) and record what happened: navigation, a DOM change, a network request, or
       nothing. Flag dead controls (nothing happens), errors, and controls that land on a broken or blank state.
-- [ ] Run `node tools/hooks/v2/selftest.mjs` with a fixture page that has one working, one dead, one erroring and one
+- [x] (2026-12-08: the judging is tested in v2 (working, dead, erroring, destructive, plus navigating, requesting,
+      blanking, input); the in-page listing and clicking parse but are owed a browser run, blocked like Task 2's)
+      Run `node tools/hooks/v2/selftest.mjs` with a fixture page that has one working, one dead, one erroring and one
       destructive control. Expected: the report flags the dead and erroring ones, skips the destructive one, and passes
       the working one.
 
@@ -73,7 +77,10 @@ The gaps:
 - [x] (e63c747, 2026-12-08: tools/gui-expect.mjs, loaded on first use; exit 4 on a mismatch) Add an `expect` step: a selector with its expected text, count, value or visibility, or an `eval` with an expected
       value. A mismatch fails the flow with "expected X, got Y".
 - [x] (e63c747: ALL PASS 504; judged against a stand-in page, as this machine has no bundled Chromium. Not yet run
-      in a real browser: do that on the first machine that has it) Run `node tools/hooks/v2/selftest.mjs` with a fixture flow whose expectation is wrong. Expected: the flow fails with
+      in a real browser. 2026-12-08: the bundled Chromium is on this machine, but it cannot start: AppArmor blocks the
+      user namespaces its sandbox needs (the tool says BLOCKED-ON-OWNER). The fix allows only that Chromium and changes
+      the system, and --no-sandbox is the owner's open decision, so the run waits on the owner. Ready to run:
+      a flow with a wrong expectation must exit 4 naming it, the corrected one exit 0) Run `node tools/hooks/v2/selftest.mjs` with a fixture flow whose expectation is wrong. Expected: the flow fails with
       the mismatch named; with it corrected, it passes.
 
 ## Task 3: a fresh-eyes task test for "intuitive"
