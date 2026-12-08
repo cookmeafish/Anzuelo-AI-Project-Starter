@@ -4961,6 +4961,18 @@ if (STARTER_REPO) { // (the starter's install and uninstall)
         'gui: the crawl passes a control that changes the page, navigates, sends a request or takes text; flags one that does nothing, throws or blanks the page; skips destructive ones (delete, send, pay, sign out, mail links) unclicked', JSON.stringify(got)); } }
     // (a saved GUI flow fails on a wrong result, not only on a missing element: an expect step names what it wanted and
     // what it got. Plan gui-testing-gaps, Task 2. Judged here against a stand-in page; the browser run is the same expression)
+    // (an app opened for the user outlives the call that started it: a detached start, never a child of the agent's
+    // shell. Plan gui-testing-gaps, Task 7. Here the POSIX path; the Windows path (through Explorer) runs on Windows)
+    if (process.platform !== 'win32') { const r0 = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..'), oa = [path.join(r0, 'packs/gui/files/tools/open-app.mjs'), path.join(r0, 'tools/open-app.mjs')].find(x => fs.existsSync(x));
+      if (oa || fs.existsSync(path.join(r0, 'packs/gui/files/tools'))) {
+        const net = await import('node:net'), port = await new Promise(res => { const s = net.createServer().listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => res(p)); }); });
+        const work = fs.mkdtempSync(path.join(os.tmpdir(), 'anzuelo-open-')), srv = `node -e "require('http').createServer((q,s)=>s.end('up')).listen(${port},'127.0.0.1')"`;
+        const run = oa ? spawnSync(process.execPath, [oa, srv, '--port', String(port), '--wait', '8000'], { cwd: work, encoding: 'utf8', timeout: 20000 }) : { status: 1, stdout: 'no open-app.mjs' };
+        const pid = Number(/pid (\d+)/.exec(run.stdout || '')?.[1]); let body = '';
+        try { body = await (await fetch(`http://127.0.0.1:${port}/`)).text(); } catch (e) { body = `no answer: ${e.message}`; }
+        try { if (pid) process.kill(-pid); } catch { try { process.kill(pid); } catch { } }
+        fs.rmSync(work, { recursive: true, force: true });
+        report(run.status === 0 && body === 'up' && /OPEN: running/.test(run.stdout || ''), 'gui: an app opened for the user (tools/open-app.mjs) still answers after the command that started it has ended', JSON.stringify({ status: run.status, out: String(run.stdout || '').slice(0, 300), err: String(run.stderr || '').slice(0, 200), body })); } }
     // (a press step sends real key events, so keyboard flows can be tested: Tab, Escape, arrows, Home/End, PageUp/Down,
     // with shift and a repeat count. Plan gui-testing-gaps, Task 7. The events are checked here; focus moves in the browser)
     { const GK = await guiTool('gui-expect.mjs'); if (GK) { let ev = []; try { ev = GK.keyEvents({ press: 'Tab', shift: true, times: 2 }); } catch { }

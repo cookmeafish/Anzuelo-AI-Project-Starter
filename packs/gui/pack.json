@@ -25,6 +25,11 @@
       "Used by tools/screenshot.mjs"
     ],
     [
+      "`tools/open-app.mjs`",
+      "Opens the app for the user, detached, so it outlives the agent's command",
+      "Windows: through Explorer; elsewhere: its own session"
+    ],
+    [
       "`tools/gui-compare.mjs`",
       "Before and after: each shot against its approved one (.cache/gui-review/approved/)",
       "--approve updates them; --no-compare skips it"

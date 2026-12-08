@@ -52,6 +52,9 @@ accessibility (keyboard, screen readers), section E; for a developer spec of a s
    way out to its sibling mode, and the user had to point it out. -->
 5. **Answer** with one line: `Visual review: PASS after N rounds - <what the rounds fixed>`. That line can be the
    only place the rounds appear. Tell the user how to see it (restart the app, or open the file).
+   To open the app for them, start it detached so it outlives this command: `node tools/open-app.mjs "<start command>"
+   --port <port>` (on Windows through Explorer, outside the agent's process tree). Never leave it as a child of the
+   agent's shell; servers a test starts and stops itself (`--launch`) keep their own start.
 
 ## Done when
 - [ ] Fresh screenshots of the final state, taken after the last edit, all opened and looked at (hook: gui-review-loop).

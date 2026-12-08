@@ -132,10 +132,14 @@ The gaps:
 On Windows a process started from the tool's shell belongs to that call's process tree and can die with it: a
 project's local helper server, started for the user, stopped answering partway through a later run.
 **Files:** packs/app runbooks, packs/gui/files/docs/playbooks/gui.md, the step that opens an app for the user
-- [ ] The app and gui runbooks, and the step that opens an app for the user, launch it detached: through Explorer
+- [x] (2026-12-08: tools/open-app.mjs in the gui pack; the gui runbook's answer step and the app feature runbook's
+      last step say to use it. Assumed: the tool lives in the gui pack (the app pack has no tools folder; the app
+      runbook says how to do it without it); cost if wrong: an app-only project starts it by hand) The app and gui runbooks, and the step that opens an app for the user, launch it detached: through Explorer
       (`Start-Process explorer.exe -ArgumentList '"<launcher>.cmd"'`) or a start fully outside the tool's job, never as
       a child of the agent's shell. Servers that tests start and stop themselves keep their current start.
-- [ ] Test: a server launched this way still answers after the call that started it has ended.
+- [x] (2026-12-08: v2 test, POSIX: the server answers after open-app.mjs has exited. Not proven: the Windows path
+      through Explorer (no Windows here), and on Linux a non-detached child would also survive, so the test cannot
+      tell the two apart; the Windows run is owed) Test: a server launched this way still answers after the call that started it has ended.
 - [x] (2026-12-08: "ui" as a whole word in the gui runbook's trigger_regex (triggers of 2 letters are dropped);
       tested against build, guide, quick and quiet; 1 of 155 typed messages on this machine has it, about screen
       files; the runbook names frontend-design sections B, E and F) From a project's own copy of the gui runbook (2026-11-12): add the trigger "ui" (route-test it does not

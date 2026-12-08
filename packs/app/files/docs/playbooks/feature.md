@@ -73,7 +73,9 @@ small.
    try it fast, and how to try it for real.
 7. **Version** bump as configured (semantic versioning: MAJOR breaks existing users, MINOR adds a compatible feature,
    PATCH only fixes), then commit on the work branch. Where `approvalPaths` apply, show Before / Now and
-   get the user's OK first.
+   get the user's OK first. An app or server left running for the user is started detached, so it outlives the
+   agent's command (`node tools/open-app.mjs "<start command>" --port <port>` with the gui pack; without it, a start
+   in its own session, on Windows through Explorer), never as a child of the agent's shell.
 
 ## Done when
 Not a small change:
