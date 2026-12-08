@@ -4917,7 +4917,7 @@ const SHORT = {
   'security-publish': 'Run the security review: something was published',
   'debug-trigger': 'State the root cause of the failure that was fixed',
   'parallel-trigger': 'Check the sub-agents\' results together and report it',
-  'gui-flows': 'Rerun the saved click-through flows of the changed pages',
+  'gui-flows': 'Rerun the saved click-through flows of the changed pages', 'gui-driven': 'Drive the changed screen with a crawl or a flow that passes',
   // every check a pack or library skill ships, so no step reads as a fragment ("Behaviour changed", "Bugfix")
   // Lesson: the app gates all showed as "Code changed", and several labels were half a sentence.
   'app-test-pass': 'Run the tests until they pass', 'app-build-pass': 'Run the build until it passes', 'app-lint-pass': 'Run the linter until it passes',

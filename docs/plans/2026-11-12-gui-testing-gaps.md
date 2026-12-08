@@ -123,7 +123,11 @@ The gaps:
 **Uses / provides:** uses Tasks 1-5.
 - [ ] Native Windows apps: drive them through Windows UI Automation (list controls, invoke the safe ones), with the
       same report as the crawl. Electron and web views use the existing browser path.
-- [ ] Replace the gui runbook's judgment-only item ("the main flow works") with evidence: on a changed screen, a crawl
+- [x] (2026-12-08: REQ gui-driven in the shared guiRound; with the browser blocked on the owner, the honest "not
+      verified" line meets it, the same line the blocked-screenshot check asks for, so no second ask. Sweep, read-only,
+      the other projects' real GUI turns on this machine: before, this item held 0 (judgment only); after, 2 of 4 are
+      met by a passing driven run, and the other 2 were blocked turns the blocked-screenshot check already asks for
+      that line, so 0 new holds) Replace the gui runbook's judgment-only item ("the main flow works") with evidence: on a changed screen, a crawl
       or an asserting flow ran in this turn and passed. Nothing is shown to the user unless it really failed.
 - [ ] Run `node tools/hooks/v2/selftest.mjs`, then `node tools/audit.mjs`. Expected: ALL PASS and audit PASS. Then use
       it on one real project's GUI and report what it found.

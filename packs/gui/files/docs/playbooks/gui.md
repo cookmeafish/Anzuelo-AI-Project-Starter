@@ -4,12 +4,12 @@ summary: Build or change anything visual (an app screen, web page, dashboard, HT
 triggers: gui, user interface, dashboard, web page, webpage, layout, styling, css, look nicer, look better, more modern, user friendly, user-friendly, mobile view, dark mode, light mode, redesign the screen, how it looks, screenshot the page, screenshot the screens, take screenshots, restyle, appearance, look and feel, looks bad, looks off, looks ugly, looks wrong, colours, too small, hard to read, fonts, button size, on my phone, on mobile, cramped, visuals, cluttered, misaligned, overlaps, ugly
 trigger_regex: \b(look|looks|make [\w' ]{0,30}) prettier\b|\bui\b
 menu: U1
-checks: core: gui-review-loop, gui-review-report, gui-warnings, gui-flows
+checks: core: gui-review-loop, gui-review-report, gui-warnings, gui-flows, gui-driven
 ---
 # Playbook: build or change a GUI
 
 **Use when:** anything a person will look at changes: app screens, web pages, dashboards, HTML deliverables, forms,
-styles. **The loop is mandatory.** The Stop hook (REQ: gui-review-loop, gui-review-report, gui-warnings, gui-flows)
+styles. **The loop is mandatory.** The Stop hook (REQ: gui-review-loop, gui-review-report, gui-warnings, gui-flows, gui-driven)
 blocks the answer until fresh screenshots of the final state were taken AND looked at, and the answer gives a verdict.
 
 ## Inputs
@@ -63,7 +63,7 @@ accessibility (keyboard, screen readers), section E; for a developer spec of a s
       switch to each sibling and back with state kept, relaunch, a user with saved data), or says which was not walked (when answer: \bnew (mode|screen|flow|view|page)\b) (answer: Journey:)
 - [ ] A new screen or a redesign has a `Fresh eyes:` line: a helper that saw no code tried the 3 main tasks, and each
       task's result and each confusion point (fixed or explained) is named (when answer: \bnew (screen|page|view)\b|\bredesign) (answer: Fresh eyes:)
-- [ ] The main flow works when driven, not just when looked at (judgment: which flow is the main one, and that it works, needs a person to drive it).
+- [ ] The main flow works when driven, not just when looked at: a `--crawl` or an asserting `--steps` / `--flows` run passed this turn, or, with the browser blocked on the owner, the answer says it is not verified (hook: gui-driven).
 - [ ] Every saved flow of a changed page (docs/checks/flows/<page>.json) was rerun in the last round (hook: gui-flows).
 
 ## Pitfalls

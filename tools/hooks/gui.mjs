@@ -1,11 +1,9 @@
 // REQ: gui-review-loop, shared by both engines (moved from hooks.mjs unchanged). A changed GUI is screenshotted and
-// looked at AFTER its last edit, so every fix round is re-shot and re-checked; the loop ends only when a full round finds
-// nothing (or at guiMaxRounds, with what is left).
+// looked at AFTER its last edit, so every fix round is re-shot and re-checked; the loop ends only when a full round finds nothing (or at guiMaxRounds, with what is left).
 // x: { changed: [rel], since: ms, reads: Set<rel>, toolsKnown, said }; cfg: { guiFiles, guiIgnore, guiShotDir, packs };
 // io: { list(rel): names, stat(rel): fs.Stats, read(rel): Buffer|null, exists(rel), match(rel, globs), shown(): the
 // last round's record {at, files}, saveShown(v) }.
-// Returns { gui: [rel], gaps: [{ tag, msg }], reviewed: a fresh round exists (then its report, flows and warnings are
-// checked: guiRound) }.
+// Returns { gui: [rel], gaps: [{ tag, msg }], reviewed: a fresh round exists (then its report, flows and warnings are checked: guiRound) }.
 import { createHash } from 'node:crypto';
 
 export function guiReview(x, cfg, io) {
@@ -91,8 +89,7 @@ export function guiRound(x, cfg, gui, exists) {
   const counted = [...x.results.matchAll(/GUI-SHOT: \d+ screenshot\(s\), (\d+) warning/g)].pop();
   let w = counted && +counted[1] ? [...lastRun.matchAll(/^WARN (.+)$/gm)].map(m => m[1]).slice(-counted[1]) : [];
   // (each address keeps its own latest run: a clean run of the preview server does not clear a warning the same
-  // site gave opened as files. Lesson (trial v30): a blank page seen as files was hidden by a later clean run, and
-  // the user found it)
+  // site gave opened as files. Lesson (trial v30): a blank page seen as files was hidden by a later clean run, and the user found it)
   const target = cmd => (/--url[= ]["']?([^\s"']+)/.exec(cmd) || [])[1] || '';
   const latest = new Map();
   for (const r of shotRuns) if (/GUI-SHOT:/.test(r.out || '')) latest.set(target(r.cmd), r);
@@ -102,5 +99,8 @@ export function guiRound(x, cfg, gui, exists) {
   }
   if (verdict && /pass/i.test(verdict[1]) && w.length && !/warn(ing)?s?\b[^\n]*(accepted|expected|not a problem|intentional|n\/a)/i.test(x.said))
     add('gui-warnings', `The latest screenshot run reported ${w.length} warning(s) (e.g. ${w[0].slice(0, 140)}). Fix them and re-shoot, or say in the answer why each is accepted ("warnings accepted: ...").`);
+  // REQ: gui-driven: the main flow was driven by a crawl or a flow run that passed this turn; with the browser blocked on the owner, the answer says it is not verified (plan gui-testing-gaps, Task 6)
+  const driven = shotRuns.filter(r => /--(crawl|steps|flows)\b/.test(r.cmd)), ok = driven.some(r => /GUI-SHOT:/.test(r.out || '') && !/^FAIL /m.test(r.out || '')), blocked = shotRuns.some(r => /BLOCKED-ON-OWNER/.test(r.out || ''));
+  if (x.toolsKnown && !ok && !(blocked && /\b(not verified|unverified|sin verificar|no verificad[oa])\b/i.test(x.said))) add('gui-driven', blocked ? 'The browser is blocked on the owner, so the main flow could not be driven: say so ("NOT VERIFIED: the main flow - the browser is blocked on the owner").' : driven.length ? 'The last crawl or flow run printed FAIL lines: fix what they name and run it again until it passes.' : 'The changed screen was looked at, not driven: run node tools/screenshot.mjs --crawl, or --steps / --flows with expect steps, until it passes.');
   return gaps;
 }

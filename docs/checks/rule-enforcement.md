@@ -76,6 +76,7 @@ a file a trigger watches (once per trigger and turn).
 | project-bootstrap (core skill) | Setup steps before the interview, or the setup prompt deleted too early | existing | setup-interview, setup-gate |
 | gui-review-loop (gui pack) | Screen files changed | existing | gui-review-loop, gui-review-report |
 | gui-review-loop (gui pack) | A changed page has a saved flow in docs/checks/flows/ | added | gui-flows |
+| gui-review-loop (gui pack) | A reviewed screen change was driven: a crawl or asserting flow passed, or the browser is blocked and the answer says not verified | added | gui-driven |
 | modular-code (app pack) | Code files changed: each is checked for growing past 400 lines, typed-in URLs, hosts and ports, and imports of another module's private files | added | modular-code |
 | frontend-design (library) | Screen files changed: accessibility checked and reported | added | a11y-checked |
 | mcp-builder (library) | MCP server code written | added | mcp-trigger |

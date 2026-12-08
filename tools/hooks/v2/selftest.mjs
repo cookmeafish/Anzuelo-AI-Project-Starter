@@ -2260,6 +2260,17 @@ report(screenGaps(acts([user('make the header blue'), shoot, look, css, say('Don
     read: p => F[p] ? Buffer.from(F[p][1]) : null, exists: p => !!F[p], match: (p, globs) => globs.some(x => p.endsWith(x.slice(1))), shown: () => ({}), saveShown: () => { } };
   const G = guiReview({ changed: ['web/a.html'], since: 0, reads: new Set(['.cache/gui-review/r1/home.png']), toolsKnown: true, said: '' }, { guiFiles: ['*.html'], guiIgnore: [], guiShotDir: '.cache/gui-review', packs: ['gui'] }, io);
   report(g.length === 0 && G.gaps.length === 0 && G.reviewed, 'end: approved baselines in .cache/gui-review/approved/ are not screenshots the turn must open', JSON.stringify({ g, G })); }
+// (a changed screen's main flow is driven, not only looked at: a crawl or a flow run that passed this turn. While the
+// browser is blocked on the owner, that line and an honest "not verified" meet it. Plan gui-testing-gaps, Task 6)
+{ const { guiRound } = await import('../gui.mjs'), cfgR = { guiShotCommand: 'tools/screenshot\\.mjs', guiMaxRounds: 10 }, ans = 'Visual review: PASS after 1 round - nothing to fix.';
+  const shot = { cmd: 'node tools/screenshot.mjs --file web/index.html', out: 'SCREENSHOT: a.png\nGUI-SHOT: 4 screenshot(s), 0 warning(s)' };
+  const crawl = { cmd: 'node tools/screenshot.mjs --file web/index.html --crawl', out: 'CRAWL: 6 control(s) on page: 6 work\nGUI-SHOT: 4 screenshot(s), 0 warning(s)' };
+  const failed = { cmd: 'node tools/screenshot.mjs --file web/index.html --steps .cache/flow.json', out: 'FAIL page 1400x900 light: #t: expected text "Saved", got "Error"\nGUI-SHOT: 4 screenshot(s), 0 warning(s)' };
+  const blocked = { cmd: 'node tools/screenshot.mjs --file web/index.html --crawl', out: 'BLOCKED-ON-OWNER: Chromium can\'t start here' };
+  const d = (runs, said = ans) => guiRound({ afterChange: said, runs, results: runs.map(r => r.out).join('\n'), toolsKnown: true, said }, cfgR, ['web/index.html'], () => false).filter(g => g.tag === 'gui-driven');
+  const got = { pass: d([shot, crawl]), miss: d([shot]), failed: d([failed]), blockedSaid: d([blocked], ans + '\nNOT VERIFIED: the main flow - the browser is blocked on the owner.'), blockedUnsaid: d([blocked]) };
+  report(!got.pass.length && got.miss.length === 1 && /--crawl/.test(got.miss[0].msg) && got.failed.length === 1 && /FAIL/.test(got.failed[0].msg) && !got.blockedSaid.length && got.blockedUnsaid.length === 1 && /blocked on the owner/.test(got.blockedUnsaid[0].msg),
+    'end: a changed screen needs a crawl or flow run that passed this turn; a failed run or none is named; with the browser blocked on the owner, an honest "not verified" line meets it', JSON.stringify(got)); }
 // (while the system blocks Chromium (AppArmor), screenshot.mjs leaves a marker: an honest line meets it, never new
 // screenshots each turn. Oversight, 2026-11-23: two projects were asked for screenshots every turn)
 { put('.cache/gui-review/blocked-on-owner.txt', 'BLOCKED-ON-OWNER: Chromium can\'t start here\n');

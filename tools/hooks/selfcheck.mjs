@@ -1240,7 +1240,7 @@ const STOP = [
   // (a build that writes the page again with the same bytes after the screenshots changed nothing on screen. Lesson (a
   // field report): a rebuild after the last round asked for another screenshot round twice)
   ...[['the same bytes: passes', '<h1>x</h1>', false], ['other content: blocked', '<h1>y</h1>', true]].map(([what, html, blocked]) => ({ pack: 'gui',
-    name: `gui-review-loop: the page written again after a reviewed round, with ${what}`, prompt: 'make the dashboard page look cleaner', tools: [pb('gui'), bash('node tools/screenshot.mjs --url x', GUISHOT(0)), { name: 'Read', input: { file_path: SHOT } }],
+    name: `gui-review-loop: the page written again after a reviewed round, with ${what}`, prompt: 'make the dashboard page look cleaner', tools: [pb('gui'), bash('node tools/screenshot.mjs --url x --crawl', GUISHOT(0)), /* (--crawl: the round was driven too, so only the rewrite is judged here) */ { name: 'Read', input: { file_path: SHOT } }],
     files: { 'site/index.html': '<h1>x</h1>', [SHOT]: 'png', 'docs/CHANGELOG.md': 'x' }, mtimes: { 'site/index.html': -500 },
     answer: 'Playbook: gui.md\nVisual review: PASS after 1 round\nAccessibility: keyboard, focus and contrast checked - PASS' + FIN, expect: { not: ['gui-review-loop'] },
     after: dir => { fs.writeFileSync(path.join(dir, 'site/index.html'), html);
@@ -3497,6 +3497,10 @@ STOP.push(
   { pack: 'gui', name: 'gui-flows: the saved flow rerun: passes', prompt: 'make the dashboard page look cleaner', tools: [pb('gui'), bash('node tools/screenshot.mjs --flows --pages index --url x', GUISHOT(0)), { name: 'Read', input: { file_path: SHOT } }],
     files: { 'site/index.html': '<h1>x</h1>', 'docs/checks/flows/index.json': '[{"click":"#go"}]', [SHOT]: 'png' }, mtimes: { 'site/index.html': -500 },
     answer: 'Playbook: gui.md\n## Visual review\n- Round 1: nothing found.\nVisual review: PASS after 1 rounds' + FIN, expect: { not: ['gui-flows'] } },
+  // (a reviewed screen change is driven, not only looked at: a crawl or an asserting flow that passed. Plan gui-testing-gaps, Task 6)
+  ...[['only looked at: blocked', 'node tools/screenshot.mjs --url x', true], ['crawled: passes', 'node tools/screenshot.mjs --url x --crawl', false]].map(([what, cmd, held]) => ({ pack: 'gui', name: `gui-driven: a reviewed screen change ${what}`, prompt: 'make the dashboard page look cleaner',
+    tools: [pb('gui'), bash(cmd, GUISHOT(0)), { name: 'Read', input: { file_path: SHOT } }], files: { 'site/index.html': '<h1>x</h1>', [SHOT]: 'png' }, mtimes: { 'site/index.html': -500 },
+    answer: 'Playbook: gui.md\n## Visual review\n- Round 1: nothing found.\nVisual review: PASS after 1 rounds' + FIN, expect: held ? { tags: ['gui-driven'] } : { not: ['gui-driven'] } })),
   // library skills' triggers (the base enables every library skill)
   { pack: 'gui', name: 'a11y-checked: screens changed without an accessibility line: blocked', prompt: 'tweak the page', files: { 'site/index.html': '<h1>x</h1>' }, answer: 'Done.' + FIN, expect: { tags: ['a11y-checked'] } },
   // (Lesson (a field report): "Accessibility passed. ..." in plain words was asked for twice, for want of a colon)
@@ -5491,6 +5495,7 @@ const V2_ASKS = {
   'gui-pack': /^- GUI files changed \([^\n]*\) but this project has no gui pack/m,
   'gui-review-report': /^- Say how the visual review went in one line/m,
   'gui-flows': /^- Saved flows exist for the pages you changed/m,
+  'gui-driven': /^- (The changed screen was looked at, not driven|The last crawl or flow run printed FAIL lines|The browser is blocked on the owner, so the main flow)/m,
   'gui-warnings': /^- The latest screenshot run reported \d+ warning/m,
   'upset-learned': /^- (The runbook your Issue line names|Give the point in general terms|Say the root cause|Say first whether it holds|Say what you checked to know it holds|Write the lesson where it stops the next miss|This is about the engine: send the lesson|The user is upset again in this session)/m,
 };
