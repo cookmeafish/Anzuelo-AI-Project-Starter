@@ -5,6 +5,7 @@ import path from 'node:path';
 import { tail, route, skillBooks, saveTurn, loadTurn, isSpanish, ROOT, at, quoteCheckOn, projectConfig, checkOff, snapshotLater, notesMark, runbooks, routeEnglish, engineChecks, doneWhen, ALWAYS, SMALL_SKIP, scopeLine } from './lib.mjs';
 import { closestRunbook, coreRunbook, isTaskRequest, userWords, AUTONOMY_WORDS, ownEnds, EXAMPLE_CLASS, multiPart } from '../near.mjs';
 import { isPraise } from '../praise.mjs';
+import { visible, brand } from './lines.mjs';
 import { NUMBERS_ASK } from '../trace.mjs';
 import { openPlansOf } from '../planreq.mjs';
 import { expandMenuOf, menuLines } from '../menu.mjs';
@@ -370,5 +371,11 @@ export function onPrompt(data) {
   // (last: what the reminder leads with, a question to answer or the runbook to open, stays first)
   const hf = sid && at(`tools/hooks/state/v2-hygiene.${sid}`), hy = hf ? (() => { try { return fs.readFileSync(hf, 'utf8'); } catch { return ''; } })() : '', hygiene = /1[^!]*1/.test(hy) && !hy.includes('!') && !/File changes: Edit\/Write only/.test(text || '') ? 'File changes: Edit/Write only; never sed, heredoc or shell redirection on source files.' : ''; if (hygiene) try { fs.appendFileSync(hf, '!'); } catch { } // (after a second shell-edit refusal in the session, once. Plan quiet-screen, Task 4b: three refused shell edits in three minutes)
   const all = [text, hygiene, stillOpen, fit, digest].filter(Boolean).join('\n').split('\n').slice(0, projectConfig().light ? 3 : Infinity).join('\n'); // (light mode: at most 3 lines. Oversight, 2026-11-13)
-  return all ? { hookSpecificOutput: { hookEventName: 'UserPromptSubmit', additionalContext: all } } : null;
+  // (once a day, at the first prompt of the day, one line for the user sums up the day before: misses the end check caught and the agent fixed, unsafe actions the guard blocked; only when there were any, hidden with the status-lines "daily" kind. Plan quiet-screen, Task 4b: show value, not activity)
+  let daily = ''; const df = at('tools/hooks/state/v2-daily-shown'), tf = at('tools/hooks/state/v2-tally.jsonl'), today = new Date().toLocaleDateString('sv');
+  if (real || process.env.V2_LOG_TEST || sid) try { if ((fs.existsSync(df) ? fs.readFileSync(df, 'utf8').trim() : '') !== today && fs.existsSync(tf) && !process.env.V2_NO_STATE) {
+    const yday = new Date(Date.now() - 864e5).toLocaleDateString('sv'), rows = fs.readFileSync(tf, 'utf8').split('\n').filter(Boolean).map(l => { try { return JSON.parse(l); } catch { return {}; } }), n = k => rows.filter(r => r.d === yday && r.k === k).length, c = n('c'), b = n('b');
+    if (c + b) daily = visible(`${brand()} 📊 yesterday: caught ${c} miss${c === 1 ? '' : 'es'}, blocked ${b} unsafe action${b === 1 ? '' : 's'}`);
+    fs.writeFileSync(df, today); fs.writeFileSync(tf, rows.filter(r => r.d >= yday).map(r => JSON.stringify(r)).join('\n') + (rows.some(r => r.d >= yday) ? '\n' : '')); } } catch { }
+  return all || daily ? { ...(daily ? { systemMessage: daily } : {}), ...(all ? { hookSpecificOutput: { hookEventName: 'UserPromptSubmit', additionalContext: all } } : {}) } : null;
 }

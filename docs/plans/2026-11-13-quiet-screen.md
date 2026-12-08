@@ -332,8 +332,12 @@ Seen in a project (2026-11-13): after a hold listing many open items, the agent 
       pass shows nothing; 🌱 and 🧠 stay. Tests fail on the old code; v2 489/489; old suite prompt-visible and
       statusline under v2 fail the same 2 known tests as before. The guard's refusals already tell the agent as they
       happen, so "blocked" is left to the daily summary below.)
-- [ ] Once a day, at the first prompt of the day, one line sums up the day before: "⚓ <brand> yesterday: caught N
+- [x] Once a day, at the first prompt of the day, one line sums up the day before: "⚓ <brand> yesterday: caught N
       misses, blocked M unsafe actions". Shown only when N + M > 0, and it can be turned off (status-lines).
+      (done 2026-12-08: "⚓ <brand> 📊 yesterday: ...", hidden by the "daily" kind. The guard tallies each refusal and
+      the end check each held-then-fixed turn in tools/hooks/state/v2-tally.jsonl, kept to yesterday and today. Test
+      fails on the old code: the guard's record, the first prompt's line, none at the next, none when zero; v2 490/490.
+      NOT tested: the end check's own record of a caught turn (one line in end.mjs, beside the caught line).)
 - [ ] Run `node tools/hooks/v2/selftest.mjs`. Expected: a turn with a real catch shows one "caught" line naming it; a
       clean turn shows nothing; the daily line appears once and only with nonzero counts; ALL PASS.
 - [x] After a compaction, the reminder brings back the one-line file-edit rule once with the summary (start.mjs). Oversight's

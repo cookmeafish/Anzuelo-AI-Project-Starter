@@ -316,7 +316,7 @@ function onStopIn(data, opts = {}) {
       changed: changedOf(a).slice(0, 12), answer: String(a.answer || '').split(/^#{1,6}\s*\**finished\b/im)[0].replace(/\s+/g, ' ').trim().slice(0, 400) });
   } catch { }
   // (a turn that passed tells the user what the engine did, where the host shows it: opts.show. REQ: prompt-visible)
-  const line = !out && passed && opts.show ? passLine(passed) : '';
+  const line = !out && passed && opts.show ? passLine(passed) : ''; if (!out && passed?.rounds && passed.turn?.firstItems?.length && !process.env.V2_NO_STATE) try { fs.appendFileSync(at('tools/hooks/state/v2-tally.jsonl'), JSON.stringify({ d: new Date().toLocaleDateString('sv'), k: 'c' }) + '\n'); } catch { } // (a held-then-fixed turn is tallied for the next day's summary. Plan quiet-screen, Task 4b)
   return out || (line ? { systemMessage: line } : null);
 }
 // A stop after a block re-checks what a script can, up to MAX_BLOCKS per request, the last asking to say plainly what is

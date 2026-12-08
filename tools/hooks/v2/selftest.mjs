@@ -3645,7 +3645,15 @@ report(!printed.length && logged.length === 2 && /Runbook: open docs\/playbooks\
       try { setSession({ sid }); guard({ session_id: sid, ...bash(src[0]) }, base); const one = line('add the totals row'); guard({ session_id: sid, ...bash(src[1]) }, base); const two = line('add the tax row'), three = line('add the fee row');
         // (after a second shell-edit refusal in a session, the next reminder carries the file-edit rule once; no new interruption during work. Plan quiet-screen, Task 4b: three refused shell edits in three minutes)
         report(!rule.test(one) && rule.test(two) && !rule.test(three), 'start: after a second shell-hygiene refusal in a session the next reminder carries the file-edit rule once, not before and not again', JSON.stringify({ one: one.slice(0, 120), two: two.slice(-300), three: three.slice(0, 120), count: (() => { try { return fs.readFileSync(st(`v2-hygiene.${sid}`), 'utf8'); } catch (e) { return String(e.code) + ' ' + st(''); } })() }));
-      } finally { setSession({ sid: '' }); for (const f of [`v2-hygiene.${sid}`, `v2-log.${sid}.json`]) { fs.rmSync(st(f), { force: true }); fs.rmSync(atL(`tools/hooks/state/${f}`), { force: true }); } } }
+      } finally { setSession({ sid: '' }); for (const f of [`v2-hygiene.${sid}`, `v2-log.${sid}.json`]) { fs.rmSync(st(f), { force: true }); fs.rmSync(atL(`tools/hooks/state/${f}`), { force: true }); } }
+      // (once a day, at the first prompt of the day, one line sums up the day before: caught misses and blocked unsafe actions; only when there were any. The guard records each refusal. Plan quiet-screen, Task 4b)
+      const tf = st('v2-tally.jsonl'), tl = atL('tools/hooks/state/v2-tally.jsonl'), sf = atL('tools/hooks/state/v2-daily-shown'), had = fs.existsSync(tf) ? fs.readFileSync(tf, 'utf8') : null, day = new Date().toLocaleDateString('sv'), yday = new Date(Date.now() - 864e5).toLocaleDateString('sv'), msg = o => o?.systemMessage || '';
+      try { setSession({ sid }); fs.rmSync(tf, { force: true }); guard({ session_id: sid, ...bash(src[0]) }, base); const rec = (() => { try { return fs.readFileSync(tf, 'utf8'); } catch { return ''; } })();
+        fs.mkdirSync(path.dirname(tl), { recursive: true }); fs.rmSync(sf, { force: true }); fs.writeFileSync(tl, [{ d: yday, k: 'c' }, { d: yday, k: 'c' }, { d: yday, k: 'b' }, { d: day, k: 'b' }].map(x => JSON.stringify(x)).join('\n') + '\n');
+        const d1 = msg(op({ session_id: sid, prompt: 'add the totals row' })), d2 = msg(op({ session_id: sid, prompt: 'add the tax row' }));
+        fs.rmSync(sf, { force: true }); fs.writeFileSync(tl, JSON.stringify({ d: day, k: 'b' }) + '\n'); const d0 = msg(op({ session_id: sid, prompt: 'add the fee row' }));
+        report(new RegExp(`"d":"${day}","k":"b"`).test(rec) && /^⚓ .+? yesterday: caught 2 misses, blocked 1 unsafe action$/.test(d1) && d2 === '' && d0 === '', 'start: once a day, the first prompt shows yesterday\'s caught misses and blocked unsafe actions, only when there were any; the guard records each refusal', JSON.stringify({ rec, d1, d2, d0 }));
+      } finally { setSession({ sid: '' }); if (had === null) fs.rmSync(tf, { force: true }); else fs.writeFileSync(tf, had); for (const f of [tl, sf, atL(`tools/hooks/state/v2-log.${sid}.json`)]) if (f !== tf) fs.rmSync(f, { force: true }); } }
     report(!data.some(hy) && src.every(hy), 'guard: sed -i or a heredoc into the scratchpad, temp or .cache (also through a variable the command sets) is data and passes; into src/ it is refused', JSON.stringify({ data: data.map(hy), src: src.map(hy) }));
     // (what runs, not what is quoted, for git-safety (shell.mjs actionText): a force-push string held as a JSON value, or
     // named in a heredoc note, passes; a real one, one inside bash -c, and one handed to execSync still refuse. Plan
@@ -4075,7 +4083,7 @@ report(!printed.length && logged.length === 2 && /Runbook: open docs\/playbooks\
     // dropped with a reason, or open. Lesson (the user): a move to v2 lost the end-of-turn lines and nobody saw it)
     {
       const { LINE_KINDS, V2_SHOWS } = await import('./lines.mjs');
-      const src = ['../hooks.mjs', '../hooks-main.mjs', 'lines.mjs', 'end.mjs', 'guard.mjs', 'midturn.mjs'].map(f => fs.readFileSync(path.join(repo, 'tools/hooks/v2', f), 'utf8')).join('\n');
+      const src = ['../hooks.mjs', '../hooks-main.mjs', 'lines.mjs', 'end.mjs', 'guard.mjs', 'midturn.mjs', 'start.mjs'].map(f => fs.readFileSync(path.join(repo, 'tools/hooks/v2', f), 'utf8')).join('\n'); // (start.mjs: the once-a-day summary is the reminder's)
       const bad = Object.keys(LINE_KINDS).filter(k => { const v = V2_SHOWS[k] || ''; return !/^(v2|dropped|open): \S/.test(v) || (v.startsWith('v2:') && v.slice(3).split(',').some(fn => !new RegExp(`function ${fn.trim()}\\b`).test(src))); });
       report(!bad.length, 'parity: every kind of line the user saw under the old engine is shown by v2 (a function that exists), dropped with a reason, or open (engine-parity)', bad);
     }
