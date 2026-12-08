@@ -51,11 +51,24 @@ export function synthesize(fx, slot, sentence) {
 }
 export const scrub = (text, vocab) => String(text).replace(WORD, w => vocab.has(w.toLowerCase()) ? w : keepLen(w, shape(w)));
 
-// Every string in a value is scrubbed, except the keys and the fields that carry structure, not words.
-const STRUCT = new Set(['hook_event_name', 'tool_name', 'session_id', 'subagent_type', 'type', 'role', 'hookEvent', 'hookName', 'uuid', 'parentUuid', 'timestamp', 'id', 'tool_use_id', 'toolUseID', 'name', 'stop_reason', 'userType', 'entrypoint', 'version', 'model']);
-export const scrubValue = (v, vocab, key = '') => typeof v === 'string' ? (STRUCT.has(key) ? v : scrub(v, vocab))
-  : Array.isArray(v) ? v.map(x => scrubValue(x, vocab, key))
-  : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, scrubValue(x, vocab, k)])) : v;
+// Every string in a value is scrubbed, except the keys and the fields that carry structure, not words. Ids are the
+// owner's own identifiers (message, tool-use and row ids): each becomes a fixed placeholder, the same one wherever it
+// recurs, so a tool call still meets its result and a row its parent. Thinking signatures are dropped: no hook reads
+// them. (Oversight's spot-check, 2026-12-08: the first fixture kept real message and tool-use ids.)
+const STRUCT = new Set(['hook_event_name', 'tool_name', 'session_id', 'subagent_type', 'type', 'role', 'hookEvent', 'hookName', 'timestamp', 'name', 'stop_reason', 'userType', 'entrypoint', 'version', 'model']);
+const IDS = new Set(['id', 'uuid', 'parentUuid', 'tool_use_id', 'toolUseID', 'requestId', 'message_id']), DROP = new Set(['signature', 'requestId']);
+const idOf = (ids, v) => { if (!ids.has(v)) { const n = String(ids.size + 1).padStart(4, '0'), pre = /^(toolu|msg|req)_/.exec(v)?.[1]; ids.set(v, pre ? `${pre}_fx${n}` : `00000000-0000-0000-0000-00000000${n}`); } return ids.get(v); };
+export const scrubValue = (v, vocab, key = '', ids = new Map()) => typeof v === 'string' ? (IDS.has(key) ? idOf(ids, v) : STRUCT.has(key) ? v : scrub(v, vocab))
+  : Array.isArray(v) ? v.map(x => scrubValue(x, vocab, key, ids))
+  : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).filter(([k]) => !DROP.has(k)).map(([k, x]) => [k, scrubValue(x, vocab, k, ids)])) : v;
+// What survives that looks like an identifier: a run of 6+ letters, digits or _ with both cases, not a placeholder,
+// not a kept word, outside the structure fields. A fixture with any is not written. (Oversight, 2026-12-08)
+export function leftovers(v, vocab, key = '', out = []) {
+  if (typeof v === 'string') { if (!STRUCT.has(key) && !IDS.has(key)) for (const w of v.match(/[A-Za-z0-9_]{6,}/g) || []) if (/[a-z]/.test(w) && /[A-Z]/.test(w) && !/^[Xx0_]+$/.test(w) && !vocab.has(w.toLowerCase())) out.push(`${key}: ${w.slice(0, 4)}…`); }
+  else if (Array.isArray(v)) v.forEach(x => leftovers(x, vocab, key, out));
+  else if (v && typeof v === 'object') for (const [k, x] of Object.entries(v)) leftovers(x, vocab, k, out);
+  return out;
+}
 
 const ROW_KEYS = new Set(['type', 'message', 'attachment', 'timestamp', 'uuid', 'parentUuid', 'isMeta', 'isSidechain']); // (not toolUseResult: the host's copy of a tool's output; the hooks read it in the message)
 const EVENTS = { UserPromptSubmit: 'prompt', PreToolUse: 'pretool', PostToolUse: 'posttool', Stop: 'stop' };
@@ -71,9 +84,9 @@ export function record(transcript, behavior, at, vocab = engineVocab()) {
   const input = { session_id: 'real-turn', hook_event_name: a.hookEvent,
     ...(event === 'prompt' ? { prompt: lastPrompt } : {}), ...(call ? { tool_name: call.name, tool_input: call.input } : {}), ...(event === 'stop' ? { stop_hook_active: false } : {}) };
   // (the rows of this turn only, from the last typed prompt: what the hooks read for one turn; at most 400)
-  const start = before.map((r, i) => [r, i]).filter(([r]) => r.type === 'user' && typeof r.message?.content === 'string').pop()?.[1] ?? 0;
-  const keep = before.slice(Math.max(start, before.length - (/^(pretool|posttool)$/.test(event) ? 40 : 400))).map( /* (the guard and the after-tool hook read the call and a little context: 40 rows) */r => scrubValue(Object.fromEntries(Object.entries(r).filter(([key]) => ROW_KEYS.has(key))), vocab)); // (only the fields the hooks read: no host bookkeeping, paths or ids)
-  return { behavior, event, input: scrubValue(input, vocab), rows: keep, expected: { kind: a.type, content: scrub(a.content ?? '', vocab) }, recordedAt: rows[k].timestamp };
+  const ids = new Map(), start = before.map((r, i) => [r, i]).filter(([r]) => r.type === 'user' && typeof r.message?.content === 'string').pop()?.[1] ?? 0;
+  const keep = before.slice(Math.max(start, before.length - (/^(pretool|posttool)$/.test(event) ? 40 : 400))).map( /* (the guard and the after-tool hook read the call and a little context: 40 rows) */r => scrubValue(Object.fromEntries(Object.entries(r).filter(([key]) => ROW_KEYS.has(key))), vocab, '', ids)); // (only the fields the hooks read: no host bookkeeping or paths; ids as placeholders)
+  return { behavior, event, input: scrubValue(input, vocab, '', ids), rows: keep, expected: { kind: a.type, content: scrub(a.content ?? '', vocab) }, recordedAt: rows[k].timestamp };
 }
 
 function selfTest() {
@@ -86,12 +99,17 @@ function selfTest() {
   for (const w of ['Issue', 'runbook', 'fixed when', 'totals']) if (!out.includes(w)) fails.push(`engine word lost: ${w}`);
   if (!out.includes('🙂') || !out.includes('"Xxxxxx"') || !out.includes('\\xxxxxxx\\') || !/Ñxxxx Xñxxxx/.test(out)) fails.push(`shape lost: ${out.slice(0, 120)}`);
   const v = scrubValue({ type: 'user', message: { role: 'user', content: [{ type: 'text', text: 'Zorbex' }] }, uuid: 'abc-1' }, vocab);
-  if (v.type !== 'user' || v.uuid !== 'abc-1' || v.message.content[0].text !== 'Xxxxxx') fails.push(`value scrub: ${JSON.stringify(v)}`);
+  if (v.type !== 'user' || v.uuid === 'abc-1' || v.message.content[0].text !== 'Xxxxxx') fails.push(`value scrub: ${JSON.stringify(v)}`);
   // (the real vocabulary keeps the hooks' words and drops names: a name given to it is scrubbed even if a trigger uses it)
   const real = engineVocab(STARTER, ['Zorbex Debug']);
   if (!real.has('issue') || !real.has('runbook') || !real.has('python3') || real.has('debug') || real.has('zorbex')) fails.push('vocabulary: keeps the markers and shell words, drops names');
   // (ordinary words, even routing triggers and default upset words, are scrubbed: oversight's privacy call, 2026-12-08)
   for (const w of ['budget', 'roadmap', 'server', 'ugh', 'proofread']) if (real.has(w)) fails.push(`vocabulary keeps an ordinary word: ${w}`);
+  // (ids become fixed placeholders, the same wherever they recur; signatures go; a surviving id-like run is caught)
+  const idv = scrubValue({ message: { id: 'msg_011ChQRWZvv1HPLt', content: [{ type: 'tool_use', id: 'toolu_013fVhFLbhe5', signature: 'EqQBCkgIBhABGAIqQK' }, { type: 'tool_result', tool_use_id: 'toolu_013fVhFLbhe5' }] }, uuid: '7050c2db-f885-48e3-9323-4832a0b7c99e' }, vocab);
+  const ids = JSON.stringify(idv);
+  if (/ChQR|fVhF|EqQB|7050c2db/.test(ids) || 'signature' in idv.message.content[0] || idv.message.content[0].id !== idv.message.content[1].tool_use_id || !/toolu_fx/.test(ids)) fails.push(`ids: ${ids}`);
+  if (leftovers(idv, vocab).length || !leftovers({ text: 'see cGYkHshQ here' }, vocab).length) fails.push('leftovers: a placeholder passes, a real id-like run is caught');
   const syn = synthesize({ input: { prompt: 'Xxxx xxx' } }, 'input.prompt', 'from now on, always add a total row');
   if (syn.input.prompt !== 'from now on, always add a total row' || !syn.synthetic.includes('input.prompt') || !/synthetic trigger/.test(syn.note)) fails.push('synthesize: the slot and the mark');
   console.log(fails.length ? `RECORD SELF-TEST: FAIL\n${fails.map(f => `  - ${f}`).join('\n')}` : 'RECORD SELF-TEST: PASS');
@@ -104,6 +122,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const [transcript, behavior] = args.filter((a, i) => !a.startsWith('--') && !['--at', '--out'].includes(args[i - 1]));
   if (!transcript || !behavior || !opt('--at')) { console.error('usage: record.mjs <transcript.jsonl> <behavior> --at <timestamp> [--out <dir>] | --self-test'); process.exit(2); }
   const fx = record(transcript, behavior, opt('--at')), dir = opt('--out') || path.join(STARTER, 'tools/starter/real-turns/fixtures');
+  const left = leftovers(fx, engineVocab()); if (left.length) { console.error(`not written: ${left.length} identifier-like runs survive the scrub, e.g. ${left.slice(0, 3).join('; ')}`); process.exit(1); }
   fs.mkdirSync(dir, { recursive: true }); const f = path.join(dir, `${behavior}.json`); fs.writeFileSync(f, JSON.stringify(fx, null, 1) + '\n');
   console.log(`recorded ${behavior}: ${fx.event}, ${fx.rows.length} rows, expected ${fx.expected.kind} -> ${path.relative(STARTER, f)}`);
 }
