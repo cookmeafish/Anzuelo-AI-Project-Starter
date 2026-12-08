@@ -98,9 +98,9 @@ export function rootTidyGaps(acts) {
 export function nameVarGaps(acts) {
   if (checkOff('name-var')) return []; const files = changedOf(acts).filter(p => p !== NAMES_FILE && NAME_FILES.test(p) && fs.existsSync(at(p)));
   if (!files.length) return []; const nm = namesIn(ROOT); if (!Object.keys(nm).length) return [];
-  const cfg = projectConfig(), starter = fs.existsSync(at('.starter-template')), heads = headsOf(ROOT, files, spawnSync), gi = new Set(String(spawnSync('git', ['check-ignore', '--stdin'], { cwd: ROOT, input: files.join('\n'), encoding: 'utf8' }).stdout || '').split(/\r?\n/)); /* (a file git ignores, a downloaded page, is data. Item 1c) */
-  const typed = files.filter(p => !gi.has(p)).flatMap(p => { let now = ''; try { now = fs.readFileSync(at(p), 'utf8'); } catch { return []; }
-    return nameProblems(p, newLinesOf(now, heads.get(p)), { root: ROOT, nm, skip: inGlobs(p, cfg.namesIgnore || []) || (!starter && inGlobs(p, VERBATIM_ENGINE)) }); });
+  const cfg = projectConfig(), starter = fs.existsSync(at('.starter-template')), heads = headsOf(ROOT, files, spawnSync), per = files.map(p => { let now = ''; try { now = fs.readFileSync(at(p), 'utf8'); } catch { return [p, []]; } return [p, nameProblems(p, newLinesOf(now, heads.get(p)), { root: ROOT, nm, skip: inGlobs(p, cfg.namesIgnore || []) || (!starter && inGlobs(p, VERBATIM_ENGINE)) })]; }).filter(([, x]) => x.length);
+  const gi = per.length ? new Set(String(spawnSync('git', ['check-ignore', '--stdin'], { cwd: ROOT, input: per.map(([p]) => p).join('\n'), encoding: 'utf8' }).stdout || '').split(/\r?\n/)) : new Set(); /* (a file git ignores, a downloaded page, is data; git is asked only about files with a problem, so a clean turn starts no program: the stop's process budget. Item 1c) */
+  const typed = per.filter(([p]) => !gi.has(p)).flatMap(([, x]) => x);
   return typed.length ? [`Names are written once, in ${NAMES_FILE}, so they can be changed in one place. ${typed.slice(0, 4).join('; ')}${typed.length > 4 ? ` (+${typed.length - 4} more)` : ''}. Use the marker in docs and read the file in code, or say in one line why it must stay typed out.`] : [];
 }
 

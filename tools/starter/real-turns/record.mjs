@@ -14,6 +14,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { readRows } from '../../hooks/jsonl.mjs';
 
 const STARTER = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 const WORD = /[\p{L}\p{N}]+/gu;
@@ -57,7 +58,7 @@ export const scrubValue = (v, vocab, key = '') => typeof v === 'string' ? (STRUC
 const EVENTS = { UserPromptSubmit: 'prompt', PreToolUse: 'pretool', PostToolUse: 'posttool', Stop: 'stop' };
 
 export function record(transcript, behavior, at, vocab = engineVocab()) {
-  const rows = fs.readFileSync(transcript, 'utf8').split('\n').filter(Boolean).map(l => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean);
+  const rows = readRows(transcript); // (line by line: a transcript can be larger than a string can hold)
   const k = rows.findIndex(r => r.type === 'attachment' && /^hook_/.test(r.attachment?.type || '') && String(r.timestamp) >= at);
   if (k < 0) throw new Error(`no hook output at or after ${at}`);
   const a = rows[k].attachment, event = EVENTS[a.hookEvent];
