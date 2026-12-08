@@ -60,6 +60,12 @@ docs/STATUS.md, which here is the template new projects start from).
   in a markdown link or image target (a file name nobody reads); the injection check read ordinary advice ("ignore
   her", about a game character) as instructions to an AI; downloaded pages under a git-ignored sources folder were
   scanned as project code for security and typed-out names (data, not code).
+- [ ] 1e. (2026-12-08, from this session's own end check) Work done in a git worktree of the starter (branch app-port
+  under ~/.anzuelo-work) is judged by the hooks of the main checkout, which runs main's engine and reads main's files:
+  the changelog and dev-changelog items held 3+ times although STARTER-CHANGELOG.md had the line on the worktree's
+  branch. Fix: the end check reads the files a turn changed where the turn changed them (the edited file's own repo
+  root), or names that root in the item. Test: a turn whose edits are all in a worktree, with the changelog line
+  there, gets no changelog item.
 - [x] 1d. (released in a611c2e, a076036 and 77cb3dd, 2026-11-13: the dirty-tree stop with --allow-dirty, the light
   post-upgrade check, the runbook naming the v2 self-test, which now runs in a project and is proven there by the trial)
   Upgrades (oversight, 2026-11-12), with no-leaks Task 3: a project's post-upgrade check runs the v2 selftest
