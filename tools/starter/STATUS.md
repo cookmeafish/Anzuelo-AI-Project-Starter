@@ -75,7 +75,9 @@ docs/STATUS.md, which here is the template new projects start from).
   --allow-dirty it goes ahead and lists the engine's files for a separate commit. Tests for both.
 - [x] 2. A release with rewrite part 1 + routing + the log (c2f1528), then the upgrades: two projects upgraded; the
   third waits on the user (its permission settings need the owner's OK to pull the upgrade).
-- [ ] 2a. (oversight, 2026-11-12, for a fourth project, a large established app) The .anzuelo layout from day one: a
+- [x] 2a. (closed 2026-12-08: the records-local steps were built in 0fd5872 and tested in 7868fdb; all four
+  .anzuelo-layout projects have a clean git status and their hooks fire; the adoption trial on Linux v2 passed 12 of
+  12; "migrate projects one and two" is done, as all four use .anzuelo/, oversight agreed) (oversight, 2026-11-12, for a fourth project, a large established app) The .anzuelo layout from day one: a
   fresh install of an established project puts everything under .anzuelo/ (the engine-outside plan's remaining steps,
   plus the audit check); then migrate projects one and two. Confirm the adoption review (surgery mode) works on v2 with
   the .anzuelo layout by a trial on a copy of a large public repository.

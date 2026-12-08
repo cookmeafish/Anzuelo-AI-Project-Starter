@@ -233,4 +233,6 @@ collide or mix with them. Assumed: a project already installed with them in its 
       (`recordPaths`) instead of a second one. Test.
 - [x] (done in 0fd5872: the audit fails an untracked engine record in the project's folders) Audit: an installed project has no starter-made file outside `.anzuelo/` except the wiring (CLAUDE.local.md,
       git-ignored host settings, skill mirrors) and an agreed `.gitignore` line. Test that it fails on a stray record.
-- [ ] Then the adoption trial's agent part on the public-repo copy (v2, `.anzuelo` layout).
+- [x] (2026-12-08 on Linux, app-port: tools/starter/trials/adopt-large.mjs on a copy of a large public app repository,
+      a real headless setup session: ADOPT-LARGE PASS 12 of 12, the adoption review written, 3.2 min; the 2026-11-14
+      Windows run had failed only that item) Then the adoption trial's agent part on the public-repo copy (v2, `.anzuelo` layout).
