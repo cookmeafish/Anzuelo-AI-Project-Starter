@@ -84,9 +84,11 @@ keeps every character that is not a letter or digit, and Task 1's test checks th
 ## Task 3: the contract
 **Files:** tools/starter/user-contract.md (new), tools/audit.mjs
 **Uses / provides:** uses Task 1's fixture names.
-- [ ] The contract lists each behavior once with its fixture name(s); the audit fails a behavior with no fixture, and a
+- [x] (b81d444, 2026-12-08: 7 behaviors, 1 with a real fixture, 6 marked "waiting: <why>" until a real turn records
+      them; the audit fails a row with neither. Assumed: a waiting row is allowed, as each waits on real data that
+      does not exist here yet; cost if wrong: the gate covers one behavior until the recordings come) The contract lists each behavior once with its fixture name(s); the audit fails a behavior with no fixture, and a
       fixture no behavior names.
-- [ ] Run `node tools/audit.mjs` with one contract line's fixture removed. Expected: FAIL naming that behavior; with it
+- [x] (2026-12-08: with the fixture moved away, FAIL naming that behavior; with it back, PASS) Run `node tools/audit.mjs` with one contract line's fixture removed. Expected: FAIL naming that behavior; with it
       back, PASS.
 
 ## Task 4: the gate
