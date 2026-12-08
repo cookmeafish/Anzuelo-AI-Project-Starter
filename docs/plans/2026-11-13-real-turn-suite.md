@@ -69,8 +69,12 @@ keeps every character that is not a letter or digit, and Task 1's test checks th
 ## Task 2: replay
 **Files:** tools/starter/real-turns/run.mjs (new)
 **Uses / provides:** uses Task 1's fixtures; provides the runner Tasks 4-5 call.
-- [ ] Each fixture runs in a fresh temp project (plain layout; `.anzuelo/engine` layout; a folder with a space) through
+- [x] Each fixture runs in a fresh temp project (plain layout; `.anzuelo/engine` layout; a folder with a space) through
       `hooks.mjs <event>`, and its output is compared with the expected one. Prints `REAL TURNS: PASS (n)` or each FAIL.
+      (2026-12-08: run.mjs; both projects sit in folders whose names have spaces; the output is scrubbed the same way
+      before the compare. On a real guard recording, scrubbed to the markers and shell words only: PASS in both
+      layouts, so the hook still fires on the thinned text; with its expected icon changed: FAIL in both, exit 1.
+      File extensions are kept as structure: a scrubbed ".ts" no longer looked like a code file to the guard.)
 - [ ] Run `node tools/starter/real-turns/run.mjs` with the old quote-unaware acknowledgement check put back. Expected:
       FAIL on the quoted Issue line in every write form, where the old tests passed. With the fix: `REAL TURNS: PASS`.
 

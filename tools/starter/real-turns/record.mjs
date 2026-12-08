@@ -30,6 +30,8 @@ export function engineVocab(root = STARTER, extraNames = []) {
   const words = new Set(MARKERS), add = t => { for (const w of String(t).match(WORD) || []) words.add(w.toLowerCase()); };
   // (shell words the guard matches; not the hooks' code words, which kept a project's own words, such as what it tracks)
   add('cd cat echo printf python python3 node npm npx git sed awk perl tee rm mv cp mkdir touch chmod EOF bash sh hooks mjs tools');
+  // (file extensions are structure, not words: the guard tells a code file by its extension; a scrubbed ".ts" made none)
+  add('js mjs cjs ts tsx jsx py sh ps1 json md txt html css yml yaml toml');
   const names = [...extraNames]; try { names.push(...Object.values(JSON.parse(fs.readFileSync(path.join(root, 'docs/names.json'), 'utf8')))); } catch { }
   for (const d of ['/data/projects', path.join(process.env.HOME || '', '.claude/projects')]) { try { names.push(...fs.readdirSync(d)); } catch { } }
   for (const n of names) for (const w of String(n).match(WORD) || []) words.delete(w.toLowerCase());
