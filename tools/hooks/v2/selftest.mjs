@@ -2246,6 +2246,15 @@ report(screenGaps(acts([user('make the header blue'), css, say('Done.')])).lengt
 report(screenGaps(acts([user('make the header blue'), css, shoot, say('Done.')])).length === 1, 'end: screenshots taken but never looked at do not count');
 report(screenGaps(acts([user('make the header blue'), css, shoot, look, say('Done.')])).length === 0, 'end: screenshots taken after the change and looked at pass');
 report(screenGaps(acts([user('make the header blue'), shoot, look, css, say('Done.')])).length === 1, 'end: screenshots from before the last change do not cover it');
+// (an approved baseline the compare step writes is no screenshot to open. Plan gui-testing-gaps, Task 5)
+{ put('.cache/gui-review/1/index.png', 'png'); put('.cache/gui-review/approved/index-1400x900-light.png', 'other bytes: a baseline from another round');
+  const g = screenGaps(acts([user('make the header blue'), css, shoot, look, say('Done.')]));
+  fs.rmSync(path.join(dir, '.cache/gui-review'), { recursive: true, force: true });
+  const { guiReview } = await import('../gui.mjs'), F = { 'web/a.html': [1000, 'a'], '.cache/gui-review/r1/home.png': [2000, 'A'], '.cache/gui-review/approved/home-1400x900-light.png': [3000, 'B'] };
+  const io = { list: d => [...new Set(Object.keys(F).filter(k => k.startsWith(d + '/')).map(k => k.slice(d.length + 1).split('/')[0]))], stat: p => F[p] ? { isDirectory: () => false, mtimeMs: F[p][0] } : { isDirectory: () => true, mtimeMs: 0 },
+    read: p => F[p] ? Buffer.from(F[p][1]) : null, exists: p => !!F[p], match: (p, globs) => globs.some(x => p.endsWith(x.slice(1))), shown: () => ({}), saveShown: () => { } };
+  const G = guiReview({ changed: ['web/a.html'], since: 0, reads: new Set(['.cache/gui-review/r1/home.png']), toolsKnown: true, said: '' }, { guiFiles: ['*.html'], guiIgnore: [], guiShotDir: '.cache/gui-review', packs: ['gui'] }, io);
+  report(g.length === 0 && G.gaps.length === 0 && G.reviewed, 'end: approved baselines in .cache/gui-review/approved/ are not screenshots the turn must open', JSON.stringify({ g, G })); }
 // (while the system blocks Chromium (AppArmor), screenshot.mjs leaves a marker: an honest line meets it, never new
 // screenshots each turn. Oversight, 2026-11-23: two projects were asked for screenshots every turn)
 { put('.cache/gui-review/blocked-on-owner.txt', 'BLOCKED-ON-OWNER: Chromium can\'t start here\n');

@@ -17,7 +17,7 @@ export function guiReview(x, cfg, io) {
       'Tell the user, then install it (node tools/packs.mjs install gui) and run the review loop, or waive it: node tools/hooks/hooks.mjs waive gui-pack "<why these files are not a user interface>".');
   else if (gui.length) {
     const shots = [];
-    const walkShots = d => { for (const n of io.list(d)) { const p = `${d}/${n}`; let s; try { s = io.stat(p); } catch { continue; } if (s.isDirectory()) walkShots(p); else if (/\.png$/i.test(n) && s.mtimeMs > (x.since || 0) - 1000) shots.push({ p, t: s.mtimeMs }); } };
+    const walkShots = d => { for (const n of io.list(d)) { const p = `${d}/${n}`; let s; try { s = io.stat(p); } catch { continue; } if (s.isDirectory()) { if (n !== 'approved') walkShots(p); /* (approved/: the compare step's baselines, not shots to review) */ } else if (/\.png$/i.test(n) && s.mtimeMs > (x.since || 0) - 1000) shots.push({ p, t: s.mtimeMs }); } };
     walkShots(cfg.guiShotDir);
     // (a file written again with the bytes it had when the last round was shot is no edit: what is on screen is the
     // same. Lesson (a field report): a build that rewrote the page unchanged after a reviewed round asked for another
