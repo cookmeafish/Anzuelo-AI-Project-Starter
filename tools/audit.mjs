@@ -20,7 +20,7 @@ import {
 import { setupProblems } from './hooks/setup.mjs';
 import { listAll, split, ENGINE as ENGINE_DIR, PROJECT as PROJECT_DIR, LOCAL as LOCAL_DIR, keepList, kind, recordMap } from './hooks/paths.mjs';
 import { pending as alwaysPendingIn } from './always.mjs';
-import { clauseRowProblem } from './hooks/reqrows.mjs';
+import { clauseRowProblem, tagsInText } from './hooks/reqrows.mjs';
 for (const s of [process.stdout, process.stderr]) try { s._handle?.setBlocking?.(true); } catch { } // (pipe writes are asynchronous off Windows; process.exit() would cut long output. See new-project.mjs)
 // The v2 parity ratchet (see "every REQ tag is enforced and tested"): requirement tags no v2 test names yet, and the day
 // it began. Each port lowers the number in the same commit.
@@ -418,15 +418,7 @@ sweep('every hard rule has an enforcement row', () => {
 
 sweep('every REQ tag is enforced and tested', () => {
   const fail = [], lowered = [];
-  const tagsIn = f => {
-    const out = new Set();
-    for (const line of read(abs(f)).split(/\r?\n/)) {
-      if (!line.startsWith('|') || /^\|\s*-/.test(line)) continue;
-      const cells = line.split('|').map(c => c.trim());
-      for (const t of (cells[cells.length - 2] || '').split(/[,(]/)) { const m = /^\s*([a-z][a-z0-9]*(?:-[a-z0-9]+)+|[a-z]+)\s*$/.exec(t.replace(/[`)]/g, '')); if (m && !/^(doc|tag|tags|req|hook|packs?)$/.test(m[1])) out.add(m[1]); }
-    }
-    return out;
-  };
+  const tagsIn = f => tagsInText(read(abs(f)), knownTag); // (a plain one-word name counts only when a check uses it. Item 1c)
   const docTags = new Set([...tagsIn('docs/checks/rule-enforcement.md'), ...tagsIn('docs/checks/user-requirements.md')]);
   // (a check the engine retired is no failure: sync takes it out of the docs. See RETIRED_TAGS)
   for (const t of docTags) if (!knownTag(t) && t !== 'pack-purity' && !RETIRED_TAGS[t]) fail.push(`tag ${t} is named in docs/checks but enforced nowhere`);

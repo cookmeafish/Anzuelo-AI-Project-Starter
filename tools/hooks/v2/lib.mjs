@@ -1047,7 +1047,7 @@ export function securityGaps(acts) {
   const covered = r => files.some(x => x.test(r)) && !ignore.some(x => x.test(r)) && !/^(\.\.|[a-z]:)/i.test(r) && !mirrors.some(m => r.startsWith(m));
   const text = c => String(c.input.new_string ?? c.input.content ?? (c.input.edits || []).map(e => e.new_string).join('\n'));
   // (the file and the words that set it off, so the agent can tell a real hit from a false one. Lesson (the old engine))
-  const hit = acts.calls.filter(c => /^(Edit|Write|MultiEdit)$/.test(c.name) && covered(relp(c.input.file_path || ''))).map(c => ({ f: relp(c.input.file_path), w: rx.exec(text(c))?.[0] })).filter(h => h.w);
+  const hit = acts.calls.filter(c => /^(Edit|Write|MultiEdit)$/.test(c.name) && covered(relp(c.input.file_path || ''))).map(c => ({ f: relp(c.input.file_path), w: rx.exec(text(c))?.[0] })).filter(h => h.w && spawnSync('git', ['check-ignore', '-q', h.f], { cwd: ROOT }).status !== 0); // (a file git ignores, a downloaded page, is data, not code. Item 1c)
   // (a covered file changed another way since the turn began: its added lines, or the whole file when git does not
   // know it. Lesson (the old suite under v2): code a script wrote was never read)
   // (a file the turn edited with a tool is judged by those edits only)

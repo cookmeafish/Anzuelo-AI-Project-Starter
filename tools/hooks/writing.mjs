@@ -43,7 +43,7 @@ export function writingProblems(text, cfg = config(), where = 'answer') {
     if (/^\s*>/.test(l)) return; // quoted text is the user's or a source's words
     if (/—/.test(l)) probs.push(`${where}${at(i)}: em dash ("—"). Use a period, comma, colon or parentheses instead`);
     else if (/\s–\s/.test(l)) probs.push(`${where}${at(i)}: en dash used as a dash (" – "). Use a period, comma or colon instead`);
-    const low = l.toLowerCase().replace(/["“][^"”]*["”]/g, '');
+    const low = l.toLowerCase().replace(/\]\([^)\s]*(?:\s+"[^"]*")?\)/g, ']').replace(/["“][^"”]*["”]/g, ''); // (a link or image target is a file name nobody reads. Item 1c)
     for (const f of cfg.fluff) if (low.includes(f) && !(letter.has(i) && (cfg.courtesy || []).includes(f))) probs.push(`${where}${at(i)}: filler "${f}". Cut it or say the actual point`);
   });
   // A blank quote line (">") ends a paragraph, and each quoted list item stands on its own. Lesson: a multi-line
