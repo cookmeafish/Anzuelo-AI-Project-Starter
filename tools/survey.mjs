@@ -9,7 +9,8 @@ import './hooks/hidewin.mjs'; // child processes start hidden (no console window
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { ROOT, usageOf, projectSurvey, SURVEY_KINDS } from './hooks/hooks-main.mjs';
+import { ROOT, usageOf } from './hooks/settings.mjs';
+import { projectSurvey, SURVEY_KINDS } from './hooks/fit.mjs';
 
 if (process.argv.includes('--help')) { console.log(usageOf(import.meta.url)); process.exit(0); }
 const sv = projectSurvey();
