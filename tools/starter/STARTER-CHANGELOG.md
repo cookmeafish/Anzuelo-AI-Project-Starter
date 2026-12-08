@@ -8,6 +8,7 @@ reword or remove any rule afterwards. Runbook changes the project made are kept 
 print, or to a command or setting a project's own hooks or scripts may rely on, is marked **Breaking for project
 hooks:**, and an upgrade lists each one as its own review item.
 
+- 2026-12-08 (one filter for the status lines): both engines now hide the status lines you turned off with the same code, so a kind hidden under one engine stays hidden under the other; nothing you see changes (tools/hooks/userlines.mjs, new).
 - 2026-12-08 (nothing left behind): hard rule 16 now also says the engine, its tests and its releases leave nothing behind that slows the computer: each temp folder, copy, cache and log they make is capped or removed (AGENTS.md).
 - 2026-12-08 (waiving the GUI pack works): when screens change in a project without the GUI pack, waiving that question, as its own message suggests, now stops it from being asked again; before, the newer engine ignored the waiver (tools/hooks/v2/lib.mjs).
 - 2026-12-08 (a security review by a helper counts): when security-sensitive code changed, a review helper asked to check security, or one whose report covers it, now counts as the security review; one about style or naming still does not (tools/hooks/v2/lib.mjs).
