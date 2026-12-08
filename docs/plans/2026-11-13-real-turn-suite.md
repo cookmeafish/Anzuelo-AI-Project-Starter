@@ -104,10 +104,13 @@ keeps every character that is not a letter or digit, and Task 1's test checks th
 - [x] (ac89d52, 2026-12-08: TRIAL: PASS 173 of 173, the replay kept in all 4 samples) Run `node tools/trial.mjs`. Expected: the upgraded sample projects run the suite, and `TRIAL: PASS`.
 
 **Resume notes (2026-12-08, two gaps oversight asked closed before queue item 5):**
-- [ ] The rule "a later commit to a fixture names its behavior" gets a negative-case test: a temp git repo (no
+- [x] (98e8832: `run.mjs --self-test`, named passes, unnamed fails) The rule "a later commit to a fixture names its behavior" gets a negative-case test: a temp git repo (no
       project hooks) with a fixture committed, then changed in a commit whose message does not name it; the check
       must fail. Move the check out of run.mjs's main block into an exported function first, so the test can call it.
-- [ ] The .anzuelo/engine upgrade (`splitUpgrade` in tools/starter.mjs, before its `return w.status`) runs
+- [x] (2026-12-08: no test upgraded that layout, so proven by hand in a temp project with its remote pointed at the
+      local worktree: a healthy upgrade prints nothing extra; with the engine's hooks emptied, it prints
+      "REAL TURNS BROKEN HERE: <the behavior>". A trial step that upgrades the .anzuelo/engine sample is still missing)
+      The .anzuelo/engine upgrade (`splitUpgrade` in tools/starter.mjs, before its `return w.status`) runs
       `run.mjs --project PROJECT` from ENGINE when ENGINE has it, and prints the behaviors that broke, as the
       plain upgrade in new-project.mjs does. Prove it with the trial (an .anzuelo/engine sample) and v2 selftest.
 

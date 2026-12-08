@@ -275,6 +275,10 @@ export function splitUpgrade(dry = false) {
   if (old !== now) { let off = false; try { off = JSON.parse(fs.readFileSync(where('tools/hooks/config.json'), 'utf8')).records === false; } catch { }
     console.log(`what changed: ${path.join(ENGINE, 'tools', 'starter', 'STARTER-CHANGELOG.md').split(path.sep).join('/')} (lines since ${old.slice(0, 7)})${off ? '' : `; review them in ${path.relative(PROJECT, whereWrite('docs/DECISIONS.md')).split(path.sep).join('/')} as before`}`); }
   if (old !== now) noteEngineChange(PROJECT, `upgraded to ${now.slice(0, 7)} (from ${old.slice(0, 7)}): what changed is in .anzuelo/engine/tools/starter/STARTER-CHANGELOG.md`);
+  // (the recorded real turns replay here, through this project's own hooks; a break names what the user would lose, as
+  // the plain upgrade does. Plan real-turn suite, Task 4)
+  const rtRun = path.join(ENGINE, 'tools', 'starter', 'real-turns', 'run.mjs'), rt = fs.existsSync(rtRun) ? spawnSync(process.execPath, [rtRun, '--project', PROJECT], { cwd: PROJECT, encoding: 'utf8', timeout: 300000 }) : null;
+  if (rt && rt.status !== 0) console.log(`\nREAL TURNS BROKEN HERE: ${String(rt.stdout || '').split('\n').filter(l => /^BROKE here:/.test(l)).map(l => l.slice(12)).join('; ') || String(rt.stderr || '').slice(-200)}`);
   return w.status === 0 ? 0 : 1;
 }
 // Leaving the engine with it in .anzuelo/: the project's own hooks, skills, scripts and records stay or come back to
