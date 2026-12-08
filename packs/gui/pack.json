@@ -25,6 +25,11 @@
       "Used by tools/screenshot.mjs"
     ],
     [
+      "`tools/gui-a11y.mjs`",
+      "The accessibility scan on each shot: contrast, labels, alt text, control names",
+      "WARN lines; --no-a11y skips it"
+    ],
+    [
       "`tools/gui-crawl.mjs`",
       "The control crawl (screenshot.mjs --crawl): every safe control tried once",
       "Destructive controls are never clicked"

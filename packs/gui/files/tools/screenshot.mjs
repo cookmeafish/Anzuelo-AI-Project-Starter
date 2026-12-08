@@ -11,6 +11,8 @@
 //   --steps flow.json          interactions: [{"click":"#go"},{"type":"#q","text":"hi"},{"wait":500},{"eval":"js"},{"shot":"after-search"}]
 //                              checks: {"expect":"#total","text":"3 items"} (or count / value / visible), {"eval":"js","equals":v};
 //                              a mismatch prints "FAIL ... expected X, got Y" and the run exits 4 (tools/gui-expect.mjs)
+//   --no-a11y                  skip the accessibility scan (on by default: low contrast, unlabeled inputs, images with
+//                              no alt text, nameless buttons and links, as WARN lines; tools/gui-a11y.mjs)
 //   --crawl                    try every visible control once (fresh load each), at the first size and theme; dead,
 //                              erroring or blanking ones print "FAIL crawl" and the run exits 5; destructive ones
 //                              (delete, send, pay, sign out, mail links) are listed, never clicked (tools/gui-crawl.mjs)
@@ -178,6 +180,9 @@ async function webShots(target, steps = [], name = PAGE) {
         if (nav.errorText) { warn(`could not load ${target}: ${nav.errorText}`); continue; }
         await loaded; await sleep(settle);
         await capture(name, w, h, theme);
+        // (the accessibility scan, at the first size in each theme: contrast differs by theme. tools/gui-a11y.mjs)
+        if (!has('--no-a11y') && w === sizes[0][0] && h === sizes[0][1]) { let A = null; try { A = await import('./gui-a11y.mjs'); } catch { }
+          if (A) { const raw = (await c.send('Runtime.evaluate', { returnByValue: true, expression: A.scanExpr }))?.result?.value; for (const f of A.findings(raw).slice(0, 15)) warn(`a11y (${name}, ${theme}): ${f}`); } }
         for (const s of steps) {
           const q = JSON.stringify(s.click || s.type || '');
           if (s.click) { const r = await c.send('Runtime.evaluate', { returnByValue: true, expression: `(() => { const e = document.querySelector(${q}); if (!e) return false; e.scrollIntoView({block:'center'}); e.click(); return true; })()` }); if (!r.result.value) warn(`step click: no element ${s.click}`); }

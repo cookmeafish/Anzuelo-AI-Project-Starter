@@ -32,7 +32,7 @@ been opened, and the answer gives a verdict. Any edit after a round makes that r
 2. **Look.** Open each `SHEET:` image (a contact sheet: up to 8 screenshots of the round, captioned); with no sheet,
    open every `SCREENSHOT:` image. Open at most 2 screenshots full size per round, only for a detail the sheet can't
    show (small text, a 1-pixel border). Read the `WARN` lines too (sideways scroll, console errors, broken images,
-   blank page). Every image you open is sent again with each later step, so open only what you need.
+   blank page, and `a11y` lines: low contrast, unlabeled inputs, missing alt text, nameless controls). Every image you open is sent again with each later step, so open only what you need.
 3. **Judge** against `docs/checks/visual-review.md`. Write the round line: `Round N: <problems seen> → <fixes>`.
    A screenshot can't show keyboard use or what a screen reader says. If the project enabled the frontend-design
    skill, its section E (accessibility) covers those, section B is the deeper design critique, and F is the developer spec.

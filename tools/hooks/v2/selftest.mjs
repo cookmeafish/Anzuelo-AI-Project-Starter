@@ -4908,7 +4908,17 @@ if (STARTER_REPO) { // (the starter's install and uninstall)
     // clicked. Plan gui-testing-gaps, Task 1. The judging is tested here; the in-page listing runs in the browser)
     // (a gui pack tool is found where it lives: the starter's packs/, or tools/ in a project with the pack; a project
     // without the pack skips these. Lesson (the trial, 2026-12-08): a packs/ path failed in every sample project)
-    const guiTool = async f => { const r = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..'), p = [path.join(r, 'packs/gui/files/tools', f), path.join(r, 'tools', f)].find(x => fs.existsSync(x)); return p ? import((await import('node:url')).pathToFileURL(p).href) : null; };
+    const guiTool = async f => { const r = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..'), p = [path.join(r, 'packs/gui/files/tools', f), path.join(r, 'tools', f)].find(x => fs.existsSync(x));
+      if (!p && fs.existsSync(path.join(r, 'packs/gui/files/tools'))) report(false, `gui: ${f} is in packs/gui/files/tools (the starter ships it)`, 'missing'); /* (in the starter a missing tool fails; a project without the pack skips) */
+      return p ? import((await import('node:url')).pathToFileURL(p).href) : null; };
+    // (the accessibility scan: low contrast by the WCAG formula, unlabeled inputs, images without alt text, controls with
+    // no name, each a WARN line. Plan gui-testing-gaps, Task 4. The page sends the raw colors and labels; judged here)
+    { const GA = await guiTool('gui-a11y.mjs'); if (GA) {
+      const raw = { texts: [{ text: 'Faint label', fg: 'rgb(170, 170, 170)', bg: 'rgb(255, 255, 255)', size: 14, weight: 400 }, { text: 'Body', fg: 'rgb(33, 33, 33)', bg: 'rgba(0, 0, 0, 0)', size: 16, weight: 400 },
+        { text: 'Big title', fg: 'rgb(130, 130, 130)', bg: 'rgb(255, 255, 255)', size: 24, weight: 700 }], unlabeled: ['input#email'], noAlt: ['img[src="chart.png"]'], noName: ['button.icon'] };
+      const w = GA.findings(raw), ratio = GA.contrast('rgb(0, 0, 0)', 'rgb(255, 255, 255)');
+      report(Math.round(ratio) === 21 && w.length === 4 && /Faint label.*2\.3:1.*4\.5:1/.test(w[0]) && !w.some(x => /Body|Big title/.test(x)) && w.some(x => /input#email.*label/.test(x)) && w.some(x => /chart\.png.*alt/.test(x)) && w.some(x => /no name: button\.icon/.test(x)),
+        'gui: the accessibility scan warns on low-contrast text (4.5:1, 3:1 for large text, transparent backgrounds read as white), unlabeled inputs, images without alt text and nameless controls', JSON.stringify({ ratio, w })); } }
     { const GC = await guiTool('gui-crawl.mjs'); if (GC) {
       const st = (url, sig, blank = false) => ({ url, sig, blank }), b = st('/a', '1');
       const got = GC ? [

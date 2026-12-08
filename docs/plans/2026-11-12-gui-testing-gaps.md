@@ -96,10 +96,14 @@ The gaps:
 ## Task 4: automated accessibility scan
 **Files:** packs/gui/files/tools/screenshot.mjs
 **Uses / provides:** none.
-- [ ] Vet a widely used scanner (for example axe-core) and run it in the page on each shot. Contrast, missing labels and
+- [x] (2026-12-08: built in, tools/gui-a11y.mjs, on by default at the first size in each theme; --no-a11y skips it.
+      Assumed: built in rather than axe-core - no dependency to download and vet for the common measurable failures;
+      cost if wrong: rarer rules (ARIA misuse, focus order) are not scanned, and axe-core can still be vetted later)
+      Vet a widely used scanner (for example axe-core) and run it in the page on each shot. Contrast, missing labels and
       alt text, and keyboard-trap failures become WARN lines. If vetting fails, write a small built-in contrast and label
       check instead.
-- [ ] Run `node tools/hooks/v2/selftest.mjs` with a fixture page that has a low-contrast label and an unlabeled input.
+- [x] (2026-12-08: the judging is tested (a 2.3:1 label and an unlabeled input reported, large text at 3.8:1 and
+      body text passed); the in-page part parses and is owed a browser run, blocked like Tasks 1 and 2) Run `node tools/hooks/v2/selftest.mjs` with a fixture page that has a low-contrast label and an unlabeled input.
       Expected: both are reported.
 
 ## Task 5: before-and-after picture comparison
