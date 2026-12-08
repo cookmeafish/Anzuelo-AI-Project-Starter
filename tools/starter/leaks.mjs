@@ -2,6 +2,7 @@
 // No leaks that slow the computer: what a test run or a release chain leaves behind, counted before and after.
 //   node tools/starter/leaks.mjs --save <file>      write a snapshot
 //   node tools/starter/leaks.mjs --compare <file>   compare now with it; exit 1 when a count rose past its budget
+//   node tools/starter/leaks.mjs --prune-logs <dir> remove old release runs' logs (pruneChainLogs)
 // Counts: entries in the temp folder and under <temp>/anzuelo-tests, files in the hooks' compile cache, whether Node's
 // default compile cache grew, the test transcript folders in ~/.claude/projects, frozen copies, the starter's worktrees,
 // test processes still running, and the kernel pool; the projects' .cache/ files are reported only. User rule, 2026-11-12: the engine and every project using it leave nothing
@@ -69,6 +70,23 @@ export function snapshot() {
   return s;
 }
 
+// The release logs (~/.anzuelo-frozen/logs, written by two-chains.sh per run key): the newest 3 runs stay, an older failed
+// run stays 14 days to see why, a run with no .done stays its first 2 days (still going); older passed, stopped or
+// crashed runs go with all their files. Returns how many runs were removed. Plan no-leaks, Task 5: about 5 files a
+// run, never pruned
+export function pruneChainLogs(dir, now = Date.now()) {
+  const runs = ls(dir).map(f => /^two-chains-(.+)\.txt$/.exec(f)?.[1]).filter(Boolean).map(k => ({ k, t: mtime(path.join(dir, `two-chains-${k}.txt`)) })).sort((a, b) => b.t - a.t);
+  let n = 0;
+  for (const { k, t } of runs.slice(3)) {
+    const text = (() => { try { return fs.readFileSync(path.join(dir, `two-chains-${k}.txt`), 'utf8'); } catch { return ''; } })(), age = now - t, done = fs.existsSync(path.join(dir, `two-chains-${k}.done`));
+    const failed = !/^BOTH PASS/m.test(text) && !/^chain A stopped/m.test(text);
+    if ((!done && age < 2 * 864e5) || (failed && age < 14 * 864e5)) continue;
+    for (const f of [`two-chains-${k}.txt`, `two-chains-${k}.done`, `chain-${k}.log`, `chainB-${k}.log`, `scripts-${k}`]) fs.rmSync(path.join(dir, f), { recursive: true, force: true });
+    n++;
+  }
+  return n;
+}
+
 // The rises past their budget, one plain line each ([] when nothing leaked)
 export function compare(before, after, budget = BUDGET) {
   const out = [];
@@ -81,6 +99,7 @@ export function compare(before, after, budget = BUDGET) {
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const pl = process.argv.indexOf('--prune-logs'); if (pl > 0 && process.argv[pl + 1]) console.log(`leaks: ${pruneChainLogs(process.argv[pl + 1])} old release run(s) removed from the logs`);
   const i = process.argv.indexOf('--save'), j = process.argv.indexOf('--compare');
   if (i > 0 && process.argv[i + 1]) { const s = snapshot(); fs.writeFileSync(process.argv[i + 1], JSON.stringify(s)); console.log(`leaks: snapshot saved (${JSON.stringify({ ...s, nodeCacheAt: undefined, projectCache: undefined, projects: cacheSum(s) })})`); } // (project paths stay in the file, out of logs)
   else if (j > 0 && process.argv[j + 1]) {

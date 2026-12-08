@@ -5245,6 +5245,17 @@ if (STARTER_REPO) { // (the starter's install and uninstall)
     const got = { worktrees: s.worktrees, cache: s.projectCache?.[pd], oneMore: compare(wtBase, { ...wtBase, worktrees: 6 }).length, twoMore: compare(wtBase, { ...wtBase, worktrees: 7 }).length, cacheRose: compare(wtBase, { ...wtBase, projectCache: { [pd]: 9000 } }).length };
     report(Number.isInteger(got.worktrees) && got.worktrees >= 1 && got.cache === 3 && got.oneMore === 0 && got.twoMore === 1 && got.cacheRose === 0,
       'leaks: the snapshot counts the starter\'s worktrees (judged past +1) and each listed project\'s .cache/ files (reported only)', JSON.stringify(got)); }
+  // (the release logs: the newest 3 runs stay, and an older failed run for 14 days; older passed or stopped runs go with
+  // all their files, a run still going stays. Plan no-leaks, Task 5: they grew by about 5 files a run, never pruned)
+  { const lm = await import('../../starter/leaks.mjs'), ld = testDir('chainlogs-'), day = 864e5, now = Date.now();
+    const run = (key, text, age, done = true) => { const t = (now - age) / 1000; for (const [f, s] of [[`two-chains-${key}.txt`, text], [`chain-${key}.log`, 'x'], [`chainB-${key}.log`, 'x']]) { fs.writeFileSync(path.join(ld, f), s); fs.utimesSync(path.join(ld, f), t, t); }
+      if (done) { fs.writeFileSync(path.join(ld, `two-chains-${key}.done`), ''); } fs.mkdirSync(path.join(ld, `scripts-${key}`)); fs.writeFileSync(path.join(ld, `scripts-${key}`, 'two-chains.sh'), 'x'); fs.utimesSync(path.join(ld, `two-chains-${key}.txt`), t, t); };
+    run('n1', 'TWO-CHAINS DONE\nBOTH PASS', 0.2 * day); run('n2', 'chain A failed', 0.3 * day); run('n3', 'TWO-CHAINS DONE\nBOTH PASS', 0.4 * day);
+    run('oldpass', 'TWO-CHAINS DONE\nBOTH PASS', 5 * day); run('oldstop', 'chain A stopped: its copy removed\nchain A failed', 6 * day); run('oldfail', 'chain A failed: chain B not started', 7 * day);
+    run('ancientfail', 'chain A failed', 20 * day); run('going', 'before A', 1 * day, false); run('crashed', 'before A', 20 * day, false);
+    const removed = typeof lm.pruneChainLogs === 'function' ? lm.pruneChainLogs(ld, now) : null, left = fs.readdirSync(ld).sort(), has = k => left.some(f => f.includes(`-${k}.`) || f === `scripts-${k}`), all = k => ['two-chains', 'chain', 'chainB', 'scripts'].every(p => left.some(f => f.startsWith(`${p}-${k}`)));
+    const got = { removed, keep: ['n1', 'n2', 'n3', 'oldfail', 'going'].filter(k => !all(k)), gone: ['oldpass', 'oldstop', 'ancientfail', 'crashed'].filter(has) };
+    report(got.removed === 4 && !got.keep.length && !got.gone.length, 'leaks: the release logs keep the newest 3 runs, an older failed run for 14 days and a run still going; older passed or stopped runs go with all their files', JSON.stringify(got)); }
   // (trial rounds: the newest ones keep their temp projects, transcript folders and frozen copy for judging; older
   // rounds' are removed, and nothing else in those folders. Lesson (2026-11-12): 714 trial transcript folders piled up)
   const { pruneRounds, slug } = await import('../../starter/trials/prune.mjs'), w = testDir('trialprune-');
