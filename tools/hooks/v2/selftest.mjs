@@ -4904,6 +4904,15 @@ if (STARTER_REPO) { // (the starter's install and uninstall)
     { let TI = null; try { ({ tagsInText: TI } = await import('../reqrows.mjs')); } catch { }
       const doc = '| # | What | REQ tag |\n|---|---|---|\n| 1 | a | changelog, judgment |\n| 2 | b | export-totals (test) |\n| 3 | c | checklist |\n', got = TI ? [...TI(doc, t => t === 'changelog')].sort().join(',') : 'none';
       report(got === 'changelog,export-totals', 'audit: a plain word in a requirement row\'s enforcement cell is a tag only when a check uses it; hyphenated names count as before', got); }
+    // (a saved GUI flow fails on a wrong result, not only on a missing element: an expect step names what it wanted and
+    // what it got. Plan gui-testing-gaps, Task 2. Judged here against a stand-in page; the browser run is the same expression)
+    { let GE = null; try { GE = await import('../../../packs/gui/files/tools/gui-expect.mjs'); } catch { }
+      const vm = await import('node:vm'), el = (t, v = '', w = 10) => ({ textContent: t, value: v, offsetWidth: w, offsetHeight: w, getClientRects: () => (w ? [1] : []) });
+      const doc = { querySelectorAll: s => ({ '#t': [el(' Hello ')], '.row': [el('a'), el('b')], '#q': [el('', 'hi')], '#gone': [el('x', '', 0)] }[s] || []) };
+      const inPage = s => GE.judge(s, vm.runInNewContext(GE.expectExpr(s), { document: doc }));
+      const got = GE ? [inPage({ expect: '#t', text: 'Clicked' }), inPage({ expect: '#t', text: 'Hello' }), inPage({ expect: '.row', count: 3 }), inPage({ expect: '.row', count: 2 }), inPage({ expect: '#q', value: 'hi' }), inPage({ expect: '#gone', visible: true }), inPage({ expect: '#none', text: 'x' }), inPage({ eval: '1+1', equals: 2 }), inPage({ eval: '1+1', equals: 3 })] : ['none'];
+      report(GE && /expected text "Clicked", got "Hello"/.test(got[0]) && got[1] === null && /expected count 3, got 2/.test(got[2]) && got[3] === null && got[4] === null && /expected visible true, got false/.test(got[5]) && /no element matches #none/.test(got[6]) && got[7] === null && /expected 3, got 2/.test(got[8]),
+        'gui: an expect step fails a flow on a wrong text, count, value, visibility or eval result, naming what it expected and what it got, and passes when they match', JSON.stringify(got)); }
     // (the real-turn contract: each behavior the user relies on names its fixture, or says plainly why it waits; a fixture no behavior names, or a named one that is missing, fails. Plan real-turn suite, Task 3)
     { let CP = null; try { ({ contractProblems: CP } = await import('../reqrows.mjs')); } catch { }
       const doc = '| Behavior | Fixtures |\n|---|---|\n| Unsafe shell writes are stopped | guard-a |\n| The upset message is acknowledged | waiting: no real acknowledgement recorded yet |\n| Clean turns stay quiet | |\n| Commits go through | guard-z |\n';

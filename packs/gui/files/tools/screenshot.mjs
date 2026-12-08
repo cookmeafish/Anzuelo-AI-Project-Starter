@@ -9,6 +9,8 @@
 //   --themes light,dark        prefers-color-scheme (default: both)
 //   --full                     whole page height, not just the viewport
 //   --steps flow.json          interactions: [{"click":"#go"},{"type":"#q","text":"hi"},{"wait":500},{"eval":"js"},{"shot":"after-search"}]
+//                              checks: {"expect":"#total","text":"3 items"} (or count / value / visible), {"eval":"js","equals":v};
+//                              a mismatch prints "FAIL ... expected X, got Y" and the run exits 4 (tools/gui-expect.mjs)
 //   --flows [docs/checks/flows] every saved flow in the folder, one run each (named after the file). A flow file is a
 //                              steps list, or {"page": "<url or file>", "steps": [...]}; without "page" it runs on
 //                              --url / --file. --pages a,b runs only the flows named a.json, b.json (the pages touched)
@@ -35,7 +37,7 @@ const args = process.argv.slice(2);
 const opt = (k, d) => { const i = args.indexOf(k); return i >= 0 && args[i + 1] !== undefined && !args[i + 1].startsWith('--') ? args[i + 1] : d; };
 const has = k => args.includes(k);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const warns = [], shots = [];
+const warns = [], shots = [], expectFails = [];
 const warn = m => { warns.push(m); console.log('WARN ' + m); };
 
 const round = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
@@ -176,6 +178,10 @@ async function webShots(target, steps = [], name = PAGE) {
           const q = JSON.stringify(s.click || s.type || '');
           if (s.click) { const r = await c.send('Runtime.evaluate', { returnByValue: true, expression: `(() => { const e = document.querySelector(${q}); if (!e) return false; e.scrollIntoView({block:'center'}); e.click(); return true; })()` }); if (!r.result.value) warn(`step click: no element ${s.click}`); }
           if (s.type) { const r = await c.send('Runtime.evaluate', { returnByValue: true, expression: `(() => { const e = document.querySelector(${q}); if (!e) return false; e.focus(); e.value = ${JSON.stringify(s.text || '')}; e.dispatchEvent(new Event('input', {bubbles:true})); e.dispatchEvent(new Event('change', {bubbles:true})); return true; })()` }); if (!r.result.value) warn(`step type: no element ${s.type}`); }
+          // (an expect step fails the flow on a wrong result, naming what it wanted and got: tools/gui-expect.mjs)
+          // (loaded on first use: a copy of this tool without gui-expect.mjs still takes screenshots)
+          if (s.expect !== undefined || 'equals' in s) { const { expectExpr, judge } = await import('./gui-expect.mjs'); const r = await c.send('Runtime.evaluate', { returnByValue: true, awaitPromise: true, expression: expectExpr(s) }), bad = judge(s, r.result?.value);
+            if (bad) { expectFails.push(bad); console.log(`FAIL ${name} ${w}x${h} ${theme}: ${bad}`); } await sleep(s.wait || 0); continue; }
           if (s.eval) { const r = await c.send('Runtime.evaluate', { returnByValue: true, awaitPromise: true, expression: s.eval }); if (r.exceptionDetails) warn(`step eval threw: ${r.exceptionDetails.exception?.description?.split('\n')[0]}`); else if (r.result.value !== undefined) console.log(`EVAL ${JSON.stringify(r.result.value).slice(0, 300)}`); }
           await sleep(s.wait || 300);
           if (s.shot) await capture(`${name}-${String(s.shot).replace(/[^\w.-]+/g, '-')}`, w, h, theme);
@@ -325,8 +331,8 @@ try {
 }
 const sheets = has('--no-sheet') ? [] : await contactSheets(shots).catch(() => []);
 for (const s of sheets) console.log('SHEET: ' + path.relative(ROOT, s).split(path.sep).join('/'));
-console.log(`GUI-SHOT: ${shots.length} screenshot(s), ${warns.length} warning(s)${sheets.length ? `, ${sheets.length} contact sheet(s)` : ''} in ${path.relative(ROOT, outDir).split(path.sep).join('/')}`);
+console.log(`GUI-SHOT: ${shots.length} screenshot(s), ${warns.length} warning(s)${expectFails.length ? `, ${expectFails.length} failed expectation(s)` : ''}${sheets.length ? `, ${sheets.length} contact sheet(s)` : ''} in ${path.relative(ROOT, outDir).split(path.sep).join('/')}`);
 console.log(!shots.length ? '' : sheets.length
   ? 'NEXT: Read the contact sheet(s) above (each shows up to 8 screenshots, captioned), open a single screenshot full size only to check a detail, list what is wrong (docs/checks/visual-review.md), fix, and run this again until a full round finds nothing.'
   : 'NEXT: Read every screenshot above, list what is wrong (docs/checks/visual-review.md), fix, and run this again until a full round finds nothing.');
-process.exit(shots.length ? 0 : 1);
+process.exit(expectFails.length ? 4 : shots.length ? 0 : 1); // (4: a flow's expectation failed)

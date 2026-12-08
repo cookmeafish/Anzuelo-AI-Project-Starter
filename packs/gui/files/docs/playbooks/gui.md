@@ -28,7 +28,9 @@ runbook and the gui-review-loop then prove the result.
    icons and borders), and touch targets of at least 44x44 px on phone (WCAG minimum 24x24).
 3. **Run the review loop:** follow the **gui-review-loop** skill (`skills/gui-review-loop/SKILL.md`) until a full
    round finds nothing.
-4. **Test behaviour, not just looks:** drive the main flow with `--steps` (type, click, check the result with `eval`).
+4. **Test behaviour, not just looks:** drive the main flow with `--steps` (type, click), and check each result with an
+   `expect` step (`{"expect":"#total","text":"3 items"}`, or count, value, visible; `{"eval":"js","equals":v}`): a wrong
+   result fails the run (exit 4) with "expected X, got Y", where a bare `eval` only prints.
    Save a flow worth repeating as `docs/checks/flows/<page>.json`; every later change to that page reruns it
    (`node tools/screenshot.mjs --flows --pages <page>`). Syntax-check the scripts you changed (`node --check <file>`
    for JS, otherwise the project's linter).

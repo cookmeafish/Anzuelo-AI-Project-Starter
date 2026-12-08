@@ -20,6 +20,11 @@
       "Bundled Chromium only (hook: browser-guard)"
     ],
     [
+      "`tools/gui-expect.mjs`",
+      "Expect steps for saved flows: a wrong result fails the flow",
+      "Used by tools/screenshot.mjs"
+    ],
+    [
       "`.cache/gui-review/`",
       "Screenshots of each review round",
       "Never committed (hook: gui-review-loop)"
