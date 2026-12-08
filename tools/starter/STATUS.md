@@ -102,7 +102,10 @@ docs/STATUS.md, which here is the template new projects start from).
     be replayed; v2's line code produces none of the audit's 13 largest groups' phrasings (round r of 3, For the
     agent, running/pulled up the runbook, checklist N/N, steps left, Hooks.py, the details path, stopped an action);
     the quiet-screen replay on Linux (36 requests, 7 holds) stands in)
-  - [ ] the deleted-code diff. (2026-12-08: what this meant is in no file or Linux transcript; asked oversight)
+  - [x] the deleted-code diff. (2026-12-08: moved to docs/plans/2026-11-08-migrate-every-behavior.md. Assumed: it meant
+    the rewrite's parity check (each v1 behaviour v2 removed is kept with a test, dropped with a reason, or open), which
+    that plan's open steps cover - oversight's reading from context, the original wording is lost - cost if wrong:
+    a different diff someone wanted is not done until asked again)
 - [ ] 4. The root-cause rule in the engine.
 - [ ] 5. GUI testing gaps.
 - [ ] 6. The orchestrator feature (my plan is coming).
