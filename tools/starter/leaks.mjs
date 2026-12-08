@@ -115,5 +115,5 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     if (r > 0 && process.argv[r + 2]) { const f = process.argv[r + 1]; let p = {}; try { p = JSON.parse(fs.readFileSync(f, 'utf8')); } catch { } p.leaks = { ...(p.leaks || {}), [process.argv[r + 2]]: { pagedMB: [before.pagedMB, after.pagedMB], nonpagedMB: [before.nonpagedMB, after.nonpagedMB], ...(before.systemTemp != null ? { machineTemp: [before.systemTemp, after.systemTemp] } : {}), ...(before.fileLive != null ? { fileLive: [before.fileLive, after.fileLive] } : {}) } }; fs.writeFileSync(f, JSON.stringify(p, null, 2) + '\n'); }
     console.log(bad.length ? `LEAKS:\n${bad.map(l => `- ${l}`).join('\n')}` : 'leaks: none past the budget');
     process.exit(bad.length ? 1 : 0);
-  } else { console.error('usage: node tools/starter/leaks.mjs --save <file> | --compare <file>'); process.exit(2); }
+  } else if (pl < 0) { console.error('usage: node tools/starter/leaks.mjs --save <file> | --compare <file> | --prune-logs <dir>'); process.exit(2); }
 }
