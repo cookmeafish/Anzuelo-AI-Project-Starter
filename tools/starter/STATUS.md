@@ -88,14 +88,19 @@ docs/STATUS.md, which here is the template new projects start from).
 - [ ] 3. The rewrite's remaining parts:
   - [ ] fix proof;
   - [x] the subagent guard; (ef7b085: never refuses)
-  - [ ] format items never hold;
-  - [ ] bookkeeping turns;
+  - [x] format items never hold; (found done 2026-12-08: v2 test "format items never hold: a work turn with no Finished
+    section is not held for it")
+  - [x] bookkeeping turns; (found done 2026-12-08: a9f48f0, v2 test "an edit only to the status or decisions record
+    ... is bookkeeping, not work")
   - [x] drop the 💬 lines; (ef7b085)
   - [x] deleting the turn's own files; (ef7b085)
   - [x] sed -i; (ef7b085)
   - [x] path checks against the own folder; (65b0057: a path the turn's own calls touched is not "missing")
-  - [ ] the replay of the 2,309 lines;
-  - [ ] the deleted-code diff.
+  - [x] the replay of the 2,309 lines; (closed 2026-12-08: the turns behind those rows stayed on Windows, so they can't
+    be replayed; v2's line code produces none of the audit's 13 largest groups' phrasings (round r of 3, For the
+    agent, running/pulled up the runbook, checklist N/N, steps left, Hooks.py, the details path, stopped an action);
+    the quiet-screen replay on Linux (36 requests, 7 holds) stands in)
+  - [ ] the deleted-code diff. (2026-12-08: what this meant is in no file or Linux transcript; asked oversight)
 - [ ] 4. The root-cause rule in the engine.
 - [ ] 5. GUI testing gaps.
 - [ ] 6. The orchestrator feature (my plan is coming).
