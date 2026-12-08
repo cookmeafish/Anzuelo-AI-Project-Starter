@@ -1066,7 +1066,7 @@ export function securityGaps(acts) {
   // (the review carried out: the skill run, a helper given it, or its report written. Only opening it is not a review.
   // Lesson (the old engine): a turn that only read the skill counted as reviewed)
   const reviewed = acts.calls.some(c => (c.name === 'Skill' && /security-review$/.test(String(c.input.skill || '')))
-    || (/^(Agent|Task)$/.test(c.name) && /security-review/.test(String(c.input.prompt || '')))
+    || (/^(Agent|Task)$/.test(c.name) && /security-review|\b(security|vulnerabilit\w*|injection|xss|csrf)\b/i.test(String(c.input.prompt || '') + '\n' + String(c.out || ''))) // (a review agent whose brief or report covers security. Lesson: an adopted app's hold, 2026-11-15)
     || (/^(Edit|Write)$/.test(c.name) && /^docs\/reviews\/security[^/]*\.md$/i.test(relp(c.input.file_path || ''))))
     || (since && touchedSince(acts).some(({ f }) => /^docs\/reviews\/security[^/]*\.md$/i.test(f)))
     // (or the skill read and its result given: logged in docs/security.md, or a results table in the answer)

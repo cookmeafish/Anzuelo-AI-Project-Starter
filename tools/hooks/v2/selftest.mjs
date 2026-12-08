@@ -1161,6 +1161,12 @@ report(wrote.length === 0, 'end: with none routed, a runbook the turn wrote and 
     const ignoredDl = sg([user('save that page for later'), call('Write', { file_path: path.join(dir, 'sources/page.js'), content: 'export const check = (u, password) => bcrypt.compare(password, u.hash);\n' }, 'ok'), say('Saved.')]).length;
     giWas === null ? fs.rmSync(giF, { force: true }) : fs.writeFileSync(giF, giWas); fs.rmSync(path.join(dir, 'sources'), { recursive: true, force: true }); if (!hadGitDl) fs.rmSync(path.join(dir, '.git'), { recursive: true, force: true });
     report(ignoredDl === 0 && opened.length > 0, 'end: security: a file git ignores (a downloaded page in an ignored sources folder) is data, not code to review; a project file still is', JSON.stringify({ ignoredDl, opened: opened.length }));
+    // (a review agent whose brief or report covers security meets the item, not only the skill by name; a review about
+    // something else does not. Plan quiet-screen, Task 3: a real adopted-app hold)
+    const agentSec = { brief: sg([user('make the form check the user'), authEdit, call('Agent', { prompt: 'Review src/auth.js for correctness and security: injection, password handling, session fixation.' }, 'No issues.'), say('Done.')]).length,
+      report: sg([user('make the form check the user'), authEdit, call('Agent', { prompt: 'Review the diff in src/.' }, 'Security: password compare uses bcrypt, no injection paths found. Style: fine.'), say('Done.')]).length,
+      other: sg([user('make the form check the user'), authEdit, call('Agent', { prompt: 'Review the diff in src/ for naming and style.' }, 'Naming is consistent.'), say('Done.')]).length };
+    report(agentSec.brief === 0 && agentSec.report === 0 && agentSec.other === 1, 'end: security: a review agent whose brief or report covers security meets the item; one about style does not', JSON.stringify(agentSec));
     const reported = sg([user('make the form check the user'), readSec, authEdit, say('Done.\n| Sign-in | PASS |')]);
     const plain = wv({ answer: 'Done. The security review does not apply: the word is only a label in a sample screen, nothing checks it.' }, sg([user('make the form check the user'), authEdit, say('Done.')]));
     const vague = wv({ answer: 'Done. The security review does not apply.' }, sg([user('make the form check the user'), authEdit, say('Done.')]));
