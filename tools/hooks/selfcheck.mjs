@@ -5428,7 +5428,9 @@ const V2_ASKS = {
   'fix-proven': /Show the fix on the failure itself|fixed a problem without the debug skill|keys on the report's own example|only catches, retries or waits longer/,
   'repeat-planned': /came back within 14 days/,
   'data-computed': /appears? in no output of this turn|does not add up|which did not run this turn|but the sentence with the other results/,
-  'gui-review-report': /gui\.md item \d+: "Visual review: PASS after N rounds"/,
+  // (one key for both forms: the runbook's own item when the turn opened gui.md, the shared rule's line when it did not.
+  // Two keys of the same name kept only the second, and the runbook form went unmatched)
+  'gui-review-report': /gui\.md item \d+: "Visual review: PASS after N rounds"|^- Say how the visual review went in one line/m,
   'scope-separate': /Keep each person's details apart|^- Files of .+ changed, but this request is/m, // 617f3ec
   'question-answered': /^- Answer the user's message typed at /m, // f715d31
   'security-code': /^- Check: Security-sensitive code changed /m,
@@ -5493,7 +5495,6 @@ const V2_ASKS = {
   'autonomy-decide': /^- The user asked for no questions: make each choice yourself/m,
   'worth-it': /^- You added [^\n]*\. Say why it makes this project better and what it costs/m,
   'gui-pack': /^- GUI files changed \([^\n]*\) but this project has no gui pack/m,
-  'gui-review-report': /^- Say how the visual review went in one line/m,
   'gui-flows': /^- Saved flows exist for the pages you changed/m,
   'gui-driven': /^- (The changed screen was looked at, not driven|The last crawl or flow run printed FAIL lines|The browser is blocked on the owner, so the main flow)/m,
   'gui-warnings': /^- The latest screenshot run reported \d+ warning/m,

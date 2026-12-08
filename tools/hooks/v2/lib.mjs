@@ -872,7 +872,7 @@ export function screenGaps(acts) {
   const runs = acts.calls.filter(c => /^(Bash|PowerShell)$/.test(c.name)).map(c => ({ cmd: String(c.input?.command || ''), out: c.out || '' }));
   return guiRound({ afterChange: inEnglish(String(acts.answer || ''), cfg), runs, results: acts.calls.map(c => c.out || '').join('\n'), toolsKnown: true, said: String(acts.said || '') }, cfg, G.gui, io.exists)
     // (the gui runbook's own item holds the verdict line when the turn opened it: not asked twice)
-    .filter(g => !checkOff(g.tag) && !(g.tag === 'gui-review-report' && acts.calls.some(c => c.name === 'Read' && /docs\/playbooks\/gui\.md$/.test(relp(c.input?.file_path || ''))))).map(g => g.msg);
+    .filter(g => !checkOff(g.tag) && !(g.tag === 'gui-review-report' && worked(acts) /* (the runbook's items are checked only on a turn that worked: a screen a build rewrote was asked by neither) */ && acts.calls.some(c => c.name === 'Read' && /docs\/playbooks\/gui\.md$/.test(relp(c.input?.file_path || ''))))).map(g => g.msg);
 }
 
 // Check 4: the structure changed (rules, runbooks, checks, skills, settings, DIRECTORY.md) and no passing health check
