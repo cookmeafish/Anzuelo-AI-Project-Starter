@@ -86,10 +86,11 @@ The gaps:
 ## Task 3: a fresh-eyes task test for "intuitive"
 **Files:** packs/gui/files/skills/gui-review-loop/SKILL.md, packs/gui/files/docs/checks/visual-review.md
 **Uses / provides:** none.
-- [ ] For a new screen or a redesign: a separate helper gets only the user's goal and the running page (no code, no
+- [x] (2026-12-08: gui-review-loop step 6, the gui runbook's step and a "Fresh eyes:" Done-when line for answers
+      that name a new screen, page, view or redesign, and a visual-review item) For a new screen or a redesign: a separate helper gets only the user's goal and the running page (no code, no
       explanation). It tries the 3 main tasks from the brief, and reports each task's steps, where it hesitated and
       what it misread. Each confusion point is fixed or explained.
-- [ ] Run `node tools/hooks/v2/selftest.mjs`. Expected: the skill's steps and its Done-when line pass the audit's runbook
+- [x] (2026-12-08: ALL PASS 505, audit PASS) Run `node tools/hooks/v2/selftest.mjs`. Expected: the skill's steps and its Done-when line pass the audit's runbook
       checks; ALL PASS.
 
 ## Task 4: automated accessibility scan

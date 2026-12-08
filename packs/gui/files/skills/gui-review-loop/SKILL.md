@@ -48,6 +48,12 @@ been opened, and the answer gives a verdict. Any edit after a round makes that r
    next on the screen and check each. The answer's `Journey:` line names each step's proof, or the step not walked.
    With a plan's `## User journey` list, the walk is done by a fresh agent that did not build it, over every item of
    that list, into `# Journey walk` in `docs/reviews/`.
+6. **Fresh eyes** (a new screen or a redesign, once per review): whoever built the screen can't judge whether it is
+   intuitive. Start a separate helper and give it only the user's goal, the 3 main tasks (from the brief or the
+   request) and how to open the running page; no code, no plan, no explanation of the design. It tries each task
+   with `tools/screenshot.mjs` (`--steps`, `--crawl`), then reports, per task: the steps it took, where it hesitated,
+   what it misread, and whether it finished. Fix each confusion point, or say why it stays. The answer's
+   `Fresh eyes:` line gives each task's result and what was fixed.
 
 ## Ending
 - **PASS:** every touched page has a clean round taken after its last edit, at all four looks, with no WARN (or each

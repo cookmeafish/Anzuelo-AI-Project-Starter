@@ -17,6 +17,8 @@ anything. A round "finds nothing" only when every item below holds on every scre
 - [ ] Plain words: no file paths, flags, internal names or jargon in the main UI. Jargon has a tooltip or is hidden under "Advanced".
 - [ ] Not too much at once. Secondary options are collapsed, and headers show the current choice.
 - [ ] Labels match what things do, and the same thing has the same name everywhere.
+- [ ] A new screen or a redesign: a helper that saw no code did the 3 main tasks without help (gui-review-loop,
+  step 6). The builder's own sense that it is "obvious" does not count.
 
 ## Craft
 - [ ] Consistent spacing, alignment, sizes, corner radius and button styles. Nothing looks unaligned by a few pixels.
