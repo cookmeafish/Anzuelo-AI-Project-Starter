@@ -1,6 +1,6 @@
 # Plan: every project is publish-safe by design, from day one
 
-status: draft - for oversight review (2026-12-08)
+status: approved with changes by oversight (2 independent reviews, 2026-12-08); revised; Task 1 next
 
 ## Why
 The owner's feedback (2026-12-08): a real project needed a separate scrubbed copy before it could go on a public host. Its
@@ -12,72 +12,93 @@ flagged it.
 
 ## What exists today (the base to build on)
 - A publish-safety sweep in `tools/audit.mjs`, fed by `forbiddenTerms` (config.json) and a private terms list kept
-  outside the repository (`privateTermsPath` and `privateTermsListFile` in `tools/hooks/settings.mjs`).
-- `tools/hooks/repo.mjs` keeps the must-ignore list (`.cache`, state, `.private-terms`, ...).
+  outside the repository (`privateTermsPath` and `privateTermsListFile` in `tools/hooks/settings.mjs`; the latter
+  falls back to the main folder in a git worktree through `--git-common-dir`).
+- The split engine's private store `.anzuelo/local/` (optionally its own local git repository, chosen at install).
 - The gap: the lists hold only terms someone typed in. Nothing finds the user's own items, word-for-word quotes of
   the user, or pasted third-party text, and nothing runs at commit time.
 
-## Assumed (for oversight's review)
-- Assumed: the private folder is `private/` at the project root, git-ignored, made by new-project. Why: one obvious
-  place, the same in every project. Cost if wrong: a rename in new-project, repo.mjs and the runbooks.
-- Assumed: tracked docs stay where they are (`docs/plans/`, `docs/reviews/`, STATUS, CHANGELOG) and hold the generic
-  part. Anything about the user's own items, data or people goes to `private/` under the same names
-  (`private/plans/...`). Why: moving the engine's own records out of git would break plan resume and the audit.
-  Cost if wrong: a project whose plans are all private needs a config switch (Task 6 adds it).
-- Assumed: new projects start publish-safe; an existing project is offered it at upgrade, as surgery (rule 16) with
-  the user deciding. Cost if wrong: one more upgrade question.
-- Assumed: the check flags and the commit hook refuses only what it can prove: a term from the private lists, or a
-  quote that matches the user's own logged messages. Third-party text is only flagged as "check this"; it is never
-  refused, because no test can prove copyright. Cost if wrong: a pasted transcript gets through after a flag.
+## Decisions (oversight's review, 2026-12-08)
+- One private store, one resolver: `privateDir()` in `tools/hooks/settings.mjs` gives `.anzuelo/local/private` when the
+  engine is split, else `private/` (git-ignored). In a worktree it falls back to the main folder via
+  `--git-common-dir`, as `privateTermsListFile()` does. Every tool finds the private half only through it. It is backed
+  up through the existing `.anzuelo/local` repository choice. No second private folder beside the existing stores.
+- Tracked docs keep the generic half and point at the private half with a neutral handle (no names in the handle).
+  Resume reads both; when the private half is missing it says "private half not here" and never rebuilds it from
+  memory. The audit's link check skips private targets.
+- `"publishable"` in config.json, default `true` (the commit hook refuses). No day-one bootstrap question; it can be
+  switched later. Switching false to true, and the upgrade offer, run the check over every tracked file plus
+  `git log -p` and list the hits.
+- What the hook refuses vs. warns:
+  - Refuses: terms from the typed private lists and from the private store's files.
+  - Warns only: terms derived from the git-ignored data, with a git-ignored allow-list and a "reviewed, generic"
+    mark. Which data fields count is defined exactly in Task 4, with a minimum length.
+  - Quotes of the user: refused at 8+ distinctive words, flagged at 6 or 7.
+  - Third-party text: flagged "check this", never refused (no test can prove copyright).
+- Upgrade for an existing project: the check gives a move list (file:line to its private target); files move one by
+  one with the user's OK, then the check reruns.
 
-## Tasks
-### Task 1: the fixture and the failing test (first, before any code)
-- [ ] A synthetic sample project, with invented item names only (never the real project's). Its tracked files hold:
-  a plan and a changelog line naming the user's own items; a lesson and a code comment naming one; a
-  `docs/checks/user-requirements.md` row quoting the user's logged message word for word; a pasted transcript block
-  (speaker lines with timestamps). Its git-ignored data (`private/`, a data folder) lists the same item names, and its
-  local history holds the quoted message.
-- [ ] v2 selftest cases, failing on today's code: (a) the check names each of the 4 kinds by file and line, with
-  counts only, never the private text; (b) a clean twin (generic names, principle-only row) passes; (c) the
-  public-copy export of the fixture contains none of them, or refuses.
-- [ ] The publish-safety and private-terms scans run on the fixture before it is committed.
+## Known gaps (the real gate is the audit plus public-copy, not the commit hook)
+- Paraphrase, translation and misspellings of private items or quotes are not caught.
+- Images and PDFs are not read.
+- `git commit --no-verify`, or a clone with `core.hooksPath` unset, skips the commit hook.
+Each gap gets a test that records the limit (expected to pass, so a later fix shows up as a change).
 
-### Task 2: the private area
-- [ ] new-project makes `private/` (with a README saying what goes there) and git-ignores it; `repo.mjs` adds it to
-  the must-ignore list, so the audit fails if it ever becomes tracked.
-- [ ] The plan, research, review and session-handoff runbooks say: the generic part goes to the tracked file, the
-  user's own items and people go to `private/`.
+## Tasks (numbered in oversight's order: fixtures, config key, check, private store, requirements, public copy, rule)
+### Task 1: the fixtures and the failing tests (first, before any code)
+- [ ] A synthetic sample project, invented names only (never the real project's), plus a clean twin with generic
+  names and principle-only rows. The publish-safety and private-terms scans run on both before they are committed.
+- [ ] Leaks caught, failing on today's code: the 4 kinds (own items in a plan, a changelog line and a code comment;
+  a verbatim quote of a logged user message in user-requirements; a transcript block), plus a private item in a
+  file name and in a commit message.
+- [ ] Public-copy refuses on the fixture and lists each hit as file:line (one outcome).
+- [ ] No friction: 0 refusals on the starter's own files and on the clean twin; a large staged set stays within the
+  hook's speed budget; no private string ever appears in hook output (counts and places only).
+- [ ] Edge cases: a git worktree (the private store found in the main folder); staged content differs from the
+  working tree (the staged blob is what counts).
+- [ ] One test per known gap, expected to pass, recording the limit.
 
-### Task 3: requirements keep the principle; quotes stay private
-- [ ] project-rule writes the principle (generic words) into the tracked row, and the user's exact words, if kept at
-  all, go to `private/user-requirements-quotes.md`.
-- [ ] The starter's own `docs/checks/user-requirements.md` is checked against this (no row quotes a logged message).
+### Task 2 (after the config key): `"publishable": true` in config.json
+- [ ] The key, its default, and the switch from false to true running the full check over tracked files and
+  `git log -p`, listing the hits.
 
-### Task 4: the check (audit sweep plus a commit-time run)
-- [ ] Private items: terms taken from the git-ignored data (`private/`, folders the project marks as data), plus the
-  existing private lists, found in tracked text. Item names are matched as whole words, and common words are skipped.
-- [ ] Quotes of the user: word runs (8 or more words) shared between tracked text and the user's logged messages
-  (the local history). The history never leaves the machine; the report gives counts and places only.
-- [ ] Third-party text: transcript-shaped blocks (timestamped speaker lines) and long quoted passages with no source
-  line, flagged as "check this".
-- [ ] Runs in `tools/audit.mjs` and in `.githooks/pre-commit` on the staged files, with the speed budget kept
-  (staged files only).
+### Task 3: the check (audit sweep plus commit time)
+- [ ] The commit hook scans the staged blob (`git show :<path>`), the staged file paths, and the commit message
+  (`commit-msg`).
+- [ ] Data-derived terms: exactly which fields count (named in this task before code), a minimum length, common words
+  skipped, whole-word matching; a git-ignored allow-list and a "reviewed, generic" mark.
+- [ ] Quotes: the exact user-message log per host (Claude Code's transcripts, Codex's, the engine's own history),
+  with pasted third-party text stripped out of "the user's words"; text normalized first (case, spacing,
+  punctuation); runs that also appear in the engine's own tracked text or code are ignored. Refuse at 8+
+  distinctive words, flag at 6 or 7. An index cache keeps the hook within its speed budget.
+- [ ] Third-party text: transcript-shaped blocks and long quoted passages with no source line, flagged "check this".
+- [ ] The same check runs in `tools/audit.mjs` over every tracked file.
 
-### Task 5: the public copy
-- [ ] `node tools/public-copy.mjs <dest>` copies the tracked files without `private/`, runs the Task 4 check on the
-  copy, and refuses with the list if anything is flagged. It writes outside the project only, never pushes.
+### Task 4: the private store
+- [ ] `privateDir()` as decided above, with its worktree fallback; new-project git-ignores `private/` and `repo.mjs`
+  adds it to the must-ignore list, so the audit fails if it ever becomes tracked.
+- [ ] Neutral handles from tracked files to the private half; resume reads both and says "private half not here";
+  the audit link check skips private targets.
+- [ ] The plan, research, review and session-handoff runbooks say: the generic part is tracked, the user's own items
+  and people go to the private half.
 
-### Task 6: the bootstrap question
-- [ ] project-bootstrap asks once: "May this project ever be shared or published?" Yes: everything above stays on and
-  the commit check refuses. No: the check still runs in the audit, but the commit hook only warns.
-  Stored as `"publishable": true|false` in config.json.
+### Task 5: requirements keep the principle; quotes stay private
+- [ ] project-rule writes the principle (generic words) into the tracked row; the user's exact words, if kept at all,
+  go to the private half.
+- [ ] The starter's own `docs/checks/user-requirements.md` passes the quote check.
 
-### Task 7: the rule and the records
-- [ ] Rule 14 gains the private-area wording; a dated `docs/checks/user-requirements.md` row (principle only);
-  the starter changelog line; the upgrade notice offers it to existing projects (surgery, the user decides).
+### Task 6: the public copy
+- [ ] `node tools/public-copy.mjs <dest>` copies the tracked files without the private half, runs the check on the
+  copy, and refuses with the file:line list if anything is flagged. It says the copy carries no git history. It
+  writes outside the project only and never pushes.
+
+### Task 7: the rule, the upgrade and the records
+- [ ] Rule 14 gains the private-store wording; a dated `docs/checks/user-requirements.md` row (principle only); the
+  starter changelog line; the upgrade offer gives the move list and moves files one by one with the user's OK.
 - [ ] Quick runs (v2 selftest, the touched selfcheck tags, audit), then the next chain pair.
 
 ## Done when
-- The Task 1 fixture fails on today's code and passes after Tasks 2 to 5, and its clean twin passes throughout.
-- A new project from the starter has `private/` git-ignored, and its first commit runs the check.
+- The Task 1 fixture fails on today's code and passes after the tasks, and the clean twin passes throughout.
+- A new project from the starter refuses a commit that names a typed private term, and its audit lists the rest.
+- Public-copy refuses on the fixture with file:line, and passes on the clean twin.
 - No starter file names the project this lesson came from.
