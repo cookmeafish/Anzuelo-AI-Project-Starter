@@ -94,9 +94,13 @@ keeps every character that is not a letter or digit, and Task 1's test checks th
 ## Task 4: the gate
 **Files:** the release chain, tools/hooks/selftest-cache.mjs (proof), tools/new-project.mjs (post-upgrade check)
 **Uses / provides:** uses Task 2's runner.
-- [ ] Both chains run `run.mjs`; a changed contract output fails the release unless the commit message names the
+- [x] (2026-12-08: a step in both chains, before the trial; each later commit to a fixture must name its behavior in
+      the message, or the run fails) Both chains run `run.mjs`; a changed contract output fails the release unless the commit message names the
       behavior and the fixture changed in the same commit.
-- [ ] The post-upgrade check runs the suite inside the project and says plainly which behavior broke there.
+- [x] (2026-12-08: `run.mjs --project <dir>`, called by the plain upgrade in new-project.mjs; a break lists
+      "BROKE here: <the behavior, as the contract words it>". Proven: PASS in a healthy project, and in a copy with its
+      hooks emptied, the behavior named, exit 1. Not yet in the .anzuelo/engine upgrade (splitUpgrade): the trial
+      covers that layout's replay) The post-upgrade check runs the suite inside the project and says plainly which behavior broke there.
 - [ ] Run `node tools/trial.mjs`. Expected: the upgraded sample projects run the suite, and `TRIAL: PASS`.
 
 ## Task 5: fixtures for every behavior

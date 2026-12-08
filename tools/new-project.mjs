@@ -914,6 +914,10 @@ if (flag('--upgrade') || (auto && madeFromStarter)) {
   // (one plain line in this report when they do, nothing at session start)
   const hint = hintRun.collect();
   if (hint) console.log(`\n${hint}`);
+  // (the recorded real turns replay here, through this project's own hooks; a break names what the user would lose.
+  // Plan real-turn suite, Task 4)
+  const rtRun = path.join(STARTER, 'tools/starter/real-turns/run.mjs'), rt = process.argv.includes('--no-selftest') || !fs.existsSync(rtRun) ? null : spawnSync(process.execPath, [rtRun, '--project', dest], { cwd: dest, encoding: 'utf8', timeout: 300000 });
+  if (rt && rt.status !== 0) { const broke = String(rt.stdout || rt.stderr || '').split('\n').filter(l => /^BROKE here:/.test(l)).map(l => l.slice(12)); items.push(`real turns: ${broke.join('; ') || 'the replay did not run'}. Fix each before going on`); console.log(`\nREAL TURNS BROKEN HERE: ${broke.join('; ') || (rt.stderr || '').slice(-200)}`); }
   if (carried.length) items.push(`selfCommands: ${carried.length} runEach command(s) the project's checks ran on their own were carried onto the approved list (tools/hooks/config.json), so the hook keeps running them: ${carried.join(' | ')}. Take one off to have the agent run it instead||carried (${today}, by the upgrade; they count once tools/hooks/config.json is committed)`);
   const dp = path.join(dest, 'docs', 'DECISIONS.md');
   fs.mkdirSync(path.dirname(dp), { recursive: true });

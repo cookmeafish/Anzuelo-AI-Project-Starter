@@ -4,6 +4,7 @@
 // would see with what the user saw (the fixture's expected output, scrubbed the same way).
 // (docs/plans/2026-11-13-real-turn-suite.md, Task 2)
 //   node tools/starter/real-turns/run.mjs [<fixtures dir>] [--keep]
+//   node tools/starter/real-turns/run.mjs --project <dir>   (after an upgrade: replay in that project, name what broke)
 // Prints REAL TURNS: PASS (n) or one FAIL line per fixture and layout; exit 1 on any FAIL.
 import '../../hooks/hidewin.mjs'; // child processes start hidden (no console windows)
 import fs from 'node:fs';
@@ -14,7 +15,7 @@ import { fileURLToPath } from 'node:url';
 import { engineVocab, scrub } from './record.mjs';
 
 const STARTER = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
-const args = process.argv.slice(2), dir = args.find(a => !a.startsWith('--')) || path.join(STARTER, 'tools/starter/real-turns/fixtures');
+const args = process.argv.slice(2), dir = args.find((a, i) => !a.startsWith('--') && args[i - 1] !== '--project') || path.join(STARTER, 'tools/starter/real-turns/fixtures');
 const env = { ...process.env }; for (const k of ['ANZUELO_ROOT', 'CLAUDECODE', 'CLAUDE_PROJECT_DIR', 'CLAUDE_CODE_SESSION_ID']) delete env[k];
 const run = (cmd, a, o = {}) => spawnSync(cmd, a, { encoding: 'utf8', env, maxBuffer: 64 << 20, timeout: 300000, ...o });
 
@@ -46,10 +47,24 @@ export function replay(fx, proj, vocab) {
   } finally { fs.rmSync(tp, { force: true }); }
 }
 
+// (each fixture's behavior as the contract words it, so a failure in a project says what the user would lose)
+const behaviorText = () => { const m = new Map(); try { for (const l of fs.readFileSync(path.join(STARTER, 'tools/starter/user-contract.md'), 'utf8').split('\n')) { const c = l.split('|').map(x => x.trim()); if (c.length > 3) for (const f of c[2].split(/[,\s]+/)) m.set(f, c[1]); } } catch { } return m; };
+
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  // --project <dir>: the post-upgrade check, in that project and through its own hooks (plan real-turn suite, Task 4)
+  const pi = args.indexOf('--project'), inProject = pi >= 0 ? path.resolve(args[pi + 1] || '.') : '';
+  if (inProject) { const fdir = path.join(STARTER, 'tools/starter/real-turns/fixtures'), names = behaviorText(), vocab = engineVocab(), broke = [];
+    const fl = fs.existsSync(fdir) ? fs.readdirSync(fdir).filter(f => f.endsWith('.json')).sort() : [];
+    for (const f of fl) { const fx = JSON.parse(fs.readFileSync(path.join(fdir, f), 'utf8')), r = replay(fx, inProject, vocab);
+      if (!r.ok) broke.push(`BROKE here: ${names.get(f.slice(0, -5)) || fx.behavior} (fixture ${fx.behavior}${r.why ? `: ${r.why}` : ''})`); }
+    console.log(broke.length ? `${broke.join('\n')}\nREAL TURNS: FAIL (${broke.length} of ${fl.length})` : `REAL TURNS: PASS (${fl.length})`);
+    process.exit(broke.length ? 1 : 0); }
   const files = fs.existsSync(dir) ? fs.readdirSync(dir).filter(f => f.endsWith('.json')).sort() : [];
   if (!files.length) { console.log(`REAL TURNS: no fixtures in ${dir}`); process.exit(1); }
-  const base = fs.mkdtempSync(path.join(os.tmpdir(), 'anzuelo rt ')), vocab = engineVocab(), fails = [];
+  // (an expected output changes only in a commit whose message names the behavior: each later commit to a fixture must)
+  const fails = []; for (const f of files) { const b = f.slice(0, -5), log = run('git', ['log', '--diff-filter=M', '--format=%h %s', '--', path.join(dir, f)], { cwd: STARTER }).stdout || '';
+    for (const l of log.split('\n').filter(Boolean)) if (!l.includes(b)) fails.push(`FAIL  ${b}: commit ${l.slice(0, 7)} changed the fixture without naming the behavior in its message`); }
+  const base = fs.mkdtempSync(path.join(os.tmpdir(), 'anzuelo rt ')), vocab = engineVocab();
   try {
     const ps = projects(base);
     for (const f of files) { const fx = JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8'));

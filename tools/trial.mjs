@@ -143,6 +143,9 @@ for (const [name, s] of Object.entries(SAMPLES)) {
     fs.mkdirSync(parked, { recursive: true }); for (const d of moved) fs.renameSync(path.join(dir, d), path.join(parked, d));
     let v; try { v = node(['tools/hooks/v2/selftest.mjs'], dir); } finally { for (const d of moved) fs.renameSync(path.join(parked, d), path.join(dir, d)); }
     check(name, 'the v2 self-test passes in the project', v.status === 0 && /v2 selftest: ALL PASS/.test(v.stdout), (v.stdout.split('\n').filter(l => /^FAIL|^v2 selftest/.test(l)).slice(0, 5).join(' | ') || `${v.stderr || ''}`.slice(-300))); }
+  // "does what the user saw still happen here?" The recorded real turns, through this sample's own hooks (Task 4)
+  { const r = node([path.join(STARTER, 'tools/starter/real-turns/run.mjs'), '--project', dir], dir);
+    check(name, 'the recorded real turns replay in the project', r.status === 0 && /REAL TURNS: PASS/.test(r.stdout), (r.stdout + r.stderr).slice(-300)); }
   // "is it slower?" The hooks stay within their speed budget
   const b = node(['tools/hooks/hooks.mjs', 'bench'], dir);
   check(name, 'the hooks stay within their speed budget', b.status === 0 && !/over budget|SLOW/i.test(b.stdout), b.stdout.slice(-300));

@@ -32,7 +32,7 @@ if [ -n "$dirty" ]; then echo "FAIL setup changed tracked files (commit what the
 # (warm the fresh copy once, untimed: the first loads of newly checked-out files are slower (likely the virus scan of new
 # files). Lesson (2026-11-10): two chains failed the speed test at 86 and 62 ms; the same copy, warm, passed)
 node "$DIR/tools/hooks/v2/selftest.mjs" > .cache/chain-warmup.txt 2>&1 || :
-for step in "tools/hooks/v2/selftest.mjs" "tools/hooks/selfcheck.mjs" "tools/starter/v2-sweep.mjs" "tools/trial.mjs" "tools/audit.mjs"; do
+for step in "tools/hooks/v2/selftest.mjs" "tools/hooks/selfcheck.mjs" "tools/starter/v2-sweep.mjs" "tools/starter/real-turns/run.mjs" "tools/trial.mjs" "tools/audit.mjs"; do # (real-turns: what the user saw, replayed. Plan real-turn suite, Task 4)
   name=$(basename "$step" .mjs)
   # (a STOP written since the chain began ends it between steps: node "$DIR/tools/starter.mjs" stop-tests)
   if [ -f "$TEMP/anzuelo-tests/STOP" ] && [ "$TEMP/anzuelo-tests/STOP" -nt .cache/wire.txt ]; then echo "FAIL stopped (stop-tests)"; exit 1; fi
