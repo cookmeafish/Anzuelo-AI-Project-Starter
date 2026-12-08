@@ -85,8 +85,11 @@ try {
 
   // 4. edge cases: a worktree finds the private store in the main folder; the staged blob is what counts
   const wt = path.join(T, 'wt'); git(bad, 'commit', '-q', '--no-verify', '-m', 'base'); git(bad, 'worktree', 'add', '-q', wt);
-  put(wt, 'docs/x.md', `about ${ITEMS[1]}\n`); git(wt, 'add', 'docs/x.md');
-  report(has(check({ root: wt, staged: true }), 'item', 'docs/x.md', 'refuse'), 'publish-safe: in a git worktree the private store is found in the main folder', '');
+  put(wt, 'docs/x.md', `about ${ITEMS[1]}\n`); put(wt, 'docs/q.md', `as asked: ${SAID}\n`); git(wt, 'add', 'docs/x.md', 'docs/q.md');
+  fs.rmSync(path.join(bad, 'tools/hooks/state/quote-index.json'), { force: true }); // (the main folder's own check wrote it above)
+  const rw = check({ root: wt, staged: true });
+  report(has(rw, 'item', 'docs/x.md', 'refuse') && has(rw, 'quote', 'docs/q.md', 'refuse') && !fs.existsSync(path.join(bad, 'tools/hooks/state/quote-index.json')),
+    'publish-safe: in a git worktree the private store and the user\'s logged words are found in the main folder (no cache written there)', JSON.stringify(rw.hits));
   const st = fixture('staged', { clean: true }); put(st, 'docs/y.md', `about ${ITEMS[0]}\n`); git(st, 'add', 'docs/y.md'); put(st, 'docs/y.md', 'about the main item\n');
   const st2 = fixture('staged2', { clean: true }); put(st2, 'docs/y.md', 'about the main item\n'); git(st2, 'add', 'docs/y.md'); put(st2, 'docs/y.md', `about ${ITEMS[0]}\n`);
   report(has(check({ root: st, staged: true }), 'item', 'docs/y.md', 'refuse') && !has(check({ root: st2, staged: true }), 'item', 'docs/y.md'),

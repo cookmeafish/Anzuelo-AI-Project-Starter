@@ -74,8 +74,8 @@ export function gitignoreProblems(cfg = config()) {
   // ignored: .obsidian/app.json", and 20 minutes went into reruns of the self-test)
   // (every private file the engine keeps, as it is on disk now, not only the sample names above: its state, caches and
   // turn notes, upgrade backups, the private word list, the machine's own settings. One that git would push, or that is
-  // already committed, is named; gitignoreMustKeep is how the user chooses to share one. Lesson (the user): "make sure
-  // all anzuelo files are on .gitignore unless the user wants to intentionally include it", "solid steel proof")
+  // already committed, is named; gitignoreMustKeep is how the user chooses to share one. Lesson (the user): every engine
+  // file stays git-ignored unless the user shares it on purpose, with a proof that holds)
   // (git lists the untracked files it would add itself: a folder of thousands of files never passes through a buffer.
   // Lesson: a list of 16,000 cache files overflowed the output and read as "none ignored")
   const keep = new Set(cfg.gitignoreMustKeep), PRIVATE = ['.cache', 'tools/hooks/state', '.starter', '.private-terms', 'tools/starter.local.json', '.claude/settings.local.json', '.claude/skills', '.codex', '.gemini', '.agents'];

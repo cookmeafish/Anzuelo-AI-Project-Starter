@@ -9118,8 +9118,8 @@ if (mineP() && IS_STARTER) { // a skill the engine's own tests route to is one a
 }
 
 if (mineB()) { // gitignore-ready: every private file the engine keeps, as it is on disk, stays out of a push unless the
-  // user shares it on purpose (Lesson (the user): "make sure all anzuelo files are on .gitignore unless the user wants to
-  // intentionally include it", "solid steel proof"; and a list of 16,000 cache files once overflowed and read as none)
+  // user shares it on purpose (Lesson (the user): every engine file stays git-ignored unless shared on purpose, with a
+  // proof that holds; and a list of 16,000 cache files once overflowed and read as none)
   const dir = copyProject();
   try {
     const g = (...a) => spawnSync('git', a, { cwd: dir, encoding: 'utf8' });

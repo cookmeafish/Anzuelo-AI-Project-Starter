@@ -25,6 +25,7 @@ const FORBID_MSG = 'commit rejected (forbidden-terms): it contains a name the us
 if (mode === 'commit-msg') {
   const msg = fs.readFileSync(file, 'utf8').split(/\r?\n/).filter(l => !l.startsWith('#')).join('\n');
   if (forbidHit(msg)) { console.error(FORBID_MSG); process.exit(1); }
+  (await import('./publish.mjs')).commitGate({ message: msg, files: false }); // REQ: publish-safe (loaded only here)
   if (attribution.test(msg)) {
     console.error('commit rejected (no-ai-attribution): the message credits an AI agent. Commits are solely the user\'s.');
     console.error('Remove co-author trailers, "generated with" lines, AI emails and robot emoji, then commit again.');
@@ -82,9 +83,10 @@ if (mode === 'pre-commit') {
     }
     if (tags.size) {
       const src = TESTS.map(f => git('show', `:${f}`)).join('\n'), miss = [...tags].filter(t => !src.includes(t));
-      if (miss.length) { console.error(`commit rejected (req-tested): REQ tag${miss.length > 1 ? 's' : ''} ${miss.join(', ')} added with no test naming ${miss.length > 1 ? 'them' : 'it'}. Name the tag in its test in tools/hooks/v2/selftest.mjs or tools/hooks/selfcheck.mjs, stage it, and commit again.`); process.exit(1); }
+      if (miss.length) { console.error(`commit rejected (req-tested): REQ tag${miss.length > 1 ? 's' : ''} ${miss.join(', ')} added with no test naming ${miss.length > 1 ? 'them' : 'it'}. Name thetag in its test in tools/hooks/v2/selftest.mjs or tools/hooks/selfcheck.mjs, stage it, and commit again.`); process.exit(1); }
     }
   }
+  (await import('./publish.mjs')).commitGate({ staged: true });
   process.exit(0);
 }
 if (mode === 'pre-push' || mode === 'scan') {

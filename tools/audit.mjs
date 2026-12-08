@@ -561,6 +561,14 @@ sweep('publish safety (no personal or machine details)', () => {
   return { fail, note: `${all.length - ignored.size} publishable files, ${terms.length} private terms` };
 });
 
+// The commit check over every tracked file: what a commit hook missed (a --no-verify commit, a clone with no hooks
+// path) is still found here. Places only, never the private text. Plan publish-safe-by-design (2026-12-08)
+if (isRepo) await (async () => { const { publishCheck } = await import('./hooks/publish.mjs'); sweep('publish check (private items, quotes of the user, pasted text)', () => {
+  const r = publishCheck({ root: ROOT });
+  const line = h => `${h.file}${h.line ? `:${h.line}` : ''} (${h.kind})`;
+  return { fail: r.hits.filter(h => h.level === 'refuse').map(h => `${line(h)}: move it to the private half or write it in generic words`), warn: r.hits.filter(h => h.level !== 'refuse').map(h => `${line(h)}: check this`) };
+}); })();
+
 sweep('browser safety (never the installed Chrome/Edge)', () => {
   const rx = /executablePath\s*[:=]|channel\s*:\s*['"](chrome|msedge)['"]|CHROME_BIN|(?<!chrome-win(64)?[\\/])(chrome|msedge)\.exe/i;
   const files = walk('', p => /\.(mjs|cjs|js|ts|py|ps1|sh|bat|cmd|json)$/.test(p) && !p.startsWith('tools/hooks/') && p !== 'tools/audit.mjs', [], /^(\.git|node_modules|\.starter|state)$/);
