@@ -5257,6 +5257,13 @@ if (STARTER_REPO) { // (the starter's install and uninstall)
     const removed = typeof lm.pruneChainLogs === 'function' ? lm.pruneChainLogs(ld, now) : null, left = fs.readdirSync(ld).sort(), has = k => left.some(f => f.includes(`-${k}.`) || f === `scripts-${k}`), all = k => ['two-chains', 'chain', 'chainB', 'scripts'].every(p => left.some(f => f.startsWith(`${p}-${k}`)));
     const got = { removed, keep: ['n1', 'n2', 'n3', 'oldfail', 'going'].filter(k => !all(k)), gone: ['oldpass', 'oldstop', 'ancientfail', 'crashed', 'newstop'].filter(has) };
     report(got.removed === 5 && !got.keep.length && !got.gone.length, 'leaks: the release logs keep the newest 3 runs, an older failed run for 14 days and a run still going; older passed or stopped runs go with all their files', JSON.stringify(got)); }
+  // (the newest passed pair's logs are the release evidence: never pruned, whatever came after; an older passed one goes)
+  { const lm = await import('../../starter/leaks.mjs'), ld = testDir('chainpass-'), day = 864e5, now = Date.now();
+    const mk = (k, text, age) => { const t = (now - age) / 1000; for (const f of [`two-chains-${k}.txt`, `two-chains-${k}.done`, `chain-${k}.log`]) { fs.writeFileSync(path.join(ld, f), f.endsWith('.txt') ? text : 'x'); fs.utimesSync(path.join(ld, f), t, t); } };
+    mk('lastpass', 'TWO-CHAINS DONE\nBOTH PASS', 20 * day); mk('olderpass', 'TWO-CHAINS DONE\nBOTH PASS', 25 * day);
+    for (const [k, a] of [['f1', 1], ['f2', 2], ['f3', 3]]) mk(k, 'chain A failed', a * day);
+    lm.pruneChainLogs(ld, now); const left = fs.readdirSync(ld);
+    report(left.includes('two-chains-lastpass.txt') && left.includes('chain-lastpass.log') && !left.includes('two-chains-olderpass.txt'), 'leaks: the newest passed pair\'s logs stay whatever came after; an older passed pair\'s go', JSON.stringify(left.filter(f => /pass/.test(f)))); }
   // (a release's own temp folder, tmp-<key>, goes when no live chain holds it (its .chain-pid process is gone, or it has
   // none), whatever its age: a killed chain's exit trap never ran. Oversight, 2026-12-08: a crashed run's folder stayed)
   { const lm = await import('../../starter/leaks.mjs'), fz = testDir('frozen-');

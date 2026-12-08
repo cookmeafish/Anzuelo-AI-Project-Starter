@@ -81,7 +81,8 @@ export function pruneChainLogs(dir, now = Date.now()) {
   const read = k => { try { return fs.readFileSync(path.join(dir, `two-chains-${k}.txt`), 'utf8'); } catch { return ''; } }, isDone = k => fs.existsSync(path.join(dir, `two-chains-${k}.done`));
   const stopped = runs.filter(r => isDone(r.k) && /^chain A stopped/m.test(read(r.k))), rest = runs.filter(r => !stopped.includes(r));
   let n = 0;
-  for (const { k, t } of [...stopped, ...rest.slice(3)]) {
+  const lastPass = rest.find(r => /^BOTH PASS/m.test(read(r.k)))?.k; // (the release evidence: never pruned, whatever came after. Oversight, 2026-12-08)
+  for (const { k, t } of [...stopped, ...rest.slice(3)].filter(r => r.k !== lastPass)) {
     const text = read(k), age = now - t, done = isDone(k);
     const failed = !/^BOTH PASS/m.test(text) && !/^chain A stopped/m.test(text);
     if ((!done && age < 2 * 864e5) || (failed && age < 14 * 864e5)) continue;
