@@ -7022,7 +7022,7 @@ console.log(JSON.stringify([f('# D\\n' + five + '## Where things live\\nx\\n'), 
 if (mineB()) { // rule --forbid: a name the user wants kept out becomes an enforced term in one step; --private keeps the name
   // out of the repository too, and the rule's own wording may not name it. Lesson (the user, 2026-10-25): "projects with
   // anzuelo will also forget things"
-  const dir = copyProject(), home = testDir('home-');
+  const dir = copyProject(), home = testDir('home-'); fs.rmSync(path.join(dir, '.starter-template'), { force: true }); // (a project's rule: the starter's own is refused)
   try {
     const node = (...a) => spawnSync(process.execPath, [path.join(dir, 'tools', 'hooks', 'hooks.mjs'), ...a], { cwd: dir, encoding: 'utf8', env: { ...process.env, USERPROFILE: home, HOME: home, STARTER_MEMORY_DIR: path.join(dir, '.memtest') } });
     const cfgOf = () => JSON.parse(fs.readFileSync(path.join(dir, 'tools/hooks/config.json'), 'utf8'));
@@ -7048,10 +7048,27 @@ if (mineB()) { // rule --forbid: a name the user wants kept out becomes an enfor
   } finally { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); fs.rmSync(home, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); }
 }
 
+if (mineB()) { // rule in the starter itself: its AGENTS.md "standing preferences" is the template every new project starts
+  // from, so a rule written there would ship one session's preference to all of them. Refused with a pointer; a project
+  // still gets it. Oversight, 2026-12-08: a starter rule landed in the template section
+  const dir = copyProject();
+  try {
+    const node = (...a) => spawnSync(process.execPath, [path.join(dir, 'tools', 'hooks', 'hooks.mjs'), ...a], { cwd: dir, encoding: 'utf8', env: { ...process.env, STARTER_MEMORY_DIR: path.join(dir, '.memtest') } });
+    const agents = () => fs.readFileSync(path.join(dir, 'AGENTS.md'), 'utf8'), before = agents();
+    const inStarter = node('rule', 'Every release removes the copies it made', '--why', 'they slow the computer');
+    const starterKept = agents() === before;
+    fs.rmSync(path.join(dir, '.starter-template'), { force: true });
+    const inProject = node('rule', 'Every release removes the copies it made', '--why', 'they slow the computer');
+    report(inStarter.status === 2 && /template/.test(inStarter.stdout) && /hard rules/.test(inStarter.stdout) && starterKept && inProject.status === 0 && /Every release removes the copies it made/.test(agents()),
+      'rule: in the starter itself the template\'s standing preferences are never written (refused with a pointer to the hard rules); in a project the rule is written',
+      `starter ${inStarter.status} kept ${starterKept} "${inStarter.stdout.trim().slice(0, 100)}" | project ${inProject.status}`);
+  } finally { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); }
+}
+
 if (mineB()) { // rule and prove commands: a standing rule written everywhere it belongs, and a new check proven on git's version
   // before the fix, each in one step without opening the big files. Lesson (efficiency trials): rule turns read
   // requirements.json (49k characters) and rule-enforcement.md (23k) to add a line each, and proofs took 4 to 12 steps.
-  const dir = copyProject();
+  const dir = copyProject(); fs.rmSync(path.join(dir, '.starter-template'), { force: true }); // (a project's rule: the starter's own is refused)
   try {
     const node = (...a) => spawnSync(process.execPath, [path.join(dir, 'tools', 'hooks', 'hooks.mjs'), ...a], { cwd: dir, encoding: 'utf8', env: { ...process.env, STARTER_MEMORY_DIR: path.join(dir, '.memtest') } });
     const check = { tag: 'owner-only-delete', rule: '3', when: { filesChanged: ['src/**'] }, require: { toolPassed: { cmd: 'del-check', pass: 'RESULT: PASS' } }, message: 'Run node tools/del-check.mjs until it passes.' };

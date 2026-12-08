@@ -5511,6 +5511,9 @@ if (isMain) {
     const principle = String(a.find((v, i) => !v.startsWith('--') && !OPTS.includes(a[i - 1])) || '').replace(/\s+/g, ' ').trim();
     const why = opt('--why').replace(/\s+/g, ' ').trim().replace(/\.$/, '');
     if (principle.split(' ').length < 4 || !why) { console.log('usage: node tools/hooks/hooks.mjs rule "<the rule as a principle, in your own words>" --why "<why it matters>" [--enforced "<hook: tag, a test file, or N/A and why>"] [--check \'<requirements.json entry>\' | --check-file <file.json>] [--forbid "<name>, <name>" [--private]]'); process.exit(2); }
+    // (in the starter itself, AGENTS.md's standing preferences are the template every new project starts from: a rule
+    // written there would ship one session's preference to all of them. Oversight, 2026-12-08)
+    if (exists('.starter-template')) { console.log('not written: this is the starter, where the "standing preferences" section of AGENTS.md is the template every new project starts from. Put an engine rule into its hard rules by hand, with a dated docs/checks/user-requirements.md row.'); process.exit(2); }
     // --forbid: names that must never appear in the project become enforced terms (REQ: forbidden-terms). --private keeps
     // them out of the repository too: a list in ~/.anzuelo/, which config.json points to. The rule's own wording never
     // names them (the AGENTS.md line is shared).
