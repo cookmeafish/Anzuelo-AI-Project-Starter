@@ -92,7 +92,7 @@ const paint = t => /failed|blocked/i.test(t) ? C.bad + t + C.off : /almost done|
 // a rule showed "rule saved" instead of "checks passed")
 // (the result line starts the line: an issue that mentions "steps left" is not one. Lesson (sweep): a finished turn
 // showed "🚨 fixed: status line shows steps left ...")
-const result = s => (s.lines.find(t => /^(✅ checks passed|almost done|⚠️ ended with|❌|checks? failed)/i.test(t)) || '').replace(/ · .*$/, '');
+const result = s => (s.lines.find(t => /^(✅ (?:process )?checks passed|almost done|⚠️ ended with|❌|checks? failed)/i.test(t)) || '').replace(/ · .*$/, '');
 
 let state = '';
 if (lastActivity >= 0) {

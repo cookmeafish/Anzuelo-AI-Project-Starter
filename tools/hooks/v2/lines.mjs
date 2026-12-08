@@ -55,6 +55,6 @@ export function passText({ acts = {}, turn = {}, rounds = 0, evidence = {} } = {
   // (a lesson line counts only for a file this turn changed: an old "learned → x" names nothing done now)
   const learned = [...new Set([...`${acts.said || ''}\n${notes}`.matchAll(LEARNED)].map(m => m[1]).filter(f => [...written].some(w => w === f || w.endsWith(`/${f}`))))];
   const parts = [...(book ? [`📖 the ${book} runbook was followed`] : []), ...made.slice(0, 2).map(f => `🌱 new runbook made: ${f}`), ...(learned.length ? [`🧠 lesson saved in ${learned.slice(0, 2).join(', ')}`] : [])];
-  const ok = evidence.checked ? [`${A} ✅ checks passed${rounds ? ` after ${rounds} fix round${rounds > 1 ? 's' : ''}` : ''}`, ...parts] : parts.length ? [`${A} ${parts.shift()}`, ...parts] : [];
+  const ok = evidence.checked ? [`${A} ✅ process checks passed${rounds ? ` after ${rounds} fix round${rounds > 1 ? 's' : ''}` : ''}`, ...parts] : parts.length ? [`${A} ${parts.shift()}`, ...parts] : [];
   return [issue ? `${A} 🚨 acknowledged: ${issue}` : '', ok.join(' · ')].filter(Boolean).join('\n');
 }

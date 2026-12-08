@@ -360,8 +360,11 @@ answer the owner then rejected.
       restart script's notices ("Resumed after a restart", "Restarted so ...") are never items, and logged ones drop
       out when read. Test fails on the old code; v2 484/484; the real prompt hook run twice showed the 10-day-old item
       once.)
-- [ ] "✅ checks passed" read as approval of answers the owner then rejected. Task 4b already removes the routine line;
+- [x] "✅ checks passed" read as approval of answers the owner then rejected. Task 4b already removes the routine line;
       until it ships, the line says what was checked ("process checks passed"), not that the work is right.
+      (done 2026-12-08 for v2: the line reads "✅ process checks passed"; the status bar and the old suite's v2 test
+      read both wordings. Test fails on the old code; v2 484/484; old suite prompt-visible and statusline groups fail
+      the same 1 (old engine) and 2 (v2) tests before and after the change.)
 
 ## Task 5: replay and release
 **Files:** the replay tool

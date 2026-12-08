@@ -986,7 +986,7 @@ const STOP = [
         bash('node tools/hooks/hooks.mjs check --answer-file .cache/answer.md', 'PASS')], prep: promptPrep('make a plan for the csv export'),
       // (v2 says "was followed", not "it pulled up": the runbook may be one the answer names as followed, which the
       // engine did not pull up, so the old words could be false (end-line truth, 2026-11-12))
-      after: (dir, reason, d) => /^⚓ .+? ✅ checks passed · 📖 the plan runbook was followed/.test(d?.systemMessage || '') || `no pass line: ${JSON.stringify(d).slice(0, 200)}` },
+      after: (dir, reason, d) => /^⚓ .+? ✅ process checks passed · 📖 the plan runbook was followed/.test(d?.systemMessage || '') || `no pass line: ${JSON.stringify(d).slice(0, 200)}` },
     after: (dir, reason, d) => /^⚓ .+? ✅ checks passed · 📖 the plan runbook it pulled up was followed/.test(d?.systemMessage || '') || `no pass line: ${JSON.stringify(d).slice(0, 200)}` },
   { name: 'prompt-visible: a runbook the agent opened on its own is not credited to Anzuelo', prompt: 'tidy up the csv export notes',
     tools: [pb('plan'), bash('node skills/plan/scripts/plan-tasks.mjs check docs/plans/2026-10-17-export.md')], files: { 'docs/plans/2026-10-17-export.md': '# Export: plan' },

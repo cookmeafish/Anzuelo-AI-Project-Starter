@@ -4169,7 +4169,7 @@ report(!printed.length && logged.length === 2 && /Runbook: open docs\/playbooks\
     const shownW = (() => { try { return JSON.parse(w).systemMessage || ''; } catch { return ''; } })();
     // (the Issue line in the notes was shown as "acknowledged" when written: the end line does not repeat it, and never says
     // "fixed" unproven. Oversight, 2026-11-12: the acknowledgement showed twice, and "fixed" on a leak not yet proven)
-    report(!/🚨/.test(shownW) && /⚓ Anzuelo ✅ checks passed/.test(shownW) && q === '',
+    report(!/🚨/.test(shownW) && /⚓ Anzuelo ✅ process checks passed/.test(shownW) /* (says what was checked, not that the work is right: read as approval of answers the owner then rejected. Plan quiet-screen, Task 4c) */ && q === '',
       'visible: under v2 a work turn that passes shows the checks passed, without repeating the acknowledgement or saying "fixed"; a question shows nothing', [w.slice(0, 300), q.slice(0, 200)]);
     // (an upgrade proves the engine runs in the project with its own hooks; the probe leaves no state behind)
     const { probeEngine } = await import('../hooks-main.mjs');
