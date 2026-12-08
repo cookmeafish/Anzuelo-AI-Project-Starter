@@ -5256,6 +5256,13 @@ if (STARTER_REPO) { // (the starter's install and uninstall)
     const removed = typeof lm.pruneChainLogs === 'function' ? lm.pruneChainLogs(ld, now) : null, left = fs.readdirSync(ld).sort(), has = k => left.some(f => f.includes(`-${k}.`) || f === `scripts-${k}`), all = k => ['two-chains', 'chain', 'chainB', 'scripts'].every(p => left.some(f => f.startsWith(`${p}-${k}`)));
     const got = { removed, keep: ['n1', 'n2', 'n3', 'oldfail', 'going'].filter(k => !all(k)), gone: ['oldpass', 'oldstop', 'ancientfail', 'crashed'].filter(has) };
     report(got.removed === 4 && !got.keep.length && !got.gone.length, 'leaks: the release logs keep the newest 3 runs, an older failed run for 14 days and a run still going; older passed or stopped runs go with all their files', JSON.stringify(got)); }
+  // (a release's own temp folder, tmp-<key>, goes when no live chain holds it (its .chain-pid process is gone, or it has
+  // none), whatever its age: a killed chain's exit trap never ran. Oversight, 2026-12-08: a crashed run's folder stayed)
+  { const lm = await import('../../starter/leaks.mjs'), fz = testDir('frozen-');
+    for (const k of ['live', 'dead', 'nopid']) fs.mkdirSync(path.join(fz, `tmp-${k}`, 'anzuelo-tests'), { recursive: true });
+    fs.writeFileSync(path.join(fz, 'tmp-live', '.chain-pid'), String(process.pid)); fs.writeFileSync(path.join(fz, 'tmp-dead', '.chain-pid'), '999999999'); fs.mkdirSync(path.join(fz, 'rel-x'));
+    const removed = typeof lm.pruneChainTemps === 'function' ? lm.pruneChainTemps(fz) : null, left = fs.readdirSync(fz).sort().join(',');
+    report(removed === 2 && left === 'rel-x,tmp-live', 'leaks: a release temp folder held by a live chain stays; one whose chain is gone, or that names none, is removed; nothing else is touched', JSON.stringify({ removed, left })); }
   // (trial rounds: the newest ones keep their temp projects, transcript folders and frozen copy for judging; older
   // rounds' are removed, and nothing else in those folders. Lesson (2026-11-12): 714 trial transcript folders piled up)
   const { pruneRounds, slug } = await import('../../starter/trials/prune.mjs'), w = testDir('trialprune-');

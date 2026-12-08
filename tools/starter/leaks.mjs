@@ -87,6 +87,20 @@ export function pruneChainLogs(dir, now = Date.now()) {
   return n;
 }
 
+// A release's temp folders (~/.anzuelo-frozen/tmp-<key>): one goes when no live chain holds it, its .chain-pid process
+// gone or none written, whatever its age (a killed chain's exit trap never runs). Safe at a chain's start: one release
+// runs at a time, and the new one wrote its own pid first. Oversight, 2026-12-08: a crashed run's folder stayed
+export function pruneChainTemps(frozen) {
+  const alive = pid => { try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; } };
+  let n = 0;
+  for (const d of ls(frozen).filter(f => /^tmp-/.test(f))) {
+    const pid = Number((() => { try { return fs.readFileSync(path.join(frozen, d, '.chain-pid'), 'utf8'); } catch { return ''; } })().trim());
+    if (pid > 0 && alive(pid)) continue;
+    fs.rmSync(path.join(frozen, d), { recursive: true, force: true }); n++;
+  }
+  return n;
+}
+
 // The rises past their budget, one plain line each ([] when nothing leaked)
 export function compare(before, after, budget = BUDGET) {
   const out = [];
@@ -99,7 +113,7 @@ export function compare(before, after, budget = BUDGET) {
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const pl = process.argv.indexOf('--prune-logs'); if (pl > 0 && process.argv[pl + 1]) console.log(`leaks: ${pruneChainLogs(process.argv[pl + 1])} old release run(s) removed from the logs`);
+  const pl = process.argv.indexOf('--prune-logs'); if (pl > 0 && process.argv[pl + 1]) console.log(`leaks: ${pruneChainLogs(process.argv[pl + 1])} old release run(s) removed from the logs, ${pruneChainTemps(path.dirname(path.resolve(process.argv[pl + 1])))} temp folder(s) no chain holds`);
   const i = process.argv.indexOf('--save'), j = process.argv.indexOf('--compare');
   if (i > 0 && process.argv[i + 1]) { const s = snapshot(); fs.writeFileSync(process.argv[i + 1], JSON.stringify(s)); console.log(`leaks: snapshot saved (${JSON.stringify({ ...s, nodeCacheAt: undefined, projectCache: undefined, projects: cacheSum(s) })})`); } // (project paths stay in the file, out of logs)
   else if (j > 0 && process.argv[j + 1]) {
