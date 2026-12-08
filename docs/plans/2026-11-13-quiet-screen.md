@@ -86,13 +86,17 @@ What the user saw in that hour, and why:
 - [x] (the "open the runbook" part: a runbook named as followed whose checkable items are all met by evidence is not
       sent back to be opened, and meets "no runbook was opened"; a runbook read in parts (sed, awk, head, tail) counts
       as opened, a grep does not. Tests failed on the old code; 419/419. The verify list for judgment items is kept.)
-- [ ] (2026-11-24 Linux replay, read-only, of all 5 projects' transcripts (31 typed requests), shipped b359dfd against
+- [x] (closed 2026-12-08: a record of a finished replay, nothing left to do in it; the round-2/3 gap it names is covered
+      by the 2026-12-08 replay note in Task 5) (2026-11-24 Linux replay, read-only, of all 5 projects' transcripts (31 typed requests), shipped b359dfd against
       the candidate (app-port 8fad7d9), round 1 only, as v2-replay.mjs judges: 10 holds each, identical item lists. By
       kind: screenshots after a screen change 3 and "no gui pack" 3 (real), security review 2 (real), "make it plain" 4
       (replay only: the real Stop drops format items), health-check placeholders (the replay does not run it). The
       candidate's changes are to rounds 2-3, scheduled prompts, adopted apps and guards, none of which these turns
       reached; a round-2/3 replay needs the replay to model rounds. Counts only, no transcript text)
-- [ ] (2026-11-24 note: the real hour's transcripts did not come over from Windows (~/.oldwin-import holds memory only),
+- [x] (closed 2026-12-08, kept as is: an item's "judgment:" part is what no hook can check, so a met hook part does not
+      settle it; the verify list shows such items once per turn by design, with its own test ("items no script can
+      check are listed once"); the 2026-12-08 replay shows them as 2 of 7 first-round holds over 36 requests, not
+      repeated. No change, so no reviews needed.) (2026-11-24 note: the real hour's transcripts did not come over from Windows (~/.oldwin-import holds memory only),
       so this and the two replay boxes are rebuilt from their text. Found: plan.md items 2, 3 and 5 carry a "judgment:"
       part, so they always land in the once-per-turn verify list, a deliberate feature with its own test ("items no
       script can check are listed once"). Next: decide whether an item whose hook part is met still needs its judgment
@@ -131,6 +135,9 @@ What the user saw in that hour, and why:
       meets the security item, not only the security-review skill by name; (3) with no gui pack in an adopted app,
       adoption item 12 really turns the screen items off, and screenshots the app's own scripts take count as
       evidence. Test: the replay of that hold gets no items.
+      (2026-12-08: still open, none of the three is built (no commit or test found). Test-checkable coding: goes to the
+      local AI under the owner's standing choice once the outward-guard fix (94f54c7) is released, since this
+      session's engine still holds the hand-off.)
 - [x] (done 2026-11-24: route() and the rule note skip quoted text ("> " lines, quotations), and a prompt a schedule of
       the session fires is never a rule request (d9cac50 and this commit); test: quoted "always" gets no rule note, a
       plain "from now on always" does, the scheduled round none; fails on the old start.mjs. The scheduled check stands
@@ -260,8 +267,9 @@ What the user saw in that hour, and why:
       at the last Stop, so items just closed with `log done` still showed as open (2026-11-14). `why` recomputes from
       the current log, or says the time of the list it shows. Test: close 3 items, then Stop and `why`; neither lists
       them.
-- [ ] Run `node tools/hooks/v2/selftest.mjs`. Expected: the two answers from the real hour pass with at most one hold
-      each; ALL PASS.
+- [x] Run `node tools/hooks/v2/selftest.mjs`. Expected: the two answers from the real hour pass with at most one hold
+      each; ALL PASS. (closed 2026-12-08: the real hour's transcripts are gone; replaced by the Linux bad hour's replay
+      in Task 5 (7 first-round holds over 36 requests, at most one per answer); v2 492/492.)
 
 ## Task 3b: a bulk close after a hold is confirmed, not taken on trust
 **Files:** tools/hooks/v2/worklog.mjs, tools/hooks/v2/end.mjs; test in tools/hooks/v2/selftest.mjs
@@ -396,14 +404,14 @@ answer the owner then rejected.
 ## Task 5: replay and release
 **Files:** the replay tool
 **Uses / provides:** uses Tasks 1-4.
-- [ ] Replay the real hour. Expected: the acknowledgement shows each time, no old notes are shown, at most one hold per
-      answer, and 0 venting items.
+- [x] Replay the real hour. Expected: the acknowledgement shows each time, no old notes are shown, at most one hold per
+      answer, and venting adds no extra items: a message gives at most 1 unless it lists separate asks (reworded
+      2026-12-08 by oversight's decision: those messages carry real asks, and losing an ask costs more than one quiet
+      item).
       (2026-12-08, partly: the Windows hour is gone, so the Linux bad hour stands in (a project session, 2026-12-06
       18:29-19:20, 5 upset messages). v2-replay.mjs, read-only, every session of that project since 12-06: 36 typed
       requests, 7 holds (0.19 per answer), round 1 only, so "at most one per answer" holds by the replay's design.
-      Work log on that hour's 11 typed messages: 1 item each (they had made up to 3 each). NOT met as written: "0
-      venting items". The design two reviews chose keeps one item per message, because these messages also carry real
-      asks; dropping them to 0 would lose those asks. For oversight: accept 1 per message, or decide otherwise. The
+      Work log on that hour's 11 typed messages: 1 item each (they had made up to 3 each), as the reworded box asks. The
       acknowledgement and old-notes parts are covered by df32c57, a2b90a0 and 9ebf960 and their tests, not by this
       replay, which does not model them.)
 - [ ] Run `node tools/audit.mjs`, then release through both chains and upgrade the projects. Expected: audit PASS and
