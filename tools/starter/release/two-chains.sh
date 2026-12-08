@@ -44,6 +44,11 @@ cd "$WORK" && ANZUELO_RELEASE_REPO="$REPO" sh "$HERE/frozen-chain.sh" "$SHA" $2 
 echo "after A: $(pool)" >> "$OUT"
 # (a failed chain A ends the pair: chain B on a commit that already failed only loads the machine. Lesson (2026-11-12):
 # A failed its pre-audit in 8 s and B ran the whole suite on the same commit)
+# (a stopped chain A leaves no copy: nothing in it is worth looking at. A failed one keeps it, among the newest 3, to see
+# why. Plan no-leaks, Task 3: a stopped chain left its copy, 2026-12-08)
+A="$HOME/.anzuelo-frozen/rel-$KEY"
+if ! grep -q '^CHAIN PASS' "$L/chain-$KEY.log" && { grep -q '^FAIL stopped' "$L/chain-$KEY.log" || grep -qs '^stopped: ' "$A"/.cache/chain-*.txt; }; then
+  git -C "$REPO" worktree remove --force "$A" 2>/dev/null || rm -rf "$A"; git -C "$REPO" worktree prune; echo "chain A stopped: its copy removed" >> "$OUT"; fi
 if ! grep -q '^CHAIN PASS' "$L/chain-$KEY.log"; then echo "chain A failed: chain B not started" >> "$OUT"; touch "$L/two-chains-$KEY.done"; echo "TWO-CHAINS DONE" >> "$OUT"; exit 1; fi
 git -C "$REPO" worktree add -q --detach "$HOME/.anzuelo-frozen/rel-$KEY-r2" "$SHA" 2>> "$OUT"
 cd "$HOME/.anzuelo-frozen/rel-$KEY-r2" && node tools/hooks/wire.mjs > /dev/null 2>&1; mkdir -p .cache
