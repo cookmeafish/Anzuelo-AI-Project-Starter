@@ -5236,6 +5236,15 @@ if (STARTER_REPO) { // (the starter's install and uninstall)
   const loud = compare(base, { ...base, tests: 5, nodeCacheAt: { v: 2 }, transcripts: 715, processes: 2, pagedMB: 900 });
   report(/anzuelo-compile-cache/.test(installed) && inTemp === 'none' && kept === 5 && oldGone && emptied && quiet === 0 && loud.length === 5 && BUDGET.transcripts === 0,
     'leaks: the compile cache is on only for an installed engine, in its own folder, pruned to a cap; the leak check flags each count past its budget and nothing within it', JSON.stringify({ installed, inTemp, kept, oldGone, emptied, quiet, loud }));
+  // (the snapshot counts the starter's worktrees, judged past +1 (a chain keeps its own copy), and each listed project's
+  // .cache/ files, reported only: other sessions write there during an hour-long chain. Plan no-leaks, Task 6)
+  { const { snapshot: snap } = await import('../../starter/leaks.mjs'), pd = testDir('leakproj-'), keepEnv = process.env.ANZUELO_LEAK_PROJECTS;
+    fs.mkdirSync(path.join(pd, '.cache', 'gui-review', 'r1'), { recursive: true }); for (const f of ['a', 'b', 'gui-review/r1/c']) fs.writeFileSync(path.join(pd, '.cache', f), 'x');
+    process.env.ANZUELO_LEAK_PROJECTS = pd; const s = snap(); keepEnv === undefined ? delete process.env.ANZUELO_LEAK_PROJECTS : process.env.ANZUELO_LEAK_PROJECTS = keepEnv;
+    const wtBase = { ...base, worktrees: 5, projectCache: { [pd]: 3 } };
+    const got = { worktrees: s.worktrees, cache: s.projectCache?.[pd], oneMore: compare(wtBase, { ...wtBase, worktrees: 6 }).length, twoMore: compare(wtBase, { ...wtBase, worktrees: 7 }).length, cacheRose: compare(wtBase, { ...wtBase, projectCache: { [pd]: 9000 } }).length };
+    report(Number.isInteger(got.worktrees) && got.worktrees >= 1 && got.cache === 3 && got.oneMore === 0 && got.twoMore === 1 && got.cacheRose === 0,
+      'leaks: the snapshot counts the starter\'s worktrees (judged past +1) and each listed project\'s .cache/ files (reported only)', JSON.stringify(got)); }
   // (trial rounds: the newest ones keep their temp projects, transcript folders and frozen copy for judging; older
   // rounds' are removed, and nothing else in those folders. Lesson (2026-11-12): 714 trial transcript folders piled up)
   const { pruneRounds, slug } = await import('../../starter/trials/prune.mjs'), w = testDir('trialprune-');
