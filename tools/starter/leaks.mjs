@@ -65,7 +65,7 @@ export function snapshot() {
     // (Linux has no paged pool: the kernel's unreclaimable slab (SUnreclaim) stands for kernel memory a leak would hold, and
     // the leftover test processes are read from /proc, as the Windows probe counts them. The move to Linux, 2026-11-23)
     try { const kb = Number(/^SUnreclaim:\s+(\d+)/m.exec(fs.readFileSync('/proc/meminfo', 'utf8'))?.[1]); if (Number.isFinite(kb)) s.pagedMB = Math.round(kb / 1024); } catch { }
-    s.processes = ls('/proc').filter(p => /^\d+$/.test(p) && Number(p) !== process.pid).filter(p => { try { const c = fs.readFileSync(`/proc/${p}/cmdline`, 'utf8').split('\0'); return /(^|\/)node$/.test(c[0]) && /anzuelo-tests|anzuelo-frozen/.test(c.join(' ')); } catch { return false; } }).length;
+    s.processList = chainProcesses(); s.processes = s.processList.length;
   }
   return s;
 }
@@ -108,13 +108,35 @@ export function pruneChainTemps(frozen) {
   return n;
 }
 
+// The chain's own test processes on Linux, each { pid, cmd } (home shown as ~): node processes descended from the chain's
+// shell (ANZUELO_CHAIN_PID), or whose temp folder or command line lies under the chain's TEMP (a child that escaped to
+// init keeps its TEMP). Outside a chain, every engine test process counts, as before. Oversight, 2026-12-08: a suite
+// run beside the chain was counted as the chain's leak.
+export function chainProcesses({ root = Number(process.env.ANZUELO_CHAIN_PID) || 0, temp = process.env.ANZUELO_CHAIN_PID ? process.env.TMPDIR || '' : '', self = process.pid } = {}) {
+  if (process.platform !== 'linux') return [];
+  const rd = (p, f) => { try { return fs.readFileSync(`/proc/${p}/${f}`, 'utf8'); } catch { return ''; } };
+  const ppid = p => { const s = rd(p, 'stat'); return Number(s.slice(s.lastIndexOf(')') + 2).split(' ')[1]) || 0; };
+  const t = temp.replace(/\/+$/, ''), under = d => !!t && (d === t || d.startsWith(t + '/'));
+  const descends = p => { for (let q = ppid(p), n = 0; q > 1 && n < 200; q = ppid(q), n++) if (q === root) return true; return false; };
+  const out = [];
+  for (const p of ls('/proc')) {
+    if (!/^\d+$/.test(p) || Number(p) === self) continue;
+    const c = rd(p, 'cmdline').split('\0').filter(Boolean); if (!/(^|\/)node$/.test(c[0] || '')) continue;
+    const cmd = c.join(' ');
+    const mine = !root && !t ? /anzuelo-tests|anzuelo-frozen/.test(cmd)
+      : (root > 1 && descends(Number(p))) || (!!t && cmd.includes(t)) || rd(p, 'environ').split('\0').some(e => { const m = /^(?:TMPDIR|TEMP|TMP)=(.*)$/.exec(e); return !!m && under(m[1]); });
+    if (mine) out.push({ pid: Number(p), cmd: (HOME ? cmd.split(HOME).join('~') : cmd).slice(0, 160) });
+  }
+  return out;
+}
+
 // The rises past their budget, one plain line each ([] when nothing leaked)
 export function compare(before, after, budget = BUDGET) {
   const out = [];
   for (const k of ['temp', 'tests', 'cache', 'transcripts', 'frozen', 'worktrees', 'anzuelo']) if ((after[k] ?? 0) - (before[k] ?? 0) > budget[k]) out.push(`${k}: ${before[k]} -> ${after[k]} (budget +${budget[k]})`);
   const grew = Object.entries(after.nodeCacheAt || {}).filter(([v, t]) => t > (before.nodeCacheAt?.[v] || 0)).map(([v]) => v);
   if (grew.length > budget.nodeCache) out.push(`Node's default compile cache grew: ${grew.join(', ')}`);
-  if (after.processes > budget.processes) out.push(`processes: ${after.processes} test processes still running`);
+  if (after.processes > budget.processes) out.push(`processes: ${after.processes} test processes still running${after.processList?.length ? ` (${after.processList.map(x => `${x.pid} ${x.cmd}`).join('; ')})` : ''}`);
   if (before.pagedMB != null && after.pagedMB != null && after.pagedMB - before.pagedMB > budget.pagedMB) out.push(`kernel pool (paged): ${before.pagedMB} -> ${after.pagedMB} MB (budget +${budget.pagedMB})`);
   return out;
 }

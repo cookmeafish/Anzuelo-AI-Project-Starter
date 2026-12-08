@@ -5245,6 +5245,26 @@ if (STARTER_REPO) { // (the starter's install and uninstall)
   const loud = compare(base, { ...base, tests: 5, nodeCacheAt: { v: 2 }, transcripts: 715, processes: 2, pagedMB: 900 });
   report(/anzuelo-compile-cache/.test(installed) && inTemp === 'none' && kept === 5 && oldGone && emptied && quiet === 0 && loud.length === 5 && BUDGET.transcripts === 0,
     'leaks: the compile cache is on only for an installed engine, in its own folder, pruned to a cap; the leak check flags each count past its budget and nothing within it', JSON.stringify({ installed, inTemp, kept, oldGone, emptied, quiet, loud }));
+  // (the leak check counts only the chain's own test processes, each named by pid and command: a node process
+  // descended from the chain's shell, or one whose temp folder lies under the chain's TEMP (a child that escaped to
+  // init keeps its TEMP). A suite run beside the chain is not the chain's leak. Oversight, 2026-12-08)
+  if (process.platform === 'linux') {
+    const lm = await import('../../starter/leaks.mjs'), { spawn } = await import('node:child_process');
+    const ct = testDir('chaintemp-'), other = testDir('othertemp-'), sleep = ['-e', 'setTimeout(() => {}, 30000)', 'anzuelo-tests'];
+    const decoy = spawn(process.execPath, sleep, { env: { ...process.env, TMPDIR: other, TEMP: other, TMP: other }, stdio: 'ignore' });
+    const ours = spawn(process.execPath, sleep, { env: { ...process.env, TMPDIR: ct, TEMP: ct, TMP: ct }, stdio: 'ignore' });
+    await new Promise(r => setTimeout(r, 300));
+    let byTemp = [], byKin = [], named = false, line = '';
+    try {
+      const pick = l => (l || []).map(x => x.pid).filter(p => p === decoy.pid || p === ours.pid).sort();
+      const t = typeof lm.chainProcesses === 'function' ? lm.chainProcesses({ root: 0, temp: ct }) : null;
+      byTemp = pick(t); named = !!t?.find(x => x.pid === ours.pid && /setTimeout/.test(x.cmd));
+      byKin = pick(typeof lm.chainProcesses === 'function' ? lm.chainProcesses({ root: process.pid, temp: path.join(ct, 'none') }) : null);
+      line = lm.compare({ processes: 0 }, { processes: 1, processList: [{ pid: 4242, cmd: 'node x.mjs' }] }).join(' ');
+    } finally { decoy.kill(); ours.kill(); }
+    report(JSON.stringify(byTemp) === JSON.stringify([ours.pid]) && named && byKin.length === 2 && /4242 node x\.mjs/.test(line),
+      'leaks: the process count takes only the chain\'s own (under its TEMP, or descended from it), never a suite run beside it, and names each by pid and command', JSON.stringify({ byTemp, ours: ours.pid, decoy: decoy.pid, named, byKin, line }));
+  }
   // (the snapshot counts the starter's worktrees, judged past +1 (a chain keeps its own copy), and each listed project's
   // .cache/ files, reported only: other sessions write there during an hour-long chain. Plan no-leaks, Task 6)
   { const { snapshot: snap } = await import('../../starter/leaks.mjs'), pd = testDir('leakproj-'), keepEnv = process.env.ANZUELO_LEAK_PROJECTS;
