@@ -435,7 +435,8 @@ sweep('every REQ tag is enforced and tested', () => {
       catch { fail.push(`only ${untested.length} requirement tags lack a v2 test now: write ${untested.length} to ${V2_UNTESTED_FILE}`); } }
     for (const line of read(abs('docs/checks/user-requirements.md')).split(/\r?\n/)) {
       const c = line.split('|').map(x => x.trim()), day = /^\d{4}-\d{2}-\d{2}$/.test(c[2] || '') ? c[2] : '';
-      if (day > V2_RATCHET_DAY) for (const t of (c[c.length - 2] || '').split(/[,\s]+/).filter(x => /^[a-z][a-z0-9-]+$/.test(x))) if (!v2tests.includes(t)) fail.push(`requirement row ${c[1]} (${day}) tag ${t} has no v2 test`);
+      if (day > V2_RATCHET_DAY) for (const t of tagsInText(line, knownTag)) if (!v2tests.includes(t)) // (the same reader as the docs' tags: a plain word is no tag. Item 1c's lesson, again in this second reader)
+ fail.push(`requirement row ${c[1]} (${day}) tag ${t} has no v2 test`);
     }
   }
   // (a row of 3+ clauses checked by one tag: split or map each clause, or mark it "judgment"; rows before the rule are left. Oversight's audit, 2026-11-14)

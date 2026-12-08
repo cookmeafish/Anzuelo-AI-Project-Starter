@@ -106,7 +106,10 @@ docs/STATUS.md, which here is the template new projects start from).
     the rewrite's parity check (each v1 behaviour v2 removed is kept with a test, dropped with a reason, or open), which
     that plan's open steps cover - oversight's reading from context, the original wording is lost - cost if wrong:
     a different diff someone wanted is not done until asked again)
-- [ ] 4. The root-cause rule in the engine.
+- [x] 4. The root-cause rule in the engine. (2026-12-08: hard rule 4 gained the root-cause sentence, as both
+  independent reviewers picked over a new rule 19 or routing alone; debug got narrow trigger phrases (807 real
+  messages swept: none newly routed); requirement row 54; no automatic end check until the fix-proof replay has 20+
+  real fix turns)
 - [ ] 5. GUI testing gaps.
 - [ ] 6. The orchestrator feature (my plan is coming).
 - [ ] 7. The .anzuelo migration of every project but the starter, with its audit check.

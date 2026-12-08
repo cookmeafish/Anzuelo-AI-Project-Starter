@@ -64,7 +64,9 @@
    files) go through **research**: independent sources, paid and biased ones screened out, and a "did I make that up?"
    check tracing every fact to something read this turn. A proof runs in the user's real setup (the active mode's
    language and data, their provider), never the developer's defaults, and its output is judged as the user would get
-   it (language, length, tone), not only counted as passing (2026-11-15).
+   it (language, length, tone), not only counted as passing (2026-11-15). A fix goes through **debug**: find the root
+   cause, fix the source rather than the one case shown, and prove it with a test that failed before the fix and passes
+   after (2026-12-08).
 5. **Questions get answers, not edits.** Change files only when asked. Protected files (`protectedOriginals`) are
    never changed. Versioned files (`noOverwrite`) get a new version instead of an overwrite.
 6. **No outward actions without an explicit OK in this conversation:** sending or posting messages, emails or
