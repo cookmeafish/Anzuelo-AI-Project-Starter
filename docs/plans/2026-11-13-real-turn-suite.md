@@ -53,9 +53,15 @@ keeps every character that is not a letter or digit, and Task 1's test checks th
 ## Task 1: record and scrub
 **Files:** tools/starter/real-turns/record.mjs (new), tools/starter/real-turns/fixtures/ (new)
 **Uses / provides:** provides the fixture format Tasks 2-5 read.
-- [ ] `record.mjs <transcript> <behavior> --at <timestamp>` writes one fixture: the hook event, its JSON input, the
+- [x] `record.mjs <transcript> <behavior> --at <timestamp>` writes one fixture: the hook event, its JSON input, the
       transcript rows it reads (scrubbed), the files it reads (the notes lines, scrubbed), and the expected output.
-- [ ] Run `node tools/starter/real-turns/record.mjs --self-test`. Expected: scrubbing keeps every non-letter character
+      (2026-12-08: built. Assumed: the scrubber keeps a small public vocabulary (the engine's markers, the default
+      settings, the runbook and skill triggers, shell command names) and replaces every other letter or digit run; names
+      from docs/names.json and the project folder names are always scrubbed. Keeping every word of the hooks' code
+      kept a project's own domain words, so it was narrowed. A real recording keeps about 300 ordinary words and no
+      name or number. Fixtures from real projects are not committed until oversight judges one; the notes lines are
+      not recorded yet. Cost if wrong: Task 2's replay shows a scrubbed fixture that no longer triggers its hook.)
+- [x] Run `node tools/starter/real-turns/record.mjs --self-test`. (2026-12-08: RECORD SELF-TEST: PASS) Expected: scrubbing keeps every non-letter character
       and the length of a sample with quotes, backslashes, an emoji, accented letters and a 2,000-character line, and no
       word of the original remains.
 
