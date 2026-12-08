@@ -173,7 +173,7 @@ export function skillBooks({ parts = false } = {}) {
 // The runbook whose trigger phrase matches the request best: one that opens the request wins, then the longest. A rule
 // said as an order ("never <x> again", "de ahora en adelante") routes to the project runbook, as the reminder's hint only.
 const RULE_CUE = /(?:^|[.!?;¡]\s*)(?:never|don'?t ever|do not ever)\s+\w+\b[^.!?\n]{0,80}\bagain\b|\b(?:de ahora en adelante|a partir de ahora|desde ahora)\b|(?:^|[.!?;¡]\s*)nunca m[aá]s\s/imu;
-const STANDING = /(?:^|[.!?;]\s+)(?:every|each|all|no) (?:new |single )?[\p{L}-]+ (?:links?|has|have|gets?|goes|go|must|should|needs?|stays?|uses?|keeps?|ends?|starts?|names?|includes?|is always|are always|is never|are never)\b/iu,
+const STANDING_WHERE = /(?:^|[.!?;]\s+)(?:please\s+)?(?:use|show|put|add|make|keep|give|include|display|link|have|set)\b[^.!?\n]{0,80}?(?:\b(?:on|in|across|to) (?:every|each|all) (?:pages?|screens?|views?|files?|docs?|notes?|sections?|tabs?)\b|\b(?:across|throughout) the (?:whole |entire )?(?:app|site|project|docs)\b|\beverywhere\b)/i, /* (a standing ask by place. Oversight's audit, 2026-11-14) */ STANDING = /(?:^|[.!?;]\s+)(?:every|each|all|no) (?:new |single )?[\p{L}-]+ (?:links?|has|have|gets?|goes|go|must|should|needs?|stays?|uses?|keeps?|ends?|starts?|names?|includes?|is always|are always|is never|are never)\b/iu,
   // (the same in Spanish: "cada factura debe mostrar ...". Lesson (the old suite under v2): a Spanish standing rule got
   // no rule handling)
   STANDING_ES = /(?:^|[.!?;¡¿]\s*)(?:cada|todas? las?|todos? los?|ningún|ninguna) (?:nuev[oa]s? )?[\p{L}-]+ (?:debe|deben|tiene que|tienen que|lleva|llevan|incluye|incluyen|usa|usan|muestra|muestran|siempre|nunca)\b/iu;
@@ -232,7 +232,7 @@ export function route(prompt, books = runbooks(), opts = {}) {
   // (a message relayed from another session, a helper or a task notice sets no standing rule: its rule words are not the
   // user's. Lesson (a peer session, live): a status report quoting a capital "NEVER" read as a rule)
   const relayedMsg = /^\s*Another Claude session sent a message|<(cross-session-message|agent-message|task-notification)\b/.test(String(prompt));
-  const proj = books.find(b => b.file === 'docs/playbooks/project.md'), rule = proj && !relayedMsg && !opts.noRule && (STANDING.test(said) || STANDING_ES.test(said) || makeSureRule(said) || RULE_CUE.test(bare) || capsWeight(bare).rule || /\b(that|this|it) (should|must|can) never happen again\b/i.test(said) || /,\s*(always|never)\s*(?:[.!]+|$)/im.test(said));
+  const proj = books.find(b => b.file === 'docs/playbooks/project.md'), rule = proj && !relayedMsg && !opts.noRule && (STANDING.test(said) || STANDING_WHERE.test(said) || STANDING_ES.test(said) || makeSureRule(said) || RULE_CUE.test(bare) || capsWeight(bare).rule || /\b(that|this|it) (should|must|can) never happen again\b/i.test(said) || /,\s*(always|never)\s*(?:[.!]+|$)/im.test(said));
   // (a question that asks to make nothing does not route on a one-word trigger alone: "no images in any guide???" asks no
   // guide. As the old engine. Lesson (the old suite under v2): a frustrated question routed to the deliverable runbook)
   const askOnly = best && !/\s/.test(best.phrase) && /\?/.test(String(prompt)) && !MAKE_REQUEST.test(String(prompt));
