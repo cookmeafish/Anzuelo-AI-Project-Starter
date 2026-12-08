@@ -4911,6 +4911,17 @@ if (STARTER_REPO) { // (the starter's install and uninstall)
     const guiTool = async f => { const r = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..'), p = [path.join(r, 'packs/gui/files/tools', f), path.join(r, 'tools', f)].find(x => fs.existsSync(x));
       if (!p && fs.existsSync(path.join(r, 'packs/gui/files/tools'))) report(false, `gui: ${f} is in packs/gui/files/tools (the starter ships it)`, 'missing'); /* (in the starter a missing tool fails; a project without the pack skips) */
       return p ? import((await import('node:url')).pathToFileURL(p).href) : null; };
+    // (before and after: each shot is compared with the last approved one of that page, size and theme; a page that
+    // changed although the turn did not touch it is a WARN. Plan gui-testing-gaps, Task 5. Tested on generated PNGs)
+    { const GP = await guiTool('gui-compare.mjs'); if (GP) {
+      const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'anzuelo-cmp-')), img = (shift = 0) => { const w = 40, h = 30, px = Buffer.alloc(w * h * 4, 255); for (let y = 10; y < 20; y++) for (let x = 5 + shift; x < 15 + shift; x++) px.fill(0, (y * w + x) * 4, (y * w + x) * 4 + 3); return GP.encodePng(w, h, px); };
+      try {
+        const dec = GP.decodePng(img()), first = GP.checkApproved(dir, 'home-40x30-light', img(), { touched: false }), same = GP.checkApproved(dir, 'home-40x30-light', img(), { touched: false });
+        const moved = GP.checkApproved(dir, 'home-40x30-light', img(8), { touched: false }), touched = GP.checkApproved(dir, 'home-40x30-light', img(8), { touched: true });
+        GP.checkApproved(dir, 'home-40x30-light', img(8), { approve: true }); const after = GP.checkApproved(dir, 'home-40x30-light', img(8), { touched: false });
+        report(dec.width === 40 && dec.height === 30 && dec.data[0] === 255 && first.status === 'new' && same.status === 'same' && !same.warn && moved.status === 'changed' && /changed since it was approved/.test(moved.warn || '') && touched.status === 'changed' && !touched.warn && after.status === 'same',
+          'gui: a shot is compared with the last approved one; the first is kept as the baseline, an untouched page that shifted is a WARN, a touched one is not, and --approve makes the new picture the baseline', JSON.stringify({ first, same, moved, touched, after }));
+      } finally { fs.rmSync(dir, { recursive: true, force: true }); } } }
     // (the accessibility scan: low contrast by the WCAG formula, unlabeled inputs, images without alt text, controls with
     // no name, each a WARN line. Plan gui-testing-gaps, Task 4. The page sends the raw colors and labels; judged here)
     { const GA = await guiTool('gui-a11y.mjs'); if (GA) {

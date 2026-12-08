@@ -25,6 +25,11 @@
       "Used by tools/screenshot.mjs"
     ],
     [
+      "`tools/gui-compare.mjs`",
+      "Before and after: each shot against its approved one (.cache/gui-review/approved/)",
+      "--approve updates them; --no-compare skips it"
+    ],
+    [
       "`tools/gui-a11y.mjs`",
       "The accessibility scan on each shot: contrast, labels, alt text, control names",
       "WARN lines; --no-a11y skips it"

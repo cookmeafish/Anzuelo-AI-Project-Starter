@@ -109,9 +109,13 @@ The gaps:
 ## Task 5: before-and-after picture comparison
 **Files:** packs/gui/files/tools/screenshot.mjs
 **Uses / provides:** none.
-- [ ] Keep the last approved shot per page and size in `.cache/gui-review/approved/`. Compare each new shot with it,
+- [x] (2026-12-08: tools/gui-compare.mjs, a dependency-free PNG reader matching PIL exactly on 4 real screenshots;
+      the first shot is the baseline, --approve updates it, --pages names the touched pages. Assumed: without --pages
+      a change is only noted, not warned - nothing says which pages were touched; cost if wrong: an accidental change
+      is a plain line, not a WARN) Keep the last approved shot per page and size in `.cache/gui-review/approved/`. Compare each new shot with it,
       and report pages that changed although this turn didn't touch them.
-- [ ] Run `node tools/hooks/v2/selftest.mjs` with a fixture where an untouched page shifts. Expected: it's reported; an
+- [x] (2026-12-08: generated PNGs: a shifted untouched page warned, a touched one not, an unchanged one quiet; the
+      wiring in screenshot.mjs is owed a browser run) Run `node tools/hooks/v2/selftest.mjs` with a fixture where an untouched page shifts. Expected: it's reported; an
       unchanged page isn't.
 
 ## Task 6: native windows and the end check

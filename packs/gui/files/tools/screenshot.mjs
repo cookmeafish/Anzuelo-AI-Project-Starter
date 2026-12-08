@@ -11,6 +11,9 @@
 //   --steps flow.json          interactions: [{"click":"#go"},{"type":"#q","text":"hi"},{"wait":500},{"eval":"js"},{"shot":"after-search"}]
 //                              checks: {"expect":"#total","text":"3 items"} (or count / value / visible), {"eval":"js","equals":v};
 //                              a mismatch prints "FAIL ... expected X, got Y" and the run exits 4 (tools/gui-expect.mjs)
+//   --approve                  make this round's shots the approved ones (.cache/gui-review/approved/). Each shot is
+//                              compared with its approved one; with --pages, a changed page it does not name is a
+//                              WARN (it changed although untouched). --no-compare skips it (tools/gui-compare.mjs)
 //   --no-a11y                  skip the accessibility scan (on by default: low contrast, unlabeled inputs, images with
 //                              no alt text, nameless buttons and links, as WARN lines; tools/gui-a11y.mjs)
 //   --crawl                    try every visible control once (fresh load each), at the first size and theme; dead,
@@ -168,6 +171,11 @@ async function webShots(target, steps = [], name = PAGE) {
       const file = path.join(outDir, `${label}-${w}x${h}-${theme}.png`);
       fs.writeFileSync(file, Buffer.from(data, 'base64'));
       shots.push(file);
+      // (before and after: compared with the last approved shot; a changed page --pages does not name is a WARN. tools/gui-compare.mjs)
+      if (!has('--no-compare')) { let P = null; try { P = await import('./gui-compare.mjs'); } catch { }
+        if (P) { const pages = opt('--pages', ''), touched = !pages || pages.split(',').some(p => label === p.trim() || label.startsWith(`${p.trim()}-`));
+          const r = P.checkApproved(path.join(ROOT, '.cache', 'gui-review', 'approved'), `${label}-${w}x${h}-${theme}`, Buffer.from(data, 'base64'), { touched, approve: has('--approve') });
+          if (r.warn) warn(r.warn); else if (r.status === 'changed') console.log(`CHANGED since approved: ${label} ${w}x${h} ${theme} (--approve once it is right)`); } }
       console.log('SCREENSHOT: ' + path.relative(ROOT, file).split(path.sep).join('/'));
     };
 
