@@ -797,18 +797,9 @@ export function changedFiles(since, cfg) {
   return out;
 }
 
-// Files the engine itself wrote in other hook runs (a sync after an edit, a suspended check in config.json), by mtime:
-// consequences of the engine, not edits by the agent. Lesson: the prompt hook's own config write demanded the self-tests.
-const ENGINE_WRITES = 'engine-writes.json';
-const engineWrites = () => readJSON(path.join(STATE, ENGINE_WRITES), {});
-export function flushEngineWrites(extra = []) {
-  const ps = [...GENERATED_WRITES, ...extra];
-  if (!ps.length || envOf('BENCH')) return;
-  const old = engineWrites(), now = Date.now(), out = {};
-  for (const [p, t] of Object.entries(old)) if (now - t < 2 * 86400_000) out[p] = t;
-  for (const p of ps) { try { out[p] = fs.statSync(abs(p)).mtimeMs; } catch { } }
-  writeState(ENGINE_WRITES, out);
-}
+// (the engine's own writes, GENERATED_WRITES and flushEngineWrites: enginewrites.mjs, shared with the tools)
+import { GENERATED_WRITES, engineWrites, flushEngineWrites } from './enginewrites.mjs';
+export { GENERATED_WRITES, flushEngineWrites };
 
 // ---------- the turn-start snapshot ----------
 // At the first prompt of a turn the engine notes each file's size and content hash (reused while mtime and size stay
@@ -1152,9 +1143,6 @@ export function hardenDue(pbs, use, cfg, extra = new Set()) {
 
 // ---------- generated files: skills for runbooks, skill mirrors, the directory ----------
 const GEN_START = '<!-- generated:start', GEN_END = '<!-- generated:end -->';
-// Files the hooks regenerated in this process: they are consequences of the agent's edits, not edits by the agent,
-// so change detection skips them (a pure question must not look like it changed DIRECTORY.md).
-export const GENERATED_WRITES = new Set();
 // A mirror file still carrying the exact time sync stamped on it, newer than its source and the engine, is what this
 // engine wrote from that source: no need to read both again. Anything that touched it since (a hand edit, a stale
 // copy) changed its time, so it is read and rewritten. Lesson: with every skill on, the Stop hook re-read hundreds of
