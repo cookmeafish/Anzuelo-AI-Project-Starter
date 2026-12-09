@@ -4634,15 +4634,22 @@ export function shortStop(full, where = 'tools/hooks/state/stop-details.md') {
   const book = /Check that these items of (\S+) are really done/.exec(text)?.[1];
   if (book) items.push(`check the items of ${book} are really done`);
   // (the item's own words only: "docs/playbooks/x.md item 8: " stays in the details file, for the agent)
+  // (the item's first sentence whole, never cut; only a quote, the user's or the answer's own words, is shortened inside
+  // its quotes. A check whose first sentence runs long gets shorter wording at its source. Text audit Task 3, 2026-12-09:
+  // 92 of 217 shown items ended mid-sentence in "…")
   const plain = s => { let t = s.replace(/^Then, once [^:]+? (?:is|are) written:\s*/i, '').replace(/^Check:\s*/i, '').replace(/^\S+\.md item \d+:\s*/i, '').replace(/\s+/g, ' ').trim();
-    const end = /^(.{20,}?[.!?])(\s|$)/.exec(t); if (end) t = end[1].replace(/[.!?]$/, '');
-    if (t.length > 80 && t.indexOf(' (') > 30) t = t.slice(0, t.indexOf(' ('));
-    if (t.length > 80) t = t.slice(0, 78).replace(/\s+\S*$/, '') + '…';
+    const q = x => `"${x.length > 40 ? x.slice(0, 38).replace(/\s+\S*$/, '') + '…' : x}"`;
+    // (after a short label ("Still open: ", "Next in the queue (...): ") the quote runs to the line's last quote mark: the
+    // user's words may hold quotes of their own)
+    const lab = /^([^"]{1,60}?: )"(.*)"([^"]*)$/.exec(t);
+    t = lab ? `${lab[1]}${q(lab[2])}${lab[3].replace(/^\.$/, '')}` : t.replace(/"([^"]{41,})"/g, (_, x) => q(x));
+    const end = /^(.{20,}?[.!?])(\s|$)/.exec(t.replace(/"[^"]*"/g, m => '\0'.repeat(m.length))); if (end) t = t.slice(0, end[1].length).replace(/[.!?]$/, '');
+    if (t.length > 110 && t.indexOf(' (') > 30) t = t.slice(0, t.indexOf(' ('));
     return /^[A-Z][a-z]/.test(t) ? t.charAt(0).toLowerCase() + t.slice(1) : t; };
   const n = items.length || 1, last = /This is the last check for this request/.test(text);
   const shown = items.slice(0, items.length > 3 ? 2 : 3).map(s => `- ${plain(s)}`);
   if (items.length > 3) shown.push(`- and ${items.length - 2} more`);
-  if (!items.length) shown.push(`- ${plain(text.split('\n')[0] || 'see the details')}`);
+  if (!items.length) shown.push(`- ${plain((text.split('\n')[0] || 'see the details').replace(/\s*\(.*\)\s*:?\s*$|:\s*$/, ''))}`); // (a heading alone: its words without the agent's parenthesis, which ran to 150 characters)
   // (only the plain items: the details file's path is for the agent, which the session context points to `hooks.mjs why`.
   // Text audit, 2026-11-12: agent-only text, paths and commands, showed to the user in 626 rows)
   return `⚓ ${names().STARTER_NAME || 'Project checks'}: ${n} thing${n === 1 ? '' : 's'} left before this is done${last ? ' (last check: say plainly what is not done)' : ''}\n${shown.join('\n')}`;

@@ -451,10 +451,10 @@ export function ruleGaps(acts, cfg = null) {
   const cmd = c => /^(Bash|PowerShell)$/.test(c.name) ? String(c.input?.command || '') : '';
   const skill = acts.calls.some(c => (c.name === 'Read' && /project-rule[\\/]+SKILL\.md$/i.test(String(c.input?.file_path || ''))) || (c.name === 'Skill' && /(^|:)project-rule$/.test(String(c.input?.skill || ''))));
   const ran = acts.calls.some(c => /\bhooks\.mjs["']?\s+rule\s/.test(cmd(c)) && !c.error);
-  if (!skill && !ran && !RULE_SAID.test(both)) return /project\.md$/.test(acts.runbook || '') && /\b(?:make|add|create|set) (?:it |this |that )?a rule\b|\bnew rule\b|\bfrom now on\b|\bgoing forward\b/i.test(ownWords(acts.heard || '').replace(/^\s*>.*$/gm, ' ').replace(/"[^"\n]*"|“[^”\n]*”/g, ' ')) ? ['This message asks for a standing rule, and nothing was done for it: record it and enforce it in the project\'s own way (project-rule skill: a test in its suite, a check in its own scripts or hooks, or a "Done when" line in its own process file), or say "Rule: none - <why>".'] : []; // (routed as a rule and asked outright, never loose prompt words (retired 2026-11-07). Plan quiet-screen, Task 3: in an adopted app a "make a rule to always" request got a paragraph and nothing asked)
+  if (!skill && !ran && !RULE_SAID.test(both)) return /project\.md$/.test(acts.runbook || '') && /\b(?:make|add|create|set) (?:it |this |that )?a rule\b|\bnew rule\b|\bfrom now on\b|\bgoing forward\b/i.test(ownWords(acts.heard || '').replace(/^\s*>.*$/gm, ' ').replace(/"[^"\n]*"|“[^”\n]*”/g, ' ')) ? ['This message asks for a standing rule, and nothing was done for it. Record it and enforce it in the project\'s own way (project-rule skill: a test in its suite, a check in its own scripts or hooks, or a "Done when" line in its own process file), or say "Rule: none - <why>".'] : []; // (routed as a rule and asked outright, never loose prompt words (retired 2026-11-07). Plan quiet-screen, Task 3: in an adopted app a "make a rule to always" request got a paragraph and nothing asked)
   const changed = changedOf(acts, true), out = [];
   if (!ran && (!changed.some(f => /^(AGENTS|CLAUDE)\.md$/.test(f)) || !changed.includes('docs/checks/user-requirements.md')))
-    out.push('Write the rule down: node tools/hooks/hooks.mjs rule "<the principle, in your own words>" --why "<why>" --enforced "<how>" (its AGENTS.md line and dated row in docs/checks/user-requirements.md), or say "Rule: none - <why>" if it is no standing rule.');
+    out.push('Write the rule down: node tools/hooks/hooks.mjs rule "<the principle>" --why "<why>" --enforced "<how>" (its AGENTS.md line and dated row in docs/checks/user-requirements.md), or say "Rule: none - <why>" if it is no standing rule.');
   // (enforcement: the project-rule skill's own list asks for it when the skill was opened. A test file counts only when a
   // check runs it. Lesson (old suite): a rule added as cases to a test no check ran looked enforced and was not)
   const runBy = f => { const j = (() => { try { return JSON.parse(fs.readFileSync(at('tools/hooks/requirements.json'), 'utf8')); } catch { return {}; } })();
@@ -499,7 +499,7 @@ export function upsetGaps(turn, acts) {
   const named = /\bIssue:[^\n]*?\|\s*runbook:\s*([\w-]+)/i.exec(issueText)?.[1];
   const files = named ? [`docs/playbooks/${named}.md`, `skills/${named}/SKILL.md`, `tools/starter/runbooks/${named}.md`] : [];
   if (named && files.some(f => fs.existsSync(at(f))) && !acts.calls.some(c => (c.name === 'Read' && files.some(f => String(c.input?.file_path || '').replace(/\\/g, '/').endsWith(f))) || (c.name === 'Skill' && new RegExp(`(^|:)${named}$`).test(String(c.input?.skill || '')))))
-    out.push(`The runbook your Issue line names, ${named}, was not opened this turn: open it and follow it to the end before the answer.`);
+    out.push(`The runbook your Issue line names, ${named}, was not opened this turn. Open it and follow it to the end before the answer.`);
   if (!ruleAsk) {
     if (!/^\s*Scope\s*:\s*\S|\bevery (?:case|place|one|item|line|row|file|page|screen|amount)\b|\ball \d+\b|\b\d+ (?:checked|cases|places|items|lines|rows|files)\b/im.test(both))
       out.push('Give the point in general terms with every case it covers ("Scope: <the point in general terms> - <every case it covers, checked>"), not only the example the user showed.');
@@ -507,7 +507,7 @@ export function upsetGaps(turn, acts) {
       out.push('Say the root cause ("Root cause: <what in the process let the miss through>"), not only the fix.');
   }
   const memo = acts.calls.some(c => /^(Edit|Write|MultiEdit)$/.test(c.name) && MEMORY.test(String(c.input?.file_path || '')));
-  if (!changed.some(f => LESSON_AT.test(f)) && !memo) out.push(`Write the lesson where it stops the next miss, in this turn: the skill, runbook, rule or check that missed it (learn-from-upset skill), not only a note.${/Learned \(none\)/i.test(notes) ? ' "Learned (none)" is only for a complaint that did not hold.' : ''}`);
+  if (!changed.some(f => LESSON_AT.test(f)) && !memo) out.push(`Write the lesson where it stops the next miss, in this turn. Put it in the skill, runbook, rule or check that missed it (learn-from-upset skill), not only a note.${/Learned \(none\)/i.test(notes) ? ' "Learned (none)" is only for a complaint that did not hold.' : ''}`);
   const engine = !fs.existsSync(at('.starter-template')) && /\b(?:anzuelo|the engine|the starter|(?:stop|end|pretool|prompt) hooks?|end check)\b/i.test(said); // (the engine named, not any "check": "do 20 more sweeps to check the app" is the user's work. Lesson (replay))
   if (engine && !changed.includes('docs/starter-feedback.md') && !acts.calls.some(c => /starter\.mjs["']?\s+feedback\b/.test(String(c.input?.command || '')))) out.push('This is about the engine: send the lesson to the starter (node tools/starter.mjs feedback "<what went wrong and why>"), not only into this project.');
   // (a new rule said with emphasis is no failed patch: the plan and sweep are for the same kind of miss coming back)

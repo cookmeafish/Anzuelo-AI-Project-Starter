@@ -47,7 +47,7 @@ export const DEV_SELF_TESTS = { tag: 'dev-self-tests', rule: '12', when: { files
   require: { anyOf: [{ toolPassed: { cmd: String.raw`\bnode\s+(\S*[\\/])?(selfcheck|selftest)\.mjs(?![^\n|;&]*--(explain|route|contract)\b)`, pass: 'ALL PASS' } }, { releaseProven: true }] }, // (or a release proof naming a commit whose engine files are these: its chains ran the tests in a frozen copy. Oversight, 2026-11-15: held twice after a release for tests not run here)
   message: 'The starter\'s engine changed: run its self-test (node tools/hooks/v2/selftest.mjs, or node tools/hooks/selfcheck.mjs) until it prints "ALL PASS".' };
 export const DEV_CHANGELOG = { tag: 'dev-changelog', rule: '12', when: { filesChanged: ENGINE_FILES, filesIgnore: SELF_WRITTEN }, require: { filesChanged: ['tools/starter/STARTER-CHANGELOG.md'] },
-  message: 'Projects learn what changed from tools/starter/STARTER-CHANGELOG.md: add what this turn changed to today\'s entry.' };
+  message: 'Projects learn what changed from tools/starter/STARTER-CHANGELOG.md. Add what this turn changed to today\'s entry.' };
 export const DEV_VERIFICATION = { tag: 'dev-verification', rule: '4', when: { filesChanged: ['tools/*.mjs', 'tools/**/*.mjs', 'skills/**/*.mjs', 'library/**/*.mjs', 'packs/**/*.mjs'] },
   require: { answerMatches: String.raw`\b(verif\w*|tests? (pass|ran)|ALL PASS|audit: PASS|checked by running)\b` },
   message: 'Code changed: say how it was verified (the commands run and what they printed), like the app pack\'s verification report.' };
@@ -73,7 +73,7 @@ export const BASE_REQUIREMENTS = [
   // (in the starter itself, docs/CHANGELOG.md and docs/STATUS.md are the templates new projects start from: its own
   // records are under tools/starter/, which projects never get. Lesson (dogfood): both checks asked to edit the templates)
   { tag: 'changelog', rule: '12', when: { filesChanged: ['CLAUDE.md', 'AGENTS.md', 'docs/playbooks/**', 'docs/checks/**', 'skills/**', 'tools/**'] }, require: { filesChanged: ['docs/CHANGELOG.md', 'tools/starter/STARTER-CHANGELOG.md'] },
-    message: 'Add a dated line to docs/CHANGELOG.md for what changed in the project (rules, runbooks, checks, skills, tools). In the starter itself: tools/starter/STARTER-CHANGELOG.md.' },
+    message: 'Add a dated line to docs/CHANGELOG.md for what changed (rules, runbooks, checks, skills, tools). In the starter itself: tools/starter/STARTER-CHANGELOG.md.' },
   // (only when work is left open: finished work is in the CHANGELOG, and a handoff with nothing to hand off is churn.
   // Lesson (efficiency trials): STATUS.md was edited on nearly every turn, two or three times in one feature turn)
   { tag: 'status-handoff', rule: '12', when: { workTurn: true, minToolCalls: 15, answerMatches: String.raw`\b(still open|not (yet )?(done|finished|fixed|tested|verified)|left to do|to do next|next steps?|unfinished|remaining (work|items?|steps?)|blocked (on|by)|waiting (on|for) (you|the user|your)|NOT VERIFIED|pendiente|falta(n)? por|sin terminar|queda(n)? por)\b` }, require: { filesChanged: ['docs/STATUS.md', 'tools/starter/STATUS.md', 'docs/plans/*.md'] }, // (a plan written now records the open work. 2026-11-12)
@@ -86,7 +86,7 @@ export const BASE_REQUIREMENTS = [
   // those checks?", and the user had to point out that the project is meant to improve itself.
   { tag: 'self-improve', rule: '3', when: { answerMatches: String.raw`\b(should|shall|can|may) i\b[^\n?]{0,60}\b(add|create|write|set up|turn)\b[^\n?]{0,80}\b(checks?|runbooks?|tests?|skills?|hooks?|rules?)\b[^\n]*\?|\b(want|like) me to\b[^\n?]{0,60}\b(add|create|write|set up|turn)\b[^\n?]{0,80}\b(checks?|runbooks?|tests?|skills?|hooks?|rules?)\b[^\n]*\?` },
     require: { answerNotMatches: String.raw`\b(should|shall|can|may) i\b[^\n?]{0,60}\b(add|create|write|set up|turn)\b[^\n?]{0,80}\b(checks?|runbooks?|tests?|skills?|hooks?|rules?)\b[^\n]*\?|\b(want|like) me to\b[^\n?]{0,60}\b(add|create|write|set up|turn)\b[^\n?]{0,80}\b(checks?|runbooks?|tests?|skills?|hooks?|rules?)\b[^\n]*\?` },
-    message: "Don't ask whether to add checks, runbooks, tests or skills for what the user already asked for: add them now, then say what you added (hard rule 3). Ask only about money, privacy or outward actions." },
+    message: "Don't ask whether to add checks, runbooks, tests or skills for what the user already asked for. Add them now, then say what you added (hard rule 3). Ask only about money, privacy or outward actions." },
   // (Lesson: "ok we'll use stripe", "decided: postgres", "go with the blue one", "I pick the second design" and "fine,
   // monthly billing it is" were decisions nobody logged)
   { tag: 'decision-logged', rule: '12', when: { promptMatches: String.raw`\b(we|i)('ve| have)? decided\b|\bdecided\s*:|\blet'?s go with\b|\bfinal decision\b|\bi('m| am) going with\b|\b(we'?ll|we will|let'?s) (use|go with|pick|stick with)\b|(^|[.!,]\s*)(ok,?\s*)?go with\b|\bi('ll)? (pick|choose|chose) (the|option)\b|\b\w+ it is\s*[.!]?\s*$` },

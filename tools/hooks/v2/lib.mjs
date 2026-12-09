@@ -1581,7 +1581,7 @@ export function claimGaps(acts, history = '') {
   // Oversight, 2026-11-11: a release verdict quoted from the coding session's report was held for earlier helpers)
   const vLine = verdict ? (a.split('\n').find(l => l.includes(verdict.trim().slice(0, 40))) || verdict) : '';
   const SOURCED = /\b(reports?|reported|according to|per (?:the|its|their|your)|as (?:the|your|its) [\w-]+ (?:says|said|reports?)|(?:says|said|told me|confirms?|confirmed) (?:that )?)\b|\b(?:informe|según|reporta|informa)\b/i;
-  if (verdict && !ownPass() && !SOURCED.test(vLine)) out.push(`The answer says "${verdict.trim().slice(0, 80)}", but helpers worked this session, so that verdict may be theirs or come from a check that only found a record per item. Say who judged those items (you, re-checking each one, or a helper whose verdict you did not re-check) and what the check behind it tests, or check them yourself first.`);
+  if (verdict && !ownPass() && !SOURCED.test(vLine)) out.push(`The answer says "${verdict.trim().slice(0, 80)}", but helpers worked this session. That verdict may be theirs or come from a check that only found a record per item. Say who judged those items (you, re-checking each one, or a helper whose verdict you did not re-check) and what the check behind it tests, or check them yourself first.`);
   // (a test "done by hand": nobody here tests by hand, so it says how it ran, or that it is for the user to try. Lesson
   // (the old engine): "Lo probé a mano" described a run a script drove)
   const handClaim = byHandClaim(a);
@@ -1631,7 +1631,7 @@ export function claimGaps(acts, history = '') {
   // checkout. Lesson (2026-11-12): files written in a worktree were "not existing" because only the main folder was read)
   const own = acts.calls.map(c => `${JSON.stringify(c.input || {})}\n${c.out || ''}`).join('\n').replace(/\\\\/g, '/').replace(/\\/g, '/');
   const roots = [...new Set([...String(acts.answer || '').matchAll(/(?:^|[\s(`"'])((?:[A-Za-z]:)?\/[^\s`"'()]+)/g)].map(m => m[1].replace(/[.,;:!?]+$/, '').replace(/\/[^/]*\.[A-Za-z0-9]{1,5}$/, '')).filter(d => { try { return fs.statSync(d).isDirectory(); } catch { return false; } }))], packs = (() => { try { return fs.readdirSync(at('packs')).map(k => at(`packs/${k}/files`)); } catch { return []; } })(), real = missingFiles.filter(p => !ignored.has(p) && !own.includes(p) && !p.split('/').slice(0, -1).some(s => /\.[A-Za-z]{1,5}$/.test(s) && isFile(s)) && ![...roots, ...packs].some(r => fs.existsSync(path.join(r, p)))); // (another project the answer names, or the starter's pack sources, may hold it. Plan quiet-screen, Task 3: another project's tools/screenshot.mjs was held as made up)
-  if (real.length) out.push(`The answer names ${real.slice(0, 3).join(', ')}, which does not exist: check the path, or correct the answer.`);
+  if (real.length) out.push(`The answer names ${real.slice(0, 3).join(', ')}, which does not exist. Check the path, or correct the answer.`);
   // (a "committed" or "pushed" claim is checked only by the commit it names, above, never by its wording. Lesson (live
   // data and replay): word lists for which sentences claim a commit were wrong more often than right, and each miss
   // grew the list)
