@@ -584,8 +584,15 @@ try {
     report(dq.length > 0 && dq.every(h => h.level === 'flag'), 'publish-safe: in the audit and public-copy, a committed file a private note quotes is flagged (check this), not refused', JSON.stringify(r3.hits));
     // (the real commit hook, as git runs it, refuses a staged note quote)
     git(cb, 'reset', '-q', '--hard'); put(cb, 'docs/again.md', `Again.\n${LINE}\n`); git(cb, 'add', 'docs/again.md');
-    const hk = spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', '-c', `core.hooksPath=${path.join(STARTER, '.githooks')}`, 'commit', '-q', '-m', 'again'], { cwd: cb, encoding: 'utf8' });
-    report(hk.status !== 0 && /docs\/again\.md:2/.test(hk.stdout + hk.stderr) && !/ochre|juniper/.test(hk.stdout + hk.stderr),
+    // (as a release chain runs it: inside a Claude Code session whose transcript sits under another folder, which the
+    // engine's state never saw. A fake home holds that transcript; the real ~/.claude is never touched)
+    const sessionEnv = () => { const sid = 'aaaaaaaa-0000-4000-8000-000000000000', home = path.join(T, 'fakehome'); fs.mkdirSync(path.join(home, '.claude/projects/-elsewhere'), { recursive: true });
+      fs.writeFileSync(path.join(home, '.claude/projects/-elsewhere', `${sid}.jsonl`), '{}\n'); const e = { ...process.env, HOME: home, CLAUDECODE: '1', CLAUDE_CODE_SESSION_ID: sid }; delete e.USERPROFILE; return e; };
+    const asPerson = e => { const o = { ...e }; for (const k of Object.keys(o)) if (/^CLAUDE(CODE$|_CODE_)/.test(k)) delete o[k]; return o; };
+    // (run as a person's commit, whoever runs the suite: a Claude Code session's variables made the session guard refuse
+    // first (engine-bypassed), so the quote check never ran. Lesson (a release chain, 2026-12-09))
+    const hk = spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', '-c', `core.hooksPath=${path.join(STARTER, '.githooks')}`, 'commit', '-q', '-m', 'again'], { cwd: cb, encoding: 'utf8', env: asPerson(sessionEnv()) });
+    report(hk.status !== 0 && /docs\/again\.md:2/.test(hk.stdout + hk.stderr) && /publish-safe/.test(hk.stdout + hk.stderr) && !/engine-bypassed/.test(hk.stdout + hk.stderr) && !/ochre|juniper/.test(hk.stdout + hk.stderr),
       'publish-safe: the real pre-commit hook refuses a staged quote of a private note, naming file:line and never the note\'s words', JSON.stringify({ status: hk.status, out: (hk.stdout + hk.stderr).slice(0, 300) }));
   }
   // (review: a hard-linked note is not read; control characters never reach a title; a symlinked person folder counts)
