@@ -11,7 +11,7 @@ import { PROJECT, where, listAll } from './paths.mjs';
 // ROOT is the project; engine files are found through abs() (paths.mjs decides the root per path, and in the starter
 // every root is this one folder).
 export const ROOT = PROJECT;
-const CONFIG = () => where('tools/hooks/config.json');
+export const CONFIG = () => where('tools/hooks/config.json');
 
 // ---------- small helpers ----------
 export const read = (p, d = '') => { try { return fs.readFileSync(p, 'utf8'); } catch { return d; } };

@@ -261,7 +261,9 @@ Rules for every step:
   - A golden run, "old" being the commit before S1. The old and the new syncAll, each on its own scratch copy, must
     give no diff (DIRECTORY.md, skill mirrors, names, engine checks, the twin, the git exclude lines). Inputs: the
     starter; one split-layout project (.anzuelo/engine); one project with packs and library skills enabled.
-- [ ] S2 Small moves, upgrade.mjs on all the lists in the same commit:
+- [x] S2 (done 2026-12-09: 95 lines, 10 names with SELF_ONLY_REVIEW; fitGaps reads the setup interview, so it went to
+  upgrade.mjs, not fit.mjs; settings.mjs exports its CONFIG for it; the import pattern also catches re-exports and
+  multi-line destructured dynamic imports) Small moves, upgrade.mjs on all the lists in the same commit:
   - onPath becomes a module-level export of gates.mjs; makeGates returns the same function.
   - The upgrade helpers (TEST_GLOBS, noteEngineChange, changelogSince, breakingItems, upgradeReport, withReviewBlock,
     fastestBench, probeEngine) move to tools/hooks/upgrade.mjs, and fitGaps moves to fit.mjs if its closure is

@@ -8,6 +8,23 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 
+// Whether a program is on this machine: a scan of PATH (with PATHEXT on Windows, and Git's own tool folders next to
+// git.exe). true, false, or null when it can't be told (no plain program name).
+// (module level: it uses no io, so a tool can import it without building the gates)
+export function onPath(prog) {
+  if (!/^[\w.+-]+$/.test(String(prog || ''))) return null;
+  const win = process.platform === 'win32';
+  const exts = win ? ['', ...String(process.env.PATHEXT || '.COM;.EXE;.BAT;.CMD').split(';').filter(Boolean).map(e => e.toLowerCase())] : [''];
+  const dirs = String(process.env.PATH || '').split(path.delimiter).filter(Boolean);
+  const has = d => exts.some(e => { try { return fs.statSync(path.join(d, prog + e)).isFile(); } catch { return false; } });
+  if (dirs.some(has)) return true;
+  if (win) for (const d of dirs) if (['git.exe', 'git.cmd'].some(g => { try { return fs.statSync(path.join(d, g)).isFile(); } catch { return false; } })) {
+    const top = path.resolve(d, '..');
+    if ([path.join(top, 'usr', 'bin'), path.join(top, 'mingw64', 'bin'), path.join(top, 'bin')].some(has)) return true;
+  }
+  return false;
+}
+
 export function makeGates(io) {
   const { rel, re, esc, shellParts, cmdHead, neverRan, refusedOutright, MISSING_TOOL, envOf } = io;
   // What a command runs: its head without the text it only prints or appends (echo, printf). Lesson (a field report): an
@@ -105,21 +122,6 @@ export function makeGates(io) {
     const here = d => { const p = String(d || '').replace(/^["']|["']$/g, '').replace(/\\/g, '/').replace(/\/+$/, ''); return !p || p === '.' || p.toLowerCase() === root.toLowerCase(); };
     s = s.replace(/\b(npm|pnpm|yarn)(\s+)(?:--prefix[= ]|-C\s+|--cwd[= ]|--dir[= ])("[^"]*"|'[^']*'|\S+)\s+/gi, (m, pm, sp, d) => here(d) ? `${pm}${sp}` : m);
     return s.replace(/(\s--?(?!c\b|lc\b|command\b)[A-Za-z][\w-]*(?:=|\s+))("[^"\n]*\s[^"\n]*"|'[^'\n]*\s[^'\n]*')/gi, (m, flag) => `${flag}""`);
-  }
-  // Whether a program is on this machine: a scan of PATH (with PATHEXT on Windows, and Git's own tool folders next to
-  // git.exe). true, false, or null when it can't be told (no plain program name).
-  function onPath(prog) {
-    if (!/^[\w.+-]+$/.test(String(prog || ''))) return null;
-    const win = process.platform === 'win32';
-    const exts = win ? ['', ...String(process.env.PATHEXT || '.COM;.EXE;.BAT;.CMD').split(';').filter(Boolean).map(e => e.toLowerCase())] : [''];
-    const dirs = String(process.env.PATH || '').split(path.delimiter).filter(Boolean);
-    const has = d => exts.some(e => { try { return fs.statSync(path.join(d, prog + e)).isFile(); } catch { return false; } });
-    if (dirs.some(has)) return true;
-    if (win) for (const d of dirs) if (['git.exe', 'git.cmd'].some(g => { try { return fs.statSync(path.join(d, g)).isFile(); } catch { return false; } })) {
-      const top = path.resolve(d, '..');
-      if ([path.join(top, 'usr', 'bin'), path.join(top, 'mingw64', 'bin'), path.join(top, 'bin')].some(has)) return true;
-    }
-    return false;
   }
   // The program of a command that is not installed here ('' when it is, or can't be told).
   // Only a bare program name is looked up: a path ("./.venv/Scripts/python") or a module run by an interpreter
