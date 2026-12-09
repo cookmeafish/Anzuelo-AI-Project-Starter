@@ -9876,7 +9876,8 @@ if (mineB() && (!TAGS || TAGS.includes('layout-split')) && fs.existsSync(path.jo
     // (nothing of the starter outside .anzuelo/ but the wiring: the records in .anzuelo/local, .gitignore untouched (git's
     // own exclude file keeps .anzuelo/ out), so git status shows nothing. The user's rule, 2026-11-12)
     report(np.status === 0 && fs.existsSync(path.join(est, '.anzuelo/engine/tools/hooks/hooks.mjs')) && fs.readFileSync(path.join(est, 'src/app.js'), 'utf8') === 'console.log(1);\n' && st === ''
-      && fs.existsSync(path.join(est, '.anzuelo/local/docs/BRIEF.md')) && !fs.existsSync(path.join(est, 'docs')) && !fs.existsSync(path.join(est, 'README.md')),
+      && fs.existsSync(path.join(est, '.anzuelo/local/docs/BRIEF.md')) && !fs.existsSync(path.join(est, 'docs')) && !fs.existsSync(path.join(est, 'README.md'))
+      && fs.existsSync(path.join(est, '.anzuelo/local/private/items.md')) && !fs.existsSync(path.join(est, 'private')), // (the private half's list in .anzuelo/local/private, never a private/ in the project)
       'install: an established project gets the engine under .anzuelo/ by itself: its records in .anzuelo/local, its own files and .gitignore untouched, git status clean', JSON.stringify({ status: np.status, st, out: (np.stdout || '').slice(-200), err: (np.stderr || '').slice(0, 200) }));
     // (the audit fails on a stray record in the project's folders; the adoption review proposes the project's own changelog)
     const aud = () => spawnSync(process.execPath, [path.join(est, '.anzuelo/engine/tools/audit.mjs')], { cwd: est, encoding: 'utf8', timeout: 300000 }).stdout || '';

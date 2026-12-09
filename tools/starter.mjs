@@ -574,7 +574,9 @@ if (cmd === 'link') {
       // (an established folder never gets the template's readme: it is the starter's, not the project's)
       if (SKIP.test(f) || (had.length && f === 'README.md')) continue;
       if (e.isDirectory()) { walk(f); continue; }
-      const k = keepIt(f) ? 'project' : kind(f), from = path.join(tmp, f), same = p => { try { return fs.readFileSync(p).equals(fs.readFileSync(from)); } catch { return false; } };
+      // (the private half's empty items list goes where the split layout keeps the private half, .anzuelo/local/private:
+      // in the project root it was an untracked private/ folder. Lesson (2026-12-09, a release chain))
+      const k = keepIt(f) ? 'project' : /^private(\/|$)/.test(f) ? 'local' : kind(f), from = path.join(tmp, f), same = p => { try { return fs.readFileSync(p).equals(fs.readFileSync(from)); } catch { return false; } };
       if (k === 'engine' || (k === 'both' && same(path.join(eng, f)))) continue;
       const to = path.join(k === 'project' ? dest : loc, f);
       if (fs.existsSync(to)) { counts.kept++; continue; }
