@@ -483,6 +483,21 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const ni = process.argv.indexOf('--new-note');
   if (ni > 0) { console.log(newNote(root, process.argv.slice(ni + 1).join(' '))); process.exit(0); }
   if (process.argv.includes('--names')) { privatePaths(root, namedPath(root, privateMatcher(root, config(root), []))).forEach((f, i) => console.log(`#${i + 1} ${shownName(f)}`)); process.exit(0); } // (asked for by the user, on their own screen)
+  // (the upgrade offer: each place to move with its private target, and how many earlier commits hold refused text;
+  // places and counts only, never the text. The files move one by one with the user's OK: docs/playbooks/engine.md)
+  if (process.argv.includes('--move-list')) {
+    const r = publishCheck({ root }), pr = path.relative(root, privateDirOf(root)).split(path.sep).join('/') || 'private';
+    const named = new Set(r.secretNames), out = r.hits.map(h => `- ${h.place} [${h.level}] -> ${named.has(h.file) ? `${pr}/ (same path, by its --names label)` : `${pr}/${shownName(h.file)}`}`);
+    console.log(out.length ? `move list: ${out.length} place(s); move each only with the user's OK (the whole file, or its private part into a private note), then run this again:\n${out.join('\n')}` : 'move list: nothing to move.');
+    const term = privateMatcher(root, config(root), []), log = git(root, ['log', '-p', '-U0', '--no-color', '--no-ext-diff', '--format=%x00%H'], { encoding: 'utf8', maxBuffer: 1 << 30 });
+    if (log.error || log.status !== 0) console.log(`history: not checked (${log.error?.code || `git exit ${log.status}`}).`);
+    else {
+      // (ids only: the owner needs them to decide about history; the text is never shown)
+      const ids = String(log.stdout).split('\0').filter(Boolean).filter(c => c.split('\n').some(l => (l.startsWith('+++ b/') ? term(pathWords(l.slice(6))) : l.startsWith('+') && !l.startsWith('+++') ? term(l.slice(1)) : null) === 'refuse')).map(c => c.slice(0, 12));
+      console.log(ids.length ? `history: ${ids.length} earlier commit(s) hold refused text (${ids.slice(0, 20).join(' ')}${ids.length > 20 ? ' ...' : ''}). Moving files does not remove it from history; rewriting history is the owner's decision.` : 'history: no earlier commit holds refused text.');
+    }
+    process.exit(0);
+  }
   const r = publishCheck({ root, staged: process.argv.includes('--staged') });
   if (r.text) console.log(r.text);
   process.exit(r.hits.some(h => h.level === 'refuse') ? 1 : 0);

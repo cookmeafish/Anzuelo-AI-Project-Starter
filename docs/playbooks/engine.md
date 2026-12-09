@@ -87,6 +87,12 @@ else in the project (no sync, no runbook edits) until the upgrade prints its res
   (totals only). Keep the project's own wording of the item (2026-11-08). A project's own hook that already checks
   answers (outside `requirements.json`) is converted only when its sessions show the engine's marker is faster or uses
   fewer tokens per answer turn and checks no less; otherwise it stays, with its reason in the upgrade review.
+- **Private text already in tracked files** (the publish check is new to the project): run
+  `node tools/hooks/publish.mjs --move-list`. It lists each place with its private target and counts the earlier
+  commits that hold refused text (places and counts only). Show the list, then move files one by one, each only with
+  the user's OK: the whole file into the private half, or its private part into a private note (`--new-note`) with the
+  tracked file keeping the generic part and the link. Run it again after the moves. Moving does not clean the history:
+  say so, and leave rewriting history to the user.
 - **Engine rule wording is part of the upgrade, not a project rule change:** an engine rule still worded as an earlier
   release shipped it gets the new wording. The user made the engine's rules the default for every project (2026-11-15),
   so keep them in the upgrade commit. Say in one line which rules changed; the user may reword or remove any of them

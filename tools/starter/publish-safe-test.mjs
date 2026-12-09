@@ -662,6 +662,20 @@ try {
     const sr = fs.readFileSync(path.join(STARTER, 'skills/security-review/SKILL.md'), 'utf8');
     report(/flags\.txt/.test(sr) && /owner's OK|user's OK/.test(sr), 'publish-safe: the release runbook shows public-copy\'s flag list in the request for the OK to publish', '');
   }
+  // Task 7: the upgrade offer's move list (places and private targets, never the text) and the history count; the
+  // engine runbook moves files one by one with the user's OK; rule 14 and a requirements row name the private half
+  {
+    const M = fixture('t7-move'); git(M, 'commit', '-q', '-m', 'one');
+    const mv = spawnSync(process.execPath, [path.join(STARTER, 'tools/hooks/publish.mjs'), '--move-list'], { cwd: M, encoding: 'utf8' }), mo = mv.stdout + mv.stderr;
+    report(mv.status === 0 && /docs\/CHANGELOG\.md:3 .*-> private\/docs\/CHANGELOG\.md/.test(mo) && /private-named file #1/.test(mo) && /history: 1 earlier commit\(s\)/.test(mo)
+      && !/quillmere|ostrander|lantern shelf/i.test(mo), 'publish-safe: --move-list gives each place a private target and counts the earlier commits holding refused text, never showing it', mo.slice(0, 600));
+    const C = fixture('t7-clean', { clean: true }); git(C, 'commit', '-q', '-m', 'one');
+    const mc = spawnSync(process.execPath, [path.join(STARTER, 'tools/hooks/publish.mjs'), '--move-list'], { cwd: C, encoding: 'utf8' });
+    report(mc.status === 0 && /nothing to move/.test(mc.stdout) && /history: no earlier commit holds refused text/.test(mc.stdout), 'publish-safe: --move-list on a clean project says there is nothing to move and the history is clean', mc.stdout.slice(0, 300));
+    const eng = fs.readFileSync(path.join(STARTER, 'docs/playbooks/engine.md'), 'utf8'), ag = fs.readFileSync(path.join(STARTER, 'AGENTS.md'), 'utf8'), ur = fs.readFileSync(path.join(STARTER, 'docs/checks/user-requirements.md'), 'utf8');
+    report(/--move-list/.test(eng) && /one by one/.test(eng) && /private half/.test(ag.slice(ag.indexOf('14. **Principles'), ag.indexOf('15. **Secure'))) && /\| 2026-12-09 \|[^\n]*private half/.test(ur),
+      'publish-safe: the engine runbook moves files one by one with the user\'s OK, rule 14 names the private half, and a dated requirements row holds the principle', '');
+  }
   // Task 5: a requirement row keeps the principle in generic words; the user's exact words, if kept, go to a private note
   { const pr = fs.readFileSync(path.join(STARTER, 'skills/project-rule/SKILL.md'), 'utf8');
     report(/tracked\s+row holds only that principle in generic words/.test(pr) && /--new-note/.test(pr) && /linked from the row by its handle/.test(pr),
