@@ -86,7 +86,10 @@ export function pruneChainLogs(dir, now = Date.now()) {
     const text = read(k), age = now - t, done = isDone(k);
     const failed = !/^BOTH PASS/m.test(text) && !/^chain A stopped/m.test(text);
     if ((!done && age < 2 * 864e5) || (failed && age < 14 * 864e5)) continue;
-    for (const f of [`two-chains-${k}.txt`, `two-chains-${k}.done`, `chain-${k}.log`, `chainB-${k}.log`, `scripts-${k}`]) fs.rmSync(path.join(dir, f), { recursive: true, force: true });
+    // (and chain B's step logs and kept evidence, chainB-<key>-<step>.txt and chainB-<key>-cache/, never another run's
+    // whose key goes on from this one (<key>-r2). Review, 2026-12-09: they were never pruned)
+    const own = n => n.startsWith(`chainB-${k}-`) && !/^r\d+-/.test(n.slice(`chainB-${k}-`.length));
+    for (const f of [`two-chains-${k}.txt`, `two-chains-${k}.done`, `chain-${k}.log`, `chainB-${k}.log`, `scripts-${k}`, ...fs.readdirSync(dir).filter(own)]) fs.rmSync(path.join(dir, f), { recursive: true, force: true });
     n++;
   }
   return n;

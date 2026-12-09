@@ -2462,7 +2462,15 @@ report(/would run/.test(healthGaps(acts([user('add a step'), rule, say('Added.')
     const r = spawnSync(process.execPath, ['--input-type=module', '-e', `const H = await import(${JSON.stringify(hm)}); process.stdout.write(H.shortStop(${JSON.stringify(reason)}));`], { cwd: dir, encoding: 'utf8', env: { ...process.env, ANZUELO_ROOT: dir } });
     const items = String(r.stdout).split('\n').filter(l => /^- /.test(l)), bare = items.map(l => l.replace(/"[^"]*"/g, '"Q"').replace(/: "Q".*"$/, ': "Q"'));
     report(items.length === 3 && bare.every(l => !/…/.test(l)) && /but helpers worked this session$/.test(items[0]) && /^- still open: "rename the totals column in the…"$/.test(items[1]) && /before you say it is done, then list them$/.test(items[2]) && items.every(l => (l.match(/"[^"]*"/g) || []).every(q => q.length <= 42)),
-      'end: each shown item is its first sentence whole; only a quote is shortened, inside its quotes', JSON.stringify(items)); }
+      'end: each shown item is its first sentence whole; only a quote is shortened, inside its quotes', JSON.stringify(items));
+    // (and two caps: about 40 quoted characters a line over all its quotes, and 130 characters a line, cut at a word
+    // break outside quotes. Review of b2689d2: a 179-character sentence and three short quotes at 119 showed whole)
+    const long = 'Not done yet:\n- Run the export, the receipt screen, the invoice screen, the settings page and the importer tests one by one in the order they were changed, and then list what each of them showed. More.';
+    const three = 'Not done yet:\n- The answer says "all the shelf labels are right", "the totals column is renamed" and "the alert fires on time", but helpers worked this session. More.';
+    const sh = x => String(spawnSync(process.execPath, ['--input-type=module', '-e', `const H = await import(${JSON.stringify(hm)}); process.stdout.write(H.shortStop(${JSON.stringify(x)}));`], { cwd: dir, encoding: 'utf8', env: { ...process.env, ANZUELO_ROOT: dir } }).stdout).split('\n').find(l => /^- /.test(l)) || '';
+    const a = sh(long), b = sh(three), quoted = (b.match(/"[^"]*"/g) || []).join('').replace(/"/g, '').length;
+    report(a.length <= 132 && /\S…$/.test(a) && !/ …$/.test(a) && quoted <= 41 && /but helpers worked this session$/.test(b),
+      'end: a shown line is capped at about 130 characters at a word break, and at about 40 quoted characters over all its quotes', JSON.stringify({ a, b, quoted })); }
   // (a never-again claim inside quotes, or in a sentence that disclaims it (another's report, not run, not verified), is
   // no claim of the agent's. Oversight's session, 2026-11-14: a reported claim held, then the correction quoting it held
   // again)
@@ -3178,6 +3186,12 @@ const { noteGaps } = await import('./lib.mjs');
     // a quoted note is none. Text audit Task 3, 2026-12-09: whole command lines up to 258 characters were shown)
     const quoted = w(['git add src/a.js && git commit -q -m "Docs: say to run npm install left-pad first"', 'echo "then pip install requests" > notes.txt']), mixed = w(['git add -A && node tools/packs.mjs install gui && git status --short']);
     report(quoted.length === 0 && mixed.length === 1 && /^You added node tools\/packs\.mjs install gui\. /.test(mixed[0].msg), 'worth-it: only a step that starts with an install is one, named alone; an install word in quoted text is none', JSON.stringify({ quoted, mixed: mixed.map(m => m.msg.slice(0, 80)) }));
+    // (an install after VAR=val, sudo with flags or timeout N, through python -m pip or uv pip, still counts, named as typed
+    // (a quoted package too); install words in a heredoc body are test input, as in a scratch-folder probe. Review of
+    // b2689d2 and oversight's own hold, 2026-12-09)
+    const { installs } = await import('../worth.mjs'), forms = ['python3 -m pip install x', 'uv pip install x', 'NODE_ENV=dev npm i x', 'CI=1 npm i x', 'sudo -E pip install x', 'timeout 60 npm install x', 'pip install "requests"'];
+    const named = forms.map(c => installs(`git status && ${c} && git status`)), probe = w([`mkdir -p ${path.join(os.tmpdir(), 'sp')} && cd ${path.join(os.tmpdir(), 'sp')} && cat > t.mjs <<'EOF'\nnpm i foo\npip install requests\nEOF\nnode t.mjs`, "cat > t.mjs <<'EOF'\nnpm i foo\nEOF\nnode t.mjs", 'node -e "console.log(1) // npm i foo"']);
+    report(named.every((n, i) => n.length === 1 && n[0] === forms[i]) && probe.length === 0, 'worth-it: an install after VAR=val, sudo, timeout, or through python -m pip or uv pip counts, named as typed; install words in a heredoc body or a node -e string are none', JSON.stringify({ named, probe }));
     report(scratch.length === 0 && real.length === 1 && (real[0].msg.match(/packs\.mjs install knowledge/g) || []).length === 1, 'worth-it: an install in a scratch folder adds nothing to the project; one in the project is weighed, listed once', JSON.stringify({ scratch: scratch.length, real: real[0]?.msg.slice(0, 120) })); }
   // (worth-it: in package.json only a new dependency, in any of its four sections, is an addition; a version, script or
   // metadata change, or a dependency's version moved, is not. Plan quiet-screen, Task 3: a real adopted-app hold)
@@ -5493,6 +5507,16 @@ if (STARTER_REPO) { // (the starter's install and uninstall)
     const removed = typeof lm.pruneChainLogs === 'function' ? lm.pruneChainLogs(ld, now) : null, left = fs.readdirSync(ld).sort(), has = k => left.some(f => f.includes(`-${k}.`) || f === `scripts-${k}`), all = k => ['two-chains', 'chain', 'chainB', 'scripts'].every(p => left.some(f => f.startsWith(`${p}-${k}`)));
     const got = { removed, keep: ['n1', 'n2', 'n3', 'oldfail', 'going'].filter(k => !all(k)), gone: ['oldpass', 'oldstop', 'ancientfail', 'crashed', 'newstop'].filter(has) };
     report(got.removed === 5 && !got.keep.length && !got.gone.length, 'leaks: the release logs keep the newest 3 runs, an older failed run for 14 days and a run still going; older passed or stopped runs go with all their files', JSON.stringify(got)); }
+  // (a pruned run takes chain B's step logs and kept evidence with it, chainB-<key>-<step>.txt and chainB-<key>-cache/,
+  // never those of a run whose key goes on from it (<key>-r2). Review, 2026-12-09: they were never pruned)
+  { const lm = await import('../../starter/leaks.mjs'), ld = testDir('chainev-'), day = 864e5, now = Date.now();
+    const mk = (k, text, age, done = true) => { const t = (now - age) / 1000; for (const f of [`two-chains-${k}.txt`, `chain-${k}.log`, `chainB-${k}-v2-sweep.mjs.txt`]) { fs.writeFileSync(path.join(ld, f), f.endsWith('.txt') && f.startsWith('two') ? text : 'x'); fs.utimesSync(path.join(ld, f), t, t); }
+      if (done) fs.writeFileSync(path.join(ld, `two-chains-${k}.done`), ''); fs.mkdirSync(path.join(ld, `chainB-${k}-cache`)); fs.writeFileSync(path.join(ld, `chainB-${k}-cache`, 'v2-sweep.txt'), 'x'); };
+    for (const [k, a] of [['p1', 0.1], ['p2', 0.2], ['p3', 0.3]]) mk(k, 'TWO-CHAINS DONE\nBOTH PASS', a * day);
+    mk('old', 'TWO-CHAINS DONE\nBOTH PASS', 9 * day); mk('old-r2', 'before A', 0.05 * day, false);
+    lm.pruneChainLogs(ld, now); const left = fs.readdirSync(ld);
+    report(!left.some(f => f.startsWith('chainB-old-') && !f.startsWith('chainB-old-r2-')) && left.includes('chainB-old-r2-cache') && left.includes('chainB-old-r2-v2-sweep.mjs.txt') && left.includes('chainB-p1-cache'),
+      'leaks: a pruned run takes chain B\'s step logs and kept evidence folder with it, never a run whose key goes on from it', JSON.stringify(left.filter(f => /old/.test(f)))); }
   // (the newest passed pair's logs are the release evidence: never pruned, whatever came after; an older passed one goes)
   { const lm = await import('../../starter/leaks.mjs'), ld = testDir('chainpass-'), day = 864e5, now = Date.now();
     const mk = (k, text, age) => { const t = (now - age) / 1000; for (const f of [`two-chains-${k}.txt`, `two-chains-${k}.done`, `chain-${k}.log`]) { fs.writeFileSync(path.join(ld, f), f.endsWith('.txt') ? text : 'x'); fs.utimesSync(path.join(ld, f), t, t); } };

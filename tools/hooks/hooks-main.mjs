@@ -4638,13 +4638,17 @@ export function shortStop(full, where = 'tools/hooks/state/stop-details.md') {
   // its quotes. A check whose first sentence runs long gets shorter wording at its source. Text audit Task 3, 2026-12-09:
   // 92 of 217 shown items ended mid-sentence in "…")
   const plain = s => { let t = s.replace(/^Then, once [^:]+? (?:is|are) written:\s*/i, '').replace(/^Check:\s*/i, '').replace(/^\S+\.md item \d+:\s*/i, '').replace(/\s+/g, ' ').trim();
-    const q = x => `"${x.length > 40 ? x.slice(0, 38).replace(/\s+\S*$/, '') + '…' : x}"`;
-    // (after a short label ("Still open: ", "Next in the queue (...): ") the quote runs to the line's last quote mark: the
-    // user's words may hold quotes of their own)
-    const lab = /^([^"]{1,60}?: )"(.*)"([^"]*)$/.exec(t);
-    t = lab ? `${lab[1]}${q(lab[2])}${lab[3].replace(/^\.$/, '')}` : t.replace(/"([^"]{41,})"/g, (_, x) => q(x));
-    const end = /^(.{20,}?[.!?])(\s|$)/.exec(t.replace(/"[^"]*"/g, m => '\0'.repeat(m.length))); if (end) t = t.slice(0, end[1].length).replace(/[.!?]$/, '');
+    // (at most about 40 quoted characters a line, over all its quotes: quoted words are the user's or the answer's, and
+    // never shown longer than before. Review of b2689d2: three short quotes showed whole at 119 characters)
+    let left = 40; const q = x => { let y = x.length > left ? x.slice(0, Math.max(0, left - 1)).replace(/\s+\S*$/, '') + '…' : x; if (!y.replace('…', '').trim()) y = '…'; left = Math.max(0, left - y.length); return `"${y}"`; };
+    // (after a short label ("Still open: ") the quote runs to the line's last quote mark: the user's words may hold quotes)
+    const lab = /^([^"]{1,60}?: )"(.*)"([^"]*)$/.exec(t), mask = x => x.replace(/"[^"]*"/g, m => '\0'.repeat(m.length));
+    t = lab ? `${lab[1]}${q(lab[2])}${lab[3].replace(/^\.$/, '')}` : t.replace(/"([^"]*)"/g, (_, x) => q(x));
+    const end = /^(.{20,}?[.!?])(\s|$)/.exec(mask(t)); if (end) t = t.slice(0, end[1].length).replace(/[.!?]$/, '');
     if (t.length > 110 && t.indexOf(' (') > 30) t = t.slice(0, t.indexOf(' ('));
+    // (a safety cap: a first sentence past 130 characters ends at the last word break before it, outside any quote. The
+    // check's own wording is the fix; this only keeps a long one off the screen. Review of b2689d2: 179 shown whole)
+    if (t.length > 130) { const at = mask(t).lastIndexOf(' ', 127); if (at > 20) t = t.slice(0, at).replace(/[,;:]$/, '') + '…'; }
     return /^[A-Z][a-z]/.test(t) ? t.charAt(0).toLowerCase() + t.slice(1) : t; };
   const n = items.length || 1, last = /This is the last check for this request/.test(text);
   const shown = items.slice(0, items.length > 3 ? 2 : 3).map(s => `- ${plain(s)}`);

@@ -35,7 +35,10 @@ export ANZUELO_CHAIN_PID=$$ # (the leak check counts only this chain's test proc
 # (off Windows: the kernel's unreclaimable slab stands for the pool, as in leaks.mjs. The move to Linux, 2026-11-23)
 pool() { if ! command -v powershell.exe > /dev/null 2>&1; then echo "$(date +%H:%M:%S) slab-unreclaim $(awk '/^SUnreclaim:/ { print int($2 / 1024) }' /proc/meminfo 2>/dev/null) MB temp $(ls -A "$TMPDIR" 2>/dev/null | wc -l) root $(ls -A "$TMPDIR/anzuelo-tests" 2>/dev/null | wc -l)"; return; fi; powershell.exe -NoProfile -Command '$m = Get-CimInstance Win32_PerfRawData_PerfOS_Memory; $n = [System.IO.Directory]::EnumerateFileSystemEntries($env:TEMP) | Measure-Object | Select-Object -ExpandProperty Count; $r = if (Test-Path "$env:TEMP\anzuelo-tests") { (Get-ChildItem -Force "$env:TEMP\anzuelo-tests" | Measure-Object).Count } else { 0 }; "{0} paged {1} MB nonpaged {2} MB temp {3} root {4}" -f (Get-Date -Format HH:mm:ss), [math]::Round($m.PoolPagedBytes/1MB), [math]::Round($m.PoolNonpagedBytes/1MB), $n, $r' 2>/dev/null | tr -d '\r'; }
 # (no leaks: chain B's copy goes on any exit, passed, failed or stopped; only the newest 3 frozen copies stay)
-trap 'git -C "$REPO" worktree remove --force "$HOME/.anzuelo-frozen/rel-$KEY-r2" 2>/dev/null; git -C "$REPO" worktree prune; rm -rf "$TT"' EXIT
+# (chain B's full sweep output, last self-check log and any capture files go to the logs before its copy is removed, on
+# any exit, a stopped one too: removing the copy took them, and a chain B regression could not be explained. 2026-12-09)
+keepB() { B="$HOME/.anzuelo-frozen/rel-$KEY-r2/.cache"; [ -d "$B" ] && mkdir -p "$L/chainB-$KEY-cache" && cp -p "$B"/v2-sweep.txt "$B"/engine-cache-reused.*.txt "$B"/selfcheck-last.txt "$L/chainB-$KEY-cache/" 2>/dev/null; return 0; }
+trap 'keepB; git -C "$REPO" worktree remove --force "$HOME/.anzuelo-frozen/rel-$KEY-r2" 2>/dev/null; git -C "$REPO" worktree prune; rm -rf "$TT"' EXIT
 for old in $(ls -dt "$HOME"/.anzuelo-frozen/rel-* 2>/dev/null | tail -n +4); do git -C "$REPO" worktree remove --force "$old" 2>/dev/null || rm -rf "$old"; done; git -C "$REPO" worktree prune
 # (the logs too: the newest 3 runs, an older failed one for 14 days. Plan no-leaks, Task 5)
 node "$WORK/tools/starter/leaks.mjs" --prune-logs "$L" >> "$OUT" 2>&1 || :
@@ -62,9 +65,7 @@ echo "chain B done (fail=$fail)" >> "$OUT"
 A="$HOME/.anzuelo-frozen/rel-$KEY"
 node tools/starter/leaks.mjs --compare "$A/.cache/leaks-before.json" --skip-paged --record "$A/tools/hooks/engine-proof.json" beforeCleanup >> "$OUT" 2>&1 || { echo "chain B: LEAKS (both chains together)" >> "$OUT"; fail=1; }
 echo "after B: $(pool)" >> "$OUT"
-# (chain B's full sweep output and any capture files go to the logs first: removing its copy took them, and a chain B
-# regression could not be explained. 2026-12-09)
-mkdir -p "$L/chainB-$KEY-cache" && cp -p .cache/v2-sweep.txt .cache/engine-cache-reused.*.txt .cache/selfcheck-last.txt "$L/chainB-$KEY-cache/" 2>/dev/null
+keepB
 cd "$REPO" && git worktree remove --force "$HOME/.anzuelo-frozen/rel-$KEY-r2" && git worktree prune
 # (the paged pool judged after chain B's copy is gone and 60 s of settling: the copies' file cache is not a leak, and
 # growth that survives cleanup is. Chain A's copy stays for the proof commit. Oversight, 2026-11-15)
