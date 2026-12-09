@@ -77,7 +77,25 @@ const SYM = /[^\p{L}\p{N}\s._'’‘-]/u;
 // (the forms a line is matched in: its normal form, which splits camelCase, and, when it has a lower-to-upper change,
 // its plain lowercase form too, so a case mix ("qUiLlMeRe") never hides a name the split would break apart. Every
 // matcher below uses both. Oversight, 2026-12-09)
-const caseForms = s => /\p{Ll}\p{Lu}\S*\p{Ll}\p{Lu}/u.test(s) ? [norm(s), norm(s.toLowerCase())] : [norm(s)];
+// Lowercased: each case-mixed word and a word with any case change right beside one ("qUiLlMeRe LaMp"), never the
+// whole line: "NaN" further along a line with "getElementById" stays NaN, not the name Nan.
+const MIXED = /\p{Ll}\p{Lu}\S*\p{Ll}\p{Lu}/u, CHANGE = /\p{Ll}\p{Lu}/u;
+const caseForms = s => {
+  if (!MIXED.test(s)) return [norm(s)];
+  const ws = s.split(/(\s+)/), mixed = i => i >= 0 && i < ws.length && MIXED.test(ws[i]); // (words at even places)
+  const low = ws.map((w, i) => i % 2 === 0 && (mixed(i) || (CHANGE.test(w) && (mixed(i - 2) || mixed(i + 2)))) ? w.toLowerCase() : w);
+  return [norm(s), norm(low.join(''))];
+};
+// (a flag-only form: the line in plain lowercase, with a hyphen inside a word and the dots of a dotted spelling
+// dropped, so a name with one capital inside it (QuillMere), split by a hyphen (Quill-mere) or spelled with dots
+// (q.u.i.l.l) is shown for checking. Never refused: one capital inside a word is ordinary in code (NaN, parseInt).
+// Only a word of 5+ letters loses its case split: lowercased, "NaN" would read as the name Nan. null when the line
+// has none of the three. Oversight, 2026-12-09)
+const LOOSE = /\p{Ll}\p{Lu}|\p{L}-\p{L}|\p{L}\.\p{L}/u;
+const looseForm = s => LOOSE.test(s) ? norm(s
+  .replace(/(?<=\p{L})-(?=\p{L})/gu, '')
+  .replace(/(?<![\p{L}\p{N}])\p{L}(?:\.\p{L})+(?![\p{L}\p{N}])/gu, m => m.replace(/\./g, ''))
+  .replace(/\p{L}{5,}/gu, w => /\p{Ll}\p{Lu}/u.test(w) ? w.toLowerCase() : w)) : null;
 const unlink = s => String(s).replace(/\[([^\]]*)\]\([^)]*\)/g, '$1'); // (a markdown link reads as its text)
 const straight = s => s.replace(/[’‘]/g, "'");
 // (a matcher's fingerprint: what it matches, hashed, so a cache of its results misses when a list changes)
@@ -89,7 +107,9 @@ export function termsMatcher(terms, { refuseOnly = false } = {}) {
   return sig(l => {
     const s = unlink(l), low = straight(s.toLowerCase());
     if (sym.some(x => low.includes(x)) || (re && caseForms(s).some(n => re.test(n)))) return 'refuse';
-    return !refuseOnly && together(s) ? 'flag' : null;
+    if (refuseOnly) return null;
+    const lf = re && looseForm(s);
+    return (lf && re.test(lf)) || together(s) ? 'flag' : null;
   }, 'terms', sym, t, refuseOnly);
 }
 // A name run together (flag only, a known gap): a multi-word name written as one token (quillmerelamp), or a
@@ -139,7 +159,9 @@ function itemsMatcher(pd, notes, refuseOnly = false) {
   if (skipped) notes.push(`${skipped} items line(s) skipped: no distinctive word (a common word, a date or a number)`);
   if (!items.length) return null;
   const together = runTogether(short); // (run together, like typed terms: flagged)
-  return sig(l => { const s = unlink(l), ns = caseForms(s); let got = null; for (const it of items) if (ns.some(n => it.re ? it.re.test(n) : it.all.every(r => r.test(n)))) { if (it.level === 'refuse') return 'refuse'; got = 'flag'; } return got || (!refuseOnly && together(s) ? 'flag' : null); }, 'items', items.map(it => [it.re ? String(it.re) : it.all.map(String), it.level]), short, refuseOnly);
+  return sig(l => { const s = unlink(l), ns = caseForms(s); let got = null; for (const it of items) if (ns.some(n => it.re ? it.re.test(n) : it.all.every(r => r.test(n)))) { if (it.level === 'refuse') return 'refuse'; got = 'flag'; } if (got || refuseOnly) return got;
+    const lf = looseForm(s), loose = lf && items.some(it => it.re ? it.re.test(lf) : it.all.every(r => r.test(lf)));
+    return loose || together(s) ? 'flag' : null; }, 'items', items.map(it => [it.re ? String(it.re) : it.all.map(String), it.level]), short, refuseOnly);
 }
 
 // The user's own words, in full ("said"; older lines only have the short "prompt"), with pasted material, fenced and
@@ -340,7 +362,8 @@ function nameSet(terms) {
   const stems = w => { const out = [w], d = w.match(/^(.*\D)\d+$/); if (d) out.push(d[1]);
     if (/es$/.test(w) && /(?:s|x|z|ch|sh)$/.test(w.slice(0, -2))) out.push(w.slice(0, -2)); else if (/s$/.test(w) && !/(?:s|x|z|ch|sh)$/.test(w.slice(0, -1))) out.push(w.slice(0, -1)); return out; };
   return l => {
-    for (const form of caseForms(unlink(l))) {
+    const s = unlink(l), lf = looseForm(s); // (data names are flags only, so the loose form joins them)
+    for (const form of lf ? [...caseForms(s), lf] : caseForms(s)) {
       const toks = form.split(' ').filter(Boolean);
       for (const [n, set] of by) for (let i = 0; i + n <= toks.length; i++) {
         const head = toks.slice(i, i + n - 1).join(' ');

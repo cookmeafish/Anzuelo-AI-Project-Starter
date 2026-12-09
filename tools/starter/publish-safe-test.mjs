@@ -246,6 +246,17 @@ try {
     const got = [1, 2, 3, 4, 5].map(L);
     report(/refuse/.test(got[0]) && /refuse/.test(got[1]) && /flag|refuse/.test(got[2]) && /refuse/.test(got[3]) && got[4] === '',
       'publish-safe: a private item, typed term or data name in alternating case is caught like the plain one; camel case keeps its hits; ordinary camel words gain none', JSON.stringify(got));
+    // (one capital inside a word, a hyphen inside a word, or dots between letters: flagged, never refused, for an item,
+    // a typed term and a data name; code words with one capital (NaN, parseInt, getElementById) and e-mail or e.g.
+    // stay clean. Oversight, 2026-12-09)
+    const lc = fixture('loosecase', { clean: true, cfg: { publishable: true, forbiddenTerms: ['Brindle Coveharbor', 'Nan'] } });
+    put(lc, 'private/notes.md', '---\nclient: Vennabrook Mill\n---\n');
+    const LINES = ['QuillMere Lamp', 'the quilLmere lamp', 'qUillmere lamp', 'Quill-mere Lamp', 'q.u.i.l.l.m.e.r.e lamp', 'Brindle Cove-harbor',
+      'BrindleCoveHarbor', 'VennaBrook Mill', 'Venna-brook Mill', 'NaN from parseInt and getElementById, by e-mail, e.g. i.e.'];
+    stage(lc, { 'docs/l.md': LINES.join('\n') + '\n' });
+    const rl = check({ root: lc, staged: true }), lv = LINES.map((_, i) => at(rl, 'docs/l.md', i + 1).map(h => h.level).sort().join(','));
+    const want = ['flag', 'flag', 'flag', 'flag', 'flag', 'flag', 'flag', 'flag', 'flag', ''];
+    report(lv.every((v, i) => v === want[i]), 'publish-safe: a private name with one capital inside it, a hyphen inside it or dots between its letters is flagged, never refused; NaN, parseInt, getElementById, e-mail and e.g. stay clean', JSON.stringify(lv));
   }
   // (the run-together quick pass never drops a match: two lines a review's fuzz found, and the quick pass against the
   // token search alone over a fixed set of edge cases: curly and modifier apostrophes, case and final sigma, accents,
