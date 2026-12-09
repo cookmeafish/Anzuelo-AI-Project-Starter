@@ -205,6 +205,8 @@ Phase A, open v2 tests to 0, in batches of about 15 (one chain per batch, releas
   fixed: srcOf() maps a copy to an installed pack's file, and the dry run and the merge read base and new from it.
   Pinned by a layout-split test. Caveat: a copy never recorded in based-on.json takes the last upgrade's commit as its
   base, so one made from an older default may be listed for the user instead of merged.
+- [ ] Later (oversight, 2026-12-09): the old suite makes 174 whole fixture copies a run (no Linux leak: at most +3 MB
+  slab per suite). Move its read-only copyProject() blocks onto takeCopy only if its run time ever blocks a release.
 - [ ] Low priority (oversight, 2026-12-09): the publish check's first run after a list or engine change takes about
   4.6 s on the starter at normal load (warm runs 0.8 s, which the audits hit). Memoizing norm() per distinct line
   within a run would cut it. Accepted as is for now.
