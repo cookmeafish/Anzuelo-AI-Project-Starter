@@ -69,8 +69,8 @@ Record what was confirmed with the knowledge-capture skill (`skills/knowledge-ca
 ## Private half
 Keep the generic part (the method, the steps, the decision) in the tracked file. The user's own items, people, quotes
 and private data go in a private note: `node tools/hooks/publish.mjs --new-note "<short generic title>"` makes one and
-prints its link. Put the link in a sentence that says in generic words what the note is for, such as "the supplier
-details are in [a private note](private/p-20261209-ab12cd.md)", never a name. The private half stays on this machine: it
+prints its link. Put the link in a sentence that says in generic words what the note is for, such as `the supplier
+details are in [a private note](private/p-20261209-ab12cd.md)`, never a name. The private half stays on this machine: it
 does not sync to other machines or clones, so a note that is not here is reported as missing, never rebuilt from memory.
 
 ## Done when
