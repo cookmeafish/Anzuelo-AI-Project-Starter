@@ -7,13 +7,64 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { ROOT, DEFAULTS, abs, today, config, read, readJSON, CONFIG, exists, list, privateTermsPath, forbiddenTerms, esc, localDate } from './settings.mjs';
 import { STATE, setSession, stateName, writeState, pruneState, STATE_KEEP_DAYS, engineOf, envOf, absw, rel } from './state.mjs';
-import { syncAll, loadRequirements, syncTwin } from './sync.mjs';
+import { syncAll, loadRequirements, syncTwin, isEngineCheck, writeIfChanged } from './sync.mjs';
 import { flushEngineWrites } from './enginewrites.mjs';
 import { codexRows, backgroundRunning } from './transcript.mjs';
 import { whereWrite } from './paths.mjs';
+import { RUN_LOG } from './runs.mjs';
 import { WORD_KINDS } from './praise.mjs';
 
 // (moved from hooks-main.mjs, which imports and re-exports them: plan engine-v2-only, Phase B step 1b, 2026-12-09)
+export const STOP_LOG = 'stop-log.jsonl'; // (the writer, with its limits, stays in hooks-main.mjs)
+// (the run log, RUN_LOG in runs.mjs: a command and its result, written for agents whose tool history can't be read)
+export function logRun(cmd, out, error) {
+  try {
+    fs.mkdirSync(STATE, { recursive: true });
+    const f = path.join(STATE, RUN_LOG), line = JSON.stringify({ at: new Date().toISOString(), cmd: String(cmd), out: String(out || '').slice(-4000), error: !!error }) + '\n';
+    let old = ''; try { old = fs.readFileSync(f, 'utf8'); } catch { }
+    fs.writeFileSync(f, (old.length > 256 * 1024 ? old.split('\n').slice(-200).join('\n') : old) + line);
+  } catch { }
+}
+// Checks the engine has retired, with what covers them now. A project's checklists and runbooks may still name one (it
+// came with an earlier version): sync takes it out of their hook lists, and the audit never fails on it. Lesson (a field
+// report): retiring playbook-named rolled an upgrade back, because the project's copy of rule-enforcement.md named it.
+export const RETIRED_TAGS = { 'playbook-named': 'runbook-read' };
+export function syncRetiredTags() {
+  const files = ['docs/checks/rule-enforcement.md', 'docs/checks/finish-checklist.md', ...list('docs/playbooks').filter(n => n.endsWith('.md')).map(n => `docs/playbooks/${n}`)];
+  for (const f of files) {
+    const t = read(abs(f)); if (!t) continue;
+    let s = t;
+    for (const tag of Object.keys(RETIRED_TAGS)) {
+      const e = esc(tag);
+      s = s.replace(new RegExp(`\\s*\\(hook:\\s*${e}\\)`, 'g'), '').replace(new RegExp(`,\\s*${e}\\b`, 'g'), '').replace(new RegExp(`\\b${e}\\s*,\\s*`, 'g'), '');
+    }
+    if (s !== t) writeIfChanged(f, s);
+  }
+}
+// One hook setting, read or written by the user: node tools/hooks/hooks.mjs setting <key> [<value>]. The agent edits
+// tools/hooks/config.json itself; when the host refuses it that edit, the agent hands the user this one line (engine
+// runbook) and never runs the write itself (REQ: permission-respected). Lesson (a field report): the agent could only
+// tell the user to open config.json and add a line by hand, and the user had to take it to the starter's session.
+// The checks in tools/hooks/requirements.json the project wrote itself: every tag the starter does not ship
+// (tools/hooks/engine-checks.json). Under v2 the end check runs none of them, so an upgrade turns each into a "Done
+// when" line or a test. Lesson (2026-11-07): projects held 35 and 59 such checks, and no rule of theirs was checked.
+export function projectChecks(root = ROOT) {
+  const shipped = new Set((readJSON(path.join(root, 'tools/hooks/engine-checks.json'), {}).requirements || []).map(r => r.tag));
+  return (readJSON(path.join(root, 'tools/hooks/requirements.json'), {}).requirements || []).filter(r => r?.tag && !shipped.has(r.tag) && !isEngineCheck(r));
+}
+export function setting(key, value) {
+  if (!Object.hasOwn(DEFAULTS, key)) return { ok: false, msg: `"${key}" is not a setting. Settings: ${Object.keys(DEFAULTS).join(', ')}` };
+  const file = abs('tools/hooks/config.json'), raw = readJSON(file, {}), now = raw[key] ?? DEFAULTS[key], show = v => JSON.stringify(v);
+  if (value === undefined) return { ok: true, msg: `${key}: ${show(now)}${Object.hasOwn(raw, key) ? '' : ' (the default)'}` };
+  let v; try { v = JSON.parse(value); } catch { v = value; }
+  const kind = x => Array.isArray(x) ? 'array' : x === null ? 'null' : typeof x;
+  // (userLines takes true/false or {"hide": [...]})
+  if (kind(v) !== kind(DEFAULTS[key]) && !(key === 'userLines' && kind(v) === 'object')) return { ok: false, msg: `${key} takes a ${kind(DEFAULTS[key])} (now ${show(now)}), not ${show(v)}` };
+  raw[key] = v;
+  fs.writeFileSync(file, JSON.stringify(raw, null, 2) + '\n');
+  return { ok: true, msg: `${key}: ${show(now)} -> ${show(v)}` };
+}
+export const stopLog = (n = 10) => read(path.join(STATE, STOP_LOG)).split('\n').filter(Boolean).map(l => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean).slice(-Math.max(1, n));
 export const NOTES_FILE = '.cache/turn-notes.md';
 // A check's pattern: case-insensitive, unless it starts with "(?c)", for patterns about a status word written in capitals
 // ("FAIL", "PASS"). Lesson (trial round 12): security-report's "no open FAIL" read "the rollback fails" as a FAIL, and the
@@ -83,7 +134,7 @@ export async function cli(cmd, H) {
     // (a field report): "waive no-overwrite" printed "waived", and the same rm was denied again, then retried)
     if (GUARD_TAGS.test(tag)) { console.log(`not waived: ${tag} is a guard on tool calls, not a step at the end of the answer, so a waiver can't lift it. ${tag === 'no-overwrite' || tag === 'protect-originals' ? 'A delete goes ahead when the user\'s request asks for it ("delete the old drafts") or when the file matches "deleteOk" in tools/hooks/config.json (drafts the user never saw); otherwise write a new version, or ask the user in one line.' : 'Do what its message says, or ask the user in one line.'}`); process.exit(2); }
     { const S = await import('./setup.mjs'), known = S.knownTags(); if (!known.has(tag)) { const near = S.closestTags(tag, known); console.log(`not waived: no check is named "${tag}"${near.length ? `. The closest: ${near.join(', ')}` : ''}. Each held item's name is in the details file (node tools/hooks/hooks.mjs why).`); process.exit(2); } }
-    const msg = `waived for this turn: ${tag} (${why.join(' ').trim()})`; H.logRun(`node tools/hooks/hooks.mjs waive ${tag} "${why.join(' ').trim().replace(/"/g, "'")}"`, msg, false); console.log(msg); process.exit(0); }
+    const msg = `waived for this turn: ${tag} (${why.join(' ').trim()})`; logRun(`node tools/hooks/hooks.mjs waive ${tag} "${why.join(' ').trim().replace(/"/g, "'")}"`, msg, false); console.log(msg); process.exit(0); }
   // the user's whitelist (REQ: trigger-words): node tools/hooks/hooks.mjs ignore-word <upset|praise|rule> "<word>" [--remove]
   if (cmd === 'ignore-word') {
     const a = process.argv.slice(3), remove = a.includes('--remove'), [kind, ...w] = a.filter(s => s !== '--remove');
@@ -92,14 +143,14 @@ export async function cli(cmd, H) {
   }
   // the checks the project wrote itself, for an upgrade to turn into "Done when" lines (docs/playbooks/engine.md §3)
   if (cmd === 'own-checks') {
-    const own = H.projectChecks();
+    const own = projectChecks();
     console.log(own.length ? `${own.length} check(s) this project wrote in tools/hooks/requirements.json (each becomes a "Done when" line or a test):\n${own.map(r => `- ${r.tag}${r.disabled ? ' (switched off)' : ''}: ${String(r.message || '').replace(/\s+/g, ' ').slice(0, 160)}`).join('\n')}` : 'No checks of the project\'s own in tools/hooks/requirements.json.');
     process.exit(0);
   }
   if (cmd === 'setting') {
     const [key, ...v] = process.argv.slice(3);
     if (!key) { console.log(`usage: node tools/hooks/hooks.mjs setting <key> [<value>] (settings: ${Object.keys(DEFAULTS).join(', ')})`); process.exit(2); }
-    const r = H.setting(key, v.length ? v.join(' ') : undefined); console.log(r.msg); process.exit(r.ok ? 0 : 2);
+    const r = setting(key, v.length ? v.join(' ') : undefined); console.log(r.msg); process.exit(r.ok ? 0 : 2);
   }
   // REQ: self-commands. The user's own command: approve one exact command for the end check to run itself, recorded in
   // the decisions file. The guard refuses it to the agent.
@@ -131,11 +182,11 @@ export async function cli(cmd, H) {
     if (!line) { console.log('usage: node tools/hooks/hooks.mjs run "<command>"'); process.exit(1); }
     const r = spawnSync(line, { shell: true, cwd: process.cwd(), encoding: 'utf8', maxBuffer: 64 << 20 });
     process.stdout.write(r.stdout || ''); process.stderr.write(r.stderr || '');
-    H.logRun(line, `${r.stdout || ''}${r.stderr || ''}`, r.status !== 0);
+    logRun(line, `${r.stdout || ''}${r.stderr || ''}`, r.status !== 0);
     process.exit(r.status ?? 1);
   }
   // (retired checks are cleaned here, by the sync an upgrade runs, not on every Stop: it reads every runbook)
-  if (cmd === 'sync') { const ok = syncAll(); try { H.syncRetiredTags(); } catch { } console.log(ok ? 'sync: skills, mirrors, DIRECTORY.md and the CLAUDE.md/AGENTS.md twin are current' : 'sync: FAILED'); process.exit(ok ? 0 : 1); }
+  if (cmd === 'sync') { const ok = syncAll(); try { syncRetiredTags(); } catch { } console.log(ok ? 'sync: skills, mirrors, DIRECTORY.md and the CLAUDE.md/AGENTS.md twin are current' : 'sync: FAILED'); process.exit(ok ? 0 : 1); }
   // the hook output contract: its version and what each event prints (--json for scripts)
   if (cmd === 'contract') {
     if (process.argv.includes('--json')) { console.log(JSON.stringify(CONTRACT, (k, v) => v instanceof RegExp ? String(v) : v, 2)); process.exit(0); }
@@ -156,7 +207,7 @@ export async function cli(cmd, H) {
   }
   // the last N Stop decisions (default 10): time, request start, round, result, steps, waivers
   if (cmd === 'last') {
-    const n = Number(process.argv.slice(3).find(a => /^\d+$/.test(a)) || 10), rows = H.stopLog(n);
+    const n = Number(process.argv.slice(3).find(a => /^\d+$/.test(a)) || 10), rows = stopLog(n);
     if (process.argv.includes('--json')) { console.log(JSON.stringify(rows, null, 2)); process.exit(0); }
     console.log(rows.length ? rows.map(stopLogLine).join('\n') : 'no Stop decisions logged yet (tools/hooks/state/stop-log.jsonl)'); process.exit(0);
   }

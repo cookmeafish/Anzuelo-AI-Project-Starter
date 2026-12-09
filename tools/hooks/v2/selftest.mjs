@@ -3202,6 +3202,14 @@ const { noteGaps } = await import('./lib.mjs');
     report(!ow.csrf && !!ow.post && !!ow.host, 'outward: a POST to localhost with an outside Origin header is local; a POST to an outside host, with or without a Host header, is outward', JSON.stringify(ow)); }
   // (publish safety: /home/ inside an http(s) URL is a web path, not a home folder; a real home path and a file:// one
   // still flag. A project's setup audit failed on a county map link, 2026-11-25)
+  // (each name moved from hooks-main.mjs to cli.mjs is one object, defined in cli.mjs and only re-exported by hooks-main:
+  // a copy left in both would keep its own state and write its own files. Phase B step 1b, CLI moves, 2026-12-09)
+  { const HM = await import('../hooks-main.mjs'), C = await import('../cli.mjs');
+    const moved = ['NOTES_FILE', 'checkRe', 'stopLogLine', 'detailsFile', 'CONTRACT', 'logRun', 'stopLog', 'STOP_LOG', 'setting', 'projectChecks', 'syncRetiredTags', 'RETIRED_TAGS'];
+    // (ignoreWord stays in hooks-main for now: it needs the old engine's trigger log (triggerRows, logWordChange))
+    const bad = moved.filter(n => !(n in C) || HM[n] !== C[n]), src = fs.readFileSync(fileURLToPath(new URL('../hooks-main.mjs', import.meta.url)), 'utf8');
+    const defined = moved.filter(n => new RegExp(`^export (const|function|async function) ${n}\\b`, 'm').test(src));
+    report(!bad.length && !defined.length, 'cli: each name moved from hooks-main.mjs is one object, defined only in cli.mjs and re-exported by hooks-main', JSON.stringify({ bad, defined })); }
   // (the Codex Stop block's user line goes through the one filter: with user lines off it is gone, and the agent's own
   // reason is the same either way, so hiding never hides the work. Phase B step 1b, 2026-12-09: it was sent unfiltered)
   { const { stopOutput } = await import('../hooks-main.mjs'), d = { steps: ['Run the tests.'], tags: [], reason: 'Not done yet:\n- Run the tests.' }, base = { maxBlocksPerTurn: 3, stopStyle: 'auto' };

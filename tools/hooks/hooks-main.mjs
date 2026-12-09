@@ -40,8 +40,8 @@ import { STATE, absw, rel, rulesText, envOf, SID, DRY_STATE, NO_TRANSCRIPT, setS
 export { absw, rel, rulesText, envOf, transcriptState, stateFile, writeState, STATE_KEEP_DAYS, pruneState, globRe, match, textOf, SNAPSHOT, HASH_MAX, engineOf } from './state.mjs';
 import { FORBID_EXEMPT, countRe, settingUp, ROOT, bulkDir, today, localDate, usageOf, read, readJSON, abs, exists, list, walkStat, esc, DEFAULTS, config, re, secretRes, secretHit, homeDir, privateTermsPath, privateTermsListFile, forbiddenTerms, forbiddenRe } from './settings.mjs';
 import { WORD_KINDS, ignoredWords as ignoredWordsOf, withoutIgnored as withoutIgnoredOf, isPraise as isPraiseOf } from './praise.mjs';
-import { NOTES_FILE, checkRe, stopLogLine, detailsFile, CONTRACT } from './cli.mjs'; // (moved there: plan engine-v2-only, Phase B step 1b)
-export { NOTES_FILE, checkRe, stopLogLine, detailsFile, CONTRACT };
+import { NOTES_FILE, checkRe, stopLogLine, detailsFile, CONTRACT, STOP_LOG, logRun, stopLog, setting, projectChecks, syncRetiredTags, RETIRED_TAGS } from './cli.mjs'; // (moved there: plan engine-v2-only, Phase B step 1b)
+export { NOTES_FILE, checkRe, stopLogLine, detailsFile, CONTRACT, STOP_LOG, logRun, stopLog, setting, projectChecks, syncRetiredTags, RETIRED_TAGS };
 import { testInputsHash, aiAttributedCommits, gitignoreProblems } from './repo.mjs';
 import { lines as jsonlLines } from './jsonl.mjs';
 import { people, personOf, peopleIn, peopleFor, pathsPeople } from './people.mjs';
@@ -841,15 +841,6 @@ function readsOf(uses) {
   return out;
 }
 
-// (the run log, RUN_LOG in runs.mjs: a command and its result, written for agents whose tool history can't be read)
-export function logRun(cmd, out, error) {
-  try {
-    fs.mkdirSync(STATE, { recursive: true });
-    const f = path.join(STATE, RUN_LOG), line = JSON.stringify({ at: new Date().toISOString(), cmd: String(cmd), out: String(out || '').slice(-4000), error: !!error }) + '\n';
-    let old = ''; try { old = fs.readFileSync(f, 'utf8'); } catch { }
-    fs.writeFileSync(f, (old.length > 256 * 1024 ? old.split('\n').slice(-200).join('\n') : old) + line);
-  } catch { }
-}
 // A real run of a node script (node, then the script's path): a grep or an editor opening the file is not a run of it.
 // Lesson: "grep -n ... tools/hooks/selfcheck.mjs" was taken as the last self-test run, which "did not print ALL PASS".
 export const runsScript = (cmd, name) => new RegExp(`(^|[\\s;&|(])node(\\.exe)?["']?\\s+(--\\S+\\s+)*["']?[^\\s"';&|]*${esc(name)}\\b`).test(cmdHead(cmd));
@@ -1078,22 +1069,6 @@ export function syncIfStale(cfg = config(), turnAt = 0) {
   const ok = syncAll(cfg);
   try { fs.mkdirSync(STATE, { recursive: true }); fs.writeFileSync(stamp, JSON.stringify({ at: new Date().toISOString() })); } catch { }
   return ok;
-}
-// Checks the engine has retired, with what covers them now. A project's checklists and runbooks may still name one (it
-// came with an earlier version): sync takes it out of their hook lists, and the audit never fails on it. Lesson (a field
-// report): retiring playbook-named rolled an upgrade back, because the project's copy of rule-enforcement.md named it.
-export const RETIRED_TAGS = { 'playbook-named': 'runbook-read' };
-export function syncRetiredTags() {
-  const files = ['docs/checks/rule-enforcement.md', 'docs/checks/finish-checklist.md', ...list('docs/playbooks').filter(n => n.endsWith('.md')).map(n => `docs/playbooks/${n}`)];
-  for (const f of files) {
-    const t = read(abs(f)); if (!t) continue;
-    let s = t;
-    for (const tag of Object.keys(RETIRED_TAGS)) {
-      const e = esc(tag);
-      s = s.replace(new RegExp(`\\s*\\(hook:\\s*${e}\\)`, 'g'), '').replace(new RegExp(`,\\s*${e}\\b`, 'g'), '').replace(new RegExp(`\\b${e}\\s*,\\s*`, 'g'), '');
-    }
-    if (s !== t) writeIfChanged(f, s);
-  }
 }
 
 export function skillProblems(dir) {
@@ -1519,29 +1494,6 @@ export function ignoreWord(kind, word, mode = 'add') {
   if (mode === 'remove') return { ok: true, msg: `removed: "${word}" counts as ${kind} again` };
   const fired = triggerRows().filter(e => (e.kinds || []).includes(kind) && wordsRe([word]).test(e.text)).length;
   return { ok: true, msg: `whitelisted: "${word}" no longer counts as ${kind} by itself (capitals and other words still do)${fired ? `; it was in ${fired} logged trigger${fired > 1 ? 's' : ''}` : ''}` };
-}
-// One hook setting, read or written by the user: node tools/hooks/hooks.mjs setting <key> [<value>]. The agent edits
-// tools/hooks/config.json itself; when the host refuses it that edit, the agent hands the user this one line (engine
-// runbook) and never runs the write itself (REQ: permission-respected). Lesson (a field report): the agent could only
-// tell the user to open config.json and add a line by hand, and the user had to take it to the starter's session.
-// The checks in tools/hooks/requirements.json the project wrote itself: every tag the starter does not ship
-// (tools/hooks/engine-checks.json). Under v2 the end check runs none of them, so an upgrade turns each into a "Done
-// when" line or a test. Lesson (2026-11-07): projects held 35 and 59 such checks, and no rule of theirs was checked.
-export function projectChecks(root = ROOT) {
-  const shipped = new Set((readJSON(path.join(root, 'tools/hooks/engine-checks.json'), {}).requirements || []).map(r => r.tag));
-  return (readJSON(path.join(root, 'tools/hooks/requirements.json'), {}).requirements || []).filter(r => r?.tag && !shipped.has(r.tag) && !isEngineCheck(r));
-}
-export function setting(key, value) {
-  if (!Object.hasOwn(DEFAULTS, key)) return { ok: false, msg: `"${key}" is not a setting. Settings: ${Object.keys(DEFAULTS).join(', ')}` };
-  const file = abs('tools/hooks/config.json'), raw = readJSON(file, {}), now = raw[key] ?? DEFAULTS[key], show = v => JSON.stringify(v);
-  if (value === undefined) return { ok: true, msg: `${key}: ${show(now)}${Object.hasOwn(raw, key) ? '' : ' (the default)'}` };
-  let v; try { v = JSON.parse(value); } catch { v = value; }
-  const kind = x => Array.isArray(x) ? 'array' : x === null ? 'null' : typeof x;
-  // (userLines takes true/false or {"hide": [...]})
-  if (kind(v) !== kind(DEFAULTS[key]) && !(key === 'userLines' && kind(v) === 'object')) return { ok: false, msg: `${key} takes a ${kind(DEFAULTS[key])} (now ${show(now)}), not ${show(v)}` };
-  raw[key] = v;
-  fs.writeFileSync(file, JSON.stringify(raw, null, 2) + '\n');
-  return { ok: true, msg: `${key}: ${show(now)} -> ${show(v)}` };
 }
 // (each change shows the user a line at the end of the turn: decidedLines)
 function logWordChange(kind, word, mode) {
@@ -4064,7 +4016,7 @@ function carryoverChecks(data, t, x, cfg) {
 // The Stop log: one line per Stop decision (time, session, when the request started, round, passed / blocked / waiting /
 // ended-unresolved, the steps asked for, the steps waived), capped, read with "hooks.mjs last [N]". Lesson: to count
 // Stop rounds for a field report a project had to parse the transcript, and a first regex missed them.
-const STOP_LOG = 'stop-log.jsonl', STOP_LOG_KEEP = 200, STOP_LOG_MAX_BYTES = 64 * 1024;
+const STOP_LOG_KEEP = 200, STOP_LOG_MAX_BYTES = 64 * 1024;
 function logStop(entry) {
   if (envOf('BENCH') || DRY_STATE || NO_TRANSCRIPT) return;
   try {
@@ -4074,7 +4026,6 @@ function logStop(entry) {
     if (fs.statSync(f).size > STOP_LOG_MAX_BYTES) fs.writeFileSync(f, read(f).split('\n').filter(Boolean).slice(-STOP_LOG_KEEP).join('\n') + '\n');
   } catch { }
 }
-export const stopLog = (n = 10) => read(path.join(STATE, STOP_LOG)).split('\n').filter(Boolean).map(l => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean).slice(-Math.max(1, n));
 
 // A request to pause, stop or restart (in the request or a message typed during the turn): see REQ pause-stops. One
 // definition, in pause.mjs, shared with engine v2.
