@@ -13,6 +13,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { createHash } from 'node:crypto';
 import { DEFAULTS, privateTermsListFile, homeDir, FORBID_EXEMPT } from './settings.mjs';
 import { resolver } from './paths.mjs';
 
@@ -162,10 +163,12 @@ function askedRuns(root, sid = String(process.env.CLAUDE_CODE_SESSION_ID || '').
 let engineMemo = null;
 function engineText() {
   if (engineMemo) return engineMemo;
-  const runs = new Set(), files = ['AGENTS.md', 'HOW-TO-USE.md'];
+  const runs = new Set(), lower = new Set(), files = ['AGENTS.md', 'HOW-TO-USE.md'];
   for (const d of ['docs/playbooks', 'docs/checks', 'skills']) { try { for (const f of fs.readdirSync(path.join(ENGINE, d), { recursive: true })) if (/\.md$/.test(f) && !/user-requirements/.test(f)) files.push(path.join(d, f)); } catch { } }
-  for (const f of files) { let t = ''; try { t = fs.readFileSync(path.join(ENGINE, f), 'utf8'); } catch { continue; } for (const r of runsOf(t)) runs.add(r); }
-  return (engineMemo = { runs });
+  // (lower: words the engine's docs use in lowercase, ordinary words. Only the data-name guesses use it: a data value
+  // made only of such words is a heading or a role, not a name)
+  for (const f of files) { let t = ''; try { t = fs.readFileSync(path.join(ENGINE, f), 'utf8'); } catch { continue; } for (const r of runsOf(t)) runs.add(r); for (const m of t.matchAll(/(?<![\p{L}\p{N}])\p{Ll}+(?![\p{L}\p{N}])/gu)) lower.add(m[0]); }
+  return (engineMemo = { runs, lower });
 }
 
 // Quote runs in numbered lines [{ n, l }]: [{ line, words, asked }] for each stretch of the user's words
@@ -214,26 +217,41 @@ function contents(root, staged) {
   return { names, files: pick.map(f => [f, added(git(root, [...DIFF, ...DIFF_TEXT, '--', f]).stdout || Buffer.alloc(0))]) };
 }
 
-// The project's private names as one matcher ('refuse', 'flag' or null): the typed lists and the items list
 // Names taken from the project's git-ignored data (Task 3b; the plan names the sources and fields exactly). Flag only.
-// Sources: ignored files under the private half (not its own lists), profiles/ and data/; .json, .csv, .tsv, .yaml,
-// .yml and .md front matter; up to 2,000 files of 1 MB. Fields: a value under a key or column whose words include one
-// of FIELDS (a plural too); nested JSON by its last key; a list under such a key item by item. A value counts at 4 to
-// 60 characters, up to 6 words, with a distinctive non-everyday word, and not a URL, an email or a path.
-const FIELDS = new Set('name title client customer company organization org brand product project person contact author owner place location city venue handle username'.split(' '));
+// Sources: ignored files under the private half, profiles/ and data/; .json, .csv, .tsv, .yaml, .yml and .md front
+// matter; up to 2,000 files of 1 MB. Fields: a value under a key or column whose words include one of FIELDS (a plural
+// too); nested JSON by its last key; a list under such a key item by item. A value counts at 4 to 60 characters, up to
+// 6 words, not a URL, an email, a path or a YAML scalar (true, null, ~), and only with a strong sign of a name: a word
+// capitalised in the data that is not an everyday word and not one the engine's docs use in lowercase. So "Getting
+// Started", "Website", "Manager" or "Remote" never count. ("title" is not a field: titles are mostly headings.)
+const FIELDS = new Set('name client customer company organization org brand product project person contact author owner place location city venue handle username'.split(' '));
 const DATA_EXT = /\.(json|csv|tsv|ya?ml|md)$/i, DATA_MAX = 2000, DATA_BYTES = 1 << 20;
+const SCALAR = /^(null|true|false|none|yes|no|on|off|~)$/i;
+// (ordinary words data fields often hold: roles, work places, web and business words. With the engine docs' lowercase
+// words, a value made only of these is not a name)
+const ORDINARY = new Set(('website web site app apps blog shop store online offline remote onsite hybrid office headquarters hq ' +
+  'manager director lead head chief officer engineer developer designer admin administrator staff team member members owner ' +
+  'founder partner partners assistant intern consultant contractor freelancer customer client clients user users guest ' +
+  'sales marketing support finance legal operations product products service services project projects company business ' +
+  'department division group unit branch region international national local global main default sample example test demo ' +
+  'new old other unknown misc general internal external public private personal work school university college hospital ' +
+  'city town street road avenue north south east west central downtown center centre home studio lab').split(' '));
 const fieldKey = k => words(k).some(w => FIELDS.has(w) || (w.endsWith('s') && FIELDS.has(w.slice(0, -1))));
 function dataValue(v) {
   const s = String(v ?? '').trim().replace(/^["']|["']$/g, '');
-  if (s.length < 4 || s.length > 60 || /^[a-z][\w+.-]*:\/\/|^www\.|\S@\S+\.\S|[\\/]/i.test(s)) return null;
-  const w = words(s); return w.length && w.length <= 6 && w.some(x => distinctive(x) && !EVERYDAY.includes(x)) ? s : null;
+  if (s.length < 4 || s.length > 60 || SCALAR.test(s) || /^www\.|\S@\S+\.\S|[\\/]/i.test(s)) return null; // (a URL has a slash: the path rule covers it)
+  const w = words(s), lower = engineText().lower;
+  const strong = (s.match(/[\p{L}\p{N}]+/gu) || []).some(t => /^\p{Lu}/u.test(t) && words(t).every(x => distinctive(x) && !EVERYDAY.includes(x) && !ORDINARY.has(x) && !lower.has(x)));
+  return w.length && w.length <= 6 && strong ? s : null;
 }
+// (a YAML value: quoted, up to its closing quote; plain, without a trailing " # comment")
+const yamlScalar = v => { v = v.trim(); const q = v[0]; if (q === '"' || q === "'") { const e = v.indexOf(q, 1); return e > 0 ? v.slice(1, e) : v.slice(1); } return v.replace(/\s+#.*$/, ''); };
 function yamlValues(text, out) {
   let listKey = null;
   for (const l of text.split(/\r?\n/)) {
     const kv = l.match(/^\s*(?:-\s+)?([^:#\s][^:#]*?)\s*:\s*(.*)$/), li = l.match(/^\s*-\s+(.+)$/);
-    if (kv && !/^\s*-\s+[^:]*$/.test(l)) { listKey = kv[2].trim() ? null : (fieldKey(kv[1]) ? kv[1] : null); if (kv[2].trim() && fieldKey(kv[1])) out.push(kv[2]); }
-    else if (li && listKey) out.push(li[1]);
+    if (kv && !/^\s*-\s+[^:]*$/.test(l)) { listKey = kv[2].trim() ? null : (fieldKey(kv[1]) ? kv[1] : null); if (kv[2].trim() && fieldKey(kv[1])) out.push(yamlScalar(kv[2])); }
+    else if (li && listKey) out.push(yamlScalar(li[1]));
   }
 }
 function csvRows(text, sep) {
@@ -247,7 +265,7 @@ function csvRows(text, sep) {
   return rows;
 }
 function dataValues(f, text) {
-  const out = [];
+  const out = []; if (text.charCodeAt(0) === 0xFEFF) text = text.slice(1); // (a UTF-8 byte-order mark first breaks JSON.parse)
   if (/\.json$/i.test(f)) {
     const walk = (v, key) => { if (Array.isArray(v)) v.forEach(x => walk(x, key)); else if (v && typeof v === 'object') for (const [k, x] of Object.entries(v)) walk(x, k); else if (typeof v === 'string' && key && fieldKey(key)) out.push(v); };
     walk(JSON.parse(text), null);
@@ -258,17 +276,44 @@ function dataValues(f, text) {
   else yamlValues(text, out);
   return out;
 }
+// (the rules' own fingerprint: a change to the fields or the value rules refreshes the cache)
+const DATA_RULES = createHash('sha1').update([[...FIELDS].join(' '), [...ORDINARY].join(' '), DATA_EXT, SCALAR, dataValue, yamlScalar, yamlValues, csvRows, dataValues].map(String).join('\n')).digest('hex').slice(0, 12);
+// (a Set of word runs, never one regex of every name: tens of thousands of names stay fast and can't overflow. The
+// same words as the typed-terms matcher: whole word parts, a plural or a number after the last word)
+function nameSet(terms) {
+  const by = new Map(); for (const t of terms) { const p = norm(t); if (p) { const n = p.split(' ').length; if (!by.has(n)) by.set(n, new Set()); by.get(n).add(p); } }
+  if (!by.size) return null;
+  const stems = w => { const out = [w], d = w.match(/^(.*\D)\d+$/); if (d) out.push(d[1]);
+    if (/es$/.test(w) && /(?:s|x|z|ch|sh)$/.test(w.slice(0, -2))) out.push(w.slice(0, -2)); else if (/s$/.test(w) && !/(?:s|x|z|ch|sh)$/.test(w.slice(0, -1))) out.push(w.slice(0, -1)); return out; };
+  return l => {
+    const toks = norm(unlink(l)).split(' ').filter(Boolean);
+    for (const [n, set] of by) for (let i = 0; i + n <= toks.length; i++) {
+      const head = toks.slice(i, i + n - 1).join(' ');
+      if (stems(toks[i + n - 1]).some(w => set.has(head ? `${head} ${w}` : w))) return true;
+    }
+    return false;
+  };
+}
+// (any failure in the data pass only adds a neutral note: an error message can hold the names themselves)
 function dataMatcher(root, notes) {
-  const base = fs.existsSync(path.join(root, 'data')) || fs.existsSync(path.join(root, 'profiles')) ? root : (mainFolder(root) || root);
-  const pd = privateDirOf(root), files = [];
-  for (const f of gitText(base, ['-c', 'core.quotepath=off', 'ls-files', '-z', '--others', '--ignored', '--exclude-standard', '--', 'data', 'profiles']).split('\0').filter(Boolean)) files.push(path.join(base, f));
+  try {
+    const m = dataNames(root, notes);
+    return m ? l => { try { return m(l); } catch { return false; } } : null;
+  } catch { notes.push('private data check skipped: it failed (details withheld, they may name private data)'); return null; }
+}
+function dataNames(root, notes) {
+  const ignored = r => gitText(r, ['-c', 'core.quotepath=off', 'ls-files', '-z', '--others', '--ignored', '--exclude-standard', '--', 'data', 'profiles']).split('\0').filter(Boolean);
+  // (a worktree has no copy of the ignored data: the main folder's counts, even when a tracked data/README.md is here)
+  let base = root, listed = ignored(root); const main = listed.length ? null : mainFolder(root);
+  if (main) { base = main; listed = ignored(main); }
+  const pd = privateDirOf(root), files = listed.map(f => path.join(base, f));
   // (its own lists are .txt, or items.md with no front matter, so they never give data names)
   try { for (const f of fs.readdirSync(pd, { recursive: true })) files.push(path.join(pd, String(f))); } catch { }
   const src = files.filter(f => DATA_EXT.test(f)); let skipped = 0, bad = 0;
   if (src.length > DATA_MAX) { notes.push(`private data: ${src.length - DATA_MAX} file(s) past the first ${DATA_MAX} skipped`); src.length = DATA_MAX; }
   const stats = src.map(f => { try { const s = fs.statSync(f); return s.isFile() ? [f, s] : null; } catch { return null; } }).filter(Boolean);
   const lists = ['generic.txt', 'allow.txt'].map(n => { try { const s = fs.statSync(path.join(pd, n)); return `${n}|${s.size}|${s.mtimeMs}`; } catch { return n; } });
-  const key = `${VERSION}:${[...lists, ...stats.map(([f, s]) => `${f}|${s.size}|${s.mtimeMs}`)].join(';')}`;
+  const key = `${DATA_RULES}:${engineText().lower.size}:${[...lists, ...stats.map(([f, s]) => `${f}|${s.size}|${s.mtimeMs}`)].join(';')}`;
   const state = where(base)('tools/hooks/state/data-terms.json'), c = readJSON(state);
   let terms;
   if (c.key === key && Array.isArray(c.terms)) { terms = c.terms; if (c.notes) notes.push(...c.notes); }
@@ -284,9 +329,10 @@ function dataMatcher(root, notes) {
     terms = [...found].filter(t => !drop.has(norm(t))); notes.push(...own);
     if (base === root) try { fs.mkdirSync(path.dirname(state), { recursive: true }); fs.writeFileSync(state, JSON.stringify({ key, terms, notes: own })); } catch { }
   }
-  const tm = termsMatcher(terms); return tm ? l => !!tm(l) : null;
+  return nameSet(terms);
 }
 
+// The project's private names as one matcher ('refuse', 'flag' or null): the typed lists and the items list
 function privateMatcher(root, cfg, notes) {
   const typed = [].concat(cfg.forbiddenTerms || [], listFile(privateTermsListFile(root), notes, '.private-terms'));
   if (cfg.privateTermsFile) typed.push(...listFile(String(cfg.privateTermsFile).replace(/^~(?=[\\/])/, homeDir()), notes, 'the private terms file'));
@@ -345,6 +391,7 @@ export function publishCheck({ root, staged = false, message = '', files: withFi
   const { names, files } = withFiles ? contents(root, staged) : { names: [], files: [] };
   const named = new Map(); for (const f of names) { const t = term(pathWords(f)); if (t) named.set(f, t); }
   for (const [f, t] of named) hits.push({ file: f, line: null, kind: 'path', level: lvl(t) });
+  for (const f of names) if (!named.has(f) && dm?.(pathWords(f))) hits.push({ file: f, line: null, kind: 'datapath', level: 'flag' });
   for (const [f, rows] of files) {
     if (/^\.private-terms$/.test(f) || FORBID_EXEMPT.test(f)) continue;
     if (!LICENSES.test(f)) {
@@ -374,7 +421,7 @@ export function publishCheck({ root, staged = false, message = '', files: withFi
   // (numbered as --names lists them; a staged name git doesn't list yet comes after)
   const order = privatePaths(root, term); for (const f of named.keys()) if (!order.includes(f)) order.push(f);
   for (const h of hits) h.place = `${named.has(h.file) ? label(order.indexOf(h.file) + 1) : shownName(h.file)}${h.line ? `:${h.line}` : ''}`;
-  const KIND = { data: 'names something from the private data (check this)', item: 'names a private item',path: 'private item in the file name', message: 'private item or quote in the commit message', quote: "quotes the user's own words", transcript: 'looks like pasted third-party text (check this)' };
+  const KIND = { data: 'names something from the private data (check this)', datapath: 'file name names something from the private data (check this)',item: 'names a private item',path: 'private item in the file name', message: 'private item or quote in the commit message', quote: "quotes the user's own words", transcript: 'looks like pasted third-party text (check this)' };
   const n = l => hits.filter(h => h.level === l).length;
   const text = [...(hits.length ? [`publish check: ${n('refuse')} refused, ${n('flag')} to check, ${n('warn')} warning(s) (places only; the private text is not shown)`, ...hits.map(h => `- ${h.place} ${KIND[h.kind]}${h.level === 'refuse' || h.level === 'warn' ? ` [${h.level}]` : ''}`)] : []), ...notes.map(x => `publish check: ${x}`)].join('\n');
   return { hits, notes, text, secretNames: order };

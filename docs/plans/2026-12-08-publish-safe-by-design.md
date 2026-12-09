@@ -47,6 +47,10 @@ flagged it.
 - Names from the git-ignored data are flagged, never refused, and only from the named fields (Task 3b): free text in
   the data, a name written in another order ("Marrick, Ysolde" vs "Ysolde Marrick") and other formats are not read.
   The audit's output masker does not hide data names (they are flagged, not private by declaration).
+  A name under a non-field key of a field-named object (`contact: {label: X}`) is not read: JSON counts by the last
+  key only. A name made only of ordinary words (lowercase in the engine's docs, or on the built-in role, place and web
+  list: "Remote Office", "Main Street") is not counted, nor is one never capitalised in the data (oversight,
+  2026-12-09).
 - With no session id (Codex, a plain terminal) no request counts as "asked for": a commit message the user dictated
   word for word is refused; they reword it or commit with the hook off (oversight, 2026-12-08).
 - A private name run together into a handle or domain (quillmerelamp, getquillmere.com) is flagged, never refused:
@@ -82,13 +86,16 @@ Each gap gets a test that records the limit (expected to pass, so a later fix sh
   - Sources: files git ignores (`git ls-files --others --ignored --exclude-standard`) under the private half (except
     its own lists: items, generic, allow), `profiles/*/` and `data/`. Only .json, .csv, .tsv, .yaml/.yml and the
     front matter of .md. At most 2,000 files and 1 MB each; anything over is skipped with an audit note.
-  - Fields: values under a key or column header whose words (camelCase and _ split, any case) are one of: name, title,
-    client, customer, company, organization, org, brand, product, project, person, contact, author, owner, place,
+  - Fields: values under a key or column header whose words (camelCase and _ split, any case) are one of: name,
+    (title dropped 2026-12-09: titles are mostly headings) client, customer, company, organization, org, brand, product, project, person, contact, author, owner, place,
     location, city, venue, handle, username. Nested JSON counts by its last key. Lists of strings under such a key
     count item by item. Nothing else (no free text, notes or descriptions).
-  - A value counts when it is 4 to 60 characters, at most 6 words, has a distinctive word (not common, everyday, a date
-    or a number), and is not a URL, an email address or a path.
-  - Matching: the same matcher as the typed terms (whole word parts, plurals, no cross-word matches).
+  - A value counts when it is 4 to 60 characters, at most 6 words, is not a URL, an email address, a path or a YAML
+    scalar (true, null, ~, yes), and has a word capitalised in the data that is not common, everyday, a date, a
+    number, on the built-in ordinary list or used in lowercase by the engine's docs (2026-12-09).
+  - Matching: the typed terms' word rules (whole word parts, plurals, no cross-word matches), looked up as word runs in
+    a Set, never one regex (tens of thousands of names, 2026-12-09). Any failure only adds a neutral note; no error
+    text is printed. Data names in staged file names are flagged too.
   - Level: flag only ("names something from the private data, check this"), never refuse, in the commit check, the
     audit and public-copy.
   - "Reviewed, generic" mark: `<private>/generic.txt`, as for items. Allow-list: `<private>/allow.txt`, names the

@@ -59,7 +59,8 @@ const MERGE_PENDING = exists('SETUP-PROMPT.md') && !exists('.starter-template') 
 const AFTER_MERGE = /identical twins|every hard rule|relative links resolve|every REQ tag|rules map/i;
 const sweep = (name, fn) => {
   let out; const t0 = Date.now();
-  try { out = fn() || {}; } catch (e) { out = { fail: [`sweep crashed: ${e.message}`] }; }
+  // (a publish or private-terms sweep's error can hold the private terms themselves: its text is never printed)
+  try { out = fn() || {}; } catch (e) { out = { fail: [/publish|private/i.test(name) ? 'sweep crashed (details withheld: they may name private terms; rerun node tools/hooks/publish.mjs on your own screen)' : `sweep crashed: ${e.message}`] }; }
   if (process.env.AUDIT_TIMING) console.error(`AUDIT-TIMING ${Date.now() - t0} ms ${name}`); // (each sweep's time, to find what a large project's audit spends. Plan fewer-process-starts, Task 5)
   if (MERGE_PENDING && AFTER_MERGE.test(name) && out.fail?.length) out = { warn: [...out.fail.map(l => `${l} (setup merges the rules files: SETUP-PROMPT.md)`), ...(out.warn || [])] };
   const fail = out.fail || [], warn = out.warn || [];

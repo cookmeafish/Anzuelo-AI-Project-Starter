@@ -331,11 +331,42 @@ try {
   report(!at(check({ root: dt, staged: true }), 'docs/d.md', 11).length, 'publish-safe 3b: a name added to the allow list stops counting at once (the cache sees the list change)', '');
   report(fs.existsSync(path.join(dt, 'tools/hooks/state/data-terms.json')), 'publish-safe 3b: the data names are cached in the git-ignored engine state', '');
   // (a worktree has no copy of the ignored data: it reads the main folder's, and never writes the main cache)
+  put(dt, 'data/README.md', 'what goes in data/\n'); git(dt, 'add', '-f', 'data/README.md'); // (a tracked file in data/ must not stop the worktree reading the main folder's data)
   git(dt, 'commit', '-q', '-m', 'x'); const dwt = path.join(T, 'datawt'); git(dt, 'worktree', 'add', '-q', '--detach', dwt);
   const cacheF = path.join(dt, 'tools/hooks/state/data-terms.json'); fs.writeFileSync(cacheF, '{}'); const before = fs.statSync(cacheF).mtimeMs;
   put(dwt, 'docs/w.md', 'met Harlowfinch Bakery\n'); git(dwt, 'add', '-A');
   const rdw = check({ root: dwt, staged: true });
   report(at(rdw, 'docs/w.md', 1).some(h => h.kind === 'data') && fs.statSync(cacheF).mtimeMs === before && fs.readFileSync(cacheF, 'utf8') === '{}', 'publish-safe 3b: in a git worktree the main folder\'s data counts, and its cache is never written', JSON.stringify(rdw.hits));
+
+  // 16c. what is not a name: everyday values, YAML scalars, titles, the size rules; and what still is
+  const dv = fixture('datavalues', { clean: true }); fs.appendFileSync(path.join(dv, '.gitignore'), 'data/\nprofiles/\n');
+  const LONG = 'Wintercombe Ashbrook Fallowmere Stonecastle Brightwater Coves'; // (61 characters, 6 words)
+  put(dv, 'data/x.json', JSON.stringify({ items: [{ title: 'Getting Started' }, { title: 'Draxmoor Annual' }], project: 'Website', location: 'Remote', name: 'Manager', owner: 'Vrex', client: 'Harrowmere Saltworks Cooperative Exchange', company: 'Aldwyn Brask Cooperative Exchange Of Hollin Vale', brand: LONG, person: 'Vex', contacts: ['www.Quorlbank.example', 'Bo@Quorlbank.example', 'notes/Quorlbank.md'], org: 'Runbook', handle: 'zentrova' }));
+  put(dv, 'profiles/p/a.yaml', 'name: true\nowner: ~\nclient: null\ncontact: Yes\nbrand: "Pyrewick # Co" # a note\ncompany: Ostlemere Works # our biggest\n');
+  put(dv, 'data/bom.json', String.fromCharCode(0xFEFF) + '{"name":"Gethsavel Rook"}');
+  put(dv, 'private/later.md', '---\nclient: Ambrel Quay\n---\nbody\n---\nname: Zelbrin Toft\n---\n');
+  stage(dv, { 'docs/v.md': 'const ok = true;\nreturn null\nAsk your manager\n## Getting Started\nour Website is Remote\nDraxmoor Annual\nmet Vrex\nHarrowmere Saltworks Cooperative Exchange\n' + LONG + '\nAldwyn Brask Cooperative Exchange Of Hollin Vale\nsee www.Quorlbank.example or Bo@Quorlbank.example or notes/Quorlbank.md\nPyrewick Co\nOstlemere Works\nGethsavel Rook\nAmbrel Quay\nZelbrin Toft\nthe Vex\nthe Runbook\nmet zentrova\nPyrewick\n', 'docs/vrex-notes.md': 'x\n' });
+  const rv = check({ root: dv, staged: true }), V = n => at(rv, 'docs/v.md', n);
+  const DQ = [1, 2, 3, 4, 5, 6, 9, 10, 11, 16, 17, 18, 19, 20];
+  report(LONG.length === 61 && DQ.every(n => !V(n).length), 'publish-safe 3b: everyday values (Getting Started, Website, Remote, Manager, a word the engine docs use in lowercase), YAML scalars (true, null, ~, Yes), title fields, values over 60 characters or 6 words, a 3-character value, a never-capitalised value, www addresses, emails and paths under a name field, part of a quoted YAML value, and a later --- block in a .md body never count', JSON.stringify(rv.hits.filter(h => h.file === 'docs/v.md' && DQ.includes(h.line))));
+  report([7, 8, 12, 13, 14, 15].every(n => V(n).length === 1 && V(n)[0].kind === 'data'), 'publish-safe 3b: a 4-character name, a 5-word 41-character name, a quoted YAML value holding #, a YAML value before a # comment, a JSON file starting with a byte-order mark, and .md front matter all count', JSON.stringify(rv.hits.filter(h => [7, 8, 12, 13, 14, 15].includes(h.line))));
+  report(rv.hits.some(h => h.file === 'docs/vrex-notes.md' && h.kind === 'datapath' && h.level === 'flag'), 'publish-safe 3b: a data name in a staged file name is flagged', JSON.stringify(rv.hits.filter(h => h.line === null)));
+  put(dv, 'data/x.json', JSON.stringify({ owner: 'Quellbrindy' })); stage(dv, { 'docs/v2.md': 'met Quellbrindy\nmet Vrex\n' });
+  const rv2 = check({ root: dv, staged: true });
+  report(at(rv2, 'docs/v2.md', 1).length === 1 && !at(rv2, 'docs/v2.md', 2).length, 'publish-safe 3b: an edited data file counts at the next check (the cache follows it)', JSON.stringify(at(rv2, 'docs/v2.md')));
+  const dc = fixture('datacap', { clean: true }); fs.appendFileSync(path.join(dc, '.gitignore'), 'data/\n');
+  for (let i = 0; i < 2001; i++) put(dc, `data/m/${String(i).padStart(4, '0')}.json`, '{}');
+  report(check({ root: dc }).notes.some(x => /\d+ file\(s\) past the first 2000 skipped/.test(x)), 'publish-safe 3b: past 2,000 data files the rest are skipped with a note', JSON.stringify(check({ root: dc }).notes));
+  // (scale: 45,000 names, each under every limit, must neither crash nor slow the commit; a crash would refuse it)
+  const ds = fixture('datascale', { clean: true }); fs.appendFileSync(path.join(ds, '.gitignore'), 'data/\n');
+  for (let k = 0; k < 3; k++) put(ds, `data/n${k}.csv`, 'id,Full Name\n' + Array.from({ length: 15000 }, (_, i) => `${i},Qarv${k}x${i} Delmont`).join('\n') + '\n');
+  stage(ds, { 'docs/big.md': Array.from({ length: 5000 }, (_, i) => i === 4000 ? 'met Qarv2x14999 Delmont' : `ordinary line ${i} about the build`).join('\n') + '\n' });
+  let d0 = Date.now(), rsc = null; try { rsc = check({ root: ds, staged: true }); } catch { }
+  const cold = Date.now() - d0; d0 = Date.now(); try { check({ root: ds, staged: true }); } catch { } const warm = Date.now() - d0;
+  report(!!rsc && rsc.hits.length === 1 && rsc.hits[0].line === 4001 && rsc.hits[0].level === 'flag' && cold < 4000 && warm < 1500, 'publish-safe 3b: 45,000 data names against a 5,000-line staged file give one flag, no crash, within time (first run under 4 s, cached under 1.5 s)', JSON.stringify({ hits: rsc?.hits.length, cold, warm }));
+  const sg = guard(ds, 'pre-commit');
+  report(sg.status === 0 && !/Qarv|Delmont/.test(sg.stdout + sg.stderr) && !/Invalid regular expression/.test(sg.stdout + sg.stderr), 'publish-safe 3b: at that scale the commit hook lets the commit through (a flag only) and never prints data names or a regex error', JSON.stringify({ status: sg.status, out: (sg.stdout + sg.stderr).slice(0, 200).replace(/Qarv\w*/g, '<name>') }));
+  report(/details withheld: they may name private terms/.test(fs.readFileSync(path.join(STARTER, 'tools/audit.mjs'), 'utf8')) && !/termsMatcher\(terms\);\s*return/.test(fs.readFileSync(path.join(STARTER, 'tools/hooks/publish.mjs'), 'utf8')), 'publish-safe 3b: a crashed publish sweep never prints its error text, and data names never go into one big regex', '');
 
   // 17. no friction: the clean twin, the starter's own files (with fixture history, not this machine's), speed
   const r2 = check({ root: good, staged: true, message: 'tune the main item' });
