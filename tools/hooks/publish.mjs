@@ -396,14 +396,30 @@ export function privateNameMasker(root) {
   };
 }
 
-export function publishCheck({ root, staged = false, message = '', files: withFiles = true, log = '', sid } = {}) {
+// (public-copy checks the copy as written, with the project's lists: a file it cannot read as text (binary, over the
+// size limit, not UTF-8) is listed to check, never passed in silence; a link is checked by public-copy, not read)
+const COPY_MAX = 2 << 20, utf8 = new TextDecoder('utf-8', { fatal: true });
+function copyContents({ dir, names, links = new Set() }) {
+  const files = [], unread = [];
+  for (const f of names) {
+    if (links.has(f)) continue;
+    let b = null; try { const st = fs.lstatSync(path.join(dir, f)); if (st.isFile() && st.size <= COPY_MAX && !BINARY.test(f)) b = fs.readFileSync(path.join(dir, f)); } catch { }
+    let s = null; try { if (b && !b.includes(0)) s = utf8.decode(b); } catch { }
+    if (s === null) { unread.push(f); continue; }
+    files.push([f, s.split(/\r?\n/).map((l, i) => ({ n: i + 1, l }))]);
+  }
+  return { names, files, unread };
+}
+
+export function publishCheck({ root, staged = false, message = '', files: withFiles = true, log = '', sid, copy = null } = {}) {
   root = path.resolve(root);
   const cfg = config(root), notes = [];
   const refuse = cfg.publishable === false ? 'warn' : 'refuse', lvl = l => l === 'refuse' ? refuse : l;
   const term = privateMatcher(root, cfg, notes), dm = dataMatcher(root, notes); // (data-derived names flag only: Task 3b)
   // (a private note's own sentences count as the user's words: pasted into a tracked file, they are a quote of it)
   const user = userRuns(root, notes, log), noteRuns = new Set(runsOf(privateNotesText(root))), asked = staged || message ? askedRuns(root, sid) : new Set(), hits = [];
-  const { names, files } = withFiles ? contents(root, staged) : { names: [], files: [] };
+  const { names, files, unread = [] } = copy ? copyContents(copy) : withFiles ? contents(root, staged) : { names: [], files: [] };
+  for (const f of unread) hits.push({ file: f, line: null, kind: 'unread', level: 'flag' });
   const named = new Map(); for (const f of names) { const t = term(pathWords(f)); if (t) named.set(f, t); }
   for (const [f, t] of named) hits.push({ file: f, line: null, kind: 'path', level: lvl(t) });
   const dataNamed = new Set(names.filter(f => !named.has(f) && dm?.(pathWords(f))));
@@ -443,7 +459,7 @@ export function publishCheck({ root, staged = false, message = '', files: withFi
   // (numbered as --names lists them; a staged name git doesn't list yet comes after)
   const order = privatePaths(root, l => term(l) || dm?.(l)); for (const f of [...named.keys(), ...dataNamed]) if (!order.includes(f)) order.push(f);
   for (const h of hits) h.place = `${named.has(h.file) || dataNamed.has(h.file) ? label(order.indexOf(h.file) + 1) : shownName(h.file)}${h.line ? `:${h.line}` : ''}`;
-  const KIND = { data: 'names something from the private data (check this)', datapath: 'file name names something from the private data (check this)',item: 'names a private item',path: 'private item in the file name', message: 'private item or quote in the commit message', quote: "quotes the user's own words (their messages or a private note)", transcript: 'looks like pasted third-party text (check this)' };
+  const KIND = { data: 'names something from the private data (check this)', datapath: 'file name names something from the private data (check this)',item: 'names a private item',path: 'private item in the file name', message: 'private item or quote in the commit message', quote: "quotes the user's own words (their messages or a private note)", transcript: 'looks like pasted third-party text (check this)', unread: 'not checked: binary, too large or not text (check this by hand)' };
   const n = l => hits.filter(h => h.level === l).length;
   const text = [...(hits.length ? [`publish check: ${n('refuse')} refused, ${n('flag')} to check, ${n('warn')} warning(s) (places only; the private text is not shown)`, ...hits.map(h => `- ${h.place} ${KIND[h.kind]}${h.level === 'refuse' || h.level === 'warn' ? ` [${h.level}]` : ''}`)] : []), ...notes.map(x => `publish check: ${x}`)].join('\n');
   return { hits, notes, text, secretNames: order };

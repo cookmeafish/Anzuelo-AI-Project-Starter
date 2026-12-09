@@ -135,6 +135,13 @@ prints its link. Put the link in a sentence that says in generic words what the 
 details are in [a private note](private/p-20261209-ab12cd.md)", never a name. The private half stays on this machine: it
 does not sync to other machines or clones, so a note that is not here is reported as missing, never rebuilt from memory.
 
+## Publishing a copy
+`node tools/public-copy.mjs <new folder outside the project>` makes the copy from git's index, checks it as written, and
+refuses what must not go out. What it only flags (third-party text, data names, files it cannot read) is listed and
+written to `<folder>.flags.txt`, beside the copy. Publishing is an outward action: the request for the owner's OK
+shows that flag list (places only, never the private text), and only the owner's answer counts as reviewing it; no
+switch an agent can pass stands in for it.
+
 ## Done when
 - [ ] Scope, assets, attackers and entry points are written down, with the six questions asked at each entry point (judgment: whether the threat model is complete needs a reviewer).
 - [ ] The pattern sweep, the dependency audit and (where available) a history secret scan were run (judgment: no check sees these runs yet), and every lead
@@ -148,6 +155,7 @@ does not sync to other machines or clones, so a note that is not here is reporte
 - [ ] Tests and checks pass after the last edit (app pack: `docs/checks/qa-standards.md`) (judgment: each project has its own test commands).
 - [ ] The review is logged in the Reviews table of `docs/security.md` (hook: security-logged).
 - [ ] Before anything is pushed or shared, no private file of the engine goes with it (its state, caches and notes, backups, the private word list, this machine's settings), checked on every file on disk; one is shared only when listed in `gitignoreMustKeep` (hook: gitignore-ready).
+- [ ] Before a public copy is published, the request for the owner's OK showed public-copy's flag list from `<folder>.flags.txt` (judgment: only the owner's answer reviews the flags).
 - [ ] Run unasked whenever the turn wrote security-sensitive code (sign-in, passwords, tokens, secrets, permissions, sessions, uploads, endpoints, shell or eval, query building, crypto, payments, personal data), changed secrets or deployment settings, or published something (hook: security-code, security-config, security-publish).
 
 ## Pitfalls

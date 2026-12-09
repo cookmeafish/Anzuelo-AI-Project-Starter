@@ -152,9 +152,17 @@ Each gap gets a test that records the limit (expected to pass, so a later fix sh
   checked.)
 
 ### Task 6: the public copy
-- [ ] `node tools/public-copy.mjs <dest>` copies the tracked files without the private half, runs the check on the
-  copy, and refuses with the file:line list if anything is flagged. It says the copy carries no git history. It
-  writes outside the project only and never pushes.
+- [x] `node tools/public-copy.mjs <dest>` copies the tracked files from git's index (never the working tree's unstaged
+  edits) without the private half, into a temporary folder beside the destination; runs the check on that copy as
+  written; refuses with the file:line list on any refused part (removing the temporary copy); and lists what is only
+  flagged, also writing that list to `<dest>.flags.txt` outside the copy. The gate for flags is the owner's OK at the
+  outward step (rule 6): the security-review skill shows the list in that request (a "Done when" line). It says the
+  copy carries no git history, writes outside the project, its private half and the repository folder only (checked
+  through symlinks), and never pushes.
+  (Done 2026-12-09, oversight's decision: flags are listed, not refused, since a switch an agent can pass proves no
+  human review. Also refused: links that are absolute, leave the project or reach the private half or the repository
+  (chains resolved), a nested repository, .gitmodules and .git paths. Only the executable bit is carried. A file the
+  check cannot read (binary, over 2 MiB, not UTF-8) is flagged. Fail-first tests in publish-safe-test.mjs.)
 
 ### Task 7: the rule, the upgrade and the records
 - [ ] Rule 14 gains the private-store wording; a dated `docs/checks/user-requirements.md` row (principle only); the

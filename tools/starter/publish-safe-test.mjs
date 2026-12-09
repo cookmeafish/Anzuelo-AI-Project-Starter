@@ -591,6 +591,46 @@ try {
     const po = nl?.privateNoteLines?.(pr, '[n](private/p-20260101-person.md)') || '';
     report(po.includes('p-20260101-person: present') && !po.includes('Titled note'), 'publish-safe: a symlinked person folder in profiles/ counts as a person (no titles shown)', po);
   }
+  // Task 6: the public copy is made from git's index (never the working tree), checked as written in a temporary folder
+  // and only then moved into place (removed on a refusal); links that leave the project or reach the private half,
+  // a nested repository and .gitmodules are refused; only the executable bit is carried; files the check cannot read
+  // are listed; the flags also go to a summary file beside the copy, outside it; the destination may not be inside the
+  // project, its private half or .git, even through a symlink
+  {
+    const PC = path.join(STARTER, 'tools/public-copy.mjs'), pcRun = (root, dest) => spawnSync(process.execPath, [PC, dest], { cwd: root, encoding: 'utf8' });
+    const leftovers = dir => fs.readdirSync(dir).filter(n => /public-copy-tmp/.test(n));
+    // (an unstaged edit naming a private item is not published, and does not stop the copy: the index is what ships)
+    const w = fixture('pc-index', { clean: true }); put(w, 'docs/w.md', 'committed text\n'); put(w, 'tools/run.sh', '#!/bin/sh\necho hi\n'); fs.chmodSync(path.join(w, 'tools/run.sh'), 0o755);
+    put(w, 'docs/blob.bin', Buffer.from([0, 1, 2, 3, 0, 255])); git(w, 'add', '-A'); put(w, 'docs/w.md', `now about ${ITEMS[0]}\n`); fs.chmodSync(path.join(w, 'docs/w.md'), 0o777);
+    const d1 = path.join(T, 'pc-out1'), r1 = pcRun(w, d1), sum = `${d1}.flags.txt`;
+    const mode = f => { try { return fs.statSync(path.join(d1, f)).mode & 0o777; } catch { return -1; } };
+    report(r1.status === 0 && fs.readFileSync(path.join(d1, 'docs/w.md'), 'utf8') === 'committed text\n' && mode('tools/run.sh') === 0o755 && mode('docs/w.md') === 0o644
+      && fs.existsSync(sum) && /docs\/blob\.bin/.test(fs.readFileSync(sum, 'utf8')) && !/quillmere/i.test(fs.readFileSync(sum, 'utf8') + r1.stdout) && !fs.existsSync(path.join(d1, 'public-copy-flags.txt')) && !leftovers(T).length,
+      'publish-safe: public-copy ships git\'s index (not unstaged edits), carries only the executable bit, lists an unreadable file as a flag, and writes the flag list beside the copy, outside it',
+      JSON.stringify({ status: r1.status, out: (r1.stdout + r1.stderr).slice(0, 300), modes: [mode('tools/run.sh'), mode('docs/w.md')], sum: fs.existsSync(sum) }));
+    // (links: absolute, leaving the project or into the private half are refused; an in-project relative link stays a link)
+    const L = fixture('pc-links', { clean: true });
+    for (const [f, t] of [['docs/abs.md', '/etc/hostname'], ['docs/out.md', '../../outside.md'], ['docs/priv.md', '../private/items.md'], ['docs/ok.md', 'w.md']]) { put(L, 'docs/w.md', 'x\n'); fs.symlinkSync(t, path.join(L, f)); }
+    git(L, 'add', '-A'); const d2 = path.join(T, 'pc-out2'), r2 = pcRun(L, d2), o2 = r2.stdout + r2.stderr;
+    report(r2.status === 1 && /docs\/abs\.md/.test(o2) && /docs\/out\.md/.test(o2) && /docs\/priv\.md/.test(o2) && !/docs\/ok\.md/.test(o2) && !fs.existsSync(d2) && !leftovers(T).length,
+      'publish-safe: public-copy refuses a link that is absolute, leaves the project or reaches the private half (never copying its contents), and leaves nothing behind', o2.slice(0, 400));
+    // (a nested repository or .gitmodules is refused)
+    const N = fixture('pc-nested', { clean: true }); put(N, '.gitmodules', '[submodule "x"]\n\tpath = x\n'); git(N, 'add', '-A');
+    git(N, 'update-index', '--add', '--cacheinfo', `160000,${'a'.repeat(40)},vendor/sub`);
+    const d3 = path.join(T, 'pc-out3'), r3 = pcRun(N, d3), o3 = r3.stdout + r3.stderr;
+    report(r3.status === 1 && /\.gitmodules/.test(o3) && /vendor\/sub/.test(o3) && !fs.existsSync(d3), 'publish-safe: public-copy refuses .gitmodules and a nested repository', o3.slice(0, 300));
+    // (the destination through a symlink into the project is refused)
+    const lnk = path.join(T, 'pc-lnk'); try { fs.symlinkSync(w, lnk); } catch { }
+    const r4 = pcRun(w, path.join(lnk, 'out'));
+    report(r4.status === 2 && !fs.existsSync(path.join(w, 'out')), 'publish-safe: public-copy refuses a destination inside the project reached through a symlink', (r4.stdout + r4.stderr).slice(0, 200));
+    // (the check runs on the copy as written: a refused item in the index still refuses, and the temporary folder goes)
+    const R = fixture('pc-refuse', { clean: true }); put(R, 'docs/r.md', `about ${ITEMS[1]}\n`); git(R, 'add', '-A');
+    const d5 = path.join(T, 'pc-out5'), r5 = pcRun(R, d5);
+    report(r5.status === 1 && /docs\/r\.md:1/.test(r5.stdout) && !fs.existsSync(d5) && !leftovers(T).length, 'publish-safe: a refusal found in the copy as written removes the temporary copy and makes no folder', r5.stdout.slice(0, 300));
+    // (the release runbook shows the flag list in the request for the owner's OK)
+    const sr = fs.readFileSync(path.join(STARTER, 'skills/security-review/SKILL.md'), 'utf8');
+    report(/flags\.txt/.test(sr) && /owner's OK|user's OK/.test(sr), 'publish-safe: the release runbook shows public-copy\'s flag list in the request for the OK to publish', '');
+  }
   // Task 5: a requirement row keeps the principle in generic words; the user's exact words, if kept, go to a private note
   { const pr = fs.readFileSync(path.join(STARTER, 'skills/project-rule/SKILL.md'), 'utf8');
     report(/tracked\s+row holds only that principle in generic words/.test(pr) && /--new-note/.test(pr) && /linked from the row by its handle/.test(pr),
