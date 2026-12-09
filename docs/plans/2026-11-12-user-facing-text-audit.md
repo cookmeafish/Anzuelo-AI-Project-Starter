@@ -72,8 +72,9 @@ or find the first unticked box. Ticked boxes are done; never redo them.
 - [ ] For each group, fix it at the source with a test from its real examples. Unproven items are dropped from view
       and logged to a private file.
       (2026-12-09: the fix part is done for both groups, two reviewers approved each: group 1 in b2689d2, f5d0903 and
-      616452c; group 2 in 96d4c9d, 5d33392 and b1a71fc. Left open: no code or test was found that drops unproven items
-      from view and logs them to a private file, so that part is still to build or to confirm under another name.)
+      616452c; group 2 in 96d4c9d, 5d33392 and b1a71fc. The unproven-items part is deferred (oversight, 2026-12-09):
+      it is not built anywhere, and it needs a design for what counts as proven per kind first; hiding a real hold is
+      worse than showing a false one.)
 - [x] Apply the wording rules in one place: whole sentences, never cut mid-word, no agent file paths on screen, no
       jargon, at most one extra Stop round when the answer already covered the item.
       (2026-12-09, two reviewers approved: shortStop's plain() in hooks-main.mjs shows each item's first sentence whole,

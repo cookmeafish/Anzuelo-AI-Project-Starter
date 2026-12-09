@@ -5538,6 +5538,15 @@ if (STARTER_REPO) { // (the starter's install and uninstall)
     const got = { worktrees: s.worktrees, cache: s.projectCache?.[pd], oneMore: compare(wtBase, { ...wtBase, worktrees: 6 }).length, twoMore: compare(wtBase, { ...wtBase, worktrees: 7 }).length, cacheRose: compare(wtBase, { ...wtBase, projectCache: { [pd]: 9000 } }).length };
     report(Number.isInteger(got.worktrees) && got.worktrees >= 1 && got.cache === 3 && got.oneMore === 0 && got.twoMore === 1 && got.cacheRose === 0,
       'leaks: the snapshot counts the starter\'s worktrees (judged past +1) and each listed project\'s .cache/ files (reported only)', JSON.stringify(got)); }
+  // (per-suite counts: each suite runs alone between two snapshots, and its line names the slab rise, the temp entries
+  // and test folders left, and the whole fixture copies it made; a failing suite still gets its line. Plan no-leaks,
+  // Task 5 (a), 2026-12-09: the pool rise was only known per whole chain, so no suite could be named)
+  { const lm = await import('../../starter/leaks.mjs'), snaps = [{ pagedMB: 400, temp: 10, tests: 0 }, { pagedMB: 430, temp: 12, tests: 1 }, { pagedMB: 430, temp: 12, tests: 1 }, { pagedMB: 431, temp: 12, tests: 1 }];
+    const ran = [], got = typeof lm.runSuites === 'function' ? lm.runSuites({ suites: [['old', ['tools/hooks/selfcheck.mjs']], ['audit', ['tools/audit.mjs']]], snap: () => snaps.shift(),
+      run: (args, env) => { ran.push(args.join(' ')); if (env.SELFCHECK_COPIES_FILE && /selfcheck/.test(args[0])) fs.appendFileSync(env.SELFCHECK_COPIES_FILE, '1\tmain\tx\tbases 2\t30\n2\t--tags a\tx\tbases 1\t7\n'); return { status: /audit/.test(args[0]) ? 1 : 0 }; } }) : null;
+    const names = (lm.SUITES || []).map(s => s[0]).join(',');
+    report(names === 'v2,old,trial,audit' && JSON.stringify(ran) === '["tools/hooks/selfcheck.mjs","tools/audit.mjs"]' && JSON.stringify(got) === JSON.stringify(['suite old: exit 0, slab +30 MB, temp +2, test folders +1, whole copies 37', 'suite audit: exit 1, slab +1 MB, temp +0, test folders +0, whole copies 0']),
+      'leaks: --suites runs each suite alone between two snapshots and prints its slab rise, temp entries, test folders and whole copies, a failing suite included', JSON.stringify({ names, ran, got })); }
   // (the release logs: the newest 3 runs stay, and an older failed run for 14 days; older passed or stopped runs go with
   // all their files, a run still going stays. Plan no-leaks, Task 5: they grew by about 5 files a run, never pruned)
   { const lm = await import('../../starter/leaks.mjs'), ld = testDir('chainlogs-'), day = 864e5, now = Date.now();

@@ -3,6 +3,7 @@
 //   node tools/starter/leaks.mjs --save <file>      write a snapshot
 //   node tools/starter/leaks.mjs --compare <file>   compare now with it; exit 1 when a count rose past its budget
 //   node tools/starter/leaks.mjs --prune-logs <dir> remove old release runs' logs (pruneChainLogs)
+//   node tools/starter/leaks.mjs --suites           run each suite alone and print its counts (runSuites)
 // Counts: entries in the temp folder and under <temp>/anzuelo-tests, files in the hooks' compile cache, whether Node's
 // default compile cache grew, the test transcript folders in ~/.claude/projects, frozen copies, the starter's worktrees,
 // test processes still running, and the kernel pool; the projects' .cache/ files are reported only. User rule, 2026-11-12: the engine and every project using it leave nothing
@@ -144,7 +145,22 @@ export function compare(before, after, budget = BUDGET) {
   return out;
 }
 
+// Per suite: each runs alone between two snapshots; its line gives the slab rise, temp entries and test folders left, and
+// the whole fixture copies it made (SELFCHECK_COPIES_FILE). Counts only, no paths. (Plan no-leaks, Task 5 (a), 2026-12-09)
+export const SUITES = [['v2', ['tools/hooks/v2/selftest.mjs']], ['old', ['tools/hooks/selfcheck.mjs']], ['trial', ['tools/trial.mjs']], ['audit', ['tools/audit.mjs']]];
+export function runSuites({ suites = SUITES, snap = snapshot, run, root = path.resolve(HERE, '..', '..') } = {}) {
+  run ||= (args, env) => spawnSync(process.execPath, args, { cwd: root, env, stdio: 'ignore', timeout: 3 * 3600e3 });
+  return suites.map(([name, args]) => {
+    const cf = path.join(T, `leaks-copies-${process.pid}-${name}.txt`); fs.rmSync(cf, { force: true });
+    const b = snap(), r = run(args, { ...process.env, SELFCHECK_COPIES_FILE: cf }), a = snap();
+    let copies = 0; try { for (const l of fs.readFileSync(cf, 'utf8').split('\n')) copies += Number(l.split('\t')[4]) || 0; } catch { } fs.rmSync(cf, { force: true });
+    const d = k => (a[k] ?? 0) - (b[k] ?? 0), sg = n => (n >= 0 ? '+' : '') + n;
+    return `suite ${name}: exit ${r.status ?? 'none'}, slab ${b.pagedMB != null && a.pagedMB != null ? `${sg(a.pagedMB - b.pagedMB)} MB` : 'n/a'}, temp ${sg(d('temp'))}, test folders ${sg(d('tests'))}, whole copies ${copies}`;
+  });
+}
+
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  if (process.argv.includes('--suites')) { for (const l of runSuites()) console.log(l); process.exit(0); }
   const pl = process.argv.indexOf('--prune-logs'); if (pl > 0 && process.argv[pl + 1]) console.log(`leaks: ${pruneChainLogs(process.argv[pl + 1])} old release run(s) removed from the logs, ${pruneChainTemps(path.dirname(path.resolve(process.argv[pl + 1])))} temp folder(s) no chain holds`);
   const i = process.argv.indexOf('--save'), j = process.argv.indexOf('--compare');
   if (i > 0 && process.argv[i + 1]) { const s = snapshot(); fs.writeFileSync(process.argv[i + 1], JSON.stringify(s)); console.log(`leaks: snapshot saved (${JSON.stringify({ ...s, nodeCacheAt: undefined, projectCache: undefined, projects: cacheSum(s) })})`); } // (project paths stay in the file, out of logs)
