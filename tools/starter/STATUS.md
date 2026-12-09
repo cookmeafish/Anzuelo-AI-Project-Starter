@@ -165,14 +165,12 @@ Phase A, open v2 tests to 0, in batches of about 15 (one chain per batch, releas
   with no summary and empty stderr. Clean pairs alone don't clear it. The release candidate for the owner stays 3c3941f
   plus e864c9c, which passed both chains. Every chain keeps the capture from 6919e90 (.cache/engine-cache-reused.txt
   and the detail's last lines); the next failure names its cause, and is fixed with a fail-first test.
-- [ ] Engine-cache flake, first evidence (2026-12-09, chain A of 0e89f04, which passed): the capture shows the nested
-  reused run ending with status 1 and no "reused" summary because an engine smoke scenario failed inside it:
-  "bench-caches: a timing run keeps the caches it rebuilt and writes no session state", state left empty. Hypothesis
-  to reproduce: the nested run inherits STARTER_ENGINE (selfcheck.mjs:14 sets it only when unset); under v2 the bench's
-  Stop syncs only through syncIfStale (hooks-main.mjs:1069-1076, called at 5267), which skips with no synced-at.json
-  and no turn time, and bench-caches has just emptied the state (selfcheck.mjs:10368); so neither cache is written.
-  Under v1, cmdStop always runs syncAll (hooks-main.mjs:4753). Check: bench-caches with STARTER_ENGINE=v2 fails every
-  time; then find which run (old suite or v2-sweep) hands v2 to the engine-cache test's nested run.
+- [ ] Engine-cache flake: the 0e89f04 capture is NOT the flake (corrected 2026-12-09). It was written at 08:51:48 by
+  the v2-sweep (old suite ended 08:51:01), which runs the old suite with STARTER_ENGINE=v2 (v2-sweep.mjs:74); its nested
+  runs inherit that through nodeIn (selfcheck.mjs:6364). There bench-caches and engine-cache are both known v2 failures
+  (tools/starter/reviews/v2-failing.txt; bench-caches is proven under v2 by the v2 selftest's state-hygiene test). The
+  real flake is under v1, in the old-suite step (98343f9 chain B), and is still unexplained. Next: the capture names
+  the engine and the step that wrote it and is not overwritten by the v2-sweep, so the next v1 failure is caught.
 - [ ] Low priority (oversight, 2026-12-09): the publish check's first run after a list or engine change takes about
   4.6 s on the starter at normal load (warm runs 0.8 s, which the audits hit). Memoizing norm() per distinct line
   within a run would cut it. Accepted as is for now.
