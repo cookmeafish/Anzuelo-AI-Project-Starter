@@ -136,6 +136,9 @@ docs/STATUS.md, which here is the template new projects start from).
   goes through the Stop hook ("Stop says" reads as a stop): it shows in the status bar from the session's state file,
   on by default where the project uses the starter's status line (chained to a project's own, never replacing it), and
   nowhere else; Stop's systemMessage only for a real problem, "Waiting on you", or the upset acknowledgement.
+  (2026-12-09, oversight: the pass-line half is closed, superseded by the owner's 2026-10-29 rule (ec293f3): the bar
+  is for watching a turn, a finished turn shows nothing. The pass line stays on Stop as it is; nothing changes for
+  users. The asyncRewake half stays open.)
 - [x] 12b. The audit checks every "(hook: <name>)" in runbooks and skills names a real check, so the release chain
   catches one: a learn-from-upset item named "fix-proven" (no such check) shipped in a076036, and only the end check
   caught it, after the release (fixed in 25a0be5).
@@ -200,7 +203,7 @@ Phase A, open v2 tests to 0, in batches of about 15 (one chain per batch, releas
   reused run's stdout cut mid-list with exit 1. On Linux, pipe writes are asynchronous, and selfcheck's process.exit()
   dropped what its reader had not drained: 2 runs in 30 lost the summary in a repro, 0 in 30 with stdout blocking.
   616452c makes every chain step's stdio blocking (blockingStdio, hidewin.mjs). Close it after 5 more clean pairs with
-  no engine-cache miss (oversight). Tally: 5 clean since the fix (616452c, f98881c, f98881c-r2, b1a71fc, b1a71fc-r2); of the 5 more: 2.
+  no engine-cache miss (oversight). Tally: 6 clean since the fix (616452c, f98881c, f98881c-r2, b1a71fc, b1a71fc-r2, eb28b69); of the 5 more: 3.
 - [x] Split-layout pack runbooks (oversight, 2026-12-09): with the engine in .anzuelo/engine, a pack runbook copied into
   .anzuelo/local kept its old text on every upgrade, edited or not: localCopies (starter.mjs) only counted copies at
   the engine's own path, and pack files live under packs/<pack>/files/. Confirmed with a split-layout upgrade, then
@@ -232,6 +235,10 @@ Phase A, open v2 tests to 0, in batches of about 15 (one chain per batch, releas
   localMcpServers exemption (94f54c7, on the unreleased branch). That works against the owner's local-AI-first rule
   until the release. Later fix with its own test: check, after the release, that the starter's own session lets a
   two-way task through, and whether a project whose config.json leaves localMcpServers out still gets the default.
+  (2026-12-09, confirmed by oversight: the fix 94f54c7 is in the candidate b1a71fc, with its v2 test and the default
+  localMcpServers ["local-ai"] in defaults.json. The owner's standing choice (two-way local-AI work is a standing go)
+  answers the question "do local-AI hand-offs count as outward": they don't. What is left waits on the push: the
+  check that the starter's own session lets a two-way task through.)
 - [ ] Phase B, plan step 1b (2026-11-12): the guard takes nothing from hooks-main through use() (state, shell, runs,
   transcript, setupinfo, setup modules). Next: the user lines (one visible() filter, v2's), then the CLI.
   (Checked 2026-12-08: the guard's only use() hand-in left is H.upsetUnacknowledged (v2/guard.mjs line 230), which runs
@@ -252,7 +259,11 @@ Phase A, open v2 tests to 0, in batches of about 15 (one chain per batch, releas
   of the 16 requests (a verbless "checklist for the trip please" routes nowhere, harmless). A v2 test pins it; the old
   suite's knowledge, deliverable-file and route-precision scenarios pass; a starter changelog line.)
 - A test that needs a user decision goes on one "for the user" list, sent to oversight; work goes on.
-- [ ] Field report (a project, 2026-11-10): a turn that changed no project file was held for 7 items because a peer
+- [x] Field report (a project, 2026-11-10): a turn that changed no project file was held for 7 items because a peer
+  (Closed as covered, oversight 2026-12-09: v2 counts only files written while the turn's own commands ran (touchedSince
+  with ranAt) and checks for live peers (othersOpen); the v2 test "two sessions in one folder: a turn is not held for
+  files another session wrote while none of its own commands ran ..." pins it. One case stays open: a peer writing
+  while this turn's own command is running.)
   session edited a project file mid-turn. Likely path: the end check's walk of files changed since the turn began (on a
   turn that ran shell commands) cannot tell another session's edit from this one's. Fix idea: each session's edit hook
   logs the files it wrote; the walk leaves out a file another live session logged in the same window. Not reproduced.
