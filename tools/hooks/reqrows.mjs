@@ -4,6 +4,19 @@
 // written before it are left as they were, in the starter and in every project).
 // Lesson (oversight's audit, 2026-11-14): rows of several clauses were checked by one tag that covered only one of them.
 export const CLAUSE_RULE_SINCE = '2026-12-08';
+// The check names a runbook or skill gives in "(hook: a, b; judgment: ...)": the first item's first word, and each later
+// comma item that is one bare name (", through its credit sweep" is prose). "N/A <why>", "audit sweep ..." and a
+// placeholder in angle brackets name no check. The audit fails a name no check has (known: setup.mjs knownTags).
+// Lesson (STATUS 12b): a runbook named a check that did not exist, and only the end check caught it, after a release.
+export const hookNames = text => {
+  const out = [];
+  for (const m of String(text).matchAll(/\(hook: ([^)]*)\)/g)) {
+    const body = m[1].replace(/\s+/g, ' ').split(';')[0].trim(); if (/^(N\/A|audit sweep|<)/i.test(body)) continue;
+    body.split(',').forEach((it, i) => { const s = it.trim(), w = s.split(' ')[0]; if (/^[a-z][\w-]*$/.test(w) && (i === 0 || s === w)) out.push(w); });
+  }
+  return out;
+};
+export const unknownHooks = (text, known) => [...new Set(hookNames(text).filter(n => !known.has(n)))];
 // The REQ tags a checks table names in its enforcement (second to last) cell. A hyphenated name is a tag; a plain
 // one-word name counts only when a check uses it (isKnown), since rows also name plain things ("judgment", "test").
 // Lesson (a project's false alarm, 2026-11-12): plain names in that cell were reported as tags enforced nowhere.

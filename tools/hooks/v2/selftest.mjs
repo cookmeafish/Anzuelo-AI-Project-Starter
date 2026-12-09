@@ -5024,6 +5024,8 @@ if (STARTER_REPO) { // (the starter's install and uninstall)
     { let TI = null; try { ({ tagsInText: TI } = await import('../reqrows.mjs')); } catch { }
       const doc = '| # | What | REQ tag |\n|---|---|---|\n| 1 | a | changelog, judgment |\n| 2 | b | export-totals (test) |\n| 3 | c | checklist |\n', got = TI ? [...TI(doc, t => t === 'changelog')].sort().join(',') : 'none';
       report(got === 'changelog,export-totals', 'audit: a plain word in a requirement row\'s enforcement cell is a tag only when a check uses it; hyphenated names count as before', got); }
+    { let UH = null; try { ({ unknownHooks: UH } = await import('../reqrows.mjs')); } catch { } const got = UH ? UH('a (hook: run-ok, fix-proven) b (hook: run-ok, through its sweep) (hook: N/A why) (hook: audit sweep "x") (hook: <name>) (hook: plan-x for the\n  rest; judgment: y)', new Set(['run-ok'])).join(',') : 'none';
+      report(got === 'fix-proven,plan-x', 'audit: each "(hook: <name>)" in a runbook or skill names a real check (prose after a comma, N/A, an audit sweep and a placeholder are no names)', got); }
     // (the crawl tries every safe control and flags the dead and erroring ones; destructive ones are listed, never
     // clicked. Plan gui-testing-gaps, Task 1. The judging is tested here; the in-page listing runs in the browser)
     // (a gui pack tool is found where it lives: the starter's packs/, or tools/ in a project with the pack; a project

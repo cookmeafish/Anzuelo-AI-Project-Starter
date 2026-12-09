@@ -17,11 +17,11 @@ import {
   nameFiles, nameProblems, match, VERBATIM_ENGINE,
   starterOnlyChars,
 } from './hooks/hooks-main.mjs';
-import { setupProblems } from './hooks/setup.mjs';
+import { setupProblems, knownTags } from './hooks/setup.mjs';
 import { termsMatcher, privateNameMasker, privateTarget } from './hooks/publish.mjs';
 import { listAll, split, ENGINE as ENGINE_DIR, PROJECT as PROJECT_DIR, LOCAL as LOCAL_DIR, keepList, kind, recordMap } from './hooks/paths.mjs';
 import { pending as alwaysPendingIn } from './always.mjs';
-import { clauseRowProblem, tagsInText, contractProblems } from './hooks/reqrows.mjs';
+import { clauseRowProblem, tagsInText, contractProblems, unknownHooks } from './hooks/reqrows.mjs';
 for (const s of [process.stdout, process.stderr]) try { s._handle?.setBlocking?.(true); } catch { } // (pipe writes are asynchronous off Windows; process.exit() would cut long output. See new-project.mjs)
 // The v2 parity ratchet (see "every REQ tag is enforced and tested"): requirement tags no v2 test names yet, and the day
 // it began. Each port lowers the number in the same commit.
@@ -199,7 +199,9 @@ sweep('hooks wired for every agent', () => {
 sweep('every "Done when" item says how it is proven', () => {
   const files = walk('', p => /^(docs\/playbooks\/[^/_][^/]*\.md|(skills|library\/skills|packs\/[^/]+\/files\/skills)\/[^/]+\/SKILL\.md|packs\/[^/]+\/files\/docs\/playbooks\/[^/_][^/]*\.md)$/.test(p));
   const warn = files.flatMap(p => { const n = doneWhenItems(read(abs(p))).filter(i => !DONE_LABEL.test(i)).length; return n ? [`${p}: ${n} item(s) without a marker ("(file: ...)", "(ran: ...)", "(answer: ...)"), "(hook: <tag>)" or "(judgment: <why>)"`] : []; });
-  return { warn, note: `${files.length} files` };
+  // (a failure: a named check that does not exist proves nothing. STATUS 12b)
+  const known = knownTags(), fail = files.flatMap(p => unknownHooks(read(abs(p)), known).map(n => `${p}: "(hook: ${n})" names no check (a typo, or the check is missing)`));
+  return { warn, fail, note: `${files.length} files` };
 });
 
 sweep('requirements.json is valid', () => {
