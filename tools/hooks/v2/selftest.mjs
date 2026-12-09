@@ -185,6 +185,13 @@ report(r.book?.name === 'export' && /^Runbook: open docs\/playbooks\/export\.md/
     if (gm !== null) { const re = /^trigger_regex:\s*(.+)$/m.exec(gm)?.[1], gb = [{ file: 'docs/playbooks/gui.md', name: 'gui', triggers: [], triggerRe: re ? new RegExp(re, 'i') : null, menu: [] }];
       const hits = ['the UI looks cramped on my phone', 'clean up the ui', 'can you make the settings UI clearer?'].map(m => route(m, gb)?.name), miss = ['build the guide quickly', 'keep the build quiet', 'a quick fix for the queue'].map(m => route(m, gb)?.name);
       report(hits.every(n => n === 'gui') && miss.every(n => n !== 'gui'), 'start: "ui" as a word routes to the gui runbook; build, guide, quick and quiet do not', JSON.stringify({ re, hits, miss })); } }
+  // (the knowledge pack's deliverable runbook takes "guide", "proposal" and "checklist" in a request phrase, never as a
+  // lone word: a question about a guide or a checklist is no request for a document. Oversight decision, 2026-11-12)
+  { const dm = (() => { try { return fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '../../../packs/knowledge/files/docs/playbooks/deliverable.md'), 'utf8'); } catch { return null; } })();
+    if (dm !== null) { const tr = (/^triggers:\s*(.+)$/m.exec(dm)?.[1] || '').split(',').map(s => s.trim().toLowerCase()).filter(s => s.length > 2), db = [{ file: 'docs/playbooks/deliverable.md', name: 'deliverable', triggers: tr, menu: [] }];
+      const hits = ['write a guide to the new filing system', 'turn these notes into a checklist', 'I need a proposal for the board', 'write me a buying guide for desks'].map(m => route(m, db)?.name);
+      const miss = ['can you guide me through installing this', 'follow the checklist in the runbook', 'the style guide says to use commas', 'the proposal for the client was rejected'].map(m => route(m, db)?.name);
+      report(hits.every(n => n === 'deliverable') && miss.every(n => n !== 'deliverable') && !tr.some(t => /^(guide|proposal|checklist)$/.test(t)), 'start: the deliverable runbook takes guide, proposal and checklist in a request phrase, never as a lone word', JSON.stringify({ hits, miss })); } }
   const msg = 'Engine upgrade 1a2b3c is ready in your linked starter copy. It fixes the audit sweep. Run node tools/starter.mjs upgrade.';
   report(route(msg, books)?.name === 'engine', 'start: an engine upgrade message goes to the engine runbook, not to a runbook named by words in its list of fixes', route(msg, books)?.name);
   // (named by its version alone. Lesson (a project's report): "upgrade to <hash>" with an audit in its list of fixes went

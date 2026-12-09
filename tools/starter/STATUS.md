@@ -189,10 +189,16 @@ Phase A, open v2 tests to 0, in batches of about 15 (one chain per batch, releas
   (Checked 2026-12-08: the guard's only use() hand-in left is H.upsetUnacknowledged (v2/guard.mjs line 230), which runs
   under the old engine only and goes with it (plan engine-v2-only). Its helpers come from shared modules (makeGates,
   makeProof, makeLaunchers). So 1b is done for v2; the user lines are next.)
-- [ ] Oversight decisions to carry out (2026-11-12): the held message shows the accepted not-fit wording
+- [x] Oversight decisions to carry out (2026-11-12): the held message shows the accepted not-fit wording
   ("<runbook> doesn't fit this task: <why>") with a test that it clears the items; the knowledge pack's deliverable.md
   one-word triggers (guide, proposal, checklist) become phrases, after a read-only router diff over the knowledge-pack
   projects' typical requests and recent prompts; one line in the upgrade notice.
+  (Done 2026-12-09. The not-fit wording was already in end.mjs with its v2 test ("end: the held message shows the
+  not-fit wording ..."). The triggers: the read-only diff over the 2 knowledge-pack projects (112 logged prompts) and
+  all projects' prompts (128) routed none to deliverable either way, so it gave no evidence; a written set of 16
+  requests and 15 mentions decided it: the lone words misrouted 10 of the 15 mentions, the phrases none, and caught 15
+  of the 16 requests (a verbless "checklist for the trip please" routes nowhere, harmless). A v2 test pins it; the old
+  suite's knowledge, deliverable-file and route-precision scenarios pass; a starter changelog line.)
 - A test that needs a user decision goes on one "for the user" list, sent to oversight; work goes on.
 - [ ] Field report (a project, 2026-11-10): a turn that changed no project file was held for 7 items because a peer
   session edited a project file mid-turn. Likely path: the end check's walk of files changed since the turn began (on a
