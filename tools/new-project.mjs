@@ -170,7 +170,7 @@ const privateItems = log => {
   // (a list git already tracks stays tracked: untracking it is the user's call, so the agent only says how)
   if (fs.existsSync(path.join(dest, '.git'))) for (const t of (spawnSync('git', ['ls-files', '--', 'private/items.md', 'private/generic.txt'], { cwd: dest, encoding: 'utf8' }).stdout || '').split('\n').filter(Boolean))
     log.push(`note     ${t} is tracked by git, so its private names would be committed. To stop tracking it (the file stays on disk): git rm --cached ${t}`);
-  const f = path.join(dest, 'private', 'items.md'); if (fs.existsSync(f) || fs.existsSync(path.join(dest, '.anzuelo', 'engine'))) return;
+  const f = path.join(dest, 'private', 'items.md'); if (fs.existsSync(path.join(dest, '.anzuelo', 'engine'))) return;
   // (a project that tracks its own private/ folder keeps doing so: only the two lists the check reads are ignored, file
   // by file, so they never enter git)
   const own = fs.existsSync(path.join(dest, '.git')) && (spawnSync('git', ['ls-files', '--', 'private'], { cwd: dest, encoding: 'utf8' }).stdout || '').trim();
@@ -179,6 +179,9 @@ const privateItems = log => {
     const add = ['private/items.md', 'private/generic.txt'].filter(l => !have.includes(l));
     if (add.length) { log.push(`appended .gitignore (${add.join(', ')}): the project tracks private/ itself, so only the check's two lists are ignored`); if (!dry) fs.appendFileSync(gi, `${have.length && have[have.length - 1] !== '' ? '\n' : ''}# The private lists the commit check reads\n${add.join('\n')}\n`); }
   }
+  // (an existing list is kept, checked only after the ignore lines above. Lesson (a review): a project that tracked
+  // private/ and already had its list never got them, so the gitignore check flagged it and no upgrade could fix it)
+  if (fs.existsSync(f)) return;
   log.push('created  private/items.md (git-ignored)');
   if (!dry) { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, '# Private items: one name per line (your own products, clients, people, places). Git-ignored; a commit that names one is refused.\n'); }
 };

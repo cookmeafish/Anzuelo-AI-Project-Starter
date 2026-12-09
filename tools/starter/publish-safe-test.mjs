@@ -456,6 +456,32 @@ try {
       'publish-safe: one resolver, settings.mjs privateDir(), gives the private half (split, plain, a worktree falls back to its main folder), and the publish check uses that same function',
       JSON.stringify({ hasPrivateDir: typeof pd, same: lib?.privateDirOf === pd, got }));
   }
+  // Task 4 review: the main-folder fallback is for a real linked worktree whose top is the root, never a plain folder
+  // inside another repository (whose lists can be another project's); a split project's worktree, which has no
+  // .anzuelo/engine (it is in the local exclude), takes its layout from the main folder
+  {
+    let st = null; try { st = await import(pathToFileURL(path.join(STARTER, 'tools/hooks/settings.mjs')).href); } catch { }
+    const outer = path.join(T, 't4r-outer'), inner = path.join(outer, 'nested'); fs.mkdirSync(inner, { recursive: true }); git(outer, 'init', '-q');
+    put(outer, '.private-terms', 'Velmora\n'); put(outer, 'private/items.md', '- Velmora Tide\n');
+    const sm = path.join(T, 't4r-split'), sw = path.join(T, 't4r-splitwt'); fs.mkdirSync(sm, { recursive: true }); git(sm, 'init', '-q');
+    put(sm, 'README.md', 'x\n'); git(sm, 'add', 'README.md'); git(sm, 'commit', '-q', '-m', 'x'); put(sm, '.git/info/exclude', '.anzuelo/\n');
+    fs.mkdirSync(path.join(sm, '.anzuelo', 'engine'), { recursive: true }); put(sm, '.anzuelo/local/private/items.md', '- Ostrander Kettle\n'); git(sm, 'worktree', 'add', '-q', sw);
+    const real = p => { try { return fs.realpathSync(p); } catch { return path.resolve(p); } };
+    const got = st ? { terms: st.privateTermsListFile(inner), dir: st.privateDir(inner), splitWt: st.privateDir(sw) } : null;
+    report(!!got && got.terms === path.join(inner, '.private-terms') && got.dir === path.join(inner, 'private'),
+      'publish-safe: a plain folder inside another repository keeps its own private lists, never the outer repository\'s', JSON.stringify(got));
+    report(!!got && !fs.existsSync(path.join(sw, '.anzuelo')) && real(path.dirname(got.splitWt)) === real(path.join(sm, '.anzuelo', 'local')) && path.basename(got.splitWt) === 'private',
+      'publish-safe: a split project\'s linked worktree finds the private half in the main folder\'s .anzuelo/local/private', JSON.stringify(got));
+  }
+  // Task 4 review: a project that tracks its own private/ and already has an untracked private/items.md still gets the
+  // two ignore lines (the check would flag it, and an upgrade could never fix it)
+  {
+    const ap3 = path.join(T, 'adopt3'); fs.mkdirSync(ap3); git(ap3, 'init', '-q'); put(ap3, 'private/README.md', 'our own private notes folder\n'); put(ap3, 'README.md', '# app\n'); git(ap3, 'add', '-A'); git(ap3, 'commit', '-q', '-m', 'base');
+    put(ap3, 'private/items.md', '- Quillmere Lamp\n');
+    const r3 = spawnSync(process.execPath, [path.join(STARTER, 'tools/new-project.mjs'), ap3, '--adopt'], { encoding: 'utf8', env: { ...process.env, ANZUELO_SESSION_GATE: 'off' } });
+    report(r3.status === 0 && git(ap3, 'check-ignore', '-q', 'private/items.md').status === 0 && git(ap3, 'check-ignore', '-q', 'private/generic.txt').status === 0 && fs.readFileSync(path.join(ap3, 'private/items.md'), 'utf8') === '- Quillmere Lamp\n',
+      'publish-safe: a project that tracks private/ and already has its items list gets the two ignore lines, its list untouched', JSON.stringify({ status: r3.status, out: (r3.stdout + r3.stderr).slice(-300) }));
+  }
   // Task 4: the private half's two lists are on the must-ignore list, so the gitignore check fails if they could be
   // committed; the starter's project .gitignore covers them
   {

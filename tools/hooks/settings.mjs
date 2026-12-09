@@ -93,12 +93,15 @@ export const secretHit = (text, cfg = config()) => secretRes(cfg).find(p => p.rx
 export const homeDir = () => process.env.ANZUELO_HOME || process.env.USERPROFILE || process.env.HOME || ''; // (ANZUELO_HOME: the engine's own home for its files outside the project, so a trial's agent sessions keep their real login: obedience trials wrote private-terms files into the real ~/.anzuelo, 2026-11-25)
 export const privateTermsPath = (cfg = config()) => cfg.privateTermsFile ? String(cfg.privateTermsFile).replace(/^~(?=[\\/])/, homeDir())
   : exists('.starter-template') && homeDir() ? path.join(homeDir(), '.anzuelo', 'private-terms.txt') : '';
-// A git-ignored file the folder lacks, from its git main folder when it is a worktree (ignored files live only there)
-const inMain = (root, own) => { if (fs.existsSync(own)) return own; const c = spawnSync('git', ['rev-parse', '--path-format=absolute', '--git-common-dir'], { cwd: root, encoding: 'utf8' }); return c.status === 0 && c.stdout.trim() ? path.join(path.dirname(c.stdout.trim()), path.relative(root, own)) : own; };
-export const privateTermsListFile = root => inMain(root, path.join(root, '.private-terms'));
+// The main folder of a linked git worktree whose top is root ('' otherwise: a plain folder inside another repository
+// must never read that repository's private lists). Git-ignored files live only in the main folder.
+const real = p => { try { return fs.realpathSync(p); } catch { return path.resolve(p); } };
+const mainOf = root => { const c = spawnSync('git', ['rev-parse', '--path-format=absolute', '--git-dir', '--git-common-dir', '--show-toplevel'], { cwd: root, encoding: 'utf8' }); const [d, m, top] = c.status === 0 ? c.stdout.trim().split(/\r?\n/) : []; return d && m && top && real(d) !== real(m) && real(top) === real(root) ? path.dirname(m) : ''; };
+const inMain = (root, rel, m) => { const own = path.join(root, rel); if (fs.existsSync(own)) return own; m ??= mainOf(root); return m ? path.join(m, rel) : own; };
+export const privateTermsListFile = root => inMain(root, '.private-terms');
 // The private half, the one store every tool finds it through (plan publish-safe-by-design): .anzuelo/local/private
-// with the engine split, else private/ (git-ignored)
-export const privateDir = root => inMain(root, fs.existsSync(path.join(root, '.anzuelo', 'engine')) ? path.join(root, '.anzuelo', 'local', 'private') : path.join(root, 'private'));
+// with the engine split (in a worktree, where .anzuelo/ is excluded, as the main folder has it), else private/
+export const privateDir = root => { const m = fs.existsSync(path.join(root, '.anzuelo', 'engine')) ? null : mainOf(root); return inMain(root,m === null || (m && fs.existsSync(path.join(m, '.anzuelo', 'engine'))) ? path.join('.anzuelo', 'local', 'private') : 'private', m ?? undefined); };
 export const FORBID_EXEMPT = /^(tools\/hooks\/config\.json|tools\/hooks\/state\/|\.cache\/|\.git\/)/; // (the list itself and the engine's state never count)
 export const countRe = (rx, s) => rx ? (String(s || '').match(rx) || []).length : 0;
 export const settingUp = () => exists('SETUP-PROMPT.md') && !exists('.starter-template');
