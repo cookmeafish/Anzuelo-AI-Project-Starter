@@ -5531,16 +5531,23 @@ if (STARTER_REPO) { // (the starter's install and uninstall)
     const steps = [...new Set(['tools/starter/release/frozen-chain.sh', 'tools/starter/release/two-chains.sh'].flatMap(f => [...rd(f).matchAll(/for step in ([^;]+);/g)].flatMap(m => m[1].replace(/"/g, '').trim().split(/\s+/))))];
     const entry = [...steps, 'tools/starter.mjs', 'tools/new-project.mjs', 'tools/hooks/hooks.mjs'], open = entry.filter(f => !/^blockingStdio\(\);|setBlocking\?\.\(true\)/m.test(rd(f)));
     const hw = JSON.stringify(path.join(R, 'tools/hooks/hidewin.mjs')), kid = block => `const H = await import(${hw}); ${block ? 'H.blockingStdio?.();' : ''} for (let i = 0; i < 30000; i++) console.log('PASS  line ' + i + ' ' + 'x'.repeat(60)); console.log('SUMMARY-LINE'); process.exit(1);`;
-    const run = block => new Promise(res => { const c = spawn(process.execPath, ['--input-type=module', '-e', kid(block)], { stdio: ['ignore', 'pipe', 'ignore'] }); let out = '', exitedEarly = false; c.stdout.pause();
-      c.on('exit', () => { exitedEarly = exitedEarly || !c.stdout.readableFlowing; }); setTimeout(() => { c.stdout.on('data', d => { out += d; }); c.stdout.resume(); }, 1500); c.on('close', code => res({ code, exitedEarly, summary: /SUMMARY-LINE/.test(out), lines: out.split('\n').length })); });
-    const [blocked, plain] = [await run(true), await run(false)];
+    // (no timing guess: the plain child is read only after its exit, so its loss is certain; the blocking one is checked
+    // a second after its first output waits unread, and must still be alive. Review of 616452c: at a slow start the
+    // reader was already flowing, so the plain one could keep its summary and the blocking check passed vacuously.
+    // Off Windows only: there pipe writes are synchronous, nothing is lost and nothing needs this)
+    const run = block => new Promise(res => { const c = spawn(process.execPath, ['--input-type=module', '-e', kid(block)], { stdio: ['ignore', 'pipe', 'ignore'] }); let out = '', exited = false, waiting = -1, alive = null; c.stdout.pause();
+      const read = () => { c.stdout.on('data', d => { out += d; }); c.stdout.resume(); }; c.on('exit', () => { exited = true; if (!block) read(); });
+      if (block) { const t0 = Date.now(), poll = () => c.stdout.readableLength > 0 || Date.now() - t0 > 60000 ? setTimeout(() => { waiting = c.stdout.readableLength; alive = !exited; read(); }, 1000) : setTimeout(poll, 50); poll(); }
+      c.on('close', code => res({ code, waiting, alive, summary: /SUMMARY-LINE/.test(out), lines: out.split('\n').length })); });
+    const WIN = process.platform === 'win32', [blocked, plain] = WIN ? [{}, {}] : [await run(true), await run(false)];
     // (and a no-op, never a throw, for a terminal, a file, a stream with no handle or no setBlocking, a throwing one or
     // none: only a pipe is made blocking. Oversight, 2026-12-09: it must never break a user's project)
     const { blockingStdio } = await import('../hidewin.mjs'), hit = [], pipe = name => ({ _type: 'pipe', _handle: { setBlocking: () => hit.push(name) } });
     let safe; try { safe = blockingStdio([{ ...pipe('tty'), isTTY: true }, { ...pipe('file'), _type: 'fs' }, { _type: 'pipe' }, { _type: 'pipe', _handle: {} }, { _type: 'pipe', _handle: { setBlocking() { throw new Error('closed'); } } }, null, pipe('pipe')]); } catch (e) { safe = String(e); }
-    const toFile = spawnSync('sh', ['-c', `"${process.execPath}" --input-type=module -e "const H = await import(${hw.replace(/"/g, '\\"')}); console.log(H.blockingStdio())" > "${path.join(testDir('stdio-'), 'o.txt')}" && echo ok`], { encoding: 'utf8' });
-    report(safe === 1 && hit.join() === 'pipe' && toFile.stdout.trim() === 'ok', 'chain: blockingStdio makes only a pipe blocking: a terminal, a file, a stream with no handle or setBlocking, a throwing one or none is left alone, never a throw', JSON.stringify({ safe, hit, toFile: toFile.stdout + toFile.stderr }));
-    report(steps.length >= 6 && !open.length && blocked.code === 1 && blocked.summary && blocked.lines > 30000 && !blocked.exitedEarly && !plain.summary,
+    const of = path.join(testDir('stdio-'), 'o.txt'), fd = fs.openSync(of, 'w'), toFile = spawnSync(process.execPath, ['--input-type=module', '-e', `const H = await import(${hw}); console.log(H.blockingStdio())`], { stdio: ['ignore', fd, fd], encoding: 'utf8' }); fs.closeSync(fd);
+    const fileOut = fs.readFileSync(of, 'utf8').trim(); // (stdout and stderr both a file: nothing made blocking, no throw; no shell, so Windows runs it too)
+    report(safe === 1 && hit.join() === 'pipe' && toFile.status === 0 && fileOut === '0', 'chain: blockingStdio makes only a pipe blocking: a terminal, a file, a stream with no handle or setBlocking, a throwing one or none is left alone, never a throw', JSON.stringify({ safe, hit, status: toFile.status, fileOut, err: String(toFile.stderr).slice(0, 200) }));
+    report(steps.length >= 6 && !open.length && (WIN || blocked.code === 1 && blocked.summary && blocked.lines > 30000 && blocked.waiting > 0 && blocked.alive === true && !plain.summary),
       'chain: every chain step and long-output entry script blocks its stdio first; a blocking child waits for its reader and keeps every line, a plain one loses its summary', JSON.stringify({ steps: steps.length, open, blocked, plain })); }
   // (the newest passed pair's logs are the release evidence: never pruned, whatever came after; an older passed one goes)
   { const lm = await import('../../starter/leaks.mjs'), ld = testDir('chainpass-'), day = 864e5, now = Date.now();
