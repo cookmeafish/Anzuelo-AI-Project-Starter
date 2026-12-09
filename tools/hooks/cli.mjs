@@ -164,7 +164,7 @@ export async function cli(cmd, H) {
   // one line per check of the project (requirements.json and enabled packs): its tag and what it asks, so an agent
   // learns them without reading the whole file. Lesson, efficiency trials: setups read the ~60,000-character file whole.
   if (cmd === 'checks') {
-    for (const q of H.loadRequirements().reqs.filter(Boolean)) console.log(`${q.tag}: ${String(q.message || q.rule || '').replace(/\s+/g, ' ').slice(0, 140)}`);
+    for (const q of loadRequirements().reqs.filter(Boolean)) console.log(`${q.tag}: ${String(q.message || q.rule || '').replace(/\s+/g, ' ').slice(0, 140)}`);
     process.exit(0);
   }
   // (each session keeps its own details file: the newest is shown, or the one for a session named: why <session id>)
