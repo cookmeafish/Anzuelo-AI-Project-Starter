@@ -133,7 +133,7 @@ const runsOf = s => { const w = words(s), out = []; for (let i = 0; i + RUN <= w
 function userRuns(root, notes, log) {
   const mine = log || where(root)('tools/hooks/state/history.jsonl');
   let h = mine; if (!log && !fs.existsSync(h)) { const m = mainFolder(root); if (m) h = where(m)('tools/hooks/state/history.jsonl'); }
-  let st; try { st = fs.statSync(h); } catch { notes.push('quote check off: no history'); return new Set(); }
+  let st; try { st = fs.statSync(h); } catch { notes.push('message history: none (private notes still checked)'); return new Set(); }
   const own = h === mine && !log, cache = path.join(path.dirname(h), 'quote-index.json'), key = `${VERSION}:${st.size}:${st.mtimeMs}`, c = log ? {} : readJSON(cache);
   if (c.key === key && Array.isArray(c.runs)) return new Set(c.runs);
   const runs = new Set();
@@ -171,11 +171,11 @@ function engineText() {
 }
 
 // Quote runs in numbered lines [{ n, l }]: [{ line, words, asked }] for each stretch of the user's words
-function quotes(rows, user, asked) {
+function quotes(rows, user, asked, old = null) {
   if (!user.size && !asked.size) return [];
   const toks = []; for (const { n, l } of rows) for (const w of words(unlink(straight(l)))) toks.push({ w, n });
   const eng = engineText().runs, out = [], key = j => toks.slice(j, j + RUN).map(t => t.w).join(' ');
-  const at = j => { const r = key(j); return (user.has(r) || asked.has(r)) && !eng.has(r); };
+  const at = j => { const r = key(j); return (user.has(r) || asked.has(r)) && !eng.has(r) && !old?.has(r); };
   for (let i = 0; i + RUN <= toks.length;) {
     if (!at(i)) { i++; continue; }
     let j = i; while (j + RUN <= toks.length && at(j + 1)) j++;
@@ -423,7 +423,11 @@ export function publishCheck({ root, staged = false, message = '', files: withFi
         else if (dm?.(l)) hits.push({ file: f, line: n, kind: 'data', level: 'flag' });
       });
     }
-    for (const q of quotes(rows, user, asked)) hits.push({ file: f, line: q.line, kind: 'quote', level: q.words >= REFUSE_AT && !q.asked ? refuse : 'flag' });
+    // (at commit time a run the file's committed version already holds is no new quote: git can list an unchanged or
+    // barely touched line as added. Lesson (a review): a note quoting committed text refused every later edit there)
+    let qs = quotes(rows, user, asked);
+    if (qs.length && staged) qs = quotes(rows, user, asked, new Set(runsOf(gitText(root, ['show', `HEAD:${f}`]).split(/\r?\n/).map(l => unlink(straight(l))).join('\n'))));
+    for (const q of qs) hits.push({ file: f, line: q.line, kind: 'quote', level: q.words >= REFUSE_AT && !q.asked ? refuse : 'flag' });
     const tl = transcriptLine(rows); if (tl) hits.push({ file: f, line: tl, kind: 'transcript', level: 'flag' });
   }
   if (message) {

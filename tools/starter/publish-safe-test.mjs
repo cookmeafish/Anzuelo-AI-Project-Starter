@@ -235,7 +235,7 @@ try {
 
   // 13. never a silent pass (in the audit and public-copy): no history, no private half, no items list, unreadable files
   const rn = check({ root: fixture('nohist', { clean: true, history: false, priv: false }), staged: true });
-  report(rn.notes.some(n => /quote check off: no history/.test(n)) && rn.notes.some(n => /no private half/.test(n)), 'publish-safe: with no history or private half it says so in one line each', JSON.stringify(rn.notes));
+  report(rn.notes.some(n => /message history: none \(private notes still checked\)/.test(n)) && rn.notes.some(n => /no private half/.test(n)), 'publish-safe: with no history or private half it says so in one line each', JSON.stringify(rn.notes));
   const ni = fixture('noitems', { clean: true, priv: false }); put(ni, 'private/notes.md', 'x\n');
   report(check({ root: ni, staged: true }).notes.some(n => /no items list in the private half/.test(n)), 'publish-safe: a private half with no items list says so', '');
   if (process.getuid?.() !== 0) {
@@ -554,6 +554,37 @@ try {
     stage(cb, { 'docs/copied.md': `Intro.\n${LINE}\n` });
     const r = check({ root: cb, staged: true });
     report(has(r, 'quote', 'docs/copied.md', 'refuse'), 'publish-safe: a private note\'s sentence (8+ distinctive words) pasted into a tracked file is refused', JSON.stringify(r.hits));
+    // (review: a note that quotes the project's own committed text never blocks later commits to that file: a run
+    // already in the file's committed version is not a new quote)
+    const OLD = 'brass compasses rattled inside walnut drawers beneath faded harbor charts every evening';
+    put(cb, 'docs/dir.md', `# Dir\n\n${OLD}\n`); git(cb, 'add', '-A'); git(cb, 'commit', '-q', '-m', 'dir');
+    put(cb, 'private/p-20260101-bcdefa.md', `# Copied from the project\n${OLD}\n`);
+    // (a trivial edit on that line, a trailing space, makes git list it as added: its words were committed already)
+    stage(cb, { 'docs/dir.md': `# Dir\n\n${OLD} \n\none more line\n` });
+    const r2 = check({ root: cb, staged: true });
+    report(!has(r2, 'quote', 'docs/dir.md') && r2.notes.every(n => !/quote check off: no history/.test(n)),
+      'publish-safe: a note quoting committed project text does not refuse a later edit of that file (only runs not already committed count)', JSON.stringify({ hits: r2.hits, notes: r2.notes }));
+    // (the real commit hook, as git runs it, refuses a staged note quote)
+    git(cb, 'reset', '-q', '--hard'); put(cb, 'docs/again.md', `Again.\n${LINE}\n`); git(cb, 'add', 'docs/again.md');
+    const hk = spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', '-c', `core.hooksPath=${path.join(STARTER, '.githooks')}`, 'commit', '-q', '-m', 'again'], { cwd: cb, encoding: 'utf8' });
+    report(hk.status !== 0 && /docs\/again\.md:2/.test(hk.stdout + hk.stderr) && !/ochre|juniper/.test(hk.stdout + hk.stderr),
+      'publish-safe: the real pre-commit hook refuses a staged quote of a private note, naming file:line and never the note\'s words', JSON.stringify({ status: hk.status, out: (hk.stdout + hk.stderr).slice(0, 300) }));
+  }
+  // (review: a hard-linked note is not read; control characters never reach a title; a symlinked person folder counts)
+  {
+    let nl = null; try { nl = await import(pathToFileURL(path.join(STARTER, 'tools/hooks/notes.mjs')).href); } catch { }
+    const hr = path.join(T, 't4h'), outside = path.join(T, 't4h-outside.md'); put(T, 't4h-outside.md', '# Velmora hidden title\nquiet silver herons nested along forgotten canal bridges every misty dawn\n');
+    fs.mkdirSync(path.join(hr, 'private'), { recursive: true }); let linked = true; try { fs.linkSync(outside, path.join(hr, 'private', 'p-20260101-hardln.md')); } catch { linked = false; }
+    put(hr, 'private/p-20260101-ctrlch.md', '# Bell\u0007 and \u001b[31mred\u2028line\n');
+    const out = nl?.privateNoteLines?.(hr, '[a](private/p-20260101-hardln.md) [b](private/p-20260101-ctrlch.md)') || '', txt = nl?.privateNotesText?.(hr) || '';
+    const made = spawnSync(process.execPath, [path.join(STARTER, 'tools/hooks/publish.mjs'), '--new-note', 'Esc\u001b[2Jhere'], { cwd: hr, encoding: 'utf8' });
+    const mtitle = (() => { try { return fs.readFileSync(path.join(hr, made.stdout.trim()), 'utf8'); } catch { return ''; } })();
+    report(linked && out.includes('p-20260101-hardln: not read') && !/Velmora|herons/.test(out + txt) && out.includes('p-20260101-ctrlch: present') && !/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/.test(out.replace(/\n/g, '')) && mtitle.startsWith('# Esc') && !/[\u0000-\u0009\u000b-\u001f\u007f]/.test(mtitle),
+      'publish-safe: a hard-linked note is not read, and control characters never reach a note title (shown or made)', JSON.stringify({ linked, out, mtitle }));
+    const pr = path.join(T, 't4h-people'), real = path.join(T, 't4h-carol'); fs.mkdirSync(path.join(pr, 'profiles'), { recursive: true }); fs.mkdirSync(real, { recursive: true });
+    put(pr, 'private/p-20260101-person.md', '# Titled note\n'); try { fs.symlinkSync(real, path.join(pr, 'profiles', 'carol')); } catch { }
+    const po = nl?.privateNoteLines?.(pr, '[n](private/p-20260101-person.md)') || '';
+    report(po.includes('p-20260101-person: present') && !po.includes('Titled note'), 'publish-safe: a symlinked person folder in profiles/ counts as a person (no titles shown)', po);
   }
   // Task 4: the private half's two lists are on the must-ignore list, so the gitignore check fails if they could be
   // committed; the starter's project .gitignore covers them
