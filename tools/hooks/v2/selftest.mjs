@@ -5521,7 +5521,7 @@ if (STARTER_REPO) { // (the starter's install and uninstall)
     // with the first run's, and the test used a name the script never wrote)
     const tc = fileURLToPath(new URL('../../starter/release/two-chains.sh', import.meta.url)), sh = fs.readFileSync(tc, 'utf8'), names = [...sh.matchAll(/chainB-\$(\w+)-/g)].map(m => m[1]);
     const free = spawnSync('bash', [tc, 'abc', 'retry'], { encoding: 'utf8', env: { ...process.env, HOME: testDir('chainhome-') } });
-    report(!left.some(f => f.startsWith('chainB-old-') && !f.startsWith('chainB-old-r2-')) && left.includes('chainB-old-r2-cache') && left.includes('chainB-old-r2-v2-sweep.mjs.txt') && left.includes('chainB-p1-cache') && names.length >= 2 && names.every(n => n === 'KEY') && /chainB-\$KEY-\$\(basename \$step\)\.txt/.test(sh) && free.status === 2,
+    report(!left.some(f => f.startsWith('chainB-old-') && !f.startsWith('chainB-old-r2-')) && left.includes('chainB-old-r2-cache') && left.includes('chainB-old-r2-v2-sweep.mjs.txt') && left.includes('chainB-p1-cache') && names.length >= 2 && names.every(n => n === 'KEY') && /chainB-\$KEY-\$\(basename \$step\)\.txt/.test(sh) && (free.status === 2 || free.error?.code === 'ENOENT'), // (no bash on the PATH (Windows without Git Bash): that one check is skipped, the names are still read)
       'leaks: a pruned run takes chain B\'s step logs (named by the run\'s key, as two-chains.sh writes them) and kept evidence folder with it, never a rerun\'s (r<N>, the only rerun name allowed)', JSON.stringify({ left: left.filter(f => /old/.test(f)), names, free: free.status })); }
   // (every script a release chain runs as a step, and each long-output entry script, makes its stdout and stderr
   // blocking first, so process.exit() never cuts its tail; and that works: a child whose reader waits cannot exit before
@@ -5530,15 +5530,15 @@ if (STARTER_REPO) { // (the starter's install and uninstall)
   { const { spawn } = await import('node:child_process'), R = fileURLToPath(new URL('../../../', import.meta.url)), rd = f => fs.readFileSync(path.join(R, f), 'utf8');
     const steps = [...new Set(['tools/starter/release/frozen-chain.sh', 'tools/starter/release/two-chains.sh'].flatMap(f => [...rd(f).matchAll(/for step in ([^;]+);/g)].flatMap(m => m[1].replace(/"/g, '').trim().split(/\s+/))))];
     const entry = [...steps, 'tools/starter.mjs', 'tools/new-project.mjs', 'tools/hooks/hooks.mjs'], open = entry.filter(f => !/^blockingStdio\(\);|setBlocking\?\.\(true\)/m.test(rd(f)));
-    const hw = JSON.stringify(path.join(R, 'tools/hooks/hidewin.mjs')), kid = block => `const H = await import(${hw}); ${block ? 'H.blockingStdio?.();' : ''} for (let i = 0; i < 30000; i++) console.log('PASS  line ' + i + ' ' + 'x'.repeat(60)); console.log('SUMMARY-LINE'); process.exit(1);`;
+    const hw = JSON.stringify((await import('node:url')).pathToFileURL(path.join(R, 'tools/hooks/hidewin.mjs')).href), kid = block => `const H = await import(${hw}); ${block ? 'H.blockingStdio?.();' : ''} for (let i = 0; i < 30000; i++) console.log('PASS  line ' + i + ' ' + 'x'.repeat(60)); console.log('SUMMARY-LINE'); process.exit(1);`;
     // (no timing guess: the plain child is read only after its exit, so its loss is certain; the blocking one is checked
     // a second after its first output waits unread, and must still be alive. Review of 616452c: at a slow start the
     // reader was already flowing, so the plain one could keep its summary and the blocking check passed vacuously.
     // Off Windows only: there pipe writes are synchronous, nothing is lost and nothing needs this)
     const run = block => new Promise(res => { const c = spawn(process.execPath, ['--input-type=module', '-e', kid(block)], { stdio: ['ignore', 'pipe', 'ignore'] }); let out = '', exited = false, waiting = -1, alive = null; c.stdout.pause();
       const read = () => { c.stdout.on('data', d => { out += d; }); c.stdout.resume(); }; c.on('exit', () => { exited = true; if (!block) read(); });
-      if (block) { const t0 = Date.now(), poll = () => c.stdout.readableLength > 0 || Date.now() - t0 > 60000 ? setTimeout(() => { waiting = c.stdout.readableLength; alive = !exited; read(); }, 1000) : setTimeout(poll, 50); poll(); }
-      c.on('close', code => res({ code, waiting, alive, summary: /SUMMARY-LINE/.test(out), lines: out.split('\n').length })); });
+      let timer; if (block) { const t0 = Date.now(), poll = () => { timer = c.stdout.readableLength > 0 || exited || Date.now() - t0 > 60000 ? setTimeout(() => { waiting = c.stdout.readableLength; alive = !exited; read(); }, exited ? 0 : 1000) : setTimeout(poll, 50); }; poll(); }
+      c.on('close', code => clearTimeout(timer) || res({ code, waiting, alive, summary: /SUMMARY-LINE/.test(out), lines: out.split('\n').length })); });
     const WIN = process.platform === 'win32', [blocked, plain] = WIN ? [{}, {}] : [await run(true), await run(false)];
     // (and a no-op, never a throw, for a terminal, a file, a stream with no handle or no setBlocking, a throwing one or
     // none: only a pipe is made blocking. Oversight, 2026-12-09: it must never break a user's project)
