@@ -269,7 +269,7 @@ Rules for every step:
     fastestBench, probeEngine) move to tools/hooks/upgrade.mjs, and fitGaps moves to fit.mjs if its closure is
     fit-only.
 - [x] S3 (done 2026-12-09) skills.mjs imports settings, fit, sync and enginewrites. LEFT -1.
-- [ ] S4 packs.mjs, including its dynamic import of syncAll after install or prune. That import is covered by the
+- [x] S4 (done 2026-12-09) packs.mjs, including its dynamic import of syncAll after install or prune. That import is covered by the
   v2 selftest's `packs.mjs install knowledge` in a split layout (selftest.mjs about line 2996) and by selfcheck's setup
   (selfcheck.mjs line 226). LEFT -1.
 - [ ] S5 starter.mjs. LEFT -1.

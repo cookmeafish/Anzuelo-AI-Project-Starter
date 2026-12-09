@@ -13,7 +13,12 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { starterSources, findLibrary, setupCompleteness, usageOf, flushEngineWrites, TEST_GLOBS, onPath } from './hooks/hooks-main.mjs';
+import { starterSources, findLibrary } from './hooks/fit.mjs';
+import { setupCompleteness } from './hooks/setupinfo.mjs';
+import { usageOf } from './hooks/settings.mjs';
+import { flushEngineWrites } from './hooks/enginewrites.mjs';
+import { TEST_GLOBS } from './hooks/upgrade.mjs';
+import { onPath } from './hooks/gates.mjs';
 import { PROJECT, where, whereWrite, split } from './hooks/paths.mjs';
 
 // (pack sources come from the engine; what a pack installs, and the settings it changes, go to the project's own
@@ -205,5 +210,5 @@ if (isMain) {
   else if (cmd === 'status') console.log(`installed: ${installed().join(', ') || 'core only'}\navailable payloads: ${available().map(p => p.name).join(', ') || '(pruned)'}`);
   else { console.log(usageOf(import.meta.url)); process.exit(1); }
   // runbooks and skills changed: regenerate their skills, mirrors and DIRECTORY.md right away, not "later"
-  if (['install', 'prune'].includes(cmd)) { const { syncAll } = await import('./hooks/hooks-main.mjs'); syncAll(); }
+  if (['install', 'prune'].includes(cmd)) { const { syncAll } = await import('./hooks/sync.mjs'); syncAll(); }
 }
