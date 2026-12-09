@@ -503,6 +503,13 @@ try {
     report(r3.status === 0 && git(ap3, 'check-ignore', '-q', 'private/items.md').status === 0 && git(ap3, 'check-ignore', '-q', 'private/generic.txt').status === 0 && fs.readFileSync(path.join(ap3, 'private/items.md'), 'utf8') === '- Quillmere Lamp\n',
       'publish-safe: a project that tracks private/ and already has its items list gets the two ignore lines, its list untouched', JSON.stringify({ status: r3.status, out: (r3.stdout + r3.stderr).slice(-300) }));
   }
+  // Task 4: a link into the private half is never a broken link in the audit's link check (the half is git-ignored, so
+  // a clone, or a machine without it, lacks the target); only the project's own private half counts, not any folder
+  // named private
+  { const pt = lib?.privateTarget, src = fs.readFileSync(path.join(STARTER, 'tools/audit.mjs'), 'utf8');
+    const got = typeof pt === 'function' ? ['private/notes/3.md', '.anzuelo/local/private/a.md', 'private', 'docs/private-notes.md', 'docs/x/private/y.md', 'privateer/z.md'].map(pt) : null;
+    report(JSON.stringify(got) === '[true,true,true,false,false,false]' && /if \(privateTarget\(target\)\) continue;/.test(src),
+      'publish-safe: the audit\'s link check skips links into the private half (private/ or .anzuelo/local/private/), and only those', JSON.stringify(got)); }
   // Task 4: the private half's two lists are on the must-ignore list, so the gitignore check fails if they could be
   // committed; the starter's project .gitignore covers them
   {

@@ -50,6 +50,8 @@ const where = root => { const r = path.resolve(root), split = fs.existsSync(path
 // The project's private half: settings.mjs privateDir(), the one resolver every tool uses (kept under this name for
 // public-copy and the tests)
 export { privateDirOf };
+// A project-relative link target inside the private half (git-ignored, so a clone lacks it): never a broken link
+export const privateTarget = rel => /^(\.anzuelo\/local\/)?private(\/|$)/.test(String(rel).replace(/\\/g, '/').replace(/^\.\//, ''));
 const listFile = (f, notes, what) => { try { return fs.readFileSync(f, 'utf8').split(/\r?\n/).map(l => l.trim()).filter(l => l && !l.startsWith('#')); } catch (e) { if (e.code !== 'ENOENT') notes.push(`${what} could not be read: skipped`); return []; } };
 
 // One matcher for typed terms, in the commit check and the audit's sweeps alike: 'refuse', 'flag' or null.

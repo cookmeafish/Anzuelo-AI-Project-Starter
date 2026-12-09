@@ -116,7 +116,12 @@ Each gap gets a test that records the limit (expected to pass, so a later fix sh
   (Done 2026-12-09: `privateDir` in settings.mjs and `privateTermsListFile` share one worktree lookup; publish.mjs's
   `privateDirOf` is that same function. The must-ignore list names the two lists, `private/items.md` and
   `private/generic.txt`, not the folder, because a project that tracks its own `private/` ignores only those two. The
-  starter's own .gitignore now ignores `private/` too. Tests: two in publish-safe-test.mjs, both failing first.)
+  starter's own .gitignore now ignores `private/` too. Tests: two in publish-safe-test.mjs, both failing first.
+  Review rounds (e4ab0cb, 4b4c9c8): the main folder is git's first worktree when it is a working tree, only from a
+  real linked worktree whose top is the root; a plain folder inside another repository and a bare repository's
+  worktree keep their own lists; a split project's worktree takes its layout from the main folder.
+  Known limit: with `--separate-git-dir` nothing records the main folder, so its worktrees keep their own lists and
+  do not see the main folder's (fails safe: never another folder's lists).)
 - [ ] Neutral handles from tracked files to the private half; resume reads both and says "private half not here";
   the audit link check skips private targets.
 - [ ] The plan, research, review and session-handoff runbooks say: the generic part is tracked, the user's own items

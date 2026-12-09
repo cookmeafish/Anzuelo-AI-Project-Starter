@@ -18,7 +18,7 @@ import {
   starterOnlyChars,
 } from './hooks/hooks-main.mjs';
 import { setupProblems } from './hooks/setup.mjs';
-import { termsMatcher, privateNameMasker } from './hooks/publish.mjs';
+import { termsMatcher, privateNameMasker, privateTarget } from './hooks/publish.mjs';
 import { listAll, split, ENGINE as ENGINE_DIR, PROJECT as PROJECT_DIR, LOCAL as LOCAL_DIR, keepList, kind, recordMap } from './hooks/paths.mjs';
 import { pending as alwaysPendingIn } from './always.mjs';
 import { clauseRowProblem, tagsInText, contractProblems } from './hooks/reqrows.mjs';
@@ -297,6 +297,8 @@ sweep('relative links resolve', () => {
       if (!link || /^[a-z]+:/i.test(link) || /[<{]/.test(link)) continue;
       // (from the file's project name, not where it sits: an engine runbook links to the project's docs/plans/)
       const target = path.posix.normalize(path.posix.join(path.posix.dirname(f), decodeURI(link)));
+      // (the private half is git-ignored: a tracked file links to it by a neutral handle, and a clone lacks it)
+      if (privateTarget(target)) continue;
       if (!exists(target)) fail.push(`${f}: broken link ${m[1]}`);
     }
   }
