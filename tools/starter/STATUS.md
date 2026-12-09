@@ -154,9 +154,12 @@ Phase A, open v2 tests to 0, in batches of about 15 (one chain per batch, releas
   harness turn lacks the prompt's route)
 - [x] Batch 2: check-preview, menu, paste-routing (retired), recall, rule hint. Moved to Phase B: fit-checklist (the fit
   code is all in hooks.mjs). Left: the rules digest (2 tests, harness work for v2's session start)
-- [ ] Batch 3: answer-noise (retired, rows 44/42), begin-keeps-turn, notice-answer and notice replies (another way),
+- [x] Batch 3: answer-noise (retired, rows 44/42), begin-keeps-turn, notice-answer and notice replies (another way),
   session-checklist, engine-bypassed done. Left: maintaining (always.md's "runbook read" marker can't tell maintenance
-  from use), manual path, agent-neutral
+  from use), manual path, agent-neutral. Checked 2026-12-09: all done. The two "maintaining" tests and the manual
+  path's "waive command: an agent without hooks" are retired in v2-retired.txt, each to a v2 test that exists and
+  passes (selftest 531/531); "agent-neutral: begin routes..." passes under v2 (absent from the 0e89f04 r2 v2-sweep's
+  failures).
 - Release: chains pass but the speed limits can't be judged under the machine's load (a game); one chain for the newest
   head once the budget passes.
 - [ ] Batch 4 on: the single-test tail (codex, engine-cache, host-fixtures, own-scenarios-run, overlap...), by file.
