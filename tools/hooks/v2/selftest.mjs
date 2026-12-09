@@ -1551,7 +1551,9 @@ report(wrote.length === 0, 'end: with none routed, a runbook the turn wrote and 
         fs.writeFileSync(path.join(sw, 'r3.txt'), 'PASS  stop: a\nPASS  stop: b\nFAIL  stop: c  -> y\nselfcheck: FAIL (2 passed, 1 failed)\n');
         // (and the retired file beside the list follows it: a name off the list leaves it, and the summary counts open and
         // retired. Oversight, 2026-11-10)
-        fs.writeFileSync(path.join(sw, 'v2-retired.txt'), '# retired\nstop: a\tretired: a dated decision\nstop: c\tretired: another\n');
+        // (a name retired twice counts once and keeps its first line. Lesson (2026-12-09): two repeated names made the
+        // summary say "-1 open")
+        fs.writeFileSync(path.join(sw, 'v2-retired.txt'), '# retired\nstop: a\tretired: a dated decision\nstop: c\tretired: another\nstop: c\tretired: the same again\n');
         const shrink = run('--from', path.join(sw, 'r3.txt')), shrunk = fs.readFileSync(list, 'utf8').split('\n').filter(l => l && !l.startsWith('#'));
         const retiredLeft = fs.readFileSync(path.join(sw, 'v2-retired.txt'), 'utf8').split('\n').filter(l => l && !l.startsWith('#')).map(l => l.split('\t')[0]);
         report(shrink.status === 0 && JSON.stringify(shrunk) === '["stop: c"]' && /taken off the list \(2 -> 1\)/.test(shrink.stdout) && worse.status === 1

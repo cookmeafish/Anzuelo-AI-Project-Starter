@@ -31,8 +31,6 @@ self-improve: an engine check that annoys a project is reported to the starter a
 self-sent-prompt: a wakeup firing mid-turn keeps the request, its start and its snapshot, marked or not; a prompt the user types starts a new turn
 stop: "keep doing this" with nothing written down: blocked
 stop: 2nd block in a turn still blocks
-stop: GUI reviewed but no Visual review verdict: blocked
-stop: answer-language: a Spanish visual review with no verdict: blocked
 stop: answer-noise: the Stop text steers waivers to the waive command, never to an N/A line in the answer
 stop: answer-noise: the re-answer instruction asks for no note about the steps or an earlier version
 stop: answer-resent: a round of file-only steps asks for "Answer unchanged; also updated", not a resend
@@ -46,7 +44,6 @@ stop: check-proven: the existing files covered but no count in the "Proven:" lin
 stop: crash blocks once, then releases
 stop: debug skill matched but not opened: blocked
 stop: gate with no pass pattern chained to other commands: run it alone: blocked
-stop: gui-review-report: a bold "Revisión visual" list item with no verdict still asks for the line
 stop: image + text prompt is a real prompt
 stop: incident-trigger: production down without the incident skill: blocked
 stop: maintaining a runbook (read, then edit) is not following it: its checks stay off

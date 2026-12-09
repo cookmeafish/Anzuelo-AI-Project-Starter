@@ -107,7 +107,8 @@ const RETIRED = process.env.V2_SWEEP_RETIRED || path.join(path.dirname(LIST), 'v
 const onList = new Set(newFails.length ? listed : listed.filter(n => now.has(n)));
 let retiredN = 0;
 if (fs.existsSync(RETIRED)) {
-  const rl = fs.readFileSync(RETIRED, 'utf8').split(/\r?\n/), keepR = rl.filter(l => !l.trim() || l.startsWith('#') || onList.has(l.split('\t')[0].trim()));
+  // (a name retired twice keeps its first line: two repeated names made the summary say "-1 open", 2026-12-09)
+  const rl = fs.readFileSync(RETIRED, 'utf8').split(/\r?\n/), seen = new Set(), keepR = rl.filter(l => { if (!l.trim() || l.startsWith('#')) return true; const n = l.split('\t')[0].trim(); if (!onList.has(n) || seen.has(n)) return false; seen.add(n); return true; });
   retiredN = keepR.filter(l => l.trim() && !l.startsWith('#')).length;
   if (keepR.length !== rl.length) { fs.writeFileSync(RETIRED, keepR.join('\n').replace(/\n*$/, '\n')); console.log(`v2-sweep: ${rl.length - keepR.length} name(s) left v2-retired.txt with the list`); }
 }
