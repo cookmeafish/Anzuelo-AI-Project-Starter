@@ -38,7 +38,7 @@ if (process.argv.some(a => a === '--help' || a === '-h')) {
     process.exit(2);
   }
 }
-import { engineStamp, findPass, recordPass, localDay, SMOKE_EVERY, lockState, takeLock, releaseLock, otherSuites, machineBusy, registerSuite, markWaiting, timingLock, shardCount, failureCause, proofHash, readProof, writeProof, SPEED_RECORD,PROOF_FILE, PROOF_PATHS, mainCheckout } from './selftest-cache.mjs';
+import { reusedCapture, engineStamp, findPass, recordPass, localDay, SMOKE_EVERY, lockState, takeLock, releaseLock, otherSuites, machineBusy, registerSuite, markWaiting, timingLock, shardCount, failureCause, proofHash, readProof, writeProof, SPEED_RECORD,PROOF_FILE, PROOF_PATHS, mainCheckout } from './selftest-cache.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 // (a state file a test inspects may not exist, e.g. under another engine: that test fails, the rest of its share runs.
@@ -6427,7 +6427,7 @@ if (mineB() && SPEED) { // engine-cache in a project: full without a recorded pa
     // (the reused run's whole output, its status, signal and error, kept in .cache/ when it did not end with exit 1 and
     // a summary: a release chain's run ended with exit 1, no summary and no stderr, and the filtered detail could not
     // say where. Lesson (2026-12-09, two chains))
-    if (hit && (reused.status !== 1 || !/engine scenarios and the engine's other tests reused/.test(out))) try { fs.mkdirSync(path.join(ROOT, '.cache'), { recursive: true }); fs.writeFileSync(path.join(ROOT, '.cache/engine-cache-reused.txt'), `status ${reused.status} signal ${reused.signal} error ${reused.error?.code || reused.error?.message || ''}\n--- stderr\n${reused.stderr || ''}\n--- stdout (last 400 lines)\n${out.split(/\r?\n/).slice(-400).join('\n')}\n`); } catch { }
+    if (hit && (reused.status !== 1 || !/engine scenarios and the engine's other tests reused/.test(out))) try { fs.mkdirSync(path.join(ROOT, '.cache'), { recursive: true }); { const cap = reusedCapture(); fs.writeFileSync(path.join(ROOT, cap.file), `${cap.head}\nstatus ${reused.status} signal ${reused.signal} error ${reused.error?.code || reused.error?.message || ''}\n--- stderr\n${reused.stderr || ''}\n--- stdout (last 400 lines)\n${out.split(/\r?\n/).slice(-400).join('\n')}\n`); } } catch { }
     report(/^selfcheck mode: full, because no full pass is recorded/.test(first) && !!stamp
       && /^selfcheck mode: engine results reused, because this engine \(stamp [0-9a-f]{8}: its files, Node \d+, \w+, \d{4}-\d\d-\d\d\) passed all 700 engine tests/m.test(out)
       && /^FAIL {2}prompt: own probe: runs with engine results reused/m.test(out) && /^PASS {2}(stop|pretool|prompt): /m.test(out) && reused.status === 1
