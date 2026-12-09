@@ -251,7 +251,9 @@ Rules for every step:
 - Re-exports: hooks-main re-exports each moved name until its last caller outside audit.mjs has moved (S6). The rest,
   for audit.mjs and the selftest (selftest.mjs reads H.playbooks() at about line 1588), go in 1d with the router move.
 
-- [ ] S1 tools/hooks/sync.mjs, on all the lists above in the same commit: the 41 names move whole (only imports
+- [x] S1 (done 2026-12-09: 361 lines and 48 names moved, REQS and knowledgeRe with them; golden diff empty on all three
+  inputs, each control caught; the size budget follows imports from v2, which reaches no sync.mjs yet, so it has no
+  list entry) tools/hooks/sync.mjs, on all the lists above in the same commit: the 41 names move whole (only imports
   change), and hooks-main imports and re-exports them. In the same commit, the LEFT regex learns multi-line imports
   (`import {` ... `} from` across lines), and audit.mjs joins LEFT by name. Tests:
   - v2: sync.mjs imports neither hooks-main.mjs nor hooks.mjs, and a multi-line import fixture is caught by the LEFT
