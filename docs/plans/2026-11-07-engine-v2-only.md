@@ -101,7 +101,9 @@ Measured 2026-11-07 on HEAD (corrections to the draft are marked):
       upsetUnacknowledged for v1 only, which goes in 1e. Next: the user lines, then the CLI.)
 - [ ] 1c One entry: hook settings and the no-hooks CLI call one v2 entry for session, prompt, pretool, posttool and
       stop. A test pipes every event through it as the claude-code host and checks the agent output and user line.
-  - [ ] 1c-CLI (oversight, 2026-12-09): the CLI commands (hooks-main.mjs begin ... prune) move group by group into
+  - [x] 1c-CLI (oversight, 2026-12-09; done 2026-12-09 in 42cc9a7 (the golden test), c0e75fc, bb90db3, 9e3fcba and
+        72e92fc: all 24 commands in tools/hooks/cli.mjs, 277 lines; hooks-main.mjs 5,316 to 5,059. Left for 1d: the
+        bodies of cmdBegin, cmdCheck, cmdCost and v2Cli, and the names cli.mjs still takes through H). The CLI commands (hooks-main.mjs begin ... prune) move group by group into
         tools/hooks/cli.mjs, pure moves with the same names and output; hooks-main hands it every non-event command.
         First a v2 test pins each command's exit and output (normalized: times, temp paths, session ids, moving
         counts) against a golden from the head before the move, proven to catch a deliberately broken command.
