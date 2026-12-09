@@ -2498,6 +2498,22 @@ report(/would run/.test(healthGaps(acts([user('add a step'), rule, say('Added.')
     const wtEdited = fx([user('the export is broken'), dbg, fix, addWt, call('Edit', { file_path: path.join(wt, 'src/export.js'), old_string: 'a', new_string: 'b' }), failOld, passRun, say('Fixed.')]);
     const subdir = fx([user('the export is broken'), dbg, fix, call('Bash', { command: 'cd test && node --test test/export.test.js' }, 'not ok 1'), passRun, say('Fixed.')]);
     const otherOld = fx([user('the export is broken'), dbg, fix, addWt, call('Bash', { command: `cd ${wt} && node --test test/other.test.js` }, 'not ok 1'), passRun, say('Fixed.')]);
+    // (review of oldCodeProof, 2026-12-09: a failed undo, a failed worktree add, `cd x;` (runs on after a failed cd), a
+    // worktree with no ref and no --detach or -b (a branch named like the folder), a shell write to the code, and a HEAD
+    // move each left code of unknown state: held. A cd before the add places the worktree)
+    const up = path.dirname(wt), wt2 = path.join(up, 'ff-old2'), failIn = d => call('Bash', { command: `cd ${d} && node --test test/export.test.js` }, 'not ok 1 - exports the label\n# fail 1');
+    const badBack = call('Edit', { file_path: path.join(dir, 'src/export.js'), old_string: 'b', new_string: 'a' }, 'old_string not found', true), fixE = call('Edit', { file_path: path.join(dir, 'src/export.js'), old_string: 'b', new_string: 'e' });
+    const failedUndo = fx([user('the export is broken'), dbg, fix, badBack, failRun, fixE, passRun, say('Fixed.')]);
+    const failedAdd = fx([user('the export is broken'), dbg, fix, call('Bash', { command: `git worktree add -q --detach ${wt} HEAD` }, `fatal: '${wt}' already exists`, true), failOld, passRun, say('Fixed.')]);
+    const semi = fx([user('the export is broken'), dbg, fix, addWt, call('Bash', { command: `cd ${wt}; node --test test/export.test.js` }, 'not ok 1'), passRun, say('Fixed.')]);
+    const cdFirst = fx([user('the export is broken'), dbg, fix, call('Bash', { command: `cd ${up} && git worktree add -q --detach ff-old2` }, ''), failIn(wt2), passRun, say('Fixed.')]);
+    const noRef = fx([user('the export is broken'), dbg, fix, call('Bash', { command: `git worktree add ${wt}` }, ''), failOld, passRun, say('Fixed.')]);
+    const newBranch = fx([user('the export is broken'), dbg, fix, call('Bash', { command: `git worktree add -b ff-old ${wt}` }, ''), failOld, passRun, say('Fixed.')]);
+    const shellWrite = fx([user('the export is broken'), dbg, fix, back, call('Bash', { command: 'sed -i s/a/b/ src/export.js' }, ''), failRun, again, passRun, say('Fixed.')]);
+    const headMove = fx([user('the export is broken'), dbg, fix, back, call('Bash', { command: 'git merge -q other' }, ''), failRun, again, passRun, say('Fixed.')]);
+    report(cdFirst.length === 0 && newBranch.length === 0 && [failedUndo, failedAdd, semi, noRef, shellWrite, headMove].every(h => h.length === 1),
+      'end: a failed undo, a failed worktree add, "cd x;", a worktree with no ref and no --detach or -b, a shell write to the code and a HEAD move leave the old code unproven (held); a cd before the add places the worktree, and -b counts as HEAD',
+      JSON.stringify({ failedUndo, failedAdd, semi, cdFirst, noRef, newBranch, shellWrite, headMove }).slice(0, 600));
     report(inWorktree.length === 0 && reverted.length === 0 && [partial, attempt, afterCommit, wtEdited, subdir, otherOld].every(h => h.length === 1 && /Show the fix on the failure itself/.test(h[0])) && proven.length === 0 && afterOnly.length === 1 && otherCmd.length === 1,
       'end: a fix proven on the old code after the edit (a worktree added at HEAD before any commit and never edited, or every edit undone) passes; a partial revert, a failed attempt then a fix, a worktree after a commit or edited, a folder of the project, or another command is still held',
       JSON.stringify({ inWorktree, reverted, partial, attempt, afterCommit, wtEdited, subdir, otherOld })); }
