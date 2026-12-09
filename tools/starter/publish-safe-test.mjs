@@ -225,9 +225,7 @@ try {
     const corpus = tracked.flatMap(f => { try { const b = fs.readFileSync(path.join(STARTER, f)); return b.includes(0) ? [] : b.toString('utf8').split('\n'); } catch { return []; } });
     let seed = 7; const rnd = n => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed % n; };
     const AL = "aZbYcX09 '-_./:@#QuillmereLAMPostrander'sll'd've're'm DonT TimLL", fuzz = Array.from({ length: 20000 }, () => Array.from({ length: 1 + rnd(40) }, () => AL[rnd(AL.length)]).join(''));
-    // (alternating case, "qUiLlMeRe", is left out: the camel-case split breaks it at every change, in the original too;
-    // reported to oversight 2026-12-09, a matcher question, not this fast path's)
-    const FORMS = ['Quillmere Lamp', 'QUILLMERE lamp', 'Quillmere-Lamp', 'quillmere.lamp', 'quillmere_lamp', 'Quillmere/Lamp', 'QuillmereLamp', 'quillmerelamp', "Quillmere's Lamp", "the Quillmere'll lamp", 'x QUILLMERE.LAMP y'];
+    const FORMS = ['Quillmere Lamp', 'QUILLMERE lamp', 'qUiLlMeRe LaMp', 'Quillmere-Lamp', 'quillmere.lamp', 'quillmere_lamp', 'Quillmere/Lamp', 'QuillmereLamp', 'quillmerelamp', "Quillmere's Lamp", "the Quillmere'll lamp", 'x QUILLMERE.LAMP y'];
     const all = [...corpus, ...fuzz, ...FORMS], ascii = all.filter(l => /^[\x00-\x7F]*$/.test(l));
     const diff = typeof slow === 'function' ? all.filter(l => fast(l) !== slow(l)).slice(0, 5) : ['no normOriginal export'];
     const m = lib?.termsMatcher?.(['Quillmere Lamp']), missed = m ? FORMS.filter(l => !m(l)) : ['no matcher'];
@@ -236,6 +234,18 @@ try {
     report(!diff.length && ascii.length > 1000 && ratio <= 0.85, 'publish-safe: norm\'s ASCII fast path equals the original on every tracked line, an ASCII fuzz and a private term\'s ASCII forms, and takes at most 85% of its time',
       JSON.stringify({ lines: all.length, ascii: ascii.length, diffs: diff.length, ratio: Number(ratio.toFixed(2)) }));
     report(!missed.length, 'publish-safe: the terms matcher finds a private term in each ASCII form (mixed case, split by punctuation, run together, possessive)', `${missed.length} form(s) missed`);
+  }
+  // (a case mix never hides a private name: an item, a typed term and a data name in alternating case are caught as the
+  // plain-cased ones are, while camel case keeps its hits and ordinary camel words gain none. Oversight, 2026-12-09:
+  // the camel split broke "qUiLlMeRe" at every case change, so no matcher found it)
+  {
+    const cm = fixture('casemix', { clean: true, cfg: { publishable: true, forbiddenTerms: ['Brindle Coveharbor'] } });
+    put(cm, 'private/notes.md', '---\nclient: Vennabrook Mill\n---\n');
+    stage(cm, { 'docs/c.md': 'qUiLlMeRe LaMp\nbRiNdLe CoVeHaRbOr\nvEnNaBrOoK mIlL\nQuillmereLamp\nthe iPhone and JavaScript notes\n' });
+    const rc = check({ root: cm, staged: true }), L = n => at(rc, 'docs/c.md', n).map(h => h.level).sort().join(',');
+    const got = [1, 2, 3, 4, 5].map(L);
+    report(/refuse/.test(got[0]) && /refuse/.test(got[1]) && /flag|refuse/.test(got[2]) && /refuse/.test(got[3]) && got[4] === '',
+      'publish-safe: a private item, typed term or data name in alternating case is caught like the plain one; camel case keeps its hits; ordinary camel words gain none', JSON.stringify(got));
   }
   // (the run-together quick pass never drops a match: two lines a review's fuzz found, and the quick pass against the
   // token search alone over a fixed set of edge cases: curly and modifier apostrophes, case and final sigma, accents,
@@ -247,7 +257,9 @@ try {
       'get.QUILLMERELAMP.com', '@quillmerelamp', 'quill.mere.lamp', 'ＱｕｉｌｌｍｅｒｅＬａｍｐ', 'quillmere．lamp', 'qüillmerelamp', 'ostranderkettle2', 'ostrander_kettle',
       'www.brindlecombe.org', 'brindle-combe.net', 'Brindle’Combe.io', 'cafénoir', 'cafénoir', 'straßenord', 'strassenord', 'O’stranderKettle', 'a‘b quillmere’d-lamp', 'νικολασ.com', 'x ΝΙΚΟΛΑΣ.COM'];
     const fast = lib?.runTogether?.(TERMS), slow = lib?.runTogether?.(TERMS, { exhaustive: true }), diff = EDGE.filter(l => fast?.(l) !== slow?.(l));
-    report(q?.('quillmere‘s-lamp') === 'flag' && g?.('x νικολαΣ/cOm y') === 'flag' && !!fast && !diff.length,
+    // (the case-mixed "νικολαΣ/cOm" is refused since 2026-12-09, as its lowercase "νικολας/com" always was: the case mix
+    // no longer splits the name at its capital final sigma)
+    report(q?.('quillmere‘s-lamp') === 'flag' && g?.('x νικολαΣ/cOm y') === 'refuse' && g?.('see νικολας/com') === 'refuse' && !!fast && !diff.length,
       'publish-safe: the run-together quick pass never drops a match (curly-quote possessive, capital final sigma, and a fixed edge set against the token search alone)', JSON.stringify({ diff: diff.length }));
   }
   const sm = lib?.termsMatcher?.(SHORT), shortHits = sm ? mdFiles.flatMap(f => { try { return fs.readFileSync(path.join(STARTER, f), 'utf8').split('\n').filter(l => sm(l) === 'refuse').map(l => SHORT.filter(t => lib.termsMatcher([t])(l) === 'refuse')).flat(); } catch { return []; } }) : ['(no matcher)'];

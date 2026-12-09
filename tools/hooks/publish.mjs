@@ -74,6 +74,10 @@ const listFile = (f, notes, what) => { try { return fs.readFileSync(f, 'utf8').s
 // together, for a multi-word term (quillmerelamp) or in a handle or domain (getquillmere.com). A bare substring of a
 // longer word never counts ("Cambridge" for bridge). A term with no letter or digit ("---") is dropped.
 const SYM = /[^\p{L}\p{N}\s._'’‘-]/u;
+// (the forms a line is matched in: its normal form, which splits camelCase, and, when it has a lower-to-upper change,
+// its plain lowercase form too, so a case mix ("qUiLlMeRe") never hides a name the split would break apart. Every
+// matcher below uses both. Oversight, 2026-12-09)
+const caseForms = s => /\p{Ll}\p{Lu}\S*\p{Ll}\p{Lu}/u.test(s) ? [norm(s), norm(s.toLowerCase())] : [norm(s)];
 const unlink = s => String(s).replace(/\[([^\]]*)\]\([^)]*\)/g, '$1'); // (a markdown link reads as its text)
 const straight = s => s.replace(/[’‘]/g, "'");
 // (a matcher's fingerprint: what it matches, hashed, so a cache of its results misses when a list changes)
@@ -84,7 +88,7 @@ export function termsMatcher(terms, { refuseOnly = false } = {}) {
   const re = t.length ? phrase(t) : null, together = runTogether(t);
   return sig(l => {
     const s = unlink(l), low = straight(s.toLowerCase());
-    const n = norm(s); if (sym.some(x => low.includes(x)) || (re && re.test(n))) return 'refuse';
+    if (sym.some(x => low.includes(x)) || (re && caseForms(s).some(n => re.test(n)))) return 'refuse';
     return !refuseOnly && together(s) ? 'flag' : null;
   }, 'terms', sym, t, refuseOnly);
 }
@@ -135,7 +139,7 @@ function itemsMatcher(pd, notes, refuseOnly = false) {
   if (skipped) notes.push(`${skipped} items line(s) skipped: no distinctive word (a common word, a date or a number)`);
   if (!items.length) return null;
   const together = runTogether(short); // (run together, like typed terms: flagged)
-  return sig(l => { const s = unlink(l), n = norm(s); let got = null; for (const it of items) if (it.re ? it.re.test(n) : it.all.every(r => r.test(n))) { if (it.level === 'refuse') return 'refuse'; got = 'flag'; } return got || (!refuseOnly && together(s) ? 'flag' : null); }, 'items', items.map(it => [it.re ? String(it.re) : it.all.map(String), it.level]), short, refuseOnly);
+  return sig(l => { const s = unlink(l), ns = caseForms(s); let got = null; for (const it of items) if (ns.some(n => it.re ? it.re.test(n) : it.all.every(r => r.test(n)))) { if (it.level === 'refuse') return 'refuse'; got = 'flag'; } return got || (!refuseOnly && together(s) ? 'flag' : null); }, 'items', items.map(it => [it.re ? String(it.re) : it.all.map(String), it.level]), short, refuseOnly);
 }
 
 // The user's own words, in full ("said"; older lines only have the short "prompt"), with pasted material, fenced and
@@ -336,10 +340,12 @@ function nameSet(terms) {
   const stems = w => { const out = [w], d = w.match(/^(.*\D)\d+$/); if (d) out.push(d[1]);
     if (/es$/.test(w) && /(?:s|x|z|ch|sh)$/.test(w.slice(0, -2))) out.push(w.slice(0, -2)); else if (/s$/.test(w) && !/(?:s|x|z|ch|sh)$/.test(w.slice(0, -1))) out.push(w.slice(0, -1)); return out; };
   return l => {
-    const toks = norm(unlink(l)).split(' ').filter(Boolean);
-    for (const [n, set] of by) for (let i = 0; i + n <= toks.length; i++) {
-      const head = toks.slice(i, i + n - 1).join(' ');
-      if (stems(toks[i + n - 1]).some(w => set.has(head ? `${head} ${w}` : w))) return true;
+    for (const form of caseForms(unlink(l))) {
+      const toks = form.split(' ').filter(Boolean);
+      for (const [n, set] of by) for (let i = 0; i + n <= toks.length; i++) {
+        const head = toks.slice(i, i + n - 1).join(' ');
+        if (stems(toks[i + n - 1]).some(w => set.has(head ? `${head} ${w}` : w))) return true;
+      }
     }
     return false;
   };
