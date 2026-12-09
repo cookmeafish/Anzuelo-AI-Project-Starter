@@ -223,7 +223,8 @@ function privateMatcher(root, cfg, notes) {
   return l => worst(tm ? tm(l) : null, im ? im(l) : null);
 }
 const config = root => ({ ...DEFAULTS, ...readJSON(where(root)('tools/hooks/config.json')) });
-const pathWords = f => f.replace(/[-_./\\]+/g, ' ');
+// (a path's words, with %XX escapes decoded first: "quillmere%20lamp.md" names the same thing as "quillmere lamp.md")
+const pathWords = f => { let s = String(f); try { s = decodeURIComponent(s); } catch { } return s.replace(/[-_./\\]+/g, ' '); };
 const shownName = f => f.replace(/\n/g, '\\n').replace(/\r/g, '\\r'); // (a file name with a line break stays one line)
 
 // The project's files whose own path names a private item, in git's order (git ls-files): the one list behind every
@@ -244,8 +245,23 @@ export function privateNameMasker(root) {
   root = path.resolve(root);
   const term = privateMatcher(root, config(root), []), list = privatePaths(root, term);
   const byLength = list.map((p, i) => [p, label(i + 1)]).sort((a, b) => b[0].length - a[0].length);
-  return line => byLength.reduce((s, [p, lb]) => s.split(p).join(lb), String(line))
-    .replace(/[^\s'"`()<>,;]+/g, tok => { const p = tok.replace(/[:.,]+$/, ''); return p && term(pathWords(p)) ? `${UNNUMBERED}${tok.slice(p.length)}` : tok; });
+  // (a trailing ":4" or end punctuation stays outside the label)
+  const core = tok => tok.replace(/(?::\d+)*[:.,]*$/, '');
+  return line => {
+    let s = byLength.reduce((x, [p, lb]) => x.split(p).join(lb), String(line))
+      .replace(/[^\s'"`()<>,;]+/g, tok => { const p = core(tok); return p && term(pathWords(p)) ? `${UNNUMBERED}${tok.slice(p.length)}` : tok; });
+    // (a name spread over spaced words outside a known path, "../quillmere lamp.md": the shortest run of 2 to 5 words
+    // that holds it is replaced, until the line is clean)
+    for (let guard = 0; guard < 20 && term(pathWords(s)); guard++) {
+      const toks = [...s.matchAll(/[^\s'"`()<>,;]+/g)]; let hit = null;
+      for (let n = 2; n <= 5 && !hit; n++) for (let i = 0; i + n <= toks.length && !hit; i++) {
+        const a = toks[i].index, last = toks[i + n - 1], b = last.index + core(last[0]).length, span = s.slice(a, b);
+        if (!span.includes(UNNUMBERED) && term(pathWords(span))) hit = [a, b];
+      }
+      if (!hit) break; s = `${s.slice(0, hit[0])}${UNNUMBERED}${s.slice(hit[1])}`;
+    }
+    return s;
+  };
 }
 
 export function publishCheck({ root, staged = false, message = '', files: withFiles = true, log = '', sid } = {}) {

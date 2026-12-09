@@ -287,6 +287,12 @@ try {
   report(nm2.length === 5 && ui === 5 && nm2.slice(0, 3).join('\n') === nm.join('\n') && left === `- broken link: (a private name); see ${label(5)} and ${label(qi)}, then ${label(qi)}`,
     'publish-safe: an untracked private file is numbered after the tracked ones; a leftover private link target gets an unnumbered label; a path repeated in a line is replaced each time', JSON.stringify({ nm2, left }));
   report(nm2.some(l => /^#\d+ docs\/a\\nquillmere lamp\.md$/.test(l)) && !nm2.some(l => /^quillmere/.test(l)), '--names prints a file name with a line break on one line, escaped', JSON.stringify(nm2));
+  // (%XX escapes decoded; a spaced name outside a known path; a trailing :4 kept outside the label)
+  const esc2 = mk2 ? mk2('- docs/x.md:3 broken link [a](quillmere%20lamp.md:4) and ../quillmere lamp.md:4, ostrander%2Dkettle.md.') : ''; shown.push(esc2);
+  report(esc2 === '- docs/x.md:3 broken link [a]((a private name):4) and (a private name):4, (a private name).', 'publish-safe: the audit masks a %20 or %2D escaped private name and a spaced name outside a known path, keeping a trailing :4 outside the label', esc2);
+  const pe = fixture('pctname', { clean: true }); stage(pe, { 'docs/quillmere%20lamp.md': 'x\n' });
+  const rpe = check({ root: pe, staged: true }); shown.push(rpe.text);
+  report(rpe.hits.some(h => h.kind === 'path' && h.place === label(1)) && !/quillmere/i.test(rpe.text), 'publish-safe: a staged file named with %20 is caught and shown only by its label in the commit check', rpe.text.slice(0, 300));
   fs.rmSync(path.join(mp, 'notes'), { recursive: true }); fs.rmSync(path.join(mp, 'docs/a\nquillmere lamp.md'));
   const rm = check({ root: mp }), pl = rm.hits.find(h => h.kind === 'path' && h.file === 'docs/a quillmere lamp.md');
   git(mp, 'commit', '-q', '-m', 'x'); put(mp, 'docs/b-ostrander-kettle.md', 'y\n'); git(mp, 'add', '-A');
