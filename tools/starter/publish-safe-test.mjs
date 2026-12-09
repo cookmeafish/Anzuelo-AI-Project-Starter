@@ -564,6 +564,11 @@ try {
     const r2 = check({ root: cb, staged: true });
     report(!has(r2, 'quote', 'docs/dir.md') && r2.notes.every(n => !/quote check off: no history/.test(n)),
       'publish-safe: a note quoting committed project text does not refuse a later edit of that file (only runs not already committed count)', JSON.stringify({ hits: r2.hits, notes: r2.notes }));
+    // (the audit and public-copy cannot tell whether the note quoted the file or the file the note: there a quote of a
+    // note alone is flagged, never refused; the commit check, which sees the added lines, stays the refusing gate)
+    git(cb, 'reset', '-q', '--hard');
+    const r3 = check({ root: cb, staged: false }), dq = r3.hits.filter(h => h.kind === 'quote' && h.file === 'docs/dir.md');
+    report(dq.length > 0 && dq.every(h => h.level === 'flag'), 'publish-safe: in the audit and public-copy, a committed file a private note quotes is flagged (check this), not refused', JSON.stringify(r3.hits));
     // (the real commit hook, as git runs it, refuses a staged note quote)
     git(cb, 'reset', '-q', '--hard'); put(cb, 'docs/again.md', `Again.\n${LINE}\n`); git(cb, 'add', 'docs/again.md');
     const hk = spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', '-c', `core.hooksPath=${path.join(STARTER, '.githooks')}`, 'commit', '-q', '-m', 'again'], { cwd: cb, encoding: 'utf8' });

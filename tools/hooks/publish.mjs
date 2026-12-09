@@ -171,17 +171,19 @@ function engineText() {
 }
 
 // Quote runs in numbered lines [{ n, l }]: [{ line, words, asked }] for each stretch of the user's words
-function quotes(rows, user, asked, old = null) {
-  if (!user.size && !asked.size) return [];
+function quotes(rows, user, asked, old = null, note = new Set()) {
+  if (!user.size && !asked.size && !note.size) return [];
   const toks = []; for (const { n, l } of rows) for (const w of words(unlink(straight(l)))) toks.push({ w, n });
   const eng = engineText().runs, out = [], key = j => toks.slice(j, j + RUN).map(t => t.w).join(' ');
-  const at = j => { const r = key(j); return (user.has(r) || asked.has(r)) && !eng.has(r) && !old?.has(r); };
+  const at = j => { const r = key(j); return (user.has(r) || asked.has(r) || note.has(r)) && !eng.has(r) && !old?.has(r); };
   for (let i = 0; i + RUN <= toks.length;) {
     if (!at(i)) { i++; continue; }
     let j = i; while (j + RUN <= toks.length && at(j + 1)) j++;
     const span = toks.slice(i, j + RUN), n = span.filter(t => distinctive(t.w)).length;
     let all = true; for (let k = i; k <= j; k++) if (!asked.has(key(k))) { all = false; break; }
-    if (n >= RUN) out.push({ line: span[0].n, words: n, asked: all });
+    // (a span from a private note's words alone: outside a commit, which way the copy went is unknown)
+    let fromNote = true; for (let k = i; k <= j; k++) { const r = key(k); if (user.has(r) || asked.has(r)) { fromNote = false; break; } }
+    if (n >= RUN) out.push({ line: span[0].n, words: n, asked: all, note: fromNote });
     i = j + RUN;
   }
   return out;
@@ -400,7 +402,7 @@ export function publishCheck({ root, staged = false, message = '', files: withFi
   const refuse = cfg.publishable === false ? 'warn' : 'refuse', lvl = l => l === 'refuse' ? refuse : l;
   const term = privateMatcher(root, cfg, notes), dm = dataMatcher(root, notes); // (data-derived names flag only: Task 3b)
   // (a private note's own sentences count as the user's words: pasted into a tracked file, they are a quote of it)
-  const user = new Set([...userRuns(root, notes, log), ...runsOf(privateNotesText(root))]), asked = staged || message ? askedRuns(root, sid) : new Set(), hits = [];
+  const user = userRuns(root, notes, log), noteRuns = new Set(runsOf(privateNotesText(root))), asked = staged || message ? askedRuns(root, sid) : new Set(), hits = [];
   const { names, files } = withFiles ? contents(root, staged) : { names: [], files: [] };
   const named = new Map(); for (const f of names) { const t = term(pathWords(f)); if (t) named.set(f, t); }
   for (const [f, t] of named) hits.push({ file: f, line: null, kind: 'path', level: lvl(t) });
@@ -425,15 +427,17 @@ export function publishCheck({ root, staged = false, message = '', files: withFi
     }
     // (at commit time a run the file's committed version already holds is no new quote: git can list an unchanged or
     // barely touched line as added. Lesson (a review): a note quoting committed text refused every later edit there)
-    let qs = quotes(rows, user, asked);
-    if (qs.length && staged) qs = quotes(rows, user, asked, new Set(runsOf(gitText(root, ['show', `HEAD:${f}`]).split(/\r?\n/).map(l => unlink(straight(l))).join('\n'))));
-    for (const q of qs) hits.push({ file: f, line: q.line, kind: 'quote', level: q.words >= REFUSE_AT && !q.asked ? refuse : 'flag' });
+    let qs = quotes(rows, user, asked, null, noteRuns);
+    if (qs.length && staged) qs = quotes(rows, user, asked, new Set(runsOf(gitText(root, ['show', `HEAD:${f}`]).split(/\r?\n/).map(l => unlink(straight(l))).join('\n'))), noteRuns);
+    // (only the commit check sees which way a note's words went (its added lines): the audit and public-copy flag them.
+    // Oversight, 2026-12-09)
+    for (const q of qs) hits.push({ file: f, line: q.line, kind: 'quote', level: q.words >= REFUSE_AT && !q.asked && (staged || !q.note) ? refuse : 'flag' });
     const tl = transcriptLine(rows); if (tl) hits.push({ file: f, line: tl, kind: 'transcript', level: 'flag' });
   }
   if (message) {
     const rows = message.split(/\r?\n/).map((l, i) => ({ n: i + 1, l }));
     for (const { n, l } of rows) { const t = term(l); if (t) hits.push({ file: '(commit message)', line: n, kind: 'message', level: lvl(t) }); else if (dm?.(l)) hits.push({ file: '(commit message)', line: n, kind: 'data', level: 'flag' }); }
-    for (const q of quotes(rows, user, asked)) hits.push({ file: '(commit message)', line: q.line, kind: 'message', level: q.words >= REFUSE_AT && !q.asked ? refuse : 'flag' });
+    for (const q of quotes(rows, user, asked, null, noteRuns)) hits.push({ file: '(commit message)', line: q.line, kind: 'message', level: q.words >= REFUSE_AT && !q.asked ? refuse : 'flag' });
   }
   // (a file whose own name is private is shown by its place in that list, never by its name: here and in the audit)
   // (numbered as --names lists them; a staged name git doesn't list yet comes after)
