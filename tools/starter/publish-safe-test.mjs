@@ -624,9 +624,40 @@ try {
     const r4 = pcRun(w, path.join(lnk, 'out'));
     report(r4.status === 2 && !fs.existsSync(path.join(w, 'out')), 'publish-safe: public-copy refuses a destination inside the project reached through a symlink', (r4.stdout + r4.stderr).slice(0, 200));
     // (the check runs on the copy as written: a refused item in the index still refuses, and the temporary folder goes)
-    const R = fixture('pc-refuse', { clean: true }); put(R, 'docs/r.md', `about ${ITEMS[1]}\n`); git(R, 'add', '-A');
+    // (the private text is only in the index; the working tree's file is clean and unstaged: only a check of what
+    // ships catches it)
+    const R = fixture('pc-refuse', { clean: true }); put(R, 'docs/r.md', `about ${ITEMS[1]}\n`); git(R, 'add', '-A'); put(R, 'docs/r.md', 'about the shelf\n');
     const d5 = path.join(T, 'pc-out5'), r5 = pcRun(R, d5);
     report(r5.status === 1 && /docs\/r\.md:1/.test(r5.stdout) && !fs.existsSync(d5) && !leftovers(T).length, 'publish-safe: a refusal found in the copy as written removes the temporary copy and makes no folder', r5.stdout.slice(0, 300));
+    // (review fixes, 2026-12-09) 1. a link's target text is checked like a name
+    const LT = fixture('pc-ltarget', { clean: true }); put(LT, 'docs/w.md', 'x\n'); fs.symlinkSync('quillmere-lamp-plan.md', path.join(LT, 'docs/ref.md')); git(LT, 'add', '-A');
+    const d6 = path.join(T, 'pc-out6'), r6 = pcRun(LT, d6), o6 = r6.stdout + r6.stderr;
+    report(r6.status === 1 && /docs\/ref\.md/.test(o6) && !/quillmere/i.test(o6) && !fs.existsSync(d6), 'publish-safe: public-copy refuses a link whose target names a private item, without showing it', o6.slice(0, 300));
+    // 2. the flag list never follows a link or overwrites: an existing <dest>.flags.txt stops the copy before anything
+    const FL = fixture('pc-flagslink', { clean: true }); put(FL, 'docs/keep.md', 'keep me\n'); git(FL, 'add', '-A');
+    const d7 = path.join(T, 'pc-out7'); fs.symlinkSync(path.join(FL, 'docs/keep.md'), `${d7}.flags.txt`); const r7 = pcRun(FL, d7);
+    report(r7.status === 2 && fs.readFileSync(path.join(FL, 'docs/keep.md'), 'utf8') === 'keep me\n' && !fs.existsSync(d7), 'publish-safe: an existing flag-list path (a link into the project) stops public-copy and is never written through', (r7.stdout + r7.stderr).slice(0, 200));
+    // 3. an unmerged index is refused
+    const UM = fixture('pc-unmerged', { clean: true }); put(UM, 'docs/c.md', 'base\n'); git(UM, 'add', '-A');
+    const blob = t => spawnSync('git', ['hash-object', '-w', '--stdin'], { cwd: UM, input: t, encoding: 'utf8' }).stdout.trim();
+    spawnSync('git', ['update-index', '--index-info'], { cwd: UM, input: `0 ${'0'.repeat(40)}\tdocs/c.md\n100644 ${blob('one\n')} 1\tdocs/c.md\n100644 ${blob('two\n')} 2\tdocs/c.md\n100644 ${blob('three\n')} 3\tdocs/c.md\n` });
+    const d8 = path.join(T, 'pc-out8'), r8 = pcRun(UM, d8);
+    report(r8.status === 1 && /unmerged/.test(r8.stdout) && /docs\/c\.md/.test(r8.stdout) && !fs.existsSync(d8), 'publish-safe: public-copy refuses an unmerged index (resolve first)', (r8.stdout + r8.stderr).slice(0, 200));
+    // 4. a blob git cannot give is an error, never an empty file
+    const MB = fixture('pc-missingblob', { clean: true }); put(MB, 'docs/ghost.md', 'on disk\n'); git(MB, 'update-index', '--add', '--cacheinfo', `100644,${'b'.repeat(40)},docs/ghost.md`);
+    const d9 = path.join(T, 'pc-out9'), r9 = pcRun(MB, d9);
+    report(r9.status === 1 && /docs\/ghost\.md/.test(r9.stdout) && !fs.existsSync(d9) && !leftovers(T).length, 'publish-safe: a blob git cannot read stops public-copy (never an empty file that passes)', (r9.stdout + r9.stderr).slice(0, 200));
+    // 5. a tab in a file name: the whole name is copied and name-checked
+    const TB = fixture('pc-tab', { clean: true }); put(TB, 'docs/a\tb.md', 'one\n'); git(TB, 'add', '-A');
+    const d10 = path.join(T, 'pc-out10'), r10 = pcRun(TB, d10);
+    const TB2 = fixture('pc-tab2', { clean: true }); put(TB2, 'docs/t\tquillmere-lamp.md', 'one\n'); git(TB2, 'add', '-A');
+    const d11 = path.join(T, 'pc-out11'), r11 = pcRun(TB2, d11);
+    report(r10.status === 0 && fs.existsSync(path.join(d10, 'docs/a\tb.md')) && !fs.existsSync(path.join(d10, 'docs/a')) && r11.status === 1 && !fs.existsSync(d11),
+      'publish-safe: a tab in a file name keeps the whole name, copied and name-checked', JSON.stringify({ r10: r10.status, r11: r11.status, out: (r10.stdout + r11.stdout).slice(0, 200) }));
+    // 6. a destination that is a symlink (even to an empty folder) is refused before anything is written
+    const emp = path.join(T, 'pc-empty'); fs.mkdirSync(emp); const d12 = path.join(T, 'pc-out12'); fs.symlinkSync(emp, d12);
+    const r12 = pcRun(w, d12);
+    report(r12.status === 2 && !fs.existsSync(`${d12}.flags.txt`) && !fs.readdirSync(emp).length, 'publish-safe: a destination that is a symlink is refused before anything is written', (r12.stdout + r12.stderr).slice(0, 200));
     // (the release runbook shows the flag list in the request for the owner's OK)
     const sr = fs.readFileSync(path.join(STARTER, 'skills/security-review/SKILL.md'), 'utf8');
     report(/flags\.txt/.test(sr) && /owner's OK|user's OK/.test(sr), 'publish-safe: the release runbook shows public-copy\'s flag list in the request for the OK to publish', '');

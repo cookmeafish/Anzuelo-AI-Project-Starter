@@ -420,6 +420,8 @@ export function publishCheck({ root, staged = false, message = '', files: withFi
   const user = userRuns(root, notes, log), noteRuns = new Set(runsOf(privateNotesText(root))), asked = staged || message ? askedRuns(root, sid) : new Set(), hits = [];
   const { names, files, unread = [] } = copy ? copyContents(copy) : withFiles ? contents(root, staged) : { names: [], files: [] };
   for (const f of unread) hits.push({ file: f, line: null, kind: 'unread', level: 'flag' });
+  // (a link ships its target's text: checked like a file name. Lesson (a review): a link to a private-named file shipped)
+  for (const [f, t] of copy?.links instanceof Map ? copy.links : []) { const x = term(pathWords(t)) || term(t); if (x) hits.push({ file: f, line: null, kind: 'linkname', level: lvl(x) }); else if (dm?.(pathWords(t))) hits.push({ file: f, line: null, kind: 'linkname', level: 'flag' }); }
   const named = new Map(); for (const f of names) { const t = term(pathWords(f)); if (t) named.set(f, t); }
   for (const [f, t] of named) hits.push({ file: f, line: null, kind: 'path', level: lvl(t) });
   const dataNamed = new Set(names.filter(f => !named.has(f) && dm?.(pathWords(f))));
@@ -459,7 +461,7 @@ export function publishCheck({ root, staged = false, message = '', files: withFi
   // (numbered as --names lists them; a staged name git doesn't list yet comes after)
   const order = privatePaths(root, l => term(l) || dm?.(l)); for (const f of [...named.keys(), ...dataNamed]) if (!order.includes(f)) order.push(f);
   for (const h of hits) h.place = `${named.has(h.file) || dataNamed.has(h.file) ? label(order.indexOf(h.file) + 1) : shownName(h.file)}${h.line ? `:${h.line}` : ''}`;
-  const KIND = { data: 'names something from the private data (check this)', datapath: 'file name names something from the private data (check this)',item: 'names a private item',path: 'private item in the file name', message: 'private item or quote in the commit message', quote: "quotes the user's own words (their messages or a private note)", transcript: 'looks like pasted third-party text (check this)', unread: 'not checked: binary, too large or not text (check this by hand)' };
+  const KIND = { data: 'names something from the private data (check this)', datapath: 'file name names something from the private data (check this)',item: 'names a private item',path: 'private item in the file name', message: 'private item or quote in the commit message', quote: "quotes the user's own words (their messages or a private note)", transcript: 'looks like pasted third-party text (check this)', unread: 'not checked: binary, too large or not text (check this by hand)', linkname: 'link target names a private item' };
   const n = l => hits.filter(h => h.level === l).length;
   const text = [...(hits.length ? [`publish check: ${n('refuse')} refused, ${n('flag')} to check, ${n('warn')} warning(s) (places only; the private text is not shown)`, ...hits.map(h => `- ${h.place} ${KIND[h.kind]}${h.level === 'refuse' || h.level === 'warn' ? ` [${h.level}]` : ''}`)] : []), ...notes.map(x => `publish check: ${x}`)].join('\n');
   return { hits, notes, text, secretNames: order };
