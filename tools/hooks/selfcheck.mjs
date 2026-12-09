@@ -10400,7 +10400,9 @@ for (const [k, { out, code }] of (await Promise.all(helpers)).entries()) {
 // bench writes the hooks' caches (they hold no session state), so each timed run after an upgrade or in a fresh copy
 // is not a cold one. Lesson (a field report): an upgrade timed Stop 80 ms and the prompt hook up to 2 s slower than the
 // same engine timed later, because bench never kept the caches it rebuilt
-if (!TAGS || TAGS.includes('bench-caches')) { const dir = copyProject();
+// (not where SELFCHECK_SKIP_RETIRED retires it under v2, as for retired scenarios: its caches are the old engine's, and
+// in the engine-cache test's nested run under v2 it failed that test too. Oversight, 2026-12-09)
+if ((!TAGS || TAGS.includes('bench-caches')) && !SKIP_RETIRED.has('bench-caches: a timing run keeps the caches it rebuilt and writes no session state')) { const dir = copyProject();
   try {
     const st = path.join(dir, 'tools/hooks/state'), CACHES = ['mirror-stamps.json', 'names.json'];
     for (const n of fs.existsSync(st) ? fs.readdirSync(st) : []) fs.rmSync(path.join(st, n), { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });

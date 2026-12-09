@@ -162,7 +162,10 @@ Phase A, open v2 tests to 0, in batches of about 15 (one chain per batch, releas
   failures).
 - Release: chains pass but the speed limits can't be judged under the machine's load (a game); one chain for the newest
   head once the budget passes.
-- [ ] Batch 4 on: the single-test tail (codex, engine-cache, host-fixtures, own-scenarios-run, overlap...), by file.
+- [x] Batch 4 on: the single-test tail (codex, engine-cache, host-fixtures, own-scenarios-run, overlap...), by file.
+  Done 2026-12-09: 0 open (68 listed, all retired with a reason). The last, engine-cache under v2, failed only because
+  the retired bench-caches still ran in its nested run (a standalone block, not a scenario, so SELFCHECK_SKIP_RETIRED
+  missed it); no v2 test covers the engine-pass reuse, so it is kept, and passes, under v2 (oversight's option C).
   2026-11-12: every open name is ported, fixed or triaged; the last fixes (stop rounds, other session, fit-checklist x3,
   stop-budget x2, engine-cache, own-scenarios-run, host-fixtures) wait for the post-restart sweep to leave the list.
   After the restart: v2 selftest (speed must pass), two chains with the 5-minute pool log, release, notices, prune.
