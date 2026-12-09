@@ -473,6 +473,27 @@ try {
     report(!!got && !fs.existsSync(path.join(sw, '.anzuelo')) && real(path.dirname(got.splitWt)) === real(path.join(sm, '.anzuelo', 'local')) && path.basename(got.splitWt) === 'private',
       'publish-safe: a split project\'s linked worktree finds the private half in the main folder\'s .anzuelo/local/private', JSON.stringify(got));
   }
+  // Task 4 review, second round: the main folder is git's first worktree, never the git folder's parent: a worktree of
+  // a bare repository has no main folder (the bare one's parent can be another project), and a repository made with
+  // --separate-git-dir keeps its main folder apart from its git folder
+  {
+    let st = null; try { st = await import(pathToFileURL(path.join(STARTER, 'tools/hooks/settings.mjs')).href); } catch { }
+    const real = p => { try { return fs.realpathSync(p); } catch { return path.resolve(p); } };
+    const pl = path.join(T, 't4b-plain'), B = path.join(T, 't4b-B'); fs.mkdirSync(pl, { recursive: true }); fs.mkdirSync(B, { recursive: true });
+    git(pl, 'init', '-q'); put(pl, 'README.md', 'x\n'); git(pl, 'add', '.'); git(pl, 'commit', '-q', '-m', 'x');
+    git(B, 'clone', '-q', '--bare', pl, path.join(B, 'bare.git')); git(path.join(B, 'bare.git'), 'worktree', 'add', '-q', '-b', 'w', path.join(B, 'wt'));
+    put(B, '.private-terms', 'Velmora\n'); put(B, 'private/items.md', '- Velmora Tide\n');
+    const S = path.join(T, 't4b-store'), M = path.join(T, 't4b-main'), MW = path.join(T, 't4b-mainwt');
+    git(T, 'init', '-q', `--separate-git-dir=${S}`, M); put(M, 'README.md', 'x\n'); git(M, 'add', '.'); git(M, 'commit', '-q', '-m', 'x'); git(M, 'worktree', 'add', '-q', MW);
+    put(M, '.private-terms', 'Ostrander\n'); put(S, '.private-terms', 'Wrongplace\n');
+    const wt = path.join(B, 'wt'), got = st ? { bareTerms: st.privateTermsListFile(wt), bareDir: st.privateDir(wt), sepTerms: st.privateTermsListFile(MW) } : null;
+    report(!!got && got.bareTerms === path.join(wt, '.private-terms') && got.bareDir === path.join(wt, 'private'),
+      'publish-safe: a worktree of a bare repository keeps its own private lists, never those in the bare repository\'s parent folder', JSON.stringify(got));
+    // (git names the git folder as the first worktree there, and nothing records the main folder: the worktree keeps its
+    // own lists, never the git folder's or its parent's. Known limit: the main folder's lists are not found from it)
+    report(!!got && got.sepTerms === path.join(MW, '.private-terms'),
+      'publish-safe: a worktree of a repository made with --separate-git-dir keeps its own private lists, never the git folder\'s or its parent\'s (known limit: the main folder is not recorded anywhere)', JSON.stringify(got));
+  }
   // Task 4 review: a project that tracks its own private/ and already has an untracked private/items.md still gets the
   // two ignore lines (the check would flag it, and an upgrade could never fix it)
   {

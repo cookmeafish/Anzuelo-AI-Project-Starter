@@ -93,10 +93,10 @@ export const secretHit = (text, cfg = config()) => secretRes(cfg).find(p => p.rx
 export const homeDir = () => process.env.ANZUELO_HOME || process.env.USERPROFILE || process.env.HOME || ''; // (ANZUELO_HOME: the engine's own home for its files outside the project, so a trial's agent sessions keep their real login: obedience trials wrote private-terms files into the real ~/.anzuelo, 2026-11-25)
 export const privateTermsPath = (cfg = config()) => cfg.privateTermsFile ? String(cfg.privateTermsFile).replace(/^~(?=[\\/])/, homeDir())
   : exists('.starter-template') && homeDir() ? path.join(homeDir(), '.anzuelo', 'private-terms.txt') : '';
-// The main folder of a linked git worktree whose top is root ('' otherwise: a plain folder inside another repository
-// must never read that repository's private lists). Git-ignored files live only in the main folder.
+// The main folder of a linked worktree whose top is root: git's first worktree if it is a working tree, else '' (bare,
+// or --separate-git-dir: no record of it, a known limit), and '' for a plain folder inside another repository.
 const real = p => { try { return fs.realpathSync(p); } catch { return path.resolve(p); } };
-const mainOf = root => { const c = spawnSync('git', ['rev-parse', '--path-format=absolute', '--git-dir', '--git-common-dir', '--show-toplevel'], { cwd: root, encoding: 'utf8' }); const [d, m, top] = c.status === 0 ? c.stdout.trim().split(/\r?\n/) : []; return d && m && top && real(d) !== real(m) && real(top) === real(root) ? path.dirname(m) : ''; };
+const mainOf = root => { const c = spawnSync('git', ['rev-parse', '--path-format=absolute', '--git-dir', '--git-common-dir', '--show-toplevel'], { cwd: root, encoding: 'utf8' }); const [d, m, top] = c.status === 0 ? c.stdout.trim().split(/\r?\n/) : []; return d && m && top && real(d) !== real(m) && real(top) === real(root) ? (w => { const f = /^bare$/m.test(w) ? '' : /^worktree (.+)$/m.exec(w)?.[1] || ''; return f && fs.existsSync(path.join(f, '.git')) ? f : ''; })((spawnSync('git', ['worktree', 'list', '--porcelain'], { cwd: root, encoding: 'utf8' }).stdout || '').split(/\r?\n\r?\n/)[0]) : ''; };
 const inMain = (root, rel, m) => { const own = path.join(root, rel); if (fs.existsSync(own)) return own; m ??= mainOf(root); return m ? path.join(m, rel) : own; };
 export const privateTermsListFile = root => inMain(root, '.private-terms');
 // The private half, the one store every tool finds it through (plan publish-safe-by-design): .anzuelo/local/private
