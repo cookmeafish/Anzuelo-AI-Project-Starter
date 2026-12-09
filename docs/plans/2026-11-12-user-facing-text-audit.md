@@ -59,11 +59,12 @@ or find the first unticked box. Ticked boxes are done; never redo them.
 **Uses / provides:** uses Task 1's rows; provides the failing groups for Task 3.
 - [x] For each item record five marks: proven (cite the evidence, or unknown), whole, plain, useful, once per turn.
 - [x] Group failures by the code that made them, with counts and two real examples each.
-- [x] Run `node skills/plan/scripts/plan-tasks.mjs check docs/plans/2026-11-12-user-facing-text-audit.md` after
+- [ ] Run `node skills/plan/scripts/plan-tasks.mjs check docs/plans/2026-11-12-user-facing-text-audit.md` after
       linking the report, then re-judge 20 random items with a second reviewer agent. Expected: PASS, and at least 18
       of 20 agree.
-      (Ticked 2026-12-09 by oversight's decision, citing the report at ecf2def. Not met as written: the re-judge agreed
-      on 14 of 20, and the same reviewer did it, not a second agent (the report's lines 16 and 428-440).)
+      (2026-12-09, oversight: not met (14/20, same reviewer; the report's lines 16 and 428-440); an independent
+      re-judge of 20 rows is deferred until the usage reset. Task 3 may proceed because every fix is judged on real
+      output in Task 4's replay.)
 
 ## Task 3: fix by group, largest first (coding session)
 **Files:** tools/hooks/v2/lines.mjs, tools/hooks/v2/end.mjs, tools/hooks/v2/guard.mjs, tools/starter.mjs, their tests
