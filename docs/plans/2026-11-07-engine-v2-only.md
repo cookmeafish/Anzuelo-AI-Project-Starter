@@ -273,8 +273,13 @@ Rules for every step:
   v2 selftest's `packs.mjs install knowledge` in a split layout (selftest.mjs about line 2996) and by selfcheck's setup
   (selfcheck.mjs line 226). LEFT -1.
 - [x] S5 (done 2026-12-09) starter.mjs. LEFT -1.
-- [ ] S6 new-project.mjs: the static import, plus the child probes, which point at the new modules in the
-  destination.
+- [x] S6 (done 2026-12-09. Found on the way: the upgrade printed its log before these children ran, so their
+  "skipped" lines never showed, the fit check's old one included; they now print at once. The split layout never
+  reaches the children: new-project --upgrade refuses a project with no tools/hooks/hooks.mjs at its root, and a split
+  project upgrades by moving its engine clone, so the split half of the test moves a release-made split install's
+  engine to this commit and runs sync, the audit and the hooks. The test passes on the old code too, since hooks-main
+  still re-exports the names; each child pointed at a missing module fails it (3 mutants killed)) new-project.mjs: the
+  static import, plus the child probes, which point at the new modules in the destination.
   - The probes are flushEngineWrites at about :812 and fitGaps at about :855. The one at about :881 reads
     setupInterview, INTERVIEW, INTERVIEW_AFTER, INTERVIEW_APP and config through `import * as h`, and becomes named
     imports from setupinfo.mjs and settings.mjs.
@@ -284,7 +289,11 @@ Rules for every step:
   - Test: upgrade a project made from the last release tag, whose engine has no sync.mjs, in both layouts (plain, and
     split with .anzuelo/engine, where the children build dest/tools/hooks paths). It asserts each child exits 0 with
     its expected output.
-- [ ] S7 The size budget is measured again for the whole move.
+- [x] S7 (done 2026-12-09: the v2 size test passes; it counts the modules v2 reaches, and v2 reaches neither sync.mjs
+  nor upgrade.mjs, so the move leaves the counted size as it was) The size budget is measured again for the whole move.
+- For 1d (found in S6): new-project's baseCommit, which finds the starter commit a project's engine came from, walks
+  only commits that touched hooks-main.mjs or hooks.mjs. A commit that changed only sync.mjs or upgrade.mjs is matched
+  to an older one, as any change outside those two files already was.
 Done when: LEFT holds audit.mjs alone (named, for 1d); the golden sync diff is empty on all three inputs; v2 and the
 selfcheck tags dev-new-project, upgrade-review and layout-split pass, plus the skills and packs tags; then one chain
 pair.

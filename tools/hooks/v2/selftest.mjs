@@ -2654,7 +2654,7 @@ if (STARTER_REPO) { // (no module but the hook entry imports hooks.mjs or hooks-
   // (audit.mjs stays until 1d moves the router and the end-check readers it needs. An import may run over several
   // lines: no quote can come before "from", so the match cannot run past another import's module. Lesson (a plan
   // review, 2026-12-09): the one-line pattern missed audit.mjs's multi-line import)
-  const LEFT = ['tools/audit.mjs', 'tools/new-project.mjs'], IMP = /^\s*(?:(?:import|export)\b[^'"]*?\bfrom|(?:const|let)\s[^=;'"]*?=\s*await\s+import\()\s*['"](?:\.{1,2}\/)*(?:hooks\/)?hooks(?:-main)?\.mjs['"]/m;
+  const LEFT = ['tools/audit.mjs'], IMP = /^\s*(?:(?:import|export)\b[^'"]*?\bfrom|(?:const|let)\s[^=;'"]*?=\s*await\s+import\()\s*['"](?:\.{1,2}\/)*(?:hooks\/)?hooks(?:-main)?\.mjs['"]/m;
   // (a re-export and a destructured dynamic import over several lines count too: oversight's S1 review, 2026-12-09)
   const fx = ["import {\n  a, b,\n  c,\n} from './hooks/hooks-main.mjs';", "import { a } from './hooks/hooks-main.mjs';", "const { syncAll } = await import('./hooks/hooks-main.mjs');",
     "export { a, b } from './hooks/hooks-main.mjs';", "export * from '../hooks.mjs';", "const {\n  a,\n  b,\n} = await import('./hooks/hooks-main.mjs');"];
@@ -2663,6 +2663,45 @@ if (STARTER_REPO) { // (no module but the hook entry imports hooks.mjs or hooks-
   const files = fs.readdirSync(path.join(root, 'tools'), { recursive: true }).map(f => 'tools/' + String(f).split(path.sep).join('/')).filter(f => f.endsWith('.mjs') && !/^tools\/hooks\/(hooks|hooks-main|selfcheck)\.mjs$|^tools\/hooks\/v2\/selftest\.mjs$/.test(f));
   const importers = files.filter(f => { try { return IMP.test(fs.readFileSync(path.join(root, f), 'utf8')); } catch { return false; } });
   report(importers.every(f => LEFT.includes(f)) && LEFT.every(f => importers.includes(f)), 'engine-v2-only 1b: no module imports the old hook entry except the listed ones, and each listed one still does (the list shrinks as each moves)', JSON.stringify({ importers })); }
+if (STARTER_REPO) { // (an upgrade from the last release: new-project's children run the project's new engine modules,
+  // and each one's result is checked. Plan engine-v2-only 1b, S6. Lesson (a plan review, 2026-12-09): the children's
+  // results were never checked, so a module that failed to load skipped its step without a word. Without a release
+  // ref (origin/main), as in a frozen copy, it says so and passes on nothing)
+  const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
+  const relRef = (spawnSync('git', ['rev-parse', '-q', '--verify', 'origin/main'], { cwd: root, encoding: 'utf8' }).stdout || '').trim();
+  if (!relRef) console.log('NOTE  upgrade from the last release: no origin/main here, not run');
+  else {
+    const u = testDir('anzuelo-v2-upg-'), st = path.join(u, 'starter'), proj = path.join(u, 'p'), envU = { ...process.env };
+    for (const k of Object.keys(envU)) if (/^(STARTER|ANZUELO)_ENGINE$|^ANZUELO_ROOT$|^CLAUDE_PROJECT_DIR$/.test(k)) delete envU[k];
+    fs.mkdirSync(st);
+    const ar = spawnSync('git', ['archive', relRef], { cwd: root, maxBuffer: 1 << 29 });
+    const made = ar.status === 0 && spawnSync('tar', ['-x', '-f', '-'], { cwd: st, input: ar.stdout }).status === 0
+      && spawnSync(process.execPath, [path.join(st, 'tools/new-project.mjs'), proj, '--name', 'Upgrade Test', '--desc', 'an upgrade test project', '--git', '--auto'], { encoding: 'utf8', timeout: 600000, env: envU }).status === 0;
+    if (made) { spawnSync('git', ['add', '-A'], { cwd: proj }); spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.invalid', 'commit', '-q', '--no-verify', '-m', 'made'], { cwd: proj }); }
+    const up = made ? spawnSync(process.execPath, [path.join(root, 'tools/new-project.mjs'), proj, '--upgrade', '--no-selftest'], { encoding: 'utf8', timeout: 900000, env: envU }) : { status: null, stdout: '', stderr: '' };
+    const out = `${up.stdout || ''}\n${up.stderr || ''}`;
+    const childFails = out.split('\n').filter(l => /^skipped\s+(recording what the upgrade wrote|the fit check|the new setup questions)\b/.test(l));
+    const ew = (() => { try { return JSON.parse(fs.readFileSync(path.join(proj, 'tools/hooks/state/engine-writes.json'), 'utf8')); } catch { return {}; } })();
+    report(made && up.status === 0 && !childFails.length && ew['tools/hooks/sync.mjs'] != null && /UPGRADE REVIEW:/.test(out),
+      'engine-v2-only 1b: a project made by the last release upgrades to this engine, and the steps it runs in the project (the write record, the fit check, the new setup questions) load from the new modules and finish, none reported as failed',
+      JSON.stringify({ ref: relRef.slice(0, 7), made, status: up.status, childFails, recordedSync: ew['tools/hooks/sync.mjs'] != null, tail: out.slice(-600) }));
+    // (the split layout upgrades by moving its engine clone, never through new-project --upgrade, which refuses a project
+    // without tools/hooks/hooks.mjs at its root: so there the check is that a split install made by the release, its
+    // engine moved to this commit, syncs, passes its audit and runs its hooks)
+    const app = path.join(u, 'app'), gitq = (cwd, ...a) => spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.invalid', ...a], { cwd, encoding: 'utf8' });
+    gitq(st, 'init', '-q'); gitq(st, 'add', '-A'); gitq(st, 'commit', '-q', '--no-verify', '-m', 'release');
+    fs.mkdirSync(app); fs.writeFileSync(path.join(app, 'README.md'), '# An app\n'); gitq(app, 'init', '-q'); gitq(app, 'add', '-A'); gitq(app, 'commit', '-q', '--no-verify', '-m', 'app');
+    const ins = spawnSync(process.execPath, [path.join(st, 'tools/starter.mjs'), 'install', app, '--private', 'yes', '--gitignore', 'yes', '--name', 'An App', '--desc', 'an app'], { encoding: 'utf8', timeout: 600000, env: envU });
+    const eng = path.join(app, '.anzuelo/engine'), head = (spawnSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).stdout || '').trim();
+    const moved = ins.status === 0 && gitq(eng, 'fetch', '-q', root, head).status === 0 && gitq(eng, 'checkout', '-q', head).status === 0;
+    const node = (...a) => spawnSync(process.execPath, a, { cwd: app, encoding: 'utf8', timeout: 600000, env: envU });
+    const sy = moved ? node('.anzuelo/engine/tools/hooks/hooks.mjs', 'sync') : null, au = moved ? node('.anzuelo/engine/tools/audit.mjs') : null;
+    const hooksRun = moved && ['prompt', 'stop'].every(cmd => { const r = spawnSync(process.execPath, ['.anzuelo/engine/tools/hooks/hooks.mjs', cmd], { cwd: app, encoding: 'utf8', timeout: 60000, env: envU, input: JSON.stringify({ session_id: 'upgsplit', prompt: 'what does this project do?', stop_hook_active: true }) }); return !r.error && !/\[hooks (v2 )?\w+\] error|CRASHED|ERR_MODULE_NOT_FOUND/.test(`${r.stderr || ''}${r.stdout || ''}`); });
+    report(moved && sy?.status === 0 && au?.status === 0 && hooksRun,
+      'engine-v2-only 1b: a split install made by the last release, its engine moved to this commit, syncs, passes its audit and runs its prompt and Stop hooks with no module error',
+      JSON.stringify({ install: ins.status, moved, sync: sy?.status, audit: au?.status, auditFails: (au?.stdout || '').split('\n').filter(l => /^\s*FAIL/.test(l)).slice(0, 3), hooksRun, err: (ins.stderr || sy?.stderr || '').slice(-300) }));
+  }
+}
 if (STARTER_REPO) { // (the starter's own text; a project may have no AGENTS.md)
   const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
   const { V2_SESSION } = await import('../hooks-main.mjs');

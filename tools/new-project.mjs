@@ -25,7 +25,9 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { CORE_SKILLS, today as localToday, usageOf, isEngineCheck, shippedChecks, checkKey, ENGINE_CHECKS_HISTORY, changelogSince, breakingItems, upgradeReport, withReviewBlock, fastestBench, probeEngine, noteEngineChange } from './hooks/hooks-main.mjs';
+import { CORE_SKILLS, isEngineCheck, shippedChecks, checkKey, ENGINE_CHECKS_HISTORY } from './hooks/sync.mjs';
+import { today as localToday, usageOf } from './hooks/settings.mjs';
+import { changelogSince, breakingItems, upgradeReport, withReviewBlock, fastestBench, probeEngine, noteEngineChange } from './hooks/upgrade.mjs';
 import { wire } from './hooks/wire.mjs';
 import { dataLikeDirs } from './hooks/datadirs.mjs';
 import { carryRunEach, carryLine } from './hooks/selfcmds.mjs';
@@ -809,7 +811,18 @@ if (flag('--upgrade') || (auto && madeFromStarter)) {
   // what the upgrade wrote is the engine's doing, not the agent's work in the next turn, as with the pack installer
   // (Lesson: the files an upgrade added asked for a plan at the next Stop)
   const wrote = [...log.map(l => /^(?:updated|created)\s+(\S+)/.exec(l)?.[1]).filter(Boolean), ...SNAP.filter(f => fs.existsSync(path.join(dest, f)))];
-  if (wrote.length) spawnSync(process.execPath, ['--input-type=module', '-e', `import { flushEngineWrites } from ${JSON.stringify(pathToFileURL(path.join(dest, 'tools', 'hooks', 'hooks-main.mjs')).href)}; flushEngineWrites(${JSON.stringify(wrote)});`], { cwd: dest, encoding: 'utf8' });
+  // (the engine's own code, run in the upgraded project, whose new engine files are in place by now; each from the module
+  // that holds it, not the old hook entry. Each child's result is checked: a failing one is said in the log, never
+  // ignored. Lesson (a plan review, 2026-12-09): no result was checked, so a module that failed to load would have
+  // skipped its step without a word. They print at once: the upgrade's log was printed before they run, so a line
+  // added to it here never showed, the fit check's own "skipped" line included)
+  const modUrl = m => JSON.stringify(pathToFileURL(path.join(dest, 'tools', 'hooks', `${m}.mjs`)).href);
+  const engineChild = (what, code) => {
+    const r = spawnSync(process.execPath, ['--input-type=module', '-e', code], { cwd: dest, encoding: 'utf8' });
+    if (r.status !== 0 || r.error) { const err = (r.stderr || '').split('\n'); console.log(`skipped  ${what}: the engine's step exited ${r.status ?? r.error?.code} (${err.find(l => /Error\b/.test(l)) || err.find(l => /\S/.test(l)) || 'no message'})`); }
+    return r;
+  };
+  if (wrote.length) engineChild('recording what the upgrade wrote', `import { flushEngineWrites } from ${modUrl('enginewrites')}; flushEngineWrites(${JSON.stringify(wrote)});`);
   const items = [];
   // new hard rules the project doesn't have yet (by their bold title), unless an earlier review decided them
   const decided = fs.existsSync(path.join(dest, 'docs', 'DECISIONS.md')) ? fs.readFileSync(path.join(dest, 'docs', 'DECISIONS.md'), 'utf8') : '';
@@ -852,8 +865,8 @@ if (flag('--upgrade') || (auto && madeFromStarter)) {
   if (fitNew.status !== 0) console.log(`skipped  the fit checklist: ${(fitNew.stderr || '').split(/\r?\n/)[0]}`);
   else { if (fresh) items.push(`fit: ${fresh} new candidates`); if (autoSkipped) console.log(`fit: decided "skip" for new candidates with no sign of need here (change a row in docs/fit-checklist.md if one fits): ${autoSkipped}`); }
   // packs and library skills that fit the project's setup answers and were never enabled or declined
-  const fit = spawnSync(process.execPath, ['--input-type=module', '-e', `import { fitGaps } from ${JSON.stringify(pathToFileURL(path.join(dest, 'tools', 'hooks', 'hooks-main.mjs')).href)}; console.log(JSON.stringify(fitGaps()));`], { cwd: dest, encoding: 'utf8' });
-  try { items.push(...JSON.parse(fit.stdout)); } catch { log.push(`skipped  the fit check: ${(fit.stderr || '').split('\n')[0]}`); }
+  const fit = engineChild('the fit check', `import { fitGaps } from ${modUrl('upgrade')}; console.log(JSON.stringify(fitGaps()));`);
+  try { items.push(...JSON.parse(fit.stdout)); } catch { if (fit.status === 0) console.log(`skipped  the fit check: its answer could not be read`); }
   // the project's own runbooks whose job an engine skill now does: merge what is special about them, then retire them
   for (const [rb, into] of Object.entries(MERGED_RUNBOOKS)) if (fs.existsSync(path.join(dest, 'docs', 'playbooks', `${rb}.md`)) && !decided.includes(`- merge: docs/playbooks/${rb}.md`)) items.push(`merge: docs/playbooks/${rb}.md into the ${into} skill`);
   for (const s of after.failed.filter(s => !before.failed.includes(s) && !((fresh || autoSkipped) && /fit checklist/.test(s)))) items.push(`check: ${s.replace(/: /g, ', ')}`);
@@ -878,8 +891,8 @@ if (flag('--upgrade') || (auto && madeFromStarter)) {
   }
   // setup questions added since this project's interview: the setup check would ask for them with no warning
   // (Lesson: a new "Involvement" question failed audit --setup in an adopted project, and the review never named it)
-  const iv = spawnSync(process.execPath, ['--input-type=module', '-e', `import * as h from ${JSON.stringify(pathToFileURL(path.join(dest, 'tools', 'hooks', 'hooks-main.mjs')).href)}; const f = h.setupInterview(); console.log(JSON.stringify(Object.keys(f).length ? [...h.INTERVIEW, ...h.INTERVIEW_AFTER, ...(h.config().packs || []).includes('app') ? h.INTERVIEW_APP : []].filter(k => !(k.toLowerCase() in f) && !${JSON.stringify(prevQuestions)}.includes(k)) : []));`], { cwd: dest, encoding: 'utf8' });
-  try { const keys = JSON.parse(iv.stdout); if (keys.length && !decided.includes(`- interview: ${keys.join(', ')} (`)) items.push(`interview: ${keys.join(', ')} (new setup question${keys.length > 1 ? 's' : ''}; record each answer under "## Setup interview" in docs/DECISIONS.md, or the setup check asks for it)`); } catch { log.push(`skipped  the new setup questions: ${(iv.stderr || '').split('\n')[0]}`); }
+  const iv = engineChild('the new setup questions', `import { setupInterview, INTERVIEW, INTERVIEW_AFTER, INTERVIEW_APP } from ${modUrl('setupinfo')}; import { config } from ${modUrl('settings')}; const f = setupInterview(); console.log(JSON.stringify(Object.keys(f).length ? [...INTERVIEW, ...INTERVIEW_AFTER, ...(config().packs || []).includes('app') ? INTERVIEW_APP : []].filter(k => !(k.toLowerCase() in f) && !${JSON.stringify(prevQuestions)}.includes(k)) : []));`);
+  try { const keys = JSON.parse(iv.stdout); if (keys.length && !decided.includes(`- interview: ${keys.join(', ')} (`)) items.push(`interview: ${keys.join(', ')} (new setup question${keys.length > 1 ? 's' : ''}; record each answer under "## Setup interview" in docs/DECISIONS.md, or the setup check asks for it)`); } catch { if (iv.status === 0) console.log(`skipped  the new setup questions: their answer could not be read`); }
   for (const [file, h] of movedSections) items.push(`sections: ${file} is an engine file, so the section "${h}" this project added moved to its "## Project lessons" section (check it still reads right there)`);
   for (const [file, n] of movedLessons) items.push(`lessons: ${file} became an engine file, so ${n} line(s) this project added moved to its "## Project lessons" section (check they still read right there)`);
   // a repeat upgrade that changed nothing has nothing to review (Lesson: it appended a review holding only "self-tests")
