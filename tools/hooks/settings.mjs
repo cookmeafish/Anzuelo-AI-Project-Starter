@@ -93,13 +93,12 @@ export const secretHit = (text, cfg = config()) => secretRes(cfg).find(p => p.rx
 export const homeDir = () => process.env.ANZUELO_HOME || process.env.USERPROFILE || process.env.HOME || ''; // (ANZUELO_HOME: the engine's own home for its files outside the project, so a trial's agent sessions keep their real login: obedience trials wrote private-terms files into the real ~/.anzuelo, 2026-11-25)
 export const privateTermsPath = (cfg = config()) => cfg.privateTermsFile ? String(cfg.privateTermsFile).replace(/^~(?=[\\/])/, homeDir())
   : exists('.starter-template') && homeDir() ? path.join(homeDir(), '.anzuelo', 'private-terms.txt') : '';
-// The folder's .private-terms, or in a git worktree without one (the file is git-ignored) the main folder's.
-export function privateTermsListFile(root) {
-  const own = path.join(root, '.private-terms');
-  if (fs.existsSync(own)) return own;
-  const c = spawnSync('git', ['rev-parse', '--path-format=absolute', '--git-common-dir'], { cwd: root, encoding: 'utf8' });
-  return c.status === 0 && c.stdout.trim() ? path.join(path.dirname(c.stdout.trim()), '.private-terms') : own;
-}
+// A git-ignored file the folder lacks, from its git main folder when it is a worktree (ignored files live only there)
+const inMain = (root, own) => { if (fs.existsSync(own)) return own; const c = spawnSync('git', ['rev-parse', '--path-format=absolute', '--git-common-dir'], { cwd: root, encoding: 'utf8' }); return c.status === 0 && c.stdout.trim() ? path.join(path.dirname(c.stdout.trim()), path.relative(root, own)) : own; };
+export const privateTermsListFile = root => inMain(root, path.join(root, '.private-terms'));
+// The private half, the one store every tool finds it through (plan publish-safe-by-design): .anzuelo/local/private
+// with the engine split, else private/ (git-ignored)
+export const privateDir = root => inMain(root, fs.existsSync(path.join(root, '.anzuelo', 'engine')) ? path.join(root, '.anzuelo', 'local', 'private') : path.join(root, 'private'));
 export const FORBID_EXEMPT = /^(tools\/hooks\/config\.json|tools\/hooks\/state\/|\.cache\/|\.git\/)/; // (the list itself and the engine's state never count)
 export const countRe = (rx, s) => rx ? (String(s || '').match(rx) || []).length : 0;
 export const settingUp = () => exists('SETUP-PROMPT.md') && !exists('.starter-template');

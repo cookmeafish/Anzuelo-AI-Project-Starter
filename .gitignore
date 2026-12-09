@@ -6,6 +6,8 @@ tools/hooks/state/
 .cache/
 # The local blocklist of private terms the publish-safety sweep checks (the list itself is private)
 .private-terms
+# The private half: notes about the user's own items, data and people, and the items list the commit check reads
+private/
 # Marks a development copy of the starter: real projects refuse to be made from it or linked to it
 .starter-dev
 # Lessons linked projects send back (node tools/starter.mjs report): they name the user's projects and quote their

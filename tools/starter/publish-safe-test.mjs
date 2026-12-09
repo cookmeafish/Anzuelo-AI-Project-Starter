@@ -442,6 +442,36 @@ try {
   report(!has(rg, 'item', 'docs/es.md'), 'publish-safe known gap: a translated private item is not caught', '');
   report(!has(rg, 'item', 'docs/shot.png'), 'publish-safe known gap: images and PDFs are not read', '');
   report(git(gap, 'commit', '-q', '--no-verify', '-m', `about ${ITEMS[0]}`).status === 0, 'publish-safe known gap: git commit --no-verify skips the commit hook (the audit and public-copy are the gate)', '');
+  // Task 4: one private store and one resolver, privateDir() in settings.mjs (the publish check's privateDirOf is that
+  // same function); with the engine split, .anzuelo/local/private; else private/; in a worktree, the main folder's
+  {
+    let st = null; try { st = await import(pathToFileURL(path.join(STARTER, 'tools/hooks/settings.mjs')).href); } catch { }
+    const plain = path.join(T, 't4-plain'), split = path.join(T, 't4-split'), main = path.join(T, 't4-main'), wt = path.join(T, 't4-wt');
+    fs.mkdirSync(plain, { recursive: true }); fs.mkdirSync(path.join(split, '.anzuelo', 'engine'), { recursive: true });
+    fs.mkdirSync(main, { recursive: true }); git(main, 'init', '-q'); put(main, 'README.md', 'x\n'); git(main, 'add', '.'); git(main, 'commit', '-q', '-m', 'x');
+    git(main, 'worktree', 'add', '-q', wt); fs.mkdirSync(path.join(main, 'private'), { recursive: true });
+    const pd = st?.privateDir, got = typeof pd === 'function' ? { plain: pd(plain), split: pd(split), wt: pd(wt) } : null;
+    report(!!got && lib?.privateDirOf === pd && got.plain === path.join(plain, 'private') && got.split === path.join(split, '.anzuelo', 'local', 'private')
+      && fs.realpathSync(path.dirname(got.wt)) === fs.realpathSync(main) && path.basename(got.wt) === 'private',
+      'publish-safe: one resolver, settings.mjs privateDir(), gives the private half (split, plain, a worktree falls back to its main folder), and the publish check uses that same function',
+      JSON.stringify({ hasPrivateDir: typeof pd, same: lib?.privateDirOf === pd, got }));
+  }
+  // Task 4: the private half's two lists are on the must-ignore list, so the gitignore check fails if they could be
+  // committed; the starter's project .gitignore covers them
+  {
+    // (the engine finds its project from where its own files sit, never from the environment: the check runs from a copy
+    // of the files it needs inside the fixture)
+    const g = path.join(T, 't4-gi'); fs.mkdirSync(path.join(g, 'tools/hooks'), { recursive: true }); git(g, 'init', '-q'); put(g, '.gitignore', '.env\n');
+    for (const f of ['hidewin.mjs', 'paths.mjs', 'settings.mjs', 'repo.mjs', 'defaults.json']) fs.copyFileSync(path.join(STARTER, 'tools/hooks', f), path.join(g, 'tools/hooks', f));
+    const probe = root => spawnSync(process.execPath, ['--input-type=module', '-e', `import { gitignoreProblems } from ${JSON.stringify(pathToFileURL(path.join(root, 'tools/hooks/repo.mjs')).href)}; console.log(JSON.stringify(gitignoreProblems()));`],
+      { cwd: root, encoding: 'utf8' });
+    const bare = probe(g).stdout || '';
+    fs.copyFileSync(path.join(STARTER, 'tools/starter/gitignore.project'), path.join(g, '.gitignore'));
+    const ready = probe(g).stdout || '';
+    report(/does not cover:[^"]*private\/items\.md/.test(bare) && /does not cover:[^"]*private\/generic\.txt/.test(bare) && !/private\//.test(ready),
+      'publish-safe: a .gitignore that would let the private lists be committed fails the gitignore check; the starter\'s project .gitignore passes it',
+      JSON.stringify({ bare: bare.slice(0, 300), ready: ready.slice(0, 300) }));
+  }
 } finally { fs.rmSync(T, { recursive: true, force: true }); }
 
 console.log(`publish-safe: ${failed ? `FAIL (${failed} failed)` : 'ALL PASS'}`);

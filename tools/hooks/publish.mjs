@@ -14,7 +14,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
-import { DEFAULTS, privateTermsListFile, homeDir, FORBID_EXEMPT } from './settings.mjs';
+import { DEFAULTS, privateTermsListFile, homeDir, FORBID_EXEMPT, privateDir as privateDirOf } from './settings.mjs';
 import { resolver } from './paths.mjs';
 
 const ENGINE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -47,13 +47,9 @@ const phrase = ts => new RegExp(`(?:^| )(?:${ts.map(word).join('|')})(?= |$)`);
 const mainFolder = root => { const m = gitText(root, ['rev-parse', '--path-format=absolute', '--git-common-dir']).trim(); const d = m ? path.dirname(m) : ''; return d && path.resolve(d) !== path.resolve(root) ? d : ''; };
 // The project's engine files as the engine finds them (split layout: .anzuelo/local, or state kept outside the project)
 const where = root => { const r = path.resolve(root), split = fs.existsSync(path.join(r, '.anzuelo', 'engine')); return resolver({ ENGINE: split ? path.join(r, '.anzuelo', 'engine') : r, PROJECT: r, LOCAL: split ? path.join(r, '.anzuelo', 'local') : r }).where; };
-// The project's private half: .anzuelo/local/private when the engine is split, else private/ (git-ignored); in a
-// worktree, the main folder's
-export function privateDirOf(root) {
-  const own = fs.existsSync(path.join(root, '.anzuelo', 'engine')) ? path.join(root, '.anzuelo', 'local', 'private') : path.join(root, 'private');
-  if (fs.existsSync(own)) return own;
-  const m = mainFolder(root); return m ? path.join(m, path.relative(root, own)) : own;
-}
+// The project's private half: settings.mjs privateDir(), the one resolver every tool uses (kept under this name for
+// public-copy and the tests)
+export { privateDirOf };
 const listFile = (f, notes, what) => { try { return fs.readFileSync(f, 'utf8').split(/\r?\n/).map(l => l.trim()).filter(l => l && !l.startsWith('#')); } catch (e) { if (e.code !== 'ENOENT') notes.push(`${what} could not be read: skipped`); return []; } };
 
 // One matcher for typed terms, in the commit check and the audit's sweeps alike: 'refuse', 'flag' or null.

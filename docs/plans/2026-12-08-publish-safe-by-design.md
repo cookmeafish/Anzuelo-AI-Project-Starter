@@ -111,8 +111,12 @@ Each gap gets a test that records the limit (expected to pass, so a later fix sh
 - [ ] The same check runs in `tools/audit.mjs` over every tracked file.
 
 ### Task 4: the private store
-- [ ] `privateDir()` as decided above, with its worktree fallback; new-project git-ignores `private/` and `repo.mjs`
+- [x] `privateDir()` as decided above, with its worktree fallback; new-project git-ignores `private/` and `repo.mjs`
   adds it to the must-ignore list, so the audit fails if it ever becomes tracked.
+  (Done 2026-12-09: `privateDir` in settings.mjs and `privateTermsListFile` share one worktree lookup; publish.mjs's
+  `privateDirOf` is that same function. The must-ignore list names the two lists, `private/items.md` and
+  `private/generic.txt`, not the folder, because a project that tracks its own `private/` ignores only those two. The
+  starter's own .gitignore now ignores `private/` too. Tests: two in publish-safe-test.mjs, both failing first.)
 - [ ] Neutral handles from tracked files to the private half; resume reads both and says "private half not here";
   the audit link check skips private targets.
 - [ ] The plan, research, review and session-handoff runbooks say: the generic part is tracked, the user's own items
