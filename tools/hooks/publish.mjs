@@ -64,15 +64,17 @@ const listFile = (f, notes, what) => { try { return fs.readFileSync(f, 'utf8').s
 const SYM = /[^\p{L}\p{N}\s._'’‘-]/u;
 const unlink = s => String(s).replace(/\[([^\]]*)\]\([^)]*\)/g, '$1'); // (a markdown link reads as its text)
 const straight = s => s.replace(/[’‘]/g, "'");
+// (a matcher's fingerprint: what it matches, hashed, so a cache of its results misses when a list changes)
+const sig = (fn, ...parts) => { if (fn) fn.sig = createHash('sha1').update(JSON.stringify(parts)).digest('hex').slice(0, 16); return fn; };
 export function termsMatcher(terms, { refuseOnly = false } = {}) {
   const all = [...new Set(terms.map(s => straight(String(s).trim())).filter(s => /[\p{L}\p{N}]/u.test(s)))]; if (!all.length) return null;
   const sym = all.filter(x => SYM.test(x)).map(x => x.toLowerCase()), t = [...new Set(all.filter(x => !SYM.test(x)).map(norm).filter(Boolean))];
   const re = t.length ? phrase(t) : null, together = runTogether(t);
-  return l => {
+  return sig(l => {
     const s = unlink(l), low = straight(s.toLowerCase());
-    if (sym.some(x => low.includes(x)) || (re && re.test(norm(s)))) return 'refuse';
-    return !refuseOnly && together(s) ? 'flag' : null;
-  };
+    const n = norm(s); if (sym.some(x => low.includes(x)) || (re && re.test(n))) return 'refuse';
+    return !refuseOnly && together(s, n) ? 'flag' : null;
+  }, 'terms', sym, t, refuseOnly);
 }
 // A name run together (flag only, a known gap): a multi-word name written as one token (quillmerelamp), or a
 // single-word name of 6+ letters inside a domain or handle (getquillmere.com). A domain or handle has a separator
@@ -80,8 +82,11 @@ export function termsMatcher(terms, { refuseOnly = false } = {}) {
 // they turn up inside ordinary words.
 function runTogether(normed) {
   const joined = normed.map(x => ({ flat: x.replace(/ /g, ''), multi: x.includes(' ') })).filter(x => x.flat.length >= 4);
-  return l => {
+  return (l, normed = norm(l)) => {
     if (!joined.length) return false;
+    // (a quick pass first: each token part's normal form is a piece of the whole line's normal form without spaces,
+    // so a line that holds no joined name there cannot match below. Most of the check's time went here)
+    const whole = normed.replace(/ /g, ''); if (!joined.some(j => whole.includes(j.flat))) return false;
     for (const tok of straight(String(l).toLowerCase()).split(/\s+/)) {
       const site = /[\p{L}\p{N}][.@/][\p{L}\p{N}]/u.test(tok), parts = tok.split(/[.@/:]+/).map(p => norm(p).replace(/ /g, ''));
       if (joined.some(j => (j.multi || (site && j.flat.length >= 6)) && parts.some(p => p.includes(j.flat)))) return true;
@@ -115,7 +120,7 @@ function itemsMatcher(pd, notes, refuseOnly = false) {
   if (skipped) notes.push(`${skipped} items line(s) skipped: no distinctive word (a common word, a date or a number)`);
   if (!items.length) return null;
   const together = runTogether(short); // (run together, like typed terms: flagged)
-  return l => { const s = unlink(l), n = norm(s); let got = null; for (const it of items) if (it.re ? it.re.test(n) : it.all.every(r => r.test(n))) { if (it.level === 'refuse') return 'refuse'; got = 'flag'; } return got || (!refuseOnly && together(s) ? 'flag' : null); };
+  return sig(l => { const s = unlink(l), n = norm(s); let got = null; for (const it of items) if (it.re ? it.re.test(n) : it.all.every(r => r.test(n))) { if (it.level === 'refuse') return 'refuse'; got = 'flag'; } return got || (!refuseOnly && together(s, n) ? 'flag' : null); }, 'items', items.map(it => [it.re ? String(it.re) : it.all.map(String), it.level]), short, refuseOnly);
 }
 
 // The user's own words, in full ("said"; older lines only have the short "prompt"), with pasted material, fenced and
@@ -207,9 +212,27 @@ function added(buf) {
   for (const raw of buf.toString('utf8').split('\n')) { if (raw.startsWith('@@')) { n = Number(/\+(\d+)/.exec(raw)?.[1] || 0); hunk = true; continue; } if (hunk && raw.startsWith('+')) rows.push({ n: n++, l: raw.slice(1).replace(/\r$/, '') }); }
   return rows;
 }
+// (git's own id for these bytes: the name results of a file are cached under it)
+const blobId = b => createHash('sha1').update(`blob ${b.length}\0`).update(b).digest('hex');
+// The full check's name results per file (item, data, path-in-text hits; never quotes, which follow the message
+// history), cached beside the history under one key: the check's own code, VERSION, the refuse level and the
+// matchers' fingerprints. A changed list, a newer engine or another level misses; only line numbers, kinds and levels
+// are stored, never text. Lesson (a review, 2026-12-09): the audit's publish sweep re-read every file every time
+let codeMemo = null;
+function nameCache(root, term, dm, refuse) {
+  if (!term?.sig || (dm && !dm.sig)) return null;
+  codeMemo ||= createHash('sha1').update(fs.readFileSync(fileURLToPath(import.meta.url))).digest('hex').slice(0, 16);
+  const file = where(root)('tools/hooks/state/publish-cache.json'), key = [VERSION, codeMemo, refuse, term.sig, dm?.sig ?? null].join(':');
+  const old = readJSON(file), had = old.key === key && old.files && typeof old.files === 'object' ? old.files : {}, now = {}; let dirty = old.key !== key;
+  return {
+    get: id => { const v = id && had[id]; if (Array.isArray(v)) { now[id] = v; return v; } return null; },
+    set: (id, v) => { if (id) { now[id] = v; dirty = true; } },
+    save: () => { if (dirty || Object.keys(now).length !== Object.keys(had).length) try { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, JSON.stringify({ key, files: now })); } catch { } },
+  };
+}
 function contents(root, staged) {
   const names = gitText(root, staged ? [...DIFF, '--name-only', '-z'] : ['ls-files', '-z']).split('\0').filter(Boolean);
-  if (!staged) return { names, files: names.filter(f => !BINARY.test(f)).map(f => { let b; try { b = fs.readFileSync(path.join(root, f)); } catch { return [f, []]; } if (b.includes(0)) return [f, []]; return [f, b.toString('utf8').split(/\r?\n/).map((l, i) => ({ n: i + 1, l }))]; }) };
+  if (!staged) return { names, files: names.filter(f => !BINARY.test(f)).map(f => { let b; try { b = fs.readFileSync(path.join(root, f)); } catch { return [f, []]; } if (b.includes(0)) return [f, []]; return [f, b.toString('utf8').split(/\r?\n/).map((l, i) => ({ n: i + 1, l })), blobId(b)]; }) };
   const out = git(root, [...DIFF, ...DIFF_TEXT]).stdout || Buffer.alloc(0), HEAD = Buffer.from('diff --git '), starts = [];
   if (out.subarray(0, HEAD.length).equals(HEAD)) starts.push(0);
   for (let i = out.indexOf(Buffer.from('\ndiff --git ')); i >= 0; i = out.indexOf(Buffer.from('\ndiff --git '), i + 1)) starts.push(i + 1);
@@ -310,7 +333,7 @@ function nameSet(terms) {
 function dataMatcher(root, notes) {
   try {
     const m = dataNames(root, notes);
-    return m ? l => { try { return m(l); } catch { return false; } } : null;
+    return m ? sig(l => { try { return m(l); } catch { return false; } }, 'data', m.sig) : null;
   } catch { notes.push('private data check skipped: it failed (details withheld, they may name private data)'); return null; }
 }
 function dataNames(root, notes) {
@@ -341,7 +364,7 @@ function dataNames(root, notes) {
     terms = [...found].filter(t => !drop.has(norm(t))); notes.push(...own);
     if (base === root) try { fs.mkdirSync(path.dirname(state), { recursive: true }); fs.writeFileSync(state, JSON.stringify({ key, terms, notes: own })); } catch { }
   }
-  return nameSet(terms);
+  return sig(nameSet(terms), 'names', [...terms].sort());
 }
 
 // The project's private names as one matcher ('refuse', 'flag' or null): the typed lists and the items list
@@ -351,7 +374,7 @@ function privateMatcher(root, cfg, notes, refuseOnly = false) {
   if (cfg.privateTermsFile) typed.push(...listFile(String(cfg.privateTermsFile).replace(/^~(?=[\\/])/, homeDir()), notes, 'the private terms file'));
   else if (fs.existsSync(path.join(root, '.starter-template')) && homeDir()) typed.push(...listFile(path.join(homeDir(), '.anzuelo', 'private-terms.txt'), notes, 'the private terms file'));
   const tm = termsMatcher(typed, { refuseOnly }), im = itemsMatcher(privateDirOf(root), notes, refuseOnly);
-  return l => worst(tm ? tm(l) : null, im ? im(l) : null);
+  return sig(l => worst(tm ? tm(l) : null, im ? im(l) : null), 'private', tm?.sig ?? null, im?.sig ?? null);
 }
 const config = root => ({ ...DEFAULTS, ...readJSON(where(root)('tools/hooks/config.json')) });
 // (a path's words, with %XX escapes decoded first: "quillmere%20lamp.md" names the same thing as "quillmere lamp.md")
@@ -427,9 +450,12 @@ export function publishCheck({ root, staged = false, message = '', files: withFi
   for (const [f, t] of named) hits.push({ file: f, line: null, kind: 'path', level: lvl(t) });
   const dataNamed = new Set(names.filter(f => !named.has(f) && dm?.(pathWords(f))));
   for (const f of dataNamed) hits.push({ file: f, line: null, kind: 'datapath', level: 'flag' });
-  for (const [f, rows] of files) {
+  const nc = !staged && !copy && withFiles ? nameCache(root, term, dm, refuse) : null;
+  for (const [f, rows, id] of files) {
     if (/^\.private-terms$/.test(f) || FORBID_EXEMPT.test(f)) continue;
-    if (!LICENSES.test(f)) {
+    const got = LICENSES.test(f) ? null : nc?.get(id);
+    if (got) for (const [n, kind, level] of got) hits.push({ file: f, line: n, kind, level });
+    else if (!LICENSES.test(f)) { const at0 = hits.length;
       // (a name split over up to 3 lines, as the quote check joins them, is reported at its first line when the join
       // finds more than its lines do alone; joined even when a line already flags on its own)
       const own = rows.map(r => term(r.l));
@@ -443,6 +469,7 @@ export function publishCheck({ root, staged = false, message = '', files: withFi
         if (t) hits.push({ file: f, line: n, kind: 'item', level: lvl(t) });
         else if (dm?.(l)) hits.push({ file: f, line: n, kind: 'data', level: 'flag' });
       });
+      nc?.set(id, hits.slice(at0).map(h => [h.line, h.kind, h.level]));
     }
     // (at commit time a run the file's committed version already holds is no new quote: git can list an unchanged or
     // barely touched line as added. Lesson (a review): a note quoting committed text refused every later edit there)
@@ -453,6 +480,7 @@ export function publishCheck({ root, staged = false, message = '', files: withFi
     for (const q of qs) hits.push({ file: f, line: q.line, kind: 'quote', level: q.words >= REFUSE_AT && !q.asked && (staged || !q.note) ? refuse : 'flag' });
     const tl = transcriptLine(rows); if (tl) hits.push({ file: f, line: tl, kind: 'transcript', level: 'flag' });
   }
+  nc?.save();
   if (message) {
     const rows = message.split(/\r?\n/).map((l, i) => ({ n: i + 1, l }));
     for (const { n, l } of rows) { const t = term(l); if (t) hits.push({ file: '(commit message)', line: n, kind: 'message', level: lvl(t) }); else if (dm?.(l)) hits.push({ file: '(commit message)', line: n, kind: 'data', level: 'flag' }); }

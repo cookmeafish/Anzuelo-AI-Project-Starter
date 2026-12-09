@@ -689,6 +689,19 @@ try {
     report(/--move-list/.test(eng) && /one by one/.test(eng) && /private half/.test(ag.slice(ag.indexOf('14. **Principles'), ag.indexOf('15. **Secure'))) && /\| 2026-12-09 \|[^\n]*private half/.test(ur),
       'publish-safe: the engine runbook moves files one by one with the user\'s OK, rule 14 names the private half, and a dated requirements row holds the principle', '');
   }
+  // Speed: the full check caches each file's name results by its blob id under a key from the check's code and the
+  // lists; a changed items list or typed-term list misses the cache and still refuses; the cache holds no private text
+  {
+    const K = fixture('cache', { clean: true }); put(K, 'docs/c.md', 'a walk past the Velmont Ridge today\n'); git(K, 'add', '-A');
+    const cf = path.join(K, 'tools/hooks/state/publish-cache.json'), refusedC = r => r.hits.some(h => h.file === 'docs/c.md' && h.line === 1 && h.level === 'refuse');
+    const a = check({ root: K, staged: false }), made = fs.existsSync(cf);
+    fs.appendFileSync(path.join(K, 'private/items.md'), '- Velmont Ridge\n'); const b = check({ root: K, staged: false });
+    const K2 = fixture('cache2', { clean: true }); put(K2, 'docs/c.md', 'a walk past the Brindlecombe Weir today\n'); git(K2, 'add', '-A'); check({ root: K2, staged: false });
+    put(K2, '.private-terms', 'Brindlecombe Weir\n'); const c = check({ root: K2, staged: false });
+    const body = made ? fs.readFileSync(cf, 'utf8') : '';
+    report(made && !refusedC(a) && refusedC(b) && c.hits.some(h => h.file === 'docs/c.md' && h.level === 'refuse') && !/velmont|quillmere|ostrander|brindlecombe/i.test(body + (fs.existsSync(path.join(K2, 'tools/hooks/state/publish-cache.json')) ? fs.readFileSync(path.join(K2, 'tools/hooks/state/publish-cache.json'), 'utf8') : '')),
+      'publish-safe: the full check caches results per file, and a changed items or typed-term list still refuses a cached file (no private text in the cache)', JSON.stringify({ made, a: refusedC(a), b: refusedC(b), c: c.hits.length }));
+  }
   // Task 5: a requirement row keeps the principle in generic words; the user's exact words, if kept, go to a private note
   { const pr = fs.readFileSync(path.join(STARTER, 'skills/project-rule/SKILL.md'), 'utf8');
     report(/tracked\s+row holds only that principle in generic words/.test(pr) && /--new-note/.test(pr) && /linked from the row by its handle/.test(pr),
