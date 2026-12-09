@@ -157,6 +157,12 @@ Phase A, open v2 tests to 0, in batches of about 15 (one chain per batch, releas
   2026-11-12: every open name is ported, fixed or triaged; the last fixes (stop rounds, other session, fit-checklist x3,
   stop-budget x2, engine-cache, own-scenarios-run, host-fixtures) wait for the post-restart sweep to leave the list.
   After the restart: v2 selftest (speed must pass), two chains with the 5-minute pool log, release, notices, prune.
+- [ ] Field note (2026-12-09, no fix yet; oversight asked for it logged): the outward-action guard (REQ outward-gate,
+  v2/guard.mjs, OUTWARD_MCP) refused a two-way local-AI hand-off (mcp__local-ai__submit_local_task): the word "submit"
+  matched. Cause: the starter's own sessions run the released engine (main, e50aee9), which predates the
+  localMcpServers exemption (94f54c7, on the unreleased branch). That works against the owner's local-AI-first rule
+  until the release. Later fix with its own test: check, after the release, that the starter's own session lets a
+  two-way task through, and whether a project whose config.json leaves localMcpServers out still gets the default.
 - [ ] Phase B, plan step 1b (2026-11-12): the guard takes nothing from hooks-main through use() (state, shell, runs,
   transcript, setupinfo, setup modules). Next: the user lines (one visible() filter, v2's), then the CLI.
   (Checked 2026-12-08: the guard's only use() hand-in left is H.upsetUnacknowledged (v2/guard.mjs line 230), which runs
