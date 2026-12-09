@@ -112,7 +112,7 @@ const PROOF = makeProof({ get ROOT() { return ROOT; }, read: (...a) => read(...a
   get LEARNED_NONE() { return LEARNED_NONE; }, get NOT_A_SOURCE() { return NOT_A_SOURCE; }, get NOTES_FILE() { return NOTES_FILE; } });
 // (the proof machinery, shared with engine v2: tools/hooks/proof.mjs)
 export const { ENFORCED, enforcedClaim, autoScopes, noteDirs, enforcementGaps, newProjectChecks, savedCopies, governedFiles, checkProof, COMPLAINT_DOESNT_HOLD, complaintDisproved, cmdHead, neverRan, shellParts } = PROOF;
-const { NEVER_AGAIN, CHECK_FILE, TEST_FILE, requirementScripts, wordsOf, pathKey } = PROOF;
+export const { NEVER_AGAIN, CHECK_FILE, TEST_FILE, requirementScripts, wordsOf, pathKey } = PROOF;
 import { WAKE_STATE, WAKE_KNOWN, isWakeTool, WAKE_ASK, WAKE_SAID, wakeFamily, wakeupsPending, watchersArmed, watcherLeft } from './wakeups.mjs';
 import { INJ_PLANTED, INJ_AIMED, INJ_WARNED } from './injection.mjs';
 export { isWakeTool, WAKE_ASK, wakeupsPending };
@@ -4764,7 +4764,7 @@ function cmdStop(data) {
 // Engine v2's begin and check for agents without hooks. The session is the Claude Code one when the command runs inside
 // it, else one fixed id per project. Check reads the session's transcript when there is one; with none, the routed
 // runbook's whole "Done when" list is for the agent to verify.
-async function v2Cli(cmd) {
+export async function v2Cli(cmd) {
   process.env.ANZUELO_ROOT ||= ROOT; if (cmd === 'begin') writeState('last-session.json', { at: new Date().toISOString(), source: 'begin' }); // (begin runs the hooks as a session would: a project installed mid-session, or set up in a helper, had no session start and its setup check never passed, 2026-11-25)
   const lib = await import('./v2/lib.mjs');
   // (the session: --session <id>, else the host's session id, else for "check" the newest turn the prompt hook recorded
@@ -4822,7 +4822,7 @@ async function v2Cli(cmd) {
   console.log(book?.items.length ? `CHECK: verify that each item of ${book.file} is really done (skip any that don't fit this work), fix what isn't, then answer:\n${book.items.map(it => `${it.n}. ${it.text}`).join('\n')}` : 'CHECK: PASS');
   return 0;
 }
-function cmdBegin() {
+export function cmdBegin() {
   const req = process.argv.slice(3).join(' ').trim();
   if (!req) { console.log('usage: node tools/hooks/hooks.mjs begin "<the user\'s request>"'); process.exit(1); }
   // (from a Claude Code session started in another folder: the request is recorded for that session, with its
@@ -4859,7 +4859,7 @@ function hookedSession() {
   // (a day-old record is another session's past turn, not this one)
   return best && best.at > mt('turn.json') && Date.now() - best.at < 24 * 3600_000 ? best.sid : '';
 }
-function cmdCheck() {
+export function cmdCheck() {
   syncAll();
   const i = process.argv.indexOf('--answer-file');
   if (i > 0 && !fs.existsSync(path.resolve(process.argv[i + 1] || ''))) { console.log(`CHECK: the answer file ${process.argv[i + 1] || '(none given)'} was not found. Write your answer there first.`); process.exit(1); }
@@ -4942,7 +4942,7 @@ export function costOf(transcript, last = 5) {
   }
   return reqs.slice(-last);
 }
-function cmdCost() {
+export function cmdCost() {
   const arg = k => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] || '' : ''; };
   const last = Math.max(1, +arg('--last') || 5);
   let tp = arg('--transcript');
@@ -4966,163 +4966,8 @@ const ENTRY = path.join(path.dirname(fileURLToPath(import.meta.url)), 'hooks.mjs
 const isMain = process.argv[1] && [fileURLToPath(import.meta.url), ENTRY].includes(path.resolve(process.argv[1]));
 if (isMain) {
   const cmd = process.argv[2] || '';
-  // (engine v2, for agents without hooks: begin prints the same reminder, check runs the same one end check)
-  if ((cmd === 'begin' || cmd === 'check') && engineOf() === 'v2' && !envOf('BENCH')) process.exit(await v2Cli(cmd));
-  if (cmd === 'begin') { cmdBegin(); process.exit(0); }
   // (the commands moved to cli.mjs (plan engine-v2-only, 1c-CLI))
   if (!/^(session|prompt|pretool|posttool|stop|subagentstop)$/.test(cmd)) { const C = await import('./cli.mjs'); if (C.COMMANDS.has(cmd)) await C.cli(cmd, SELF); } // (never on a hook event: speed)
-  if (cmd === 'check') cmdCheck();
-  if (cmd === 'cost') cmdCost();
-  if (cmd === 'restore') {
-    const item = process.argv[3] || '', own = readJSON(CONFIG(), {});
-    if (!(own.suspended || []).some(s => s.item === item)) { console.log(`not suspended: ${item || '(none given)'}. Suspended: ${(own.suspended || []).map(s => s.item).join(', ') || 'nothing'}`); process.exit(1); }
-    own.suspended = own.suspended.filter(s => s.item !== item);
-    fs.writeFileSync(CONFIG(), JSON.stringify(own, null, 2) + '\n');
-    flushEngineWrites(['tools/hooks/config.json']);
-    const hist = readJSON(path.join(STATE, 'friction.json'), {}); delete hist[item]; writeState('friction.json', hist);
-    console.log(`restored ${item}: it routes and checks again, with a fresh friction count.`); process.exit(0);
-  }
-  if (cmd === 'bench') { const b = bench(), budget = config().hookBudgetMs, slow = Object.entries(b).filter(([, v]) => v > budget); console.log(Object.entries(b).map(([k, v]) => `${k} ${v} ms`).join(', ') + ` (budget ${budget} ms)` + (slow.length ? `: TOO SLOW ${slow.map(([k]) => k).join(', ')}` : '')); process.exit(slow.length ? 1 : 0); }
-  // the full text of the steps the Stop hook asked for (its message to the user stays short)
-  // for a project's own hooks: how many background helpers or commands of this session are still running, so they can
-  // hold their own work checks the same way. Prints {"running": N, "ids": [...]}; exit 0.
-  // Usage: node tools/hooks/hooks.mjs jobs <transcript.jsonl>   (the hook input's transcript_path)
-  if (cmd === 'jobs') {
-    const f = process.argv[3] || '';
-    const rows = codexRows(read(f).split(/\r?\n/).filter(l => l.trim()).map(l => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean));
-    const ids = rows.length ? backgroundRunning(rows) : [];
-    console.log(JSON.stringify({ running: ids.length, ids })); process.exit(0);
-  }
-  // the session and prompt notices in full, when a host cut a long hook output down (fitOutput)
-  // node tools/hooks/hooks.mjs rule "<principle>" --why "<why>" [--enforced "<how>"] [--check '<json>' | --check-file <f>]
-  // A standing rule written everywhere it belongs in one step, without reading those files: the AGENTS.md line (CLAUDE.md
-  // synced), the dated user-requirements row, and with a check its requirements.json entry (validated as the audit does)
-  // and its rule-enforcement row. Lesson (efficiency trials): rule turns read requirements.json (49k characters),
-  // rule-enforcement.md (23k), user-requirements.md and AGENTS.md only to add a line to each, and carried all of it on
-  // every later request of the turn.
-  if (cmd === 'rule') {
-    const a = process.argv.slice(3), OPTS = ['--why', '--enforced', '--check', '--check-file', '--forbid'];
-    const opt = n => { const i = a.indexOf(n); return i >= 0 ? String(a[i + 1] || '') : ''; };
-    const principle = String(a.find((v, i) => !v.startsWith('--') && !OPTS.includes(a[i - 1])) || '').replace(/\s+/g, ' ').trim();
-    const why = opt('--why').replace(/\s+/g, ' ').trim().replace(/\.$/, '');
-    if (principle.split(' ').length < 4 || !why) { console.log('usage: node tools/hooks/hooks.mjs rule "<the rule as a principle, in your own words>" --why "<why it matters>" [--enforced "<hook: tag, a test file, or N/A and why>"] [--check \'<requirements.json entry>\' | --check-file <file.json>] [--forbid "<name>, <name>" [--private]]'); process.exit(2); }
-    // (in the starter itself, AGENTS.md's standing preferences are the template every new project starts from: a rule
-    // written there would ship one session's preference to all of them. Oversight, 2026-12-08)
-    if (exists('.starter-template')) { console.log('not written: this is the starter, where the "standing preferences" section of AGENTS.md is the template every new project starts from. Put an engine rule into its hard rules by hand, with a dated docs/checks/user-requirements.md row.'); process.exit(2); }
-    // --forbid: names that must never appear in the project become enforced terms (REQ: forbidden-terms). --private keeps
-    // them out of the repository too: a list in ~/.anzuelo/, which config.json points to. The rule's own wording never
-    // names them (the AGENTS.md line is shared).
-    const forbid = opt('--forbid').split(',').map(s => s.trim()).filter(Boolean);
-    if (forbid.length) {
-      const named = forbid.filter(t => new RegExp(`(?<![\\p{L}\\p{N}_-])${esc(t)}(?![\\p{L}\\p{N}_-])`, 'iu').test(`${principle} ${why}`));
-      if (named.length) { console.log(`not written: the rule's own words name ${named.join(', ')}; say the principle without the name ("never name the former client")`); process.exit(2); }
-      const C = abs('tools/hooks/config.json'), c = readJSON(C, {});
-      if (a.includes('--private')) {
-        if (!c.privateTermsFile) { c.privateTermsFile = `~/.anzuelo/private-terms-${path.basename(ROOT).toLowerCase().replace(/[^a-z0-9]+/g, '-')}.txt`; fs.writeFileSync(C, JSON.stringify(c, null, 2) + '\n'); }
-        const f = privateTermsPath(readJSON(C, {}));
-        fs.mkdirSync(path.dirname(f), { recursive: true });
-        const have = new Set(forbiddenTerms(readJSON(C, {})).map(t => t.toLowerCase()));
-        const add = forbid.filter(t => !have.has(t.toLowerCase()));
-        if (add.length) fs.appendFileSync(f, `${fs.existsSync(f) && !/\n$/.test(fs.readFileSync(f, 'utf8')) ? '\n' : ''}${add.join('\n')}\n`);
-        console.log(`forbidden (private, outside the repository): ${forbid.length} name(s) in ${f}`);
-      } else {
-        c.forbiddenTerms = [...new Set([...(c.forbiddenTerms || []), ...forbid])];
-        fs.writeFileSync(C, JSON.stringify(c, null, 2) + '\n');
-        console.log(`forbidden: ${forbid.join(', ')} (tools/hooks/config.json "forbiddenTerms")`);
-      }
-    }
-    const raw = opt('--check') || (opt('--check-file') ? read(abs(opt('--check-file'))) : '');
-    let check = null;
-    if (raw) {
-      try { check = JSON.parse(raw); } catch (e) { console.log(`not written: the check is not JSON (${e.message})`); process.exit(2); }
-      const bad = [];
-      if (!/^[a-z][a-z0-9-]+$/.test(String(check.tag || ''))) bad.push('"tag": lowercase words joined by hyphens');
-      else if (loadRequirements().reqs.some(r => r?.tag === check.tag)) bad.push(`"tag": ${check.tag} exists already`);
-      if (!check.message) bad.push('"message": what to do to satisfy it');
-      if (!check.when || typeof check.when !== 'object' || !Object.keys(check.when).length) bad.push('"when": the turns it applies to, kept specific');
-      if (!check.require || typeof check.require !== 'object' || !Object.keys(check.require).length) bad.push('"require": what must have happened');
-      for (const part of [check.when || {}, check.require || {}]) for (const k of ['promptMatches', 'promptNotMatches', 'answerMatches', 'answerNotMatches', 'toolRan', 'toolUsed', 'resultMatches'])
-        if (part[k]) { try { checkRe(part[k]); } catch (e) { bad.push(`"${k}": bad regex (${e.message})`); } }
-      if (bad.length) { console.log(`not written: ${bad.join('; ')}`); process.exit(2); }
-    }
-    const d = today(), how = check ? `hook: ${check.tag}` : forbid.length ? 'hook: forbidden-terms' : (opt('--enforced').trim() || 'not checked yet');
-    // AGENTS.md: a line under the standing preferences (the section is made when missing)
-    const H = "## The user's standing preferences", ag = read(abs('AGENTS.md')) || '';
-    const line = `- ${principle.replace(/[.!]?$/, '.')} Why: ${why}. Enforced by ${how}. (${d})`;
-    let out;
-    if (!ag.includes(H)) out = `${ag.replace(/\s*$/, '')}\n\n${H}\n${line}\n`;
-    else {
-      const at = ag.indexOf(H), next = ag.indexOf('\n## ', at + H.length), end = next < 0 ? ag.length : next;
-      const sec = ag.slice(at, end).replace(/\n- \(none yet\)[^\n]*/, '').replace(/\s*$/, '');
-      out = ag.slice(0, at) + `${sec}\n${line}\n` + (next < 0 ? '' : ag.slice(next));
-    }
-    fs.writeFileSync(absw('AGENTS.md'), out);
-    syncTwin();
-    const wrote = ['AGENTS.md (standing preferences; CLAUDE.md synced)'];
-    // docs/checks/user-requirements.md: the next numbered row, after the last one
-    const UR = 'docs/checks/user-requirements.md', ur = read(abs(UR)) || '| # | Date | What was asked (the principle) | Rule / doc | REQ tag |\n|---|---|---|---|---|\n';
-    const rows = [...ur.matchAll(/^\|\s*(\d+)\s*\|[^\n]*$/gm)], n = rows.reduce((m, r) => Math.max(m, +r[1]), 0) + 1;
-    const cell = s => String(s).replace(/\|/g, '/');
-    const row = `| ${n} | ${d} | ${cell(principle)} | standing preferences | ${cell(check ? check.tag : how)} |`;
-    const last = rows[rows.length - 1];
-    fs.mkdirSync(path.dirname(absw(UR)), { recursive: true });
-    fs.writeFileSync(absw(UR), last ? ur.slice(0, last.index + last[0].length) + '\n' + row + ur.slice(last.index + last[0].length) : `${ur.replace(/\s*$/, '')}\n${row}\n`);
-    wrote.push(`${UR} row ${n}`);
-    if (check) {
-      const RF = 'tools/hooks/requirements.json', reqs = readJSON(abs(RF), { requirements: [] });
-      (reqs.requirements ||= []).push(check);
-      fs.writeFileSync(absw(RF), JSON.stringify(reqs, null, 2) + '\n');
-      const RE = 'docs/checks/rule-enforcement.md';
-      fs.appendFileSync(absw(RE), `${/\n$/.test(read(abs(RE)) || '\n') ? '' : '\n'}| Project | ${cell(principle)} (standing preference, ${d}) | \`${RF}\` | stop, when ${cell(Object.keys(check.when).join(' + '))}: ${cell(Object.keys(check.require).join(' + '))} | ${check.tag} |\n`);
-      wrote.push(`${RF} check ${check.tag}`, `${RE} row`);
-    }
-    console.log(`rule written: ${wrote.join(', ')}.`);
-    if (check) console.log(`Next: a blocked and a passing scenario for ${check.tag} in tools/hooks/project-scenarios.mjs, then node tools/hooks/selfcheck.mjs --tags ${check.tag}; prove it on the complained-about state with node tools/hooks/hooks.mjs prove "<the command it runs>".`);
-    process.exit(0);
-  }
-  // node tools/hooks/hooks.mjs prove "<the check's command>" [--edge "<the edge case it passes>"]
-  // The proof a new check owes (REQ: check-proven) in one step: the files this turn's fix changed are put back as git's
-  // last commit has them (the state the user complained about), the check runs and should FAIL; the fixed files come
-  // back (always, even when the run errors) and it runs again and should PASS. Lesson (efficiency trials): agents built
-  // this by hand in 4 to 12 steps: copies in .cache/proof, git show redirects, broken samples.
-  if (cmd === 'prove') {
-    const a = process.argv.slice(3), check = String(a.find((v, i) => !v.startsWith('--') && a[i - 1] !== '--edge') || '').trim();
-    const edge = (() => { const i = a.indexOf('--edge'); return i >= 0 ? String(a[i + 1] || '').trim() : ''; })();
-    if (!check) { console.log('usage: node tools/hooks/hooks.mjs prove "<the command that runs the new check or test>" [--edge "<an edge case from this project\'s own words that it passes>"]'); process.exit(2); }
-    const git = (...g) => spawnSync('git', g, { cwd: ROOT, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
-    // the fix: tracked files changed since the last commit, apart from the check itself (files the command names, test
-    // and check files) and the project's records
-    const named = new Set(wordsOf(check).map(w => rel(w.replace(/^["']|["']$/g, ''))));
-    const fixed = (git('diff', '--name-only', 'HEAD').stdout || '').split(/\r?\n/).map(s => s.trim()).filter(Boolean)
-      .filter(p => !named.has(p) && !TEST_FILE.test(p) && !CHECK_FILE.test(p) && !/^(docs\/|tools\/hooks\/|\.cache\/|memory\/)|(^|\/)(AGENTS|CLAUDE|README|SKILL)\.md$/.test(p) && exists(p));
-    if (!fixed.length) { console.log('nothing to put back: this turn changed no tracked file the check governs (a new file, or a problem not in the project). Prove it on a sample of the problem instead: write one to .cache/, run the check on it (it fails), and on the real files (it passes).'); process.exit(2); }
-    // (a passing run may say "0 FAIL" or name a test "fails on zero": only a failure count above 0, a line that starts
-    // with FAIL or "not ok", or a RESULT: FAIL fails it. Lesson (trial v46): a passing run's "0 FAIL" took 3 prove runs)
-    const run = () => { const r = spawnSync(check, { shell: true, cwd: ROOT, encoding: 'utf8', timeout: 600000, maxBuffer: 64 * 1024 * 1024 }); const out = `${r.stdout || ''}${r.stderr || ''}`; return { out, ok: r.status === 0 && !/\b[1-9]\d* (tests? )?(FAIL(ED|S|URES?|ING)?)\b|^\s*(FAIL(ED)?|not ok)\b|\bRESULT:\s*FAIL\b|✖/im.test(out) }; };
-    const tail = s => s.trim().split(/\r?\n/).slice(-6).map(l => `  ${l.slice(0, 200)}`).join('\n');
-    // (each file goes back with its own modification time too: the put-back is no change. Lesson (trial): the end check
-    // took the put-back for code changed after the tests had passed, and asked for them again)
-    const keep = new Map(fixed.map(p => [p, [fs.readFileSync(abs(p)), fs.statSync(abs(p))]]));
-    let before;
-    try {
-      for (const p of fixed) { const old = spawnSync('git', ['show', `HEAD:${p}`], { cwd: ROOT, maxBuffer: 64 * 1024 * 1024 }); if (old.status === 0) fs.writeFileSync(absw(p), old.stdout); }
-      before = run();
-    } finally { for (const [p, [b, st]] of keep) { fs.writeFileSync(absw(p), b); try { fs.utimesSync(absw(p), st.atime, st.mtime); } catch { } } }
-    const after = run();
-    const list = fixed.slice(0, 4).join(', ') + (fixed.length > 4 ? ` +${fixed.length - 4} more` : '');
-    console.log(`BEFORE THE FIX (git HEAD version of ${list}): ${before.ok ? 'PASS' : 'FAIL'}\n${tail(before.out)}`);
-    console.log(`AFTER THE FIX: ${after.ok ? 'PASS' : 'FAIL'}\n${tail(after.out)}`);
-    // (when the fix is the check itself, putting back the other files proves nothing: the check's old version is what
-    // missed it. Lesson (trial v38): a fixed letter check got NOT PROVEN, because a wording file was put back instead)
-    const own = (git('diff', '--name-only', 'HEAD').stdout || '').split(/\r?\n/).map(s => s.trim()).filter(p => p && (named.has(p) || CHECK_FILE.test(p)) && exists(p));
-    if (before.ok && own.length) { console.log(`NOT THIS WAY: the fix changed the check itself (${own.slice(0, 3).join(', ')}), so putting back the other files proves nothing. Prove it on a sample: save the output the user complained about in .cache/, run the check's old version (git show HEAD:${own[0]}) and the new one on it: the old passes it, the new fails it.`); process.exit(2); }
-    if (before.ok) { console.log('NOT PROVEN: the check passes on the state before the fix, so it would not have caught the problem. Make it test what went wrong.'); process.exit(1); }
-    if (!after.ok) { console.log('NOT PROVEN: the check fails on the fixed files. Fix the code or the check.'); process.exit(1); }
-    const proven = `Proven: fails on the version before the fix (git HEAD: ${list}); passes on all ${fixed.length} fixed file(s) and the files it covers, ${edge ? `and an edge case: ${edge}` : 'and an edge case: <one from this project\'s own words>'}`;
-    if (edge) { fs.mkdirSync(path.dirname(absw(NOTES_FILE)), { recursive: true }); fs.appendFileSync(absw(NOTES_FILE), `${proven}\n`); console.log(`PROVEN. Written to ${NOTES_FILE}: ${proven}`); }
-    else console.log(`PROVEN on the earlier state. Add the edge case and write this line to ${NOTES_FILE}: ${proven}`);
-    process.exit(0);
-  }
   if (!['session', 'prompt', 'pretool', 'posttool', 'stop', 'subagentstop'].includes(cmd)) {
     console.log('usage: node tools/hooks/hooks.mjs begin "<the user\'s request>" | check --answer-file <file> | run "<command>" | why | checks | sync | bench | restore <item>\n' +
       '       node tools/hooks/hooks.mjs last [N] [--json] | prune [--dry] | contract [--json] | shown <key> --session <id> | jobs <transcript>\n' +
