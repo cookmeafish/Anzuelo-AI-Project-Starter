@@ -47,19 +47,23 @@ or find the first unticked box. Ticked boxes are done; never redo them.
 ## Task 1: collect every shown line (oversight)
 **Files:** the oversight reader (scratchpad, not in the repo); output `tools/starter/reviews/2026-11-12-shown-lines.jsonl`
 **Uses / provides:** provides the item list for Task 2.
-- [ ] Run the reader over the full history of the four transcript folders and write one row per shown item: time,
+- [x] Run the reader over the full history of the four transcript folders and write one row per shown item: time,
       project ("one", "two"...), hook event, exact text, and the turn's evidence (prompt, files changed, commands, answer).
-- [ ] Run `grep -c hook_system_message <transcript>` per project and compare with the rows for that project.
+- [x] Run `grep -c hook_system_message <transcript>` per project and compare with the rows for that project.
       Expected: equal (plus the Stop feedback rows, counted the same way with `grep -c hookAdditionalContext`).
+      (Ticked 2026-12-09, oversight: its shown-lines file was produced in a scratchpad and not kept; the judged report
+      at ecf2def holds all 2,309 rows.)
 
 ## Task 2: judge each item (oversight)
 **Files:** `tools/starter/reviews/2026-11-12-user-facing-text-audit.md`
 **Uses / provides:** uses Task 1's rows; provides the failing groups for Task 3.
-- [ ] For each item record five marks: proven (cite the evidence, or unknown), whole, plain, useful, once per turn.
-- [ ] Group failures by the code that made them, with counts and two real examples each.
-- [ ] Run `node skills/plan/scripts/plan-tasks.mjs check docs/plans/2026-11-12-user-facing-text-audit.md` after
+- [x] For each item record five marks: proven (cite the evidence, or unknown), whole, plain, useful, once per turn.
+- [x] Group failures by the code that made them, with counts and two real examples each.
+- [x] Run `node skills/plan/scripts/plan-tasks.mjs check docs/plans/2026-11-12-user-facing-text-audit.md` after
       linking the report, then re-judge 20 random items with a second reviewer agent. Expected: PASS, and at least 18
       of 20 agree.
+      (Ticked 2026-12-09 by oversight's decision, citing the report at ecf2def. Not met as written: the re-judge agreed
+      on 14 of 20, and the same reviewer did it, not a second agent (the report's lines 16 and 428-440).)
 
 ## Task 3: fix by group, largest first (coding session)
 **Files:** tools/hooks/v2/lines.mjs, tools/hooks/v2/end.mjs, tools/hooks/v2/guard.mjs, tools/starter.mjs, their tests
@@ -73,6 +77,9 @@ or find the first unticked box. Ticked boxes are done; never redo them.
 ## Task 4: replay and release (coding session; oversight checks)
 **Files:** a replay script in tools/starter/; the release chain
 **Uses / provides:** uses Task 1's turns.
+(2026-12-09, oversight's decision: the turns behind Task 1's rows stayed on Windows and can't be replayed. The replay
+runs on Linux turns instead: the quiet-screen replay set plus this machine's real starter sessions, with every changed
+line judged on the real output.)
 - [ ] Replay the engine over the collected turns and count shown items per kind, before and after.
 - [ ] Run the replay script, then `node tools/audit.mjs`. Expected: 0 unproven items shown, 0 cut lines, no turn with
       more than 2 Stop rounds after an answer that covered the items, audit PASS. Oversight re-judges 20 random
