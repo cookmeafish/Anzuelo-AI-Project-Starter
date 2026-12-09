@@ -2481,6 +2481,26 @@ report(/would run/.test(healthGaps(acts([user('add a step'), rule, say('Added.')
   const general = fx([user('exporting "Q3 report.pdf" crashes'), ...base, ed('run(sanitize(name))'), call('Edit', { file_path: path.join(dir, 'test/export.test.js'), old_string: 'x', new_string: 'test("Q3 report.pdf", () => {})' }), passRun, say('Fixed.')]);
   report(keyedP.length === 1 && /keys on the report's own example \("Q3 report\.pdf"\)/.test(keyedP[0]) && bareP.length === 1 && /only catches, retries or waits/.test(bareP[0]) && causeP.length === 0 && general.length === 0,
     'end: a fix keyed on the report\'s own example, or only a bare catch, retry or timeout, is named as a patch; the root cause in the answer releases the second, and a general fix that names the example only in a test is not', JSON.stringify({ keyedP, bareP, causeP, general }));
+  // (the failing run on the old code may come after the edit: in another folder (a worktree of the old commit), or with
+  // the fix reverted, run, and restored. A fail with no code change before the pass, or another command, still proves
+  // nothing. Lesson (fix-proof replay, 2026-12-08): both proven fixes in the sample were held)
+  { const wt = path.join(os.tmpdir(), 'ff-old'), failOld = call('Bash', { command: `cd ${wt} && node --test test/export.test.js` }, 'not ok 1 - exports the label\n# fail 1');
+    const back = call('Edit', { file_path: path.join(dir, 'src/export.js'), old_string: 'b', new_string: 'a' }), again = call('Edit', { file_path: path.join(dir, 'src/export.js'), old_string: 'a', new_string: 'b' });
+    // (only a run shown to be on unchanged code counts: every edited file reverted by edits that undo the turn's own, or a
+    // worktree the turn added at HEAD before any commit of the edits and never edited. Oversight, 2026-12-09: a failed
+    // attempt followed by a fix proves nothing about the old code)
+    const addWt = call('Bash', { command: `git worktree add -q --detach ${wt} HEAD` }, ''), fix2 = call('Edit', { file_path: path.join(dir, 'src/format.js'), old_string: 'c', new_string: 'd' });
+    const inWorktree = fx([user('the export is broken'), dbg, fix, addWt, failOld, passRun, say('Fixed.')]);
+    const reverted = fx([user('the export is broken'), dbg, fix, back, failRun, again, passRun, say('Fixed.')]);
+    const partial = fx([user('the export is broken'), dbg, fix, fix2, back, failRun, again, passRun, say('Fixed.')]);
+    const attempt = fx([user('the export is broken'), dbg, fix, failRun, call('Edit', { file_path: path.join(dir, 'src/export.js'), old_string: 'b', new_string: 'e' }), passRun, say('Fixed.')]);
+    const afterCommit = fx([user('the export is broken'), dbg, fix, call('Bash', { command: 'git commit -qam wip' }, ''), addWt, failOld, passRun, say('Fixed.')]);
+    const wtEdited = fx([user('the export is broken'), dbg, fix, addWt, call('Edit', { file_path: path.join(wt, 'src/export.js'), old_string: 'a', new_string: 'b' }), failOld, passRun, say('Fixed.')]);
+    const subdir = fx([user('the export is broken'), dbg, fix, call('Bash', { command: 'cd test && node --test test/export.test.js' }, 'not ok 1'), passRun, say('Fixed.')]);
+    const otherOld = fx([user('the export is broken'), dbg, fix, addWt, call('Bash', { command: `cd ${wt} && node --test test/other.test.js` }, 'not ok 1'), passRun, say('Fixed.')]);
+    report(inWorktree.length === 0 && reverted.length === 0 && [partial, attempt, afterCommit, wtEdited, subdir, otherOld].every(h => h.length === 1 && /Show the fix on the failure itself/.test(h[0])) && proven.length === 0 && afterOnly.length === 1 && otherCmd.length === 1,
+      'end: a fix proven on the old code after the edit (a worktree added at HEAD before any commit and never edited, or every edit undone) passes; a partial revert, a failed attempt then a fix, a worktree after a commit or edited, a folder of the project, or another command is still held',
+      JSON.stringify({ inWorktree, reverted, partial, attempt, afterCommit, wtEdited, subdir, otherOld })); }
   { // REQ: repeat-planned. A problem back within 14 days needs a plan and a sweep, or "Not a repeat: <why>"
     const { repeatGaps } = await import('./end.mjs'), rec = path.join(dir, 'tools/hooks/state/issues.json'), notes = path.join(dir, '.cache/turn-notes.md');
     const day = n => new Date(Date.now() - n * 86400_000).toISOString(), plan = call('Write', { file_path: path.join(dir, 'docs/plans/2026-11-12-export-label.md'), content: '# Plan' });
