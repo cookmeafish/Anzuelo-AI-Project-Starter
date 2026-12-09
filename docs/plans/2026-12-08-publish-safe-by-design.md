@@ -76,6 +76,24 @@ Each gap gets a test that records the limit (expected to pass, so a later fix sh
   (`commit-msg`).
 - [ ] Data-derived terms: exactly which fields count (named in this task before code), a minimum length, common words
   skipped, whole-word matching; a git-ignored allow-list and a "reviewed, generic" mark.
+  Definition (Task 3b, proposed 2026-12-09, for oversight's review before code):
+  - Sources: files git ignores (`git ls-files --others --ignored --exclude-standard`) under the private half (except
+    its own lists: items, generic, allow), `profiles/*/` and `data/`. Only .json, .csv, .tsv, .yaml/.yml and the
+    front matter of .md. At most 2,000 files and 1 MB each; anything over is skipped with an audit note.
+  - Fields: values under a key or column header whose words (camelCase and _ split, any case) are one of: name, title,
+    client, customer, company, organization, org, brand, product, project, person, contact, author, owner, place,
+    location, city, venue, handle, username. Nested JSON counts by its last key. Lists of strings under such a key
+    count item by item. Nothing else (no free text, notes or descriptions).
+  - A value counts when it is 4 to 60 characters, at most 6 words, has a distinctive word (not common, everyday, a date
+    or a number), and is not a URL, an email address or a path.
+  - Matching: the same matcher as the typed terms (whole word parts, plurals, no cross-word matches).
+  - Level: flag only ("names something from the private data, check this"), never refuse, in the commit check, the
+    audit and public-copy.
+  - "Reviewed, generic" mark: `<private>/generic.txt`, as for items. Allow-list: `<private>/allow.txt`, names the
+    user publishes on purpose (their own public brand): never flagged from the data. Both git-ignored with the
+    private half.
+  - Speed: terms cached under the engine state, keyed by each source file's size and mtime; worktrees read the main
+    folder's cache and never write it.
 - [ ] Quotes: the exact user-message log per host (Claude Code's transcripts, Codex's, the engine's own history),
   with pasted third-party text stripped out of "the user's words"; text normalized first (case, spacing,
   punctuation); runs that also appear in the engine's own tracked text or code are ignored. Refuse at 8+
