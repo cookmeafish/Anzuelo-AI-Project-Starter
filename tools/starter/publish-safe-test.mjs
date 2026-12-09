@@ -122,6 +122,13 @@ try {
   const rs = check({ root: sp, staged: true }); shown.push(rs.text);
   report(at(rs, 'docs/s.md', 1).some(h => h.level === 'refuse') && has(rs, 'quote', 'docs/s.md', 'refuse') && at(rs, 'docs/s.md', 3).some(h => h.kind === 'item'),
     'publish-safe: with the engine split, config, history and the private half are read from .anzuelo/local', JSON.stringify(rs.hits));
+  // (a split project that tracks its own private/ at the root: one private half, .anzuelo/local/private; the tracked
+  // private/ is the project's content, checked like any file, never read as the items list)
+  put(sp, 'private/items.md', `- Velmora Tide\nabout ${ITEMS[1]}\n`); git(sp, 'add', '-f', 'private/items.md');
+  stage(sp, { 'docs/t.md': 'at Velmora Tide\n' });
+  const rsp = check({ root: sp, staged: true });
+  report(lib?.privateDirOf?.(sp) === path.join(sp, '.anzuelo/local/private') && !at(rsp, 'docs/t.md').length && at(rsp, 'private/items.md', 2).some(h => h.level === 'refuse'),
+    'publish-safe: in a split project with its own tracked private/, the private half is .anzuelo/local/private alone; the tracked private/ is checked as content, never read as the items list', JSON.stringify({ dir: lib?.privateDirOf?.(sp) === path.join(sp, '.anzuelo/local/private'), t: at(rsp, 'docs/t.md'), p: at(rsp, 'private/items.md') }));
 
   // 5. publishable false turns refusals into warnings
   const ro = check({ root: fixture('off', { cfg: { publishable: false } }), staged: true });
