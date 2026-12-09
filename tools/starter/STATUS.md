@@ -157,6 +157,19 @@ Phase A, open v2 tests to 0, in batches of about 15 (one chain per batch, releas
   2026-11-12: every open name is ported, fixed or triaged; the last fixes (stop rounds, other session, fit-checklist x3,
   stop-budget x2, engine-cache, own-scenarios-run, host-fixtures) wait for the post-restart sweep to leave the list.
   After the restart: v2 selftest (speed must pass), two chains with the 5-minute pool log, release, notices, prune.
+- [ ] Unexplained flake (2026-12-09): the first release chain on c92d6fa (1b head) failed one old-suite test,
+  "engine-cache: a project reuses a recorded engine pass ...". The rerun's chain A (c92d6fa-r1) passed it.
+  Evidence: it passes alone on c92d6fa and on 3c3941f in the chain's environment (no STARTER_ENGINE; with the
+  selftest-speed tag that gates it), and inside the chain's own frozen worktree. From the failure detail, the mode lines,
+  the planted own-probe failure, exit 1, tags, --full and a changed engine file all held. The nested run recorded its
+  smoke set as passed, which it does only with no engine test failing. The unproven conditions are a PASS line, the
+  "reused" note and "failing tests: prompt: own probe" first. The likely one is another project-level test failing
+  under the full run's load, ahead of the own probe; the detail's 900-character cut hid that line. Ruled out:
+  ENGINE_MTIME and the mirror stamps (with an emptied state folder every mirror is stamped and saved whatever the engine
+  time), a shared fixture base (each process builds its own), and DRY_STATE (only the check command sets it). The
+  "empty state after bench" seen first came from a local run under STARTER_ENGINE=v2, where bench-caches is a known
+  v2 failure, not from the chain. The detail now leads with each condition and the failing-tests line, so a next
+  occurrence names its cause.
 - [ ] Field note (2026-12-09, no fix yet; oversight asked for it logged): the outward-action guard (REQ outward-gate,
   v2/guard.mjs, OUTWARD_MCP) refused a two-way local-AI hand-off (mcp__local-ai__submit_local_task): the word "submit"
   matched. Cause: the starter's own sessions run the released engine (main, e50aee9), which predates the
