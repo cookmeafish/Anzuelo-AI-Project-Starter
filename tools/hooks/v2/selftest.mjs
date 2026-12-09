@@ -87,7 +87,7 @@ let pass = 0, fail = 0;
 const report = (ok, name, detail = '') => { stopIfAsked(); if (ok) pass++; else { fail++; console.log(`FAIL  ${name}  -> ${detail}`); } };
 // (a load above the CPU count makes a timing void, not failed; the release's quiet-window wait waits for it to drop.
 // Lesson (2026-12-09): a local model's benchmark held the load near 35 on 28 CPUs and release chains failed speed tests)
-{ const busy = typeof machineBusy === 'function' ? [machineBusy({ load: 40, cpus: 28 }), machineBusy({ load: 10, cpus: 28 }), machineBusy({ load: 0, cpus: 4 })] : null;
+{ const busy = typeof machineBusy === 'function' ? [machineBusy({ load: 40, cpus: 28 }), machineBusy({ load: 10, cpus: 28 }), machineBusy({ load: 0, cpus: 4 }), machineBusy({ load: 22, cpus: 28 }), machineBusy({ load: 20, cpus: 28 })] : null;
   const qd = testDir('quiet-'), qw = load => spawnSync(process.execPath, ['--input-type=module', '-e', `import { waitQuiet, releaseLock, timingLock } from ${JSON.stringify(new URL('../selftest-cache.mjs', import.meta.url).href)}; const q = await waitQuiet(1200, { dir: ${JSON.stringify(qd)}, step: 200 }); if (q) releaseLock(timingLock(${JSON.stringify(qd)})); console.log(q);`],
     { encoding: 'utf8', env: { ...process.env, ANZUELO_TEST_LOAD: String(load), STARTER_SELFTEST_RUNNING: qd } }).stdout.trim();
   const waits = [qw(999), qw(0.01)];
@@ -97,8 +97,8 @@ const report = (ok, name, detail = '') => { stopIfAsked(); if (ok) pass++; else 
   const was = { l: process.env.ANZUELO_TEST_LOAD, r: process.env.STARTER_SELFTEST_RUNNING }, keep = noted, lines = [], log = console.log;
   process.env.ANZUELO_TEST_LOAD = '999'; process.env.STARTER_SELFTEST_RUNNING = testDir('quiet-runs-'); console.log = s => lines.push(String(s));
   let ok; try { ok = timeVerdict(false, 'speed: probe', '{"prompt":99}'); } finally { console.log = log; noted = keep; for (const [k, v] of [['ANZUELO_TEST_LOAD', was.l], ['STARTER_SELFTEST_RUNNING', was.r]]) if (v === undefined) delete process.env[k]; else process.env[k] = v; }
-  report(JSON.stringify(busy) === '[40,0,0]' && JSON.stringify(waits) === '["false","true"]' && ok === true && /void: machine busy \(load 999 on \d+ CPUs\)/.test(lines.join('\n')),
-    'speed: a load above the CPU count makes an over-limit time void (a note, not a failure), and the release waits for the load to drop before timing', JSON.stringify({ busy, waits, ok, lines })); }
+  report(JSON.stringify(busy) === '[40,0,0,22,0]' && JSON.stringify(waits) === '["false","true"]' && ok === true && /void: machine busy \(load 999 on \d+ CPUs\)/.test(lines.join('\n')),
+    'speed: a load above 3/4 of the CPUs makes an over-limit time void (a note, not a failure), and the release waits for the load to drop before timing', JSON.stringify({ busy, waits, ok, lines })); }
 // (the runbook list is parsed once per run, but a runbook rewritten in that run, or a new one, is read fresh)
 {
   const { runbooks } = await import('./lib.mjs');

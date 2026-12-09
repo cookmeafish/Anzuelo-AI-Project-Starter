@@ -216,11 +216,11 @@ export function otherSuites(dir = runningDir(), { busy = false } = {}) {
   }
   return n;
 }
-// The machine's own load, beside the registered runs: a 1-minute load average above the CPU count (0 on Windows,
+// The machine's own load, beside the registered runs: a 1-minute load average above 3/4 of the CPUs (0 on Windows,
 // where os.loadavg() is always 0) is busy, and a time taken then proves nothing (void). ANZUELO_TEST_LOAD sets the load
 // for the tests. Lesson (2026-12-09): a local model's benchmark held the load near 35 on 28 CPUs, and release chains
 // failed speed tests with no other self-test run on the machine.
-export const machineBusy = ({ load = Number(process.env.ANZUELO_TEST_LOAD) || os.loadavg()[0], cpus = os.cpus().length } = {}) => load > cpus ? Math.round(load * 10) / 10 : 0;
+export const machineBusy = ({ load = Number(process.env.ANZUELO_TEST_LOAD) || os.loadavg()[0], cpus = os.cpus().length } = {}) => load > 0.75 * cpus ? Math.round(load * 10) / 10 : 0;
 // marks this run as only waiting (or working again), and the turn to time a hook: one run at a time on the machine
 export function markWaiting(waiting, dir = runningDir()) {
   const f = path.join(dir, `${process.pid}.json`), cur = readJSON(f);

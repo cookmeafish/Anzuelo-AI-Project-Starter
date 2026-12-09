@@ -10465,9 +10465,11 @@ if (!TAGS && !HELPER && !REUSE) {
     let turn = false;
     // (an upgrade's own run does not wait: it times the hooks itself, and a busy machine only marks the timing as
     // shared. Lesson (a field report): an upgrade sat 10 minutes here while a trial's self-tests ran)
+    // (a release run also waits for the machine's load to drop; a project's own run does not, so a busy machine adds no
+    // 10-minute wait to its self-test: there the load only makes the timing void)
     const wait = process.env.STARTER_NO_TIMING_WAIT ? 0 : 600_000;
     for (const t0 = Date.now(); Date.now() - t0 <= wait; await new Promise(r => setTimeout(r, wait ? 5000 : 0)))
-      if (!otherSuites(undefined, { busy: true }) && (turn = takeLock(lock, { what: 'stop timing' }).taken)) break;
+      if (!otherSuites(undefined, { busy: true }) && !(process.env.ANZUELO_RELEASE && machineBusy()) && (turn = takeLock(lock, { what: 'stop timing' }).taken)) break;
     // (the machine's own load counts as sharing it: void, not failed. Lesson (2026-12-09): a local model's benchmark)
     const load = machineBusy(), others = otherSuites(undefined, { busy: true }) + (turn ? 0 : 1) + (load ? 1 : 0);
     const samples = [];
