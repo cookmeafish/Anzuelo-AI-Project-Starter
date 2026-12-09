@@ -268,7 +268,7 @@ Rules for every step:
   - The upgrade helpers (TEST_GLOBS, noteEngineChange, changelogSince, breakingItems, upgradeReport, withReviewBlock,
     fastestBench, probeEngine) move to tools/hooks/upgrade.mjs, and fitGaps moves to fit.mjs if its closure is
     fit-only.
-- [ ] S3 skills.mjs imports settings, fit, sync and enginewrites. LEFT -1.
+- [x] S3 (done 2026-12-09) skills.mjs imports settings, fit, sync and enginewrites. LEFT -1.
 - [ ] S4 packs.mjs, including its dynamic import of syncAll after install or prune. That import is covered by the
   v2 selftest's `packs.mjs install knowledge` in a split layout (selftest.mjs about line 2996) and by selfcheck's setup
   (selfcheck.mjs line 226). LEFT -1.

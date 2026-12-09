@@ -16,7 +16,10 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { ROOT, config, syncAll, findLibrary, CORE_SKILLS, today, usageOf, flushEngineWrites, bulkDir } from './hooks/hooks-main.mjs';
+import { ROOT, config, today, usageOf, bulkDir } from './hooks/settings.mjs';
+import { findLibrary } from './hooks/fit.mjs';
+import { syncAll, CORE_SKILLS } from './hooks/sync.mjs';
+import { flushEngineWrites } from './hooks/enginewrites.mjs';
 import { where, whereWrite, relOf } from './hooks/paths.mjs';
 
 const cfg = config();

@@ -2654,7 +2654,7 @@ if (STARTER_REPO) { // (no module but the hook entry imports hooks.mjs or hooks-
   // (audit.mjs stays until 1d moves the router and the end-check readers it needs. An import may run over several
   // lines: no quote can come before "from", so the match cannot run past another import's module. Lesson (a plan
   // review, 2026-12-09): the one-line pattern missed audit.mjs's multi-line import)
-  const LEFT = ['tools/audit.mjs', 'tools/new-project.mjs', 'tools/packs.mjs', 'tools/skills.mjs', 'tools/starter.mjs'], IMP = /^\s*(?:(?:import|export)\b[^'"]*?\bfrom|(?:const|let)\s[^=;'"]*?=\s*await\s+import\()\s*['"](?:\.{1,2}\/)*(?:hooks\/)?hooks(?:-main)?\.mjs['"]/m;
+  const LEFT = ['tools/audit.mjs', 'tools/new-project.mjs', 'tools/packs.mjs', 'tools/starter.mjs'], IMP = /^\s*(?:(?:import|export)\b[^'"]*?\bfrom|(?:const|let)\s[^=;'"]*?=\s*await\s+import\()\s*['"](?:\.{1,2}\/)*(?:hooks\/)?hooks(?:-main)?\.mjs['"]/m;
   // (a re-export and a destructured dynamic import over several lines count too: oversight's S1 review, 2026-12-09)
   const fx = ["import {\n  a, b,\n  c,\n} from './hooks/hooks-main.mjs';", "import { a } from './hooks/hooks-main.mjs';", "const { syncAll } = await import('./hooks/hooks-main.mjs');",
     "export { a, b } from './hooks/hooks-main.mjs';", "export * from '../hooks.mjs';", "const {\n  a,\n  b,\n} = await import('./hooks/hooks-main.mjs');"];
