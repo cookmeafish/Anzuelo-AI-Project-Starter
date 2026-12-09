@@ -216,7 +216,7 @@ export function procedureGaps(turn, acts, again, books = runbooks()) { const p =
   if (again || checkOff('runbook-exists') || turn.runbook || NONE_FITS.test(`${acts.said || ''}\n${acts.answer || ''}`) || books.some(b => opened(b, acts)) || acts.calls.some(c => c.name === 'Write' && /(^|\/)docs\/playbooks\/[^/]+\.md$|(^|\/)skills\/[^/]+\/SKILL\.md$/.test(p(c)))) return [];
   let trees = null; const inRepo = f => { if (!trees) { trees = [root, ...((spawnSync('git', ['worktree', 'list', '--porcelain'], { cwd: ROOT, encoding: 'utf8', timeout: 5000 }).stdout || '').match(/^worktree .+$/gm) || []).map(l => l.slice(9).trim().replace(/\\/g, '/'))].map(t => t.toLowerCase().replace(/\/+$/, '') + '/'); } const q = f.toLowerCase(); return trees.some(t => q.startsWith(t) || ('/' + q.replace(/^([a-z]):/, '$1')).startsWith(t.replace(/^([a-z]):/, '/$1'))); }; const script = acts.calls.some(c => c.name === 'Write' && !inRepo(p(c)) && (/\.(sh|cmd|bat|ps1)$/i.test(p(c)) || (/\.(m?js|cjs|py)$/i.test(p(c)) && /\b(spawn|exec|execSync|child_process|subprocess|Start-Process)\b/.test(String(c.input?.content || ''))))), sent = acts.calls.filter(c => c.name === 'SendMessage').map(c => ({ to: String(c.input?.to || ''), w: new Set(String(c.input?.message || '').toLowerCase().match(/[a-z]{4,}/g) || []) })); // (a file in any worktree of this repository is project work: engine code written in a second checkout was flagged as a script outside the project. Oversight, 2026-11-15)
   const same = sent.some((a, i) => sent.some((b, j) => j > i && a.to !== b.to && a.w.size > 5 && [...a.w].filter(x => b.w.has(x)).length >= 0.6 * Math.min(a.w.size, b.w.size)));
-  return script || same ? [`This looks like a new kind of task with no runbook. ${script ? 'A command script was written' : 'The same instruction went to several sessions'}: leave a runbook for it (rule 2, the runbook-create skill; one that would help other projects goes to the starter through docs/starter-feedback.md), or say in one line why it is a one-off.`] : []; }
+  return script || same ? [`New kind of task: leave a runbook for it, or say why it's a one-off. ${script ? 'A command script was written' : 'The same instruction went to several sessions'} and no runbook covers it: leave one (rule 2, the runbook-create skill; one that would help other projects goes to the starter through docs/starter-feedback.md), or say in one line why it is a one-off.`] : []; }
 export function unroutedGaps(turn, acts, again, books = runbooks()) {
   if (again || checkOff('runbook-exists') || !worked(acts) || /<(cross-session-message|agent-message|task-notification)\b|^This session is being continued from a previous conversation/m.test(acts.heard || '') || fs.existsSync(at('SETUP-PROMPT.md')) && !fs.existsSync(at('.starter-template'))) return [];
   const said = `${acts.said || ''}\n${acts.answer || ''}\n${notesOf(acts)}`;
@@ -278,7 +278,7 @@ export function reviewGaps(turn, acts, books = runbooks()) {
   if (judged.length) why.push(`what the work produced, against these items of ${book.file}: ${judged.map(it => it.n).join(', ')}`);
   if (!why.length) return [];
   const asked = acts.calls.some(c => /^(Agent|Task)$/.test(c.name) && /\b(fresh|independent|blind|outside)\b[^\n]{0,40}\breview|has not seen/i.test(`${c.input.description || ''} ${c.input.prompt || ''}`));
-  return asked ? [] : [`Before the answer, have one reviewer who hasn't seen the work check it. Use a fresh reviewer (one helper for all of it; a cheaper model such as "sonnet"; the word "fresh review" in its brief). Give it only ${why.join('; and ')}. Never your reasoning. Ask for each problem with its file and line, in under 150 words, then check what it reports and fix what holds.`];
+  return asked ? [] : [`Before the answer, have one reviewer new to the work check it. Use a fresh reviewer (one helper for all of it; a cheaper model such as "sonnet"; the word "fresh review" in its brief). Give it only ${why.join('; and ')}. Never your reasoning. Ask for each problem with its file and line, in under 150 words, then check what it reports and fix what holds.`];
 }
 
 // The items of that runbook no script can check: on a turn that changed files, the agent itself goes over them once at
@@ -499,7 +499,7 @@ export function upsetGaps(turn, acts) {
   const named = /\bIssue:[^\n]*?\|\s*runbook:\s*([\w-]+)/i.exec(issueText)?.[1];
   const files = named ? [`docs/playbooks/${named}.md`, `skills/${named}/SKILL.md`, `tools/starter/runbooks/${named}.md`] : [];
   if (named && files.some(f => fs.existsSync(at(f))) && !acts.calls.some(c => (c.name === 'Read' && files.some(f => String(c.input?.file_path || '').replace(/\\/g, '/').endsWith(f))) || (c.name === 'Skill' && new RegExp(`(^|:)${named}$`).test(String(c.input?.skill || '')))))
-    out.push(`The runbook for this complaint, ${named}, was not opened before this answer. It is the one your Issue line names: open it and follow it to the end before the answer.`);
+    out.push(`Open the runbook for this complaint, ${named}: it was not opened before this answer. It is the one your Issue line names: follow it to the end before the answer.`);
   if (!ruleAsk) {
     if (!/^\s*Scope\s*:\s*\S|\bevery (?:case|place|one|item|line|row|file|page|screen|amount)\b|\ball \d+\b|\b\d+ (?:checked|cases|places|items|lines|rows|files)\b/im.test(both))
       out.push('Give the point in general terms with every case it covers ("Scope: <the point in general terms> - <every case it covers, checked>"), not only the example the user showed.');
@@ -569,7 +569,7 @@ export function followOn(turn, acts, list) {
 // checks that name it, its frontmatter "checks:" and its items.
 const CORE_ASKS = [['rule-request', /^(Write the rule down|Say how the rule is enforced)\b/], ['rule-memory', /^Save the rule to memory\b/],
   ['hooks-tested', /^The (hook logic|checks\b[^\n]*) changed: run\b/],
-  ['upset-learned', /^(The runbook for this complaint|Give the point in general terms|Say the root cause|Say first whether it holds|Say what you checked|Write the lesson where it stops)/]];
+  ['upset-learned', /^(Open the runbook for this complaint|Give the point in general terms|Say the root cause|Say first whether it holds|Say what you checked|Write the lesson where it stops)/]];
 const normStep = s => String(s).replace(/\s+/g, ' ').slice(0, 80);
 function stepTags(step) {
   const s = normStep(step);
@@ -693,7 +693,7 @@ function judge(data, { shadow = false } = {}) {
   // (any text the agent sent earlier in this turn that is not itself a note is an answer the note can stand beside, with
   // or without a block between them. Lesson (the gui port): an "Added:" after a passing answer was called answer-less)
   const earlier = rows.filter(r => r?.type === 'assistant').map(textOf).map(t => t.trim()).filter(t => t && t !== sentNote && !/^\W{0,4}(added|añadido|corrected|correction|corregido|correcci[oó]n|answer unchanged|respuesta sin cambios)\b/i.test(t));
-  if (isNote && !String(prevAnswer).trim() && !earlier.length) resent.push('This reply is only a short note: give the full answer (what was done and what is left). It was only a note ("Added:", "Corrected:" or "Answer unchanged") with no full answer before it: end with the whole answer to the request.');
+  if (isNote && !String(prevAnswer).trim() && !earlier.length) resent.push('This reply is only a short note: give the full answer (the whole answer to the request). It was only a note ("Added:", "Corrected:" or "Answer unchanged") with no full answer before it: end with the whole answer to the request.');
   if (again) { const prev = prevAnswer, note = acts.answer || '';
     if (noteOn(prev, note)) {
       // (its "Corrected:" lines are applied to the earlier answer, as the old engine does (correct.mjs): the withdrawn text

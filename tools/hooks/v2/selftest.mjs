@@ -2056,7 +2056,7 @@ report(onStop({ stop_hook_active: true, transcript_path: transcript([user('add a
   // (a procedure done outside the project's files, a command script in a scratch folder or one instruction sent to 2+
   // sessions, with no runbook asks once if it is a new kind of task; a scratch calculation does not. Lesson (2026-11-15):
   // pausing and reopening every session lived only in a scratchpad and memory)
-  { const scratch = path.join(os.tmpdir(), 'scratch-proc'), ask = /new kind of task with no runbook/;
+  { const scratch = path.join(os.tmpdir(), 'scratch-proc'), ask = /New kind of task: leave a runbook for it/;
     const run = (sid, rows) => { onPrompt({ session_id: sid, prompt: 'do the thing we talked about' }); return onStop({ transcript_path: transcript([user('do the thing we talked about'), ...rows]), session_id: sid })?.reason || ''; };
     const pauseMsg = 'Please pause safely: stop new runs, stop chains with stop-tests, commit finished work, write a resume note in STATUS, reply paused.';
     const cmd = run('proc1', [call('Write', { file_path: path.join(scratch, 'reopen-sessions.cmd'), content: 'wt -d C:\\x claude --resume 1\n' }), say('Wrote the reopen script.')]);
@@ -2472,29 +2472,34 @@ report(/would run/.test(healthGaps(acts([user('add a step'), rule, say('Added.')
     const a = sh(long), b = sh(three), quoted = (b.match(/"[^"]*"/g) || []).join('').replace(/"/g, '').length;
     report(a.length <= 132 && /\S…$/.test(a) && !/ …$/.test(a) && quoted <= 41 && /but helpers worked this session$/.test(b),
       'end: a shown line is capped at about 130 characters at a word break, and at about 40 quoted characters over all its quotes', JSON.stringify({ a, b, quoted }));
-    // (each reworded kind: its shown line holds no engine jargon and stays within 100 characters, while the full text the
-    // agent reads still names the exact path, skill or command to act on; each message is checked against its source
-    // so the list cannot drift. Text audit Task 3, group 2, 2026-12-09: 15 terms in the 43 distinct shown lines)
+    // (each reworded kind, as a template whose {} stand for what the code fills in: the whole template must be in its
+    // source (escapes dropped, each {} any code), so a rewording anywhere in it, or a dropped path, fails here; the
+    // actionable name must sit in its fixed text; and the shown line built from it leads with an action, holds no engine
+    // jargon and stays within 100 characters (quotes counted empty). Text audit Task 3, group 2, 2026-12-09: 15 terms in
+    // 43 distinct shown lines; review of 96d4c9d: the first form checked only a prefix and the test's own copy)
     const JARGON = /tool calls|Issue line|\bhelpers?\b|self-test|\barmed\b|\(task \w+\)|Now \/ Next|\bcold\b|\b(this|the) turn\b|fresh reviewer|--why|node tools\/|STARTER-CHANGELOG|tools\/starter\/|command script|note on an answer/;
-    const src = f => fs.readFileSync(fileURLToPath(new URL(f, import.meta.url)), 'utf8'), KINDS = [
-      ['../base-checks.mjs', 'The starter\\\'s engine changed: run its tests until they pass. Its self-test:', `The starter's engine changed: run its tests until they pass. Its self-test: node tools/hooks/v2/selftest.mjs, or node tools/hooks/selfcheck.mjs, until it prints "ALL PASS".`, 'tools/hooks/v2/selftest.mjs'],
-      ['../base-checks.mjs', 'Projects learn what changed from the starter\\\'s changelog.', `Projects learn what changed from the starter's changelog. Add what changed to today's entry in tools/starter/STARTER-CHANGELOG.md.`, 'tools/starter/STARTER-CHANGELOG.md'],
-      ['../base-checks.mjs', 'Work is left open: note it in docs/STATUS.md so the next session can continue.', 'Work is left open: note it in docs/STATUS.md so the next session can continue. Update its Now / Next / Open questions so a new session can pick it up cold; in the starter itself, tools/starter/STATUS.md.', 'tools/starter/STATUS.md'],
-      ['end.mjs', 'This was real work (15 or more steps): open ', 'This was real work (15 or more steps): open docs/playbooks/bug-fix.md and follow its steps. 15 or more tool calls count as real work, files changed or not.', 'docs/playbooks/bug-fix.md'],
-      ['end.mjs', 'have one reviewer who hasn\'t seen the work check it. Use a fresh reviewer', 'Before the answer, have one reviewer who hasn\'t seen the work check it. Use a fresh reviewer (one helper for all of it; the word "fresh review" in its brief).', 'fresh review'],
-      ['end.mjs', 'The runbook for this complaint, ', 'The runbook for this complaint, learn-from-upset, was not opened before this answer. It is the one your Issue line names: open it and follow it to the end before the answer.', 'learn-from-upset'],
-      ['end.mjs', 'Write the lesson where it stops the next miss, before this answer.', 'Write the lesson where it stops the next miss, before this answer. Put it in the skill, runbook, rule or check that missed it (learn-from-upset skill).', 'learn-from-upset'],
-      ['end.mjs', 'This reply is only a short note: give the full answer (what was done and what is left).', 'This reply is only a short note: give the full answer (what was done and what is left). It was only a note ("Added:", "Corrected:" or "Answer unchanged") with no full answer before it: end with the whole answer to the request.', '"Corrected:"'],
-      ['end.mjs', 'This looks like a new kind of task with no runbook. ', 'This looks like a new kind of task with no runbook. A command script was written: leave a runbook for it (rule 2, the runbook-create skill), or say in one line why it is a one-off.', 'runbook-create'],
-      ['end.mjs', 'Write the rule down with the project\\\'s rule command. Run: node tools/hooks/hooks.mjs rule', 'Write the rule down with the project\'s rule command. Run: node tools/hooks/hooks.mjs rule "<the principle, in general terms>" --why "<why>" --enforced "<how>".', 'node tools/hooks/hooks.mjs rule'],
-      ['lib.mjs', '", but other agents also worked this session: say who did what. That verdict may be a helper\'s', 'The answer says "every one of the forty labels is right", but other agents also worked this session: say who did what. That verdict may be a helper\'s or come from a check that only found a record per item.', 'helper'],
-      ['lib.mjs', 'Your reply wrote the user\'s own words as a quote (', 'Your reply wrote the user\'s own words as a quote ("x"): write the lesson in general terms instead (AGENTS.md rule 14).', 'AGENTS.md rule 14'],
-      ['lib.mjs', 'but none passed since the request: run them, or correct the answer', 'The answer says tests passed, but none passed since the request: run them, or correct the answer.', 'run them'],
-      ['../wakeups.mjs', 'A background watch you started is\'} still on. ','A background watch you started is still on. It is "the deploy" (task b1a2c3d4). Stop it now (TaskStop with its id), then end with the whole answer.', 'TaskStop'],
-      ['../requirements.json', 'Code was changed after a failing test or build: find the cause first (debug skill).', 'Code was changed after a failing test or build: find the cause first (debug skill). That is a fix. Say what was wrong and why, found before the fix.', 'debug skill']];
-    const plainK = KINDS.map(([f, anchor, msg, act]) => { const shown = sh(`Not done yet:\n- ${msg}\n`); return { f, inSource: src(f).includes(anchor), shown, jargon: (JARGON.exec(shown) || [''])[0], long: shown.replace(/"[^"]*"/g, '""').length > 100 || shown.length > 132, actionable: msg.includes(act) }; });
-    const badK = plainK.filter(k => !k.inSource || k.jargon || k.long || !k.actionable || !k.shown);
-    report(!badK.length, 'end: each reworded kind shows a line with no engine jargon within 100 characters, and its full text still names the path, skill or command to act on', JSON.stringify(badK)); }
+    const ACTION = /(^- |: |, )(run|note|open|have|write|leave|give|say|find|add|stop)\b/;
+    const src = f => fs.readFileSync(fileURLToPath(new URL(f, import.meta.url)), 'utf8').replace(/\\(['"])/g, '$1'), rx = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), KINDS = [
+      ['../base-checks.mjs', 'The starter\'s engine changed: run its tests until they pass. Its self-test: node tools/hooks/v2/selftest.mjs, or node tools/hooks/selfcheck.mjs, until it prints "ALL PASS".', [], 'node tools/hooks/v2/selftest.mjs'],
+      ['../base-checks.mjs', 'Add today\'s changes to the starter\'s changelog, so projects learn them. Put them in today\'s entry in tools/starter/STARTER-CHANGELOG.md.', [], 'tools/starter/STARTER-CHANGELOG.md'],
+      ['../base-checks.mjs', 'Work is left open: note it in docs/STATUS.md so the next session can continue. Update its Now / Next / Open questions so a new session can pick it up cold; in the starter itself, tools/starter/STATUS.md.', [], 'tools/starter/STATUS.md'],
+      ['end.mjs', 'This was real work (15 or more steps): open {} and follow its steps. 15 or more tool calls count as real work, files changed or not.', ['docs/playbooks/bug-fix.md'], '15 or more tool calls'],
+      ['end.mjs', 'Before the answer, have one reviewer new to the work check it. Use a fresh reviewer (one helper for all of it; a cheaper model such as "sonnet"; the word "fresh review" in its brief)', [], 'the word "fresh review" in its brief'],
+      ['end.mjs', 'Open the runbook for this complaint, {}: it was not opened before this answer. It is the one your Issue line names: follow it to the end before the answer.', ['learn-from-upset'], 'your Issue line names'],
+      ['end.mjs', 'Write the lesson where it stops the next miss, before this answer. Put it in the skill, runbook, rule or check that missed it (learn-from-upset skill), not only a note.', [], 'learn-from-upset skill'],
+      ['end.mjs', 'This reply is only a short note: give the full answer (the whole answer to the request). It was only a note ("Added:", "Corrected:" or "Answer unchanged") with no full answer before it: end with the whole answer to the request.', [], '"Corrected:"'],
+      ['end.mjs', 'New kind of task: leave a runbook for it, or say why it\'s a one-off. {}A command script was written{} and no runbook covers it: leave one (rule 2, the runbook-create skill', ['', ''], 'the runbook-create skill'],
+      ['end.mjs', 'Write the rule down with the project\'s rule command. Run: node tools/hooks/hooks.mjs rule "<the principle, in general terms>" --why "<why>" --enforced "<how>"', [], 'node tools/hooks/hooks.mjs rule'],
+      ['lib.mjs', 'The answer says "{}", but other agents also worked this session: say who did what. That verdict may be a helper\'s or come from a check that only found a record per item. Say who judged those items', ['every one of the forty labels is right'], 'Say who judged those items'],
+      ['lib.mjs', 'Write the lesson in general terms, not in the user\'s own words ({}). Your reply quoted them (AGENTS.md rule 14); keep them only if the user asked for that exact text.', ['"x"'], 'AGENTS.md rule 14'],
+      ['lib.mjs', 'The answer says tests passed, but none passed since the request: run them, or correct the answer.', [], 'correct the answer'],
+      ['../wakeups.mjs', 'Stop the background {}watch you started: it is{} still on. {}Its task id{}: {}. {}Stop it now (TaskStop with its id)', ['', '', '', '', 'b1a2c3d4 ("the deploy")', 'A watch left on wakes the session later. '], 'TaskStop with its id'],
+      ['../requirements.json', 'Code was changed after a failing test or build: find the cause first (debug skill). That is a fix. Say what was wrong and why', [], 'debug skill']];
+    const plainK = KINDS.map(([f, tpl, vals, act]) => { const parts = tpl.split('{}'), msg = parts.reduce((m, p, i) => m + p + (i < parts.length - 1 ? vals[i] : ''), ''), shown = sh(`Not done yet:\n- ${msg}\n`);
+      return { f, tpl: tpl.slice(0, 50), inSource: new RegExp(parts.map(rx).join('[\\s\\S]{0,300}?')).test(src(f)), actionable: parts.some(p => p.includes(act)), shown, jargon: (JARGON.exec(shown) || [''])[0],
+        long: shown.replace(/"[^"]*"/g, '""').length > 100 || shown.length > 132, action: ACTION.test(shown) }; });
+    const badK = plainK.filter(k => !k.inSource || !k.actionable || !k.shown || k.jargon || k.long || !k.action);
+    report(!badK.length, 'end: each reworded kind, matched whole against its source, shows a line that leads with an action, with no engine jargon, within 100 characters, and its full text still names the path, skill or command to act on', JSON.stringify(badK)); }
   // (a never-again claim inside quotes, or in a sentence that disclaims it (another's report, not run, not verified), is
   // no claim of the agent's. Oversight's session, 2026-11-14: a reported claim held, then the correction quoting it held
   // again)
@@ -3463,7 +3468,7 @@ if (STARTER_REPO) { // (the starter's upgrade) (upgrades keep what worked: a pro
   for (const [p, t] of keep) t === null ? fs.rmSync(path.join(dir, p), { force: true }) : fs.writeFileSync(path.join(dir, p), t);
   const has = (l, rx) => l.some(s => rx.test(s));
   report(has(r.nothing, /Say first whether it holds/) && has(r.nothing, /Write the lesson/) && has(r.lessonOnly, /Say first whether/) && !has(r.lessonOnly, /Write the lesson/)
-    && has(r.agreeNoCheck, /Say what you checked/) && !r.good.length && has(r.noWork, /Say first whether it holds/) && has(r.inText, /Say first whether it holds/) && has(r.unopened, /for this complaint, learn-from-upset, was not opened before this answer/) && r.unopened.length === 1
+    && has(r.agreeNoCheck, /Say what you checked/) && !r.good.length && has(r.noWork, /Say first whether it holds/) && has(r.inText, /Say first whether it holds/) && has(r.unopened, /^Open the runbook for this complaint, learn-from-upset: it was not opened before this answer/) && r.unopened.length === 1
     && has(r.oneCase, /Scope: <the point in general terms>/) && r.oneCase.length === 1 && has(r.noCause, /Root cause: <what in the process/) && r.noCause.length === 1 &&!r.notHeld.length && !r.calm.length && has(r.again, /upset again in this session/) && !r.againDone.length
     && !r.owned.length && !r.were.length && !r.rule.length && !r.relayed.length && !has(r.summary, /about the engine/) && !has(r.ownHooks, /about the engine/) && !r.wordsOnly.length && !r.none.length && has(r.skill, /Say first whether it holds/),
     'end: after a complaint, the answer says whether it holds and what was checked and a lesson goes where it stops the next miss; a complaint shown not to hold or a calm request owes nothing; upset again needs a plan and a sweep', JSON.stringify(Object.fromEntries(Object.entries(r).map(([k, v]) => [k, v.map(s => s.slice(0, 30))]))));

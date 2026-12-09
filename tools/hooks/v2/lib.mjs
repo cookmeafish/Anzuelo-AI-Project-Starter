@@ -535,7 +535,7 @@ export function quoteGaps(acts) {
       if (run) { hits.push(`${file.split('/').slice(-2).join('/')}: "${run}..."`); break; }
     }
   }
-  return hits.length ? [`Your reply wrote the user's own words as a quote (${hits.slice(0, 3).join('; ')}): write the lesson in general terms instead (AGENTS.md rule 14), unless the user asked for that exact text.`] : [];
+  return hits.length ? [`Write the lesson in general terms, not in the user's own words (${hits.slice(0, 3).join('; ')}). Your reply quoted them (AGENTS.md rule 14); keep them only if the user asked for that exact text.`] : [];
 }
 
 // An engine note ("Issue: ...") shown to the user belongs in the notes file; the answer says it in plain words.
