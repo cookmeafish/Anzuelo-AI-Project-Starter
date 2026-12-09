@@ -181,7 +181,12 @@ Phase A, open v2 tests to 0, in batches of about 15 (one chain per batch, releas
   clean pairs (two-chains-5f14bbd and -r2), no engine-cache capture in either release copy; it replaces 3439aed as the
   release candidate, which waits on the owner's push.
   Update (2026-12-09): the engine-cache cause was found and fixed in 616452c (see "Engine-cache flake" below for the
-  evidence and the soak tally). The candidate is now f98881c (two clean pairs), a superset of 5f14bbd.
+  evidence and the soak tally). The candidate is now b1a71fc (two clean pairs, b1a71fc and -r2; it adds text-audit
+  group 2 to f98881c), a superset of 5f14bbd.
+- [ ] For the owner (2026-12-09, item 7): 4 folders on this machine still hold the engine in their own folders (2 git
+  repositories, 2 folders without git); 4 others are on .anzuelo/engine. Task 7's two projects are among the moved
+  ones, so no move is approved. Each of the 4 moves only on the owner's word, through the dev-only move script (plan
+  engine-outside-the-project, Task 7b), run from that project's own session with a backup first.
 - [ ] Engine-cache flake: the 0e89f04 capture is NOT the flake (corrected 2026-12-09). It was written at 08:51:48 by
   the v2-sweep (old suite ended 08:51:01), which runs the old suite with STARTER_ENGINE=v2 (v2-sweep.mjs:74); its nested
   runs inherit that through nodeIn (selfcheck.mjs:6364). There bench-caches and engine-cache are both known v2 failures
@@ -193,7 +198,7 @@ Phase A, open v2 tests to 0, in batches of about 15 (one chain per batch, releas
   reused run's stdout cut mid-list with exit 1. On Linux, pipe writes are asynchronous, and selfcheck's process.exit()
   dropped what its reader had not drained: 2 runs in 30 lost the summary in a repro, 0 in 30 with stdout blocking.
   616452c makes every chain step's stdio blocking (blockingStdio, hidewin.mjs). Close it after 5 more clean pairs with
-  no engine-cache miss (oversight). Tally: 3 clean since the fix (616452c, f98881c, f98881c-r2); of the 5 more: 0.
+  no engine-cache miss (oversight). Tally: 5 clean since the fix (616452c, f98881c, f98881c-r2, b1a71fc, b1a71fc-r2); of the 5 more: 2.
 - [x] Split-layout pack runbooks (oversight, 2026-12-09): with the engine in .anzuelo/engine, a pack runbook copied into
   .anzuelo/local kept its old text on every upgrade, edited or not: localCopies (starter.mjs) only counted copies at
   the engine's own path, and pack files live under packs/<pack>/files/. Confirmed with a split-layout upgrade, then

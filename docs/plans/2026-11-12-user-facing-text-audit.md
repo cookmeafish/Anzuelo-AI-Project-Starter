@@ -82,6 +82,12 @@ or find the first unticked box. Ticked boxes are done; never redo them.
 runs on Linux turns instead: the quiet-screen replay set plus this machine's real starter sessions, with every changed
 line judged on the real output.)
 - [ ] Replay the engine over the collected turns and count shown items per kind, before and after.
+      (2026-12-09, oversight's choice (a): tools/starter/text-replay.mjs renders the stored holds through two commits'
+      shortStop, counts only. Stored holds keep the wording of when they were made, so it measures the shortener and
+      its caps; the rewordings of groups 1 and 2 were judged by hand instead, by two reviewers on the real shown lines,
+      and are pinned by the v2 selftest's KINDS test.)
+- [ ] Real-transcript replay with both engines, counts only, at the next audit round (oversight's option (b),
+      2026-12-09: it would measure the wording too).
 - [ ] Run the replay script, then `node tools/audit.mjs`. Expected: 0 unproven items shown, 0 cut lines, no turn with
       more than 2 Stop rounds after an answer that covered the items, audit PASS. Oversight re-judges 20 random
       replayed items.

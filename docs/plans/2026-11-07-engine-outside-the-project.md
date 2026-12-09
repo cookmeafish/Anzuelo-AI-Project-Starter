@@ -217,6 +217,28 @@ A run that is stuck sets `status: blocked - <reason>` with `Tried:` and `Options
       each project's v2 self-test at the next upgrade (released in 1d); running it from here would write into
       other sessions' projects.)
 
+### Task 7b: a dev-only move script, for projects the owner approves (oversight, 2026-12-09)
+Parked (oversight, 2026-12-09): nothing is built until the owner approves a project to move; a tool with no approved
+use costs usage for nothing.
+Users still get no migration command: the script lives in tools/starter/ and never ships to projects; each project's
+own session runs it. Scope: the two projects this Task 7 names, which are already on .anzuelo/engine (confirmed
+2026-12-08), so nothing is approved to move today. The other folders still on the old layout (2 git repositories, 2
+folders without git) are listed for the owner in tools/starter/STATUS.md, as counts only, and move only on the owner's
+word.
+**Files:** `tools/starter/move-to-anzuelo.mjs` (new), a fixture test in `tools/hooks/v2/selftest.mjs`
+- [ ] Dry run first, by default: lists the engine files to move, each engine file the project changed (compared with
+      the starter commit it was made from), and what it would keep as a local copy; writes nothing. `--apply` moves.
+- [ ] Refuses `--apply` without a backup: a git tag in a git repository, a tarball outside the project otherwise; it
+      prints the one-command rollback before it changes anything.
+- [ ] Keeps the project's edits: each changed engine file becomes a local copy (`starter.mjs override`) before the
+      engine files are removed and the engine is installed in .anzuelo/engine and wired.
+- [ ] Proves the move: a hash of every non-engine file before and after (identical), the audit and the v2 selftest
+      before and after with counts compared; it stops and rolls back on a difference.
+- [ ] Test: a fixture project with one edited runbook and one edited hook config; after the move both edits survive
+      as local copies; the same test fails on a plain move (engine files removed, nothing kept).
+- [ ] Later, once every project the owner approved has moved: the audit's old-layout warning becomes a failure outside
+      the starter (with its test).
+
 ### Task 8: nothing of the starter outside .anzuelo/ (2026-11-12, the user's rule via oversight)
 Changes Task 6's choice: the project records the starter makes (docs/BRIEF.md, docs/CHANGELOG.md, docs/DECISIONS.md,
 docs/security.md, docs/foundation.md) also go to `.anzuelo/local/`, so an established app's own CHANGELOG or docs never

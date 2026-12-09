@@ -2481,7 +2481,7 @@ report(/would run/.test(healthGaps(acts([user('add a step'), rule, say('Added.')
     const ACTION = /(^- |: |, )(run|note|open|have|write|leave|give|say|find|add|stop)\b/;
     const src = f => fs.readFileSync(fileURLToPath(new URL(f, import.meta.url)), 'utf8').replace(/\\(['"])/g, '$1'), rx = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), KINDS = [
       ['../base-checks.mjs', 'The starter\'s engine changed: run its tests until they pass. Its self-test: node tools/hooks/v2/selftest.mjs, or node tools/hooks/selfcheck.mjs, until it prints "ALL PASS".', [], 'node tools/hooks/v2/selftest.mjs'],
-      ['../base-checks.mjs', 'Add today\'s changes to the starter\'s changelog, so projects learn them. Put them in today\'s entry in tools/starter/STARTER-CHANGELOG.md.', [], 'tools/starter/STARTER-CHANGELOG.md'],
+      ['../base-checks.mjs', 'Add what you changed to today\'s entry in the starter\'s changelog, so projects learn it. The file is tools/starter/STARTER-CHANGELOG.md.', [], 'tools/starter/STARTER-CHANGELOG.md'],
       ['../base-checks.mjs', 'Work is left open: note it in docs/STATUS.md so the next session can continue. Update its Now / Next / Open questions so a new session can pick it up cold; in the starter itself, tools/starter/STATUS.md.', [], 'tools/starter/STATUS.md'],
       ['end.mjs', 'This was real work (15 or more steps): open {} and follow its steps. 15 or more tool calls count as real work, files changed or not.', ['docs/playbooks/bug-fix.md'], '15 or more tool calls'],
       ['end.mjs', 'Before the answer, have one reviewer new to the work check it. Use a fresh reviewer (one helper for all of it; a cheaper model such as "sonnet"; the word "fresh review" in its brief)', [], 'the word "fresh review" in its brief'],
@@ -2493,12 +2493,26 @@ report(/would run/.test(healthGaps(acts([user('add a step'), rule, say('Added.')
       ['lib.mjs', 'The answer says "{}", but other agents also worked this session: say who did what. That verdict may be a helper\'s or come from a check that only found a record per item. Say who judged those items', ['every one of the forty labels is right'], 'Say who judged those items'],
       ['lib.mjs', 'Write the lesson in general terms, not in the user\'s own words ({}). Your reply quoted them (AGENTS.md rule 14); keep them only if the user asked for that exact text.', ['"x"'], 'AGENTS.md rule 14'],
       ['lib.mjs', 'The answer says tests passed, but none passed since the request: run them, or correct the answer.', [], 'correct the answer'],
-      ['../wakeups.mjs', 'Stop the background {}watch you started: it is{} still on. {}Its task id{}: {}. {}Stop it now (TaskStop with its id)', ['', '', '', '', 'b1a2c3d4 ("the deploy")', 'A watch left on wakes the session later. '], 'TaskStop with its id'],
+      ['../wakeups.mjs', 'Stop the background {}watch you started: it is{} still on. {}Its task id{}: {}. {*}Stop it now (TaskStop with its id)', ['', '', '', '', 'b1a2c3d4 ("the deploy")', 'A watch left on wakes the session later. '], 'TaskStop with its id'],
       ['../requirements.json', 'Code was changed after a failing test or build: find the cause first (debug skill). That is a fix. Say what was wrong and why', [], 'debug skill']];
-    const plainK = KINDS.map(([f, tpl, vals, act]) => { const parts = tpl.split('{}'), msg = parts.reduce((m, p, i) => m + p + (i < parts.length - 1 ? vals[i] : ''), ''), shown = sh(`Not done yet:\n- ${msg}\n`);
-      return { f, tpl: tpl.slice(0, 50), inSource: new RegExp(parts.map(rx).join('[\\s\\S]{0,300}?')).test(src(f)), actionable: parts.some(p => p.includes(act)), shown, jargon: (JARGON.exec(shown) || [''])[0],
+    // ({} is code on the same line, at most 120 characters; {*} may span lines but only after the shown first sentence, so
+    // nothing added inside a gap of that sentence slips past the jargon and length checks. Review of b1a71fc)
+    const plainK = KINDS.map(([f, tpl, vals, act]) => { const parts = tpl.split(/\{\*?\}/), gaps = tpl.match(/\{\*?\}/g) || [], msg = parts.reduce((m, p, i) => m + p + (i < parts.length - 1 ? vals[i] : ''), ''), shown = sh(`Not done yet:\n- ${msg}\n`);
+      const re = parts.map((p, i) => rx(p) + (i < gaps.length ? (gaps[i] === '{*}' ? '[\\s\\S]{0,300}?' : '[^\\n]{0,120}?') : '')).join(''), wideEarly = tpl.indexOf('{*}') >= 0 && tpl.indexOf('{*}') < tpl.search(/[.!?](\s|$)/);
+      return { f, tpl: tpl.slice(0, 50), inSource: !wideEarly && new RegExp(re).test(src(f)), actionable: parts.some(p => p.includes(act)), shown, jargon: (JARGON.exec(shown) || [''])[0],
         long: shown.replace(/"[^"]*"/g, '""').length > 100 || shown.length > 132, action: ACTION.test(shown) }; });
     const badK = plainK.filter(k => !k.inSource || !k.actionable || !k.shown || k.jargon || k.long || !k.action);
+    // (the starter's text replay, where it exists: its counts on synthetic holds, --show-kinds refused into a pipe or
+    // under CI, a real run that leaves no worktree behind and never copies the holds, and its jargon list the same as
+    // this test's. Text audit Task 4, 2026-12-09)
+    const trp = fileURLToPath(new URL('../../starter/text-replay.mjs', import.meta.url));
+    if (fs.existsSync(trp)) { const T = await import((await import('node:url')).pathToFileURL(trp).href), syn = ['Not done yet:\n- Run the tests.\n- The answer says "x", but helpers worked this session.', 'Not done yet:\n- Run the tests.'];
+      const st = T.stats(syn, r => r), hd = path.join(testDir('replay-'), 'holds.jsonl'); fs.writeFileSync(hd, syn.map(reason => JSON.stringify({ at: 'x', session: 's', reason })).join('\n') + '\n');
+      const wt = () => spawnSync('git', ['-C', fileURLToPath(new URL('../../../', import.meta.url)), 'worktree', 'list'], { encoding: 'utf8' }).stdout.split('\n').filter(Boolean).length, before = wt();
+      const piped = spawnSync(process.execPath, [trp, '--old', 'HEAD', '--holds', hd, '--show-kinds'], { encoding: 'utf8' }), ci = spawnSync(process.execPath, [trp, '--old', 'HEAD', '--holds', hd], { encoding: 'utf8', env: { ...process.env } });
+      const got = { st: { items: st.items, kinds: st.kinds, jargon: st.jargon, max: st.maxLinesPerHold }, piped: piped.status, run: ci.status, out: /^old {2}holds 2, items 3/m.test(ci.stdout) && /^new {2}holds 2/m.test(ci.stdout), trees: wt() - before, same: T.JARGON.source === JARGON.source };
+      report(got.st.items === 3 && got.st.kinds === 2 && got.st.jargon === 1 && got.st.max === 2 && got.piped === 2 && got.run === 0 && got.out && got.trees === 0 && got.same,
+        'text-replay: counts the shown items per form, refuses --show-kinds into a pipe, leaves no worktree, and checks the same jargon list', JSON.stringify(got)); }
     report(!badK.length, 'end: each reworded kind, matched whole against its source, shows a line that leads with an action, with no engine jargon, within 100 characters, and its full text still names the path, skill or command to act on', JSON.stringify(badK)); }
   // (a never-again claim inside quotes, or in a sentence that disclaims it (another's report, not run, not verified), is
   // no claim of the agent's. Oversight's session, 2026-11-14: a reported claim held, then the correction quoting it held

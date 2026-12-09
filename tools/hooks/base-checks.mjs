@@ -47,7 +47,7 @@ export const DEV_SELF_TESTS = { tag: 'dev-self-tests', rule: '12', when: { files
   require: { anyOf: [{ toolPassed: { cmd: String.raw`\bnode\s+(\S*[\\/])?(selfcheck|selftest)\.mjs(?![^\n|;&]*--(explain|route|contract)\b)`, pass: 'ALL PASS' } }, { releaseProven: true }] }, // (or a release proof naming a commit whose engine files are these: its chains ran the tests in a frozen copy. Oversight, 2026-11-15: held twice after a release for tests not run here)
   message: 'The starter\'s engine changed: run its tests until they pass. Its self-test: node tools/hooks/v2/selftest.mjs, or node tools/hooks/selfcheck.mjs, until it prints "ALL PASS".' };
 export const DEV_CHANGELOG = { tag: 'dev-changelog', rule: '12', when: { filesChanged: ENGINE_FILES, filesIgnore: SELF_WRITTEN }, require: { filesChanged: ['tools/starter/STARTER-CHANGELOG.md'] },
-  message: 'Add today\'s changes to the starter\'s changelog, so projects learn them. Put them in today\'s entry in tools/starter/STARTER-CHANGELOG.md.' };
+  message: 'Add what you changed to today\'s entry in the starter\'s changelog, so projects learn it. The file is tools/starter/STARTER-CHANGELOG.md.' };
 export const DEV_VERIFICATION = { tag: 'dev-verification', rule: '4', when: { filesChanged: ['tools/*.mjs', 'tools/**/*.mjs', 'skills/**/*.mjs', 'library/**/*.mjs', 'packs/**/*.mjs'] },
   require: { answerMatches: String.raw`\b(verif\w*|tests? (pass|ran)|ALL PASS|audit: PASS|checked by running)\b` },
   message: 'Code changed: say how it was verified (the commands run and what they printed), like the app pack\'s verification report.' };
