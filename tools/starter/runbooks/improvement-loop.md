@@ -39,7 +39,9 @@ updatedInput) is fixed in place.
    that reads starter-only files (anything under `tools/starter/`, the release scripts) must also pass in a fresh
    project, which lacks them: run `node tools/trial.mjs`, or a `new-project.mjs` project's v2 self-test, before a
    chain (2026-12-09: a v2 test that read the release script crashed the self-test in every trial project). A link change in a skill or runbook needs
-   `--tags=skill-mirror` (2026-12-09: a live example link failed the chain's mirror test). Then
+   `--tags=skill-mirror` (2026-12-09: a live example link failed the chain's mirror test). A code move between modules
+   gets a real-argument golden of every moved command, captured before the move (2026-12-09: a golden of usage lines
+   alone let two crashes through a CLI move). Then
    `node tools/hooks/selfcheck.mjs`, `node tools/trial.mjs` and `node tools/audit.mjs` pass, each gated on its exit
    code (never `| tail`). Run the long ones on a frozen copy of the commit, so work in the main folder goes on during
    the 20 minutes: `git worktree add --detach ~/.anzuelo-frozen/<commit> <commit>`, then `node tools/hooks/wire.mjs`
