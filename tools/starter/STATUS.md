@@ -142,7 +142,10 @@ docs/STATUS.md, which here is the template new projects start from).
   (Done 2026-12-09: reqrows.mjs hookNames/unknownHooks, checked against setup.mjs knownTags in audit sweep 6, as a
   failure; prose after a comma, "N/A", "audit sweep" and an angle-bracket placeholder are no names. A v2 test fails on
   the old code; today's 76 runbooks and skills pass; a planted unknown name failed the audit in a scratch clone.)
-- [ ] 13. Hook speed under 300 ms on real-size transcripts.
+- [x] 13. Hook speed under 300 ms on real-size transcripts. Done 2026-12-09: Stop was 735 ms on a 70 MB synthetic
+  session ending in a 2,000-call turn (the agent texts' "after" inputs were built quadratically, worklog.mjs) and
+  300 ms on a real 33 MB one (turnRows parsed the whole 32 MB window). Now at 1-minute load 2: Stop 128 to 202 ms
+  (1 MB synthetic to 67 MB real), prompt under 90, pretool under 75, posttool under 60. Both pinned by v2 tests.
 
 ## Queue to the finish (oversight's plan, 2026-11-10; tick as done)
 Phase A, open v2 tests to 0, in batches of about 15 (one chain per batch, released when it passes):

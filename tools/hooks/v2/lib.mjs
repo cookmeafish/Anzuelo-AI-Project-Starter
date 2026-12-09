@@ -334,10 +334,17 @@ export const startsTurn = (rows, i) => {
   return false;
 };
 export function turnRows(transcript, at = '') {
-  const rows = codexRows(tail(transcript).split('\n').map(l => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean));
+  const parse = n => codexRows(tail(transcript, n).split('\n').map(l => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean));
   // (live, the turn starts where the prompt hook saw the request: the rows from that time on, and the request's own row
   // just before it. Lesson: guessing the start from row kinds broke on peer messages, notices and helper reports alike)
   const t = Date.parse(at || '');
+  // (with the start known, read back only as far as it: 4 MB, doubled up to the 32 MB window, until the window's first
+  // row is over 30 s older than the start (the request's row is looked for 30 s back). Lesson (item 13, 2026-12-09): a
+  // 33 MB session's Stop spent 105 ms parsing every line of the window for a turn in its last few hundred KB)
+  let rows = null;
+  if (t) { let size = 0; try { size = fs.statSync(String(transcript)).size; } catch { }
+    for (let n = 4 << 20; ; n *= 2) { rows = parse(n); const first = rows.find(r => r.timestamp); if (n >= size || n >= 32 << 20 || (first && Date.parse(first.timestamp) < t - 30_000)) break; } }
+  else rows = parse(32 << 20);
   if (t) {
     let s = rows.findIndex(r => Date.parse(r.timestamp || '') >= t);
     if (s < 0) s = rows.length;

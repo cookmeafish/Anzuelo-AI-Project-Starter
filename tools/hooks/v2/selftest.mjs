@@ -85,6 +85,32 @@ const { turnRows, turnActs, worked } = await import('./lib.mjs');
 
 let pass = 0, fail = 0;
 const report = (ok, name, detail = '') => { stopIfAsked(); if (ok) pass++; else { fail++; console.log(`FAIL  ${name}  -> ${detail}`); } };
+// (REQ: stop-budget on a long turn: the agent's texts each know the tool inputs that followed them, built in linear
+// time, so a turn of thousands of tool calls stays within the Stop budget; the values are unchanged. Lesson (item 13,
+// 2026-12-09): each tool input was appended to every earlier text of the turn, and a 2,000-call turn's Stop took 700 ms)
+{ const { agentTexts } = await import('./worklog.mjs'), A = (t, ...uses) => ({ type: 'assistant', timestamp: t, message: { content: [{ type: 'text', text: `say ${t}` }, ...uses.map(u => ({ type: 'tool_use', input: u }))] } });
+  const U = t => ({ type: 'user', timestamp: t, message: { content: `ask ${t}` } }), R = () => ({ type: 'user', message: { content: [{ type: 'tool_result', content: 'ok' }] } });
+  const got = agentTexts([{ type: 'assistant', message: { content: [{ type: 'tool_use', input: { a: 'Lead' } }] } }, A('1', { file_path: 'C:\\X\\A.md' }), R(), A('2'), R(), A('3', { command: 'ls' }, { command: 'Pwd' }), U('4'), A('5'), R(), A('6', { c: 1 })])
+    .map(x => [x.t, x.after ?? null]);
+  const want = [['say 1', '{"file_path":"c:/x/a.md"}\n{"command":"ls"}\n{"command":"pwd"}\n'], ['say 2', '{"command":"ls"}\n{"command":"pwd"}\n'], ['say 3', '{"command":"ls"}\n{"command":"pwd"}\n'], ['say 5', '{"c":1}\n'], ['say 6', '{"c":1}\n']];
+  const long = [U('0')]; for (let i = 0; i < 5000; i++) long.push(A(`t${i}`, { command: `node tools/x.mjs ${i} ${'x'.repeat(80)}` }), R());
+  const t = performance.now(), many = agentTexts(long), ms = performance.now() - t;
+  report(JSON.stringify(got) === JSON.stringify(want) && many.length === 5000 && many[4998].after.split('\n').length === 3 && ms < 300,
+    'stop-budget: the agent texts of a 5,000-call turn, each with the tool inputs after it, take linear time (under 300 ms), values unchanged', JSON.stringify({ got, ms: Math.round(ms) })); }
+// (REQ: stop-budget on a long session: with the turn's start known, the turn's rows are read back only as far as the
+// start, not the whole 32 MB window, and they are the same rows. Lesson (item 13, 2026-12-09): a 33 MB session spent
+// 105 ms of its Stop parsing every line)
+{ const { turnRows } = await import('./lib.mjs'), d = testDir('turnrows-'), f = path.join(d, 't.jsonl'), t0 = Date.parse('2026-12-01T00:00:00Z'), iso = s => new Date(t0 + s * 1000).toISOString();
+  const pad = 'lorem ipsum dolor sit amet '.repeat(40), lines = [];
+  for (let i = 0; i < 36000; i++) lines.push(JSON.stringify({ type: i % 2 ? 'user' : 'assistant', timestamp: iso(i), message: { content: i % 2 ? [{ type: 'tool_result', content: pad }] : [{ type: 'text', text: pad }] } }));
+  lines.push(JSON.stringify({ type: 'user', timestamp: iso(36010), message: { content: 'what does the brief say' } }), JSON.stringify({ type: 'assistant', timestamp: iso(36011), message: { content: [{ type: 'text', text: 'It says.' }] } }));
+  fs.writeFileSync(f, lines.join('\n') + '\n');
+  const at = iso(36010.5), big = fs.statSync(f).size; turnRows(f, at); // (warm)
+  const ts = performance.now(), rows = turnRows(f, at), ms = performance.now() - ts, tf = performance.now(); turnRows(f, ''); const full = performance.now() - tf;
+  const ref = (() => { const all = fs.readFileSync(f, 'utf8').split('\n').filter(Boolean).map(l => JSON.parse(l)); return all.slice(all.findIndex(r => r.message?.content === 'what does the brief say')); })();
+  report(big > 36 << 20 && JSON.stringify(rows) === JSON.stringify(ref) && ms < full / 3,
+    'stop-budget: a 40 MB session\'s turn rows are read back only to the turn\'s start (under a third of a full read\'s time), the same rows', JSON.stringify({ mb: Math.round(big / 1048576), n: rows.length, want: ref.length, ms: Math.round(ms), full: Math.round(full) }));
+  fs.rmSync(d, { recursive: true, force: true }); }
 // (the engine-cache test's capture of a failed reused run goes to one file per engine and names the chain step: the
 // v2-sweep's expected v2 failure overwrote the v1 capture and read as the v1 flake. Lesson (two chains, 2026-12-09))
 { const mod = await import('../selftest-cache.mjs'), rc = mod.reusedCapture;
