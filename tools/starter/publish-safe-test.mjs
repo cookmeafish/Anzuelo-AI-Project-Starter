@@ -667,11 +667,24 @@ try {
   {
     const M = fixture('t7-move'); git(M, 'commit', '-q', '-m', 'one');
     const mv = spawnSync(process.execPath, [path.join(STARTER, 'tools/hooks/publish.mjs'), '--move-list'], { cwd: M, encoding: 'utf8' }), mo = mv.stdout + mv.stderr;
-    report(mv.status === 0 && /docs\/CHANGELOG\.md:3 .*-> private\/docs\/CHANGELOG\.md/.test(mo) && /private-named file #1/.test(mo) && /history: 1 earlier commit\(s\)/.test(mo)
+    report(mv.status === 0 && /docs\/CHANGELOG\.md:3 .*-> private\/docs\/CHANGELOG\.md/.test(mo) && /private-named file #1/.test(mo) && /history: 1 commit\(s\) hold/.test(mo)
       && !/quillmere|ostrander|lantern shelf/i.test(mo), 'publish-safe: --move-list gives each place a private target and counts the earlier commits holding refused text, never showing it', mo.slice(0, 600));
     const C = fixture('t7-clean', { clean: true }); git(C, 'commit', '-q', '-m', 'one');
     const mc = spawnSync(process.execPath, [path.join(STARTER, 'tools/hooks/publish.mjs'), '--move-list'], { cwd: C, encoding: 'utf8' });
-    report(mc.status === 0 && /nothing to move/.test(mc.stdout) && /history: no earlier commit holds refused text/.test(mc.stdout), 'publish-safe: --move-list on a clean project says there is nothing to move and the history is clean', mc.stdout.slice(0, 300));
+    report(mc.status === 0 && /nothing to move/.test(mc.stdout) && /history: no commit holds refused text/.test(mc.stdout), 'publish-safe: --move-list on a clean project says there is nothing to move and the history is clean', mc.stdout.slice(0, 300));
+    // (review fixes: names git shows only outside "+++ b/" (a binary add, a pure rename, an empty new file, a non-ASCII
+    // path) and an added line that itself starts with "++" all count; a slow history says "not checked", never hangs)
+    const H = fixture('t7-hist', { clean: true }); put(H, 'docs/plain.md', 'x\n'); git(H, 'add', '-A'); git(H, 'commit', '-q', '-m', 'base');
+    const step = (fn, m) => { fn(); git(H, 'add', '-A'); git(H, 'commit', '-q', '-m', m); };
+    step(() => put(H, 'docs/quillmere-lamp.bin', Buffer.from([0, 1, 2, 0])), 'bin');
+    step(() => git(H, 'mv', 'docs/plain.md', 'docs/quillmere-lamp.md'), 'rename');
+    step(() => put(H, 'docs/ostrander-kettle.md', ''), 'empty');
+    step(() => put(H, 'docs/été-quillmere-lamp-2.md', 'y\n'), 'non-ascii');
+    step(() => put(H, 'docs/plus.md', `++ ${ITEMS[1]}\n`), 'plus');
+    const mh = spawnSync(process.execPath, [path.join(STARTER, 'tools/hooks/publish.mjs'), '--move-list'], { cwd: H, encoding: 'utf8' });
+    report(/history: 5 commit\(s\) hold/.test(mh.stdout) && !/quillmere|ostrander/i.test(mh.stdout), 'publish-safe: --move-list counts private names in binary adds, renames, empty and non-ASCII files, and added lines starting with ++', mh.stdout.slice(-400));
+    const mt = spawnSync(process.execPath, [path.join(STARTER, 'tools/hooks/publish.mjs'), '--move-list'], { cwd: H, encoding: 'utf8', env: { ...process.env, ANZUELO_MOVELIST_TIMEOUT_MS: '1' } });
+    report(mt.status === 0 && /history: not checked \(ETIMEDOUT\)/.test(mt.stdout), 'publish-safe: a history read past its time limit says "not checked (ETIMEDOUT)"', mt.stdout.slice(-200));
     const eng = fs.readFileSync(path.join(STARTER, 'docs/playbooks/engine.md'), 'utf8'), ag = fs.readFileSync(path.join(STARTER, 'AGENTS.md'), 'utf8'), ur = fs.readFileSync(path.join(STARTER, 'docs/checks/user-requirements.md'), 'utf8');
     report(/--move-list/.test(eng) && /one by one/.test(eng) && /private half/.test(ag.slice(ag.indexOf('14. **Principles'), ag.indexOf('15. **Secure'))) && /\| 2026-12-09 \|[^\n]*private half/.test(ur),
       'publish-safe: the engine runbook moves files one by one with the user\'s OK, rule 14 names the private half, and a dated requirements row holds the principle', '');

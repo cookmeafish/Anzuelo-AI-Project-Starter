@@ -64,14 +64,14 @@ const listFile = (f, notes, what) => { try { return fs.readFileSync(f, 'utf8').s
 const SYM = /[^\p{L}\p{N}\s._'’‘-]/u;
 const unlink = s => String(s).replace(/\[([^\]]*)\]\([^)]*\)/g, '$1'); // (a markdown link reads as its text)
 const straight = s => s.replace(/[’‘]/g, "'");
-export function termsMatcher(terms) {
+export function termsMatcher(terms, { refuseOnly = false } = {}) {
   const all = [...new Set(terms.map(s => straight(String(s).trim())).filter(s => /[\p{L}\p{N}]/u.test(s)))]; if (!all.length) return null;
   const sym = all.filter(x => SYM.test(x)).map(x => x.toLowerCase()), t = [...new Set(all.filter(x => !SYM.test(x)).map(norm).filter(Boolean))];
   const re = t.length ? phrase(t) : null, together = runTogether(t);
   return l => {
     const s = unlink(l), low = straight(s.toLowerCase());
     if (sym.some(x => low.includes(x)) || (re && re.test(norm(s)))) return 'refuse';
-    return together(s) ? 'flag' : null;
+    return !refuseOnly && together(s) ? 'flag' : null;
   };
 }
 // A name run together (flag only, a known gap): a multi-word name written as one token (quillmerelamp), or a
@@ -96,7 +96,7 @@ const RANK = { refuse: 2, flag: 1, null: 0 };
 // plain line; "Name: description" and "Name | ..." give the name. An item needs a distinctive word (not a common word,
 // a weekday, a month or a number). Up to 4 words it matches as a phrase; longer, when all its distinctive words appear.
 // A single-word item that is an everyday word only flags. Items listed in generic.txt (reviewed, generic) never count.
-function itemsMatcher(pd, notes) {
+function itemsMatcher(pd, notes, refuseOnly = false) {
   if (!fs.existsSync(pd)) { notes.push('no private half: only the typed private lists were checked'); return null; }
   const files = ['items.md', 'items.txt'].map(n => path.join(pd, n)).filter(f => fs.existsSync(f));
   if (!files.length) { notes.push('no items list in the private half (items.md): only the typed private lists were checked'); return null; }
@@ -115,7 +115,7 @@ function itemsMatcher(pd, notes) {
   if (skipped) notes.push(`${skipped} items line(s) skipped: no distinctive word (a common word, a date or a number)`);
   if (!items.length) return null;
   const together = runTogether(short); // (run together, like typed terms: flagged)
-  return l => { const s = unlink(l), n = norm(s); let got = null; for (const it of items) if (it.re ? it.re.test(n) : it.all.every(r => r.test(n))) { if (it.level === 'refuse') return 'refuse'; got = 'flag'; } return got || (together(s) ? 'flag' : null); };
+  return l => { const s = unlink(l), n = norm(s); let got = null; for (const it of items) if (it.re ? it.re.test(n) : it.all.every(r => r.test(n))) { if (it.level === 'refuse') return 'refuse'; got = 'flag'; } return got || (!refuseOnly && together(s) ? 'flag' : null); };
 }
 
 // The user's own words, in full ("said"; older lines only have the short "prompt"), with pasted material, fenced and
@@ -345,11 +345,12 @@ function dataNames(root, notes) {
 }
 
 // The project's private names as one matcher ('refuse', 'flag' or null): the typed lists and the items list
-function privateMatcher(root, cfg, notes) {
+// (refuseOnly: the history count needs only refusals, and the run-together search (flags only) was most of its time)
+function privateMatcher(root, cfg, notes, refuseOnly = false) {
   const typed = [].concat(cfg.forbiddenTerms || [], listFile(privateTermsListFile(root), notes, '.private-terms'));
   if (cfg.privateTermsFile) typed.push(...listFile(String(cfg.privateTermsFile).replace(/^~(?=[\\/])/, homeDir()), notes, 'the private terms file'));
   else if (fs.existsSync(path.join(root, '.starter-template')) && homeDir()) typed.push(...listFile(path.join(homeDir(), '.anzuelo', 'private-terms.txt'), notes, 'the private terms file'));
-  const tm = termsMatcher(typed), im = itemsMatcher(privateDirOf(root), notes);
+  const tm = termsMatcher(typed, { refuseOnly }), im = itemsMatcher(privateDirOf(root), notes, refuseOnly);
   return l => worst(tm ? tm(l) : null, im ? im(l) : null);
 }
 const config = root => ({ ...DEFAULTS, ...readJSON(where(root)('tools/hooks/config.json')) });
@@ -489,12 +490,22 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     const r = publishCheck({ root }), pr = path.relative(root, privateDirOf(root)).split(path.sep).join('/') || 'private';
     const named = new Set(r.secretNames), out = r.hits.map(h => `- ${h.place} [${h.level}] -> ${named.has(h.file) ? `${pr}/ (same path, by its --names label)` : `${pr}/${shownName(h.file)}`}`);
     console.log(out.length ? `move list: ${out.length} place(s); move each only with the user's OK (the whole file, or its private part into a private note), then run this again:\n${out.join('\n')}` : 'move list: nothing to move.');
-    const term = privateMatcher(root, config(root), []), log = git(root, ['log', '-p', '-U0', '--no-color', '--no-ext-diff', '--format=%x00%H'], { encoding: 'utf8', maxBuffer: 1 << 30 });
+    // (bounded: a time limit and a 256 MiB cap end in "not checked (<why>)", never a hang or a crash; names come
+    // unquoted, renames and new files listed, so a name outside "+++ b/" counts too. Lessons (a review))
+    const term = privateMatcher(root, config(root), [], true), log = git(root, ['-c', 'core.quotePath=false', 'log', '-p', '-U0', '-M', '--summary', '--no-color', '--no-ext-diff', '--format=%x00%H'], { encoding: 'utf8', maxBuffer: 256 << 20, timeout: Number(process.env.ANZUELO_MOVELIST_TIMEOUT_MS) || 60000 });
     if (log.error || log.status !== 0) console.log(`history: not checked (${log.error?.code || `git exit ${log.status}`}).`);
     else {
       // (ids only: the owner needs them to decide about history; the text is never shown)
-      const ids = String(log.stdout).split('\0').filter(Boolean).filter(c => c.split('\n').some(l => (l.startsWith('+++ b/') ? term(pathWords(l.slice(6))) : l.startsWith('+') && !l.startsWith('+++') ? term(l.slice(1)) : null) === 'refuse')).map(c => c.slice(0, 12));
-      console.log(ids.length ? `history: ${ids.length} earlier commit(s) hold refused text (${ids.slice(0, 20).join(' ')}${ids.length > 20 ? ' ...' : ''}). Moving files does not remove it from history; rewriting history is the owner's decision.` : 'history: no earlier commit holds refused text.');
+      // (term() once per distinct line: most history lines repeat. Inside a hunk every "+" line is content, even "+++")
+      const seen = new Map(), t = s => { if (!seen.has(s)) seen.set(s, term(s)); return seen.get(s); };
+      const NAME = /^(?:diff --git |rename to |copy to |\+\+\+ b\/| (?:create|delete) mode \d+ )(.*)$/;
+      const hit = c => { let hunk = false; for (const l of c.split('\n')) {
+        if (l.startsWith('diff --git ')) hunk = false; else if (l.startsWith('@@')) { hunk = true; continue; }
+        if (hunk && l.startsWith('+')) { if (t(l.slice(1)) === 'refuse') return true; continue; }
+        const m = hunk ? null : NAME.exec(l); if (m && t(pathWords(m[1])) === 'refuse') return true;
+      } return false; };
+      const ids = String(log.stdout).split('\0').filter(Boolean).filter(hit).map(c => c.slice(0, 12));
+      console.log(ids.length ? `history: ${ids.length} commit(s) hold refused text (${ids.slice(0, 20).join(' ')}${ids.length > 20 ? ' ...' : ''}). Moving files does not remove it from history; rewriting history is the owner's decision.` : 'history: no commit holds refused text.');
     }
     process.exit(0);
   }
