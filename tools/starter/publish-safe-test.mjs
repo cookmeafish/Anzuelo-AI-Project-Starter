@@ -306,6 +306,37 @@ try {
   report(/private-named file #1/.test(places) && /docs\/plans\/2026-12-01-tune\.md:3/.test(places) && /const line = h => `\$\{h\.place\}/.test(fs.readFileSync(path.join(STARTER, 'tools/audit.mjs'), 'utf8')),
     'publish-safe: the audit\'s publish sweep lists each hit by place, a private file name by its neutral label', places.slice(0, 300));
 
+  // 16b. names taken from the git-ignored data (Task 3b): exactly the named fields, flag only
+  const dt = fixture('datanames', { clean: true });
+  fs.appendFileSync(path.join(dt, '.gitignore'), 'data/\nprofiles/\n');
+  put(dt, 'data/clients.json', JSON.stringify({ clients: [{ name: 'Harlowfinch Bakery', notes: 'Pemberton Lane', email: 'bo@example.org', website: 'https://ostrel.example' }], meta: { projectTitle: 'Corvalis Ridge', ownerName: 'Wrenna Oakhart' }, brands: ['Tessaly', 'Monday', 'Kitchen'], city: 'Yz' }));
+  put(dt, 'profiles/ann/profile.yaml', 'name: Quenbury Hollow\nfavorite: Draxwell\nbrands:\n  - Skelwith Forge\n');
+  // (a quoted cell holding a comma sits before the name column, so a parser that splits it shifts the columns)
+  put(dt, 'data/people.csv', 'id,remark,comment,Full Name\n1,"x, y",Brannoch,"Ysolde Marrick"\n');
+  put(dt, 'private/notes.md', '---\nclient: Vennabrook Mill\n---\nname: Faldren\n');
+  put(dt, 'private/generic.txt', 'Corvalis Ridge\n'); put(dt, 'private/allow.txt', 'Tessaly\n');
+  put(dt, 'data/big.json', JSON.stringify({ name: 'Gorsemoor', pad: 'x'.repeat(1100000) }));
+  put(dt, 'data/broken.json', '{ "name": ');
+  put(dt, 'docs/sample.json', JSON.stringify({ name: 'Selbrook' }));
+  stage(dt, { 'docs/d.md': 'met Harlowfinch Bakery\nat Pemberton Lane\nYsolde Marrick called\nBrannoch\nQuenbury Hollow\nDraxwell\nVennabrook Mill\nFaldren\nTessaly\nCorvalis Ridge\nWrenna Oakhart\nSelbrook\nmonday and the kitchen\nGorsemoor\nskelwith forges\n' });
+  const rd = check({ root: dt, staged: true }), D = n => at(rd, 'docs/d.md', n);
+  const flagged = [1, 3, 5, 7, 11, 15], dquiet = [2, 4, 6, 8, 9, 10, 12, 13, 14];
+  report(flagged.every(n => D(n).length === 1 && D(n)[0].kind === 'data' && D(n)[0].level === 'flag'), 'publish-safe 3b: a name from a named field of the git-ignored data (JSON name and projectTitle-style keys, a CSV "Full Name" column, YAML in profiles/, a YAML list, .md front matter in the private half) is flagged, plural included', JSON.stringify(rd.hits));
+  report(dquiet.every(n => !D(n).length), 'publish-safe 3b: free text, other fields, tracked files, the generic and allow lists, everyday words and files over 1 MB never count', JSON.stringify(rd.hits.filter(h => dquiet.includes(h.line))));
+  report(!refused(rd).length && rd.notes.some(x => /1 file\(s\) over 1 MB skipped/.test(x)) && rd.notes.some(x => /1 file\(s\) could not be read/.test(x)), 'publish-safe 3b: data names never refuse; a file over 1 MB and an unreadable one are noted', JSON.stringify(rd.notes));
+  const rdm = check({ root: dt, staged: true, message: 'thanks Wrenna Oakhart', files: false });
+  report(rdm.hits.some(h => h.kind === 'data' && h.file === '(commit message)' && h.level === 'flag'), 'publish-safe 3b: a commit message naming a data name is flagged', JSON.stringify(rdm.hits));
+  report(!/Harlowfinch|Wrenna|Quenbury|Vennabrook|Marrick/i.test(rd.text + rdm.text), 'publish-safe 3b: the output gives places only, never the data names', '');
+  put(dt, 'private/allow.txt', 'Tessaly\nWrenna Oakhart\n');
+  report(!at(check({ root: dt, staged: true }), 'docs/d.md', 11).length, 'publish-safe 3b: a name added to the allow list stops counting at once (the cache sees the list change)', '');
+  report(fs.existsSync(path.join(dt, 'tools/hooks/state/data-terms.json')), 'publish-safe 3b: the data names are cached in the git-ignored engine state', '');
+  // (a worktree has no copy of the ignored data: it reads the main folder's, and never writes the main cache)
+  git(dt, 'commit', '-q', '-m', 'x'); const dwt = path.join(T, 'datawt'); git(dt, 'worktree', 'add', '-q', '--detach', dwt);
+  const cacheF = path.join(dt, 'tools/hooks/state/data-terms.json'); fs.writeFileSync(cacheF, '{}'); const before = fs.statSync(cacheF).mtimeMs;
+  put(dwt, 'docs/w.md', 'met Harlowfinch Bakery\n'); git(dwt, 'add', '-A');
+  const rdw = check({ root: dwt, staged: true });
+  report(at(rdw, 'docs/w.md', 1).some(h => h.kind === 'data') && fs.statSync(cacheF).mtimeMs === before && fs.readFileSync(cacheF, 'utf8') === '{}', 'publish-safe 3b: in a git worktree the main folder\'s data counts, and its cache is never written', JSON.stringify(rdw.hits));
+
   // 17. no friction: the clean twin, the starter's own files (with fixture history, not this machine's), speed
   const r2 = check({ root: good, staged: true, message: 'tune the main item' });
   report(lib?.publishCheck && r2.hits.length === 0, 'publish-safe: the clean twin (generic names, principle-only row) has no hits', JSON.stringify(r2.hits));

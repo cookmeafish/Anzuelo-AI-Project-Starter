@@ -44,7 +44,9 @@ flagged it.
 - `git commit --no-verify`, or a clone with `core.hooksPath` unset, skips the commit hook.
 - The user's words are read from one log, the engine's own `tools/hooks/state/history.jsonl` (every host's hook writes
   it); messages typed while the hooks were off, and the hosts' own transcript logs, are not read (oversight, 2026-12-08).
-- Terms derived from git-ignored data are not checked yet: Task 3b, with its own fail-first test.
+- Names from the git-ignored data are flagged, never refused, and only from the named fields (Task 3b): free text in
+  the data, a name written in another order ("Marrick, Ysolde" vs "Ysolde Marrick") and other formats are not read.
+  The audit's output masker does not hide data names (they are flagged, not private by declaration).
 - With no session id (Codex, a plain terminal) no request counts as "asked for": a commit message the user dictated
   word for word is refused; they reword it or commit with the hook off (oversight, 2026-12-08).
 - A private name run together into a handle or domain (quillmerelamp, getquillmere.com) is flagged, never refused:

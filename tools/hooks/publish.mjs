@@ -215,6 +215,78 @@ function contents(root, staged) {
 }
 
 // The project's private names as one matcher ('refuse', 'flag' or null): the typed lists and the items list
+// Names taken from the project's git-ignored data (Task 3b; the plan names the sources and fields exactly). Flag only.
+// Sources: ignored files under the private half (not its own lists), profiles/ and data/; .json, .csv, .tsv, .yaml,
+// .yml and .md front matter; up to 2,000 files of 1 MB. Fields: a value under a key or column whose words include one
+// of FIELDS (a plural too); nested JSON by its last key; a list under such a key item by item. A value counts at 4 to
+// 60 characters, up to 6 words, with a distinctive non-everyday word, and not a URL, an email or a path.
+const FIELDS = new Set('name title client customer company organization org brand product project person contact author owner place location city venue handle username'.split(' '));
+const DATA_EXT = /\.(json|csv|tsv|ya?ml|md)$/i, DATA_MAX = 2000, DATA_BYTES = 1 << 20;
+const fieldKey = k => words(k).some(w => FIELDS.has(w) || (w.endsWith('s') && FIELDS.has(w.slice(0, -1))));
+function dataValue(v) {
+  const s = String(v ?? '').trim().replace(/^["']|["']$/g, '');
+  if (s.length < 4 || s.length > 60 || /^[a-z][\w+.-]*:\/\/|^www\.|\S@\S+\.\S|[\\/]/i.test(s)) return null;
+  const w = words(s); return w.length && w.length <= 6 && w.some(x => distinctive(x) && !EVERYDAY.includes(x)) ? s : null;
+}
+function yamlValues(text, out) {
+  let listKey = null;
+  for (const l of text.split(/\r?\n/)) {
+    const kv = l.match(/^\s*(?:-\s+)?([^:#\s][^:#]*?)\s*:\s*(.*)$/), li = l.match(/^\s*-\s+(.+)$/);
+    if (kv && !/^\s*-\s+[^:]*$/.test(l)) { listKey = kv[2].trim() ? null : (fieldKey(kv[1]) ? kv[1] : null); if (kv[2].trim() && fieldKey(kv[1])) out.push(kv[2]); }
+    else if (li && listKey) out.push(li[1]);
+  }
+}
+function csvRows(text, sep) {
+  const rows = []; let row = [], cell = '', q = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) { if (c === '"' && text[i + 1] === '"') { cell += '"'; i++; } else if (c === '"') q = false; else cell += c; }
+    else if (c === '"') q = true; else if (c === sep) { row.push(cell); cell = ''; } else if (c === '\n' || c === '\r') { if (c === '\r' && text[i + 1] === '\n') i++; row.push(cell); rows.push(row); row = []; cell = ''; } else cell += c;
+  }
+  if (cell || row.length) { row.push(cell); rows.push(row); }
+  return rows;
+}
+function dataValues(f, text) {
+  const out = [];
+  if (/\.json$/i.test(f)) {
+    const walk = (v, key) => { if (Array.isArray(v)) v.forEach(x => walk(x, key)); else if (v && typeof v === 'object') for (const [k, x] of Object.entries(v)) walk(x, k); else if (typeof v === 'string' && key && fieldKey(key)) out.push(v); };
+    walk(JSON.parse(text), null);
+  } else if (/\.[ct]sv$/i.test(f)) {
+    const [head = [], ...rows] = csvRows(text, /\.tsv$/i.test(f) ? '\t' : ','), cols = head.map((h, i) => fieldKey(h) ? i : -1).filter(i => i >= 0);
+    for (const r of rows) for (const i of cols) out.push(r[i]);
+  } else if (/\.md$/i.test(f)) { const m = text.match(/^---\r?\n([\s\S]*?)\r?\n---/); if (m) yamlValues(m[1], out); }
+  else yamlValues(text, out);
+  return out;
+}
+function dataMatcher(root, notes) {
+  const base = fs.existsSync(path.join(root, 'data')) || fs.existsSync(path.join(root, 'profiles')) ? root : (mainFolder(root) || root);
+  const pd = privateDirOf(root), files = [];
+  for (const f of gitText(base, ['-c', 'core.quotepath=off', 'ls-files', '-z', '--others', '--ignored', '--exclude-standard', '--', 'data', 'profiles']).split('\0').filter(Boolean)) files.push(path.join(base, f));
+  // (its own lists are .txt, or items.md with no front matter, so they never give data names)
+  try { for (const f of fs.readdirSync(pd, { recursive: true })) files.push(path.join(pd, String(f))); } catch { }
+  const src = files.filter(f => DATA_EXT.test(f)); let skipped = 0, bad = 0;
+  if (src.length > DATA_MAX) { notes.push(`private data: ${src.length - DATA_MAX} file(s) past the first ${DATA_MAX} skipped`); src.length = DATA_MAX; }
+  const stats = src.map(f => { try { const s = fs.statSync(f); return s.isFile() ? [f, s] : null; } catch { return null; } }).filter(Boolean);
+  const lists = ['generic.txt', 'allow.txt'].map(n => { try { const s = fs.statSync(path.join(pd, n)); return `${n}|${s.size}|${s.mtimeMs}`; } catch { return n; } });
+  const key = `${VERSION}:${[...lists, ...stats.map(([f, s]) => `${f}|${s.size}|${s.mtimeMs}`)].join(';')}`;
+  const state = where(base)('tools/hooks/state/data-terms.json'), c = readJSON(state);
+  let terms;
+  if (c.key === key && Array.isArray(c.terms)) { terms = c.terms; if (c.notes) notes.push(...c.notes); }
+  else {
+    const found = new Set(), own = [];
+    for (const [f, s] of stats) {
+      if (s.size > DATA_BYTES) { skipped++; continue; }
+      try { for (const v of dataValues(f, fs.readFileSync(f, 'utf8'))) { const d = dataValue(v); if (d) found.add(d); } } catch { bad++; }
+    }
+    if (skipped) own.push(`private data: ${skipped} file(s) over 1 MB skipped`);
+    if (bad) own.push(`private data: ${bad} file(s) could not be read: skipped`);
+    const drop = new Set([...listFile(path.join(pd, 'generic.txt'), notes, 'the generic list'), ...listFile(path.join(pd, 'allow.txt'), notes, 'the allow list')].map(norm));
+    terms = [...found].filter(t => !drop.has(norm(t))); notes.push(...own);
+    if (base === root) try { fs.mkdirSync(path.dirname(state), { recursive: true }); fs.writeFileSync(state, JSON.stringify({ key, terms, notes: own })); } catch { }
+  }
+  const tm = termsMatcher(terms); return tm ? l => !!tm(l) : null;
+}
+
 function privateMatcher(root, cfg, notes) {
   const typed = [].concat(cfg.forbiddenTerms || [], listFile(privateTermsListFile(root), notes, '.private-terms'));
   if (cfg.privateTermsFile) typed.push(...listFile(String(cfg.privateTermsFile).replace(/^~(?=[\\/])/, homeDir()), notes, 'the private terms file'));
@@ -268,7 +340,7 @@ export function publishCheck({ root, staged = false, message = '', files: withFi
   root = path.resolve(root);
   const cfg = config(root), notes = [];
   const refuse = cfg.publishable === false ? 'warn' : 'refuse', lvl = l => l === 'refuse' ? refuse : l;
-  const term = privateMatcher(root, cfg, notes);
+  const term = privateMatcher(root, cfg, notes), dm = dataMatcher(root, notes); // (data-derived names flag only: Task 3b)
   const user = userRuns(root, notes, log), asked = staged || message ? askedRuns(root, sid) : new Set(), hits = [];
   const { names, files } = withFiles ? contents(root, staged) : { names: [], files: [] };
   const named = new Map(); for (const f of names) { const t = term(pathWords(f)); if (t) named.set(f, t); }
@@ -287,6 +359,7 @@ export function publishCheck({ root, staged = false, message = '', files: withFi
           if (RANK[got] > RANK[worst(...own.slice(k, k + j + 1), j > 1 ? term(rest) : null)]) t = worst(t, got);
         }
         if (t) hits.push({ file: f, line: n, kind: 'item', level: lvl(t) });
+        else if (dm?.(l)) hits.push({ file: f, line: n, kind: 'data', level: 'flag' });
       });
     }
     for (const q of quotes(rows, user, asked)) hits.push({ file: f, line: q.line, kind: 'quote', level: q.words >= REFUSE_AT && !q.asked ? refuse : 'flag' });
@@ -294,14 +367,14 @@ export function publishCheck({ root, staged = false, message = '', files: withFi
   }
   if (message) {
     const rows = message.split(/\r?\n/).map((l, i) => ({ n: i + 1, l }));
-    for (const { n, l } of rows) { const t = term(l); if (t) hits.push({ file: '(commit message)', line: n, kind: 'message', level: lvl(t) }); }
+    for (const { n, l } of rows) { const t = term(l); if (t) hits.push({ file: '(commit message)', line: n, kind: 'message', level: lvl(t) }); else if (dm?.(l)) hits.push({ file: '(commit message)', line: n, kind: 'data', level: 'flag' }); }
     for (const q of quotes(rows, user, asked)) hits.push({ file: '(commit message)', line: q.line, kind: 'message', level: q.words >= REFUSE_AT && !q.asked ? refuse : 'flag' });
   }
   // (a file whose own name is private is shown by its place in that list, never by its name: here and in the audit)
   // (numbered as --names lists them; a staged name git doesn't list yet comes after)
   const order = privatePaths(root, term); for (const f of named.keys()) if (!order.includes(f)) order.push(f);
   for (const h of hits) h.place = `${named.has(h.file) ? label(order.indexOf(h.file) + 1) : shownName(h.file)}${h.line ? `:${h.line}` : ''}`;
-  const KIND = { item: 'names a private item', path: 'private item in the file name', message: 'private item or quote in the commit message', quote: "quotes the user's own words", transcript: 'looks like pasted third-party text (check this)' };
+  const KIND = { data: 'names something from the private data (check this)', item: 'names a private item',path: 'private item in the file name', message: 'private item or quote in the commit message', quote: "quotes the user's own words", transcript: 'looks like pasted third-party text (check this)' };
   const n = l => hits.filter(h => h.level === l).length;
   const text = [...(hits.length ? [`publish check: ${n('refuse')} refused, ${n('flag')} to check, ${n('warn')} warning(s) (places only; the private text is not shown)`, ...hits.map(h => `- ${h.place} ${KIND[h.kind]}${h.level === 'refuse' || h.level === 'warn' ? ` [${h.level}]` : ''}`)] : []), ...notes.map(x => `publish check: ${x}`)].join('\n');
   return { hits, notes, text, secretNames: order };
