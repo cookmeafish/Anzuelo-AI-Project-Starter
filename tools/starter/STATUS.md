@@ -165,6 +165,17 @@ Phase A, open v2 tests to 0, in batches of about 15 (one chain per batch, releas
   with no summary and empty stderr. Clean pairs alone don't clear it. The release candidate for the owner stays 3c3941f
   plus e864c9c, which passed both chains. Every chain keeps the capture from 6919e90 (.cache/engine-cache-reused.txt
   and the detail's last lines); the next failure names its cause, and is fixed with a fail-first test.
+- [ ] Engine-cache flake, first evidence (2026-12-09, chain A of 0e89f04, which passed): the capture shows the nested
+  reused run ending with status 1 and no "reused" summary because an engine smoke scenario failed inside it:
+  "bench-caches: a timing run keeps the caches it rebuilt and writes no session state", state left empty. Hypothesis
+  to reproduce: the nested run inherits STARTER_ENGINE (selfcheck.mjs:14 sets it only when unset); under v2 the bench's
+  Stop syncs only through syncIfStale (hooks-main.mjs:1069-1076, called at 5267), which skips with no synced-at.json
+  and no turn time, and bench-caches has just emptied the state (selfcheck.mjs:10368); so neither cache is written.
+  Under v1, cmdStop always runs syncAll (hooks-main.mjs:4753). Check: bench-caches with STARTER_ENGINE=v2 fails every
+  time; then find which run (old suite or v2-sweep) hands v2 to the engine-cache test's nested run.
+- [ ] Low priority (oversight, 2026-12-09): the publish check's first run after a list or engine change takes about
+  4.6 s on the starter at normal load (warm runs 0.8 s, which the audits hit). Memoizing norm() per distinct line
+  within a run would cut it. Accepted as is for now.
 - [ ] Unexplained flake (2026-12-09): the first release chain on c92d6fa (1b head) failed one old-suite test,
   "engine-cache: a project reuses a recorded engine pass ...". The rerun's chain A (c92d6fa-r1) passed it.
   Evidence: it passes alone on c92d6fa and on 3c3941f in the chain's environment (no STARTER_ENGINE; with the
