@@ -8459,7 +8459,11 @@ if (mineB() && fs.existsSync(path.join(ROOT, '.starter-template'))) {
     const box = testDir('anzuelo-self-');
     const git = (cwd, ...a) => spawnSync('git', a, { cwd, encoding: 'utf8' });
     const cloneAt = dir => { git(box, 'clone', '-q', ROOT, dir);
-      for (const f of ['tools/new-project.mjs', 'tools/hooks/hooks.mjs', 'tools/hooks/hooks-main.mjs', 'tools/hooks/cli.mjs', 'tools/hooks/hidewin.mjs', 'tools/hooks/testtmp.mjs', 'tools/hooks/fit.mjs', 'tools/hooks/near.mjs', 'tools/hooks/settings.mjs', 'tools/hooks/paths.mjs']) fs.copyFileSync(path.join(ROOT, f), path.join(dir, f));
+      // (every engine file the working tree changed or added goes over the clone, so the code under test runs whole: a
+      // hand-kept list mixed old and new files, 2026-12-09)
+      const gl = (...a) => (git(ROOT, ...a).stdout || '').split('\n').filter(Boolean);
+      for (const f of new Set([...gl('diff', '--name-only', 'HEAD', '--', 'tools'), ...gl('ls-files', '--others', '--exclude-standard', '--', 'tools')]))
+        if (fs.existsSync(path.join(ROOT, f)) && fs.existsSync(path.dirname(path.join(dir, f)))) fs.copyFileSync(path.join(ROOT, f), path.join(dir, f));
       git(dir, '-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-qam', 'under test');
       git(dir, 'remote', 'set-url', 'origin', 'https://example.com/x/Some-Starter.git'); };
     const install = (dir, ...a) => spawnSync(process.execPath, [path.join(dir, 'tools/new-project.mjs'), '--self-install', ...a], { cwd: dir, encoding: 'utf8', timeout: 300000 });

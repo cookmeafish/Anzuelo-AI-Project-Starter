@@ -12,6 +12,7 @@ import { flushEngineWrites } from './enginewrites.mjs';
 import { codexRows, backgroundRunning } from './transcript.mjs';
 import { whereWrite } from './paths.mjs';
 import { RUN_LOG } from './runs.mjs';
+import { CHECK_FILE, TEST_FILE, wordsOf } from './proof.mjs';
 import { WORD_KINDS } from './praise.mjs';
 
 // (moved from hooks-main.mjs, which imports and re-exports them: plan engine-v2-only, Phase B step 1b, 2026-12-09)
@@ -343,9 +344,9 @@ export async function cli(cmd, H) {
     const git = (...g) => spawnSync('git', g, { cwd: ROOT, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
     // the fix: tracked files changed since the last commit, apart from the check itself (files the command names, test
     // and check files) and the project's records
-    const named = new Set(H.wordsOf(check).map(w => rel(w.replace(/^["']|["']$/g, ''))));
+    const named = new Set(wordsOf(check).map(w => rel(w.replace(/^["']|["']$/g, ''))));
     const fixed = (git('diff', '--name-only', 'HEAD').stdout || '').split(/\r?\n/).map(s => s.trim()).filter(Boolean)
-      .filter(p => !named.has(p) && !H.TEST_FILE.test(p) && !H.CHECK_FILE.test(p) && !/^(docs\/|tools\/hooks\/|\.cache\/|memory\/)|(^|\/)(AGENTS|CLAUDE|README|SKILL)\.md$/.test(p) && exists(p));
+      .filter(p => !named.has(p) && !TEST_FILE.test(p) && !CHECK_FILE.test(p) && !/^(docs\/|tools\/hooks\/|\.cache\/|memory\/)|(^|\/)(AGENTS|CLAUDE|README|SKILL)\.md$/.test(p) && exists(p));
     if (!fixed.length) { console.log('nothing to put back: this turn changed no tracked file the check governs (a new file, or a problem not in the project). Prove it on a sample of the problem instead: write one to .cache/, run the check on it (it fails), and on the real files (it passes).'); process.exit(2); }
     // (a passing run may say "0 FAIL" or name a test "fails on zero": only a failure count above 0, a line that starts
     // with FAIL or "not ok", or a RESULT: FAIL fails it. Lesson (trial v46): a passing run's "0 FAIL" took 3 prove runs)
@@ -365,7 +366,7 @@ export async function cli(cmd, H) {
     console.log(`AFTER THE FIX: ${after.ok ? 'PASS' : 'FAIL'}\n${tail(after.out)}`);
     // (when the fix is the check itself, putting back the other files proves nothing: the check's old version is what
     // missed it. Lesson (trial v38): a fixed letter check got NOT PROVEN, because a wording file was put back instead)
-    const own = (git('diff', '--name-only', 'HEAD').stdout || '').split(/\r?\n/).map(s => s.trim()).filter(p => p && (named.has(p) || H.CHECK_FILE.test(p)) && exists(p));
+    const own = (git('diff', '--name-only', 'HEAD').stdout || '').split(/\r?\n/).map(s => s.trim()).filter(p => p && (named.has(p) || CHECK_FILE.test(p)) && exists(p));
     if (before.ok && own.length) { console.log(`NOT THIS WAY: the fix changed the check itself (${own.slice(0, 3).join(', ')}), so putting back the other files proves nothing. Prove it on a sample: save the output the user complained about in .cache/, run the check's old version (git show HEAD:${own[0]}) and the new one on it: the old passes it, the new fails it.`); process.exit(2); }
     if (before.ok) { console.log('NOT PROVEN: the check passes on the state before the fix, so it would not have caught the problem. Make it test what went wrong.'); process.exit(1); }
     if (!after.ok) { console.log('NOT PROVEN: the check fails on the fixed files. Fix the code or the check.'); process.exit(1); }

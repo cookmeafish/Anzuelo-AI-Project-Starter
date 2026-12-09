@@ -3207,7 +3207,9 @@ const { noteGaps } = await import('./lib.mjs');
   { const HM = await import('../hooks-main.mjs'), C = await import('../cli.mjs');
     const moved = ['NOTES_FILE', 'checkRe', 'stopLogLine', 'detailsFile', 'CONTRACT', 'logRun', 'stopLog', 'STOP_LOG', 'setting', 'projectChecks', 'syncRetiredTags', 'RETIRED_TAGS'];
     // (ignoreWord stays in hooks-main for now: it needs the old engine's trigger log (triggerRows, logWordChange))
-    const bad = moved.filter(n => !(n in C) || HM[n] !== C[n]), src = fs.readFileSync(fileURLToPath(new URL('../hooks-main.mjs', import.meta.url)), 'utf8');
+    // (and the three lifted out of makeProof's body to proof.mjs's top level: the factory returns the same objects)
+    const P = await import('../proof.mjs'), lifted = ['CHECK_FILE', 'TEST_FILE', 'wordsOf'].filter(n => !(n in P) || HM[n] !== P[n]);
+    const bad = [...lifted, ...moved.filter(n => !(n in C) || HM[n] !== C[n])], src = fs.readFileSync(fileURLToPath(new URL('../hooks-main.mjs', import.meta.url)), 'utf8');
     const defined = moved.filter(n => new RegExp(`^export (const|function|async function) ${n}\\b`, 'm').test(src));
     report(!bad.length && !defined.length, 'cli: each name moved from hooks-main.mjs is one object, defined only in cli.mjs and re-exported by hooks-main', JSON.stringify({ bad, defined })); }
   // (the Codex Stop block's user line goes through the one filter: with user lines off it is gone, and the agent's own
@@ -4670,7 +4672,12 @@ if (STARTER_REPO) { // (the starter's install and uninstall)
     fs.mkdirSync(at('.codex')); fs.writeFileSync(at('.codex/hooks.json'), codex); fs.writeFileSync(at('.gitignore'), '.codex/\n');
     g('init', '-q'); g('add', '-A'); g('commit', '-qm', 'project'); g('config', 'core.hooksPath', '.githooks');
     const ins = spawnSync(process.execPath, [path.join(repo, 'tools/starter.mjs'), 'install', p, '--private', 'no'], { encoding: 'utf8', timeout: 300000 });
-    for (const f of ['tools/starter.mjs', 'tools/hooks/wire.mjs', 'tools/hooks/hooks.mjs', 'tools/hooks/hooks-main.mjs', 'tools/hooks/cli.mjs', 'tools/hooks/hidewin.mjs', 'tools/hooks/testtmp.mjs', 'tools/hooks/fitstale.mjs', 'tools/hooks/fit.mjs', 'tools/hooks/state.mjs', 'tools/hooks/shell.mjs', 'tools/hooks/runs.mjs', 'tools/hooks/transcript.mjs', 'tools/hooks/setupinfo.mjs', 'tools/hooks/setup.mjs', 'tools/hooks/jsonl.mjs']) fs.copyFileSync(path.join(repo, f), at('.anzuelo/engine', f));
+    // (the install clones the committed engine; every engine file the working tree changed or added goes over it, so the
+    // test runs this code whole. A hand-kept list of files mixed old and new: a moved export in a file off the list
+    // broke session start, 2026-12-09)
+    const gl = (...a) => (spawnSync('git', ['-C', repo, ...a], { encoding: 'utf8' }).stdout || '').split('\n').filter(Boolean);
+    for (const f of new Set([...gl('diff', '--name-only', 'HEAD', '--', 'tools'), ...gl('ls-files', '--others', '--exclude-standard', '--', 'tools')]))
+      if (fs.existsSync(path.join(repo, f)) && fs.existsSync(path.dirname(at('.anzuelo/engine', f)))) fs.copyFileSync(path.join(repo, f), at('.anzuelo/engine', f));
     // (the install is recorded, and session start says it once: the next start is quiet)
     const sess = () => spawnSync(process.execPath, [at('.anzuelo/engine/tools/hooks/hooks.mjs'), 'session'], { cwd: p, encoding: 'utf8', timeout: 60000, input: '{}', env: { ...process.env, CLAUDE_PROJECT_DIR: p, ANZUELO_ROOT: '' } }).stdout || '';
     const s1 = sess(), s2 = sess(), dec = () => { try { return fs.readFileSync(at('docs/DECISIONS.md'), 'utf8'); } catch { return ''; } };

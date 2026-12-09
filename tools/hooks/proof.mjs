@@ -12,6 +12,11 @@ import { esc } from './settings.mjs';
 // io: { ROOT, read(abs), abs(rel), exists(rel), rel(p), match(p, globs), bornThisTurn(file, since), loadRequirements(),
 // namedPaths(text), LEARNED_NONE, NOT_A_SOURCE, NOTES_FILE } (the regexes may be getters: read when used)
 import { cmdHead, shellParts } from './shell.mjs';
+export const CHECK_FILE = /(^|\/)[^/]*(check|guard|lint|valid|verif|enforce)[^/]*\.(mjs|cjs|js|ts|py|go|rs|rb|sh|ps1|cs|java|kt|php)$/i;
+// (a test is code: "x.spec.json" is data, like a picture's drawing spec. Lesson (a field report): drawing files named
+// that way were "new checks" to prove)
+export const TEST_FILE = /(^|\/)(tests?|__tests__|spec)\/[^/]+\.(mjs|cjs|js|ts|py|go|rs|rb|cs|java|kt|php)$|[._-](test|spec)\.(mjs|cjs|js|jsx|ts|tsx|py|go|rs|rb|cs|java|kt|php|sh|ps1|dart|swift|exs?)$|(^|\/)test_[^/]+\.py$/i;
+export const wordsOf = s => (String(s).match(/"[^"]*"|'[^']*'|\S+/g) || []).map(w => w.replace(/^["']|["']$/g, '')); // (these three need no io: cli.mjs imports them)
 export function makeProof(io) {
   const { read, abs, exists, rel, match, bornThisTurn, loadRequirements, namedPaths } = io;
   // REQ: claim-checked. Promises that a miss can't come back, and claims that a lesson was sent to the starter's makers.
@@ -73,10 +78,6 @@ export function makeProof(io) {
   // tools/audit.mjs: each check the project adds passes a realistic good sample in its own scenarios.)
   // REQ: check-proven. The project's own checks born this turn: a script named for checking, or a test file. Engine
   // files and scratch copies are not the project's checks.
-  const CHECK_FILE = /(^|\/)[^/]*(check|guard|lint|valid|verif|enforce)[^/]*\.(mjs|cjs|js|ts|py|go|rs|rb|sh|ps1|cs|java|kt|php)$/i;
-  // (a test is code: "x.spec.json" is data, like a picture's drawing spec. Lesson (a field report): drawing files named
-  // that way were "new checks" to prove)
-  const TEST_FILE = /(^|\/)(tests?|__tests__|spec)\/[^/]+\.(mjs|cjs|js|ts|py|go|rs|rb|cs|java|kt|php)$|[._-](test|spec)\.(mjs|cjs|js|jsx|ts|tsx|py|go|rs|rb|cs|java|kt|php|sh|ps1|dart|swift|exs?)$|(^|\/)test_[^/]+\.py$/i;
   const NOT_PROJECT_CHECK = /^(tools\/hooks\/|tools\/(audit|trial|fit|starter|skills|packs|recall|survey|dedupe|integrity-check|writing-check|new-project)\.mjs$|library\/|packs\/|\.cache\/)/;
   // A script that tools/hooks/requirements.json runs is a check whatever its name. Lesson: a check named in the user's
   // language ("revisar-idioma.mjs") was not seen as one, so only its test file was asked to be proven, and the failing
@@ -93,7 +94,6 @@ export function makeProof(io) {
   }
   // The copies a command saves: { dest, srcs, git } for each cp / copy / Copy-Item part, and for each "git show
   // <rev>:<file> > <dest>" (git: the copy came from git, so it holds an earlier version whenever it was made).
-  const wordsOf = s => (String(s).match(/"[^"]*"|'[^']*'|\S+/g) || []).map(w => w.replace(/^["']|["']$/g, ''));
   const pathKey = s => rel(String(s || '').replace(/\\/g, '/')).replace(/\/+$/, '');
   function savedCopies(cmd) {
     const out = [];
