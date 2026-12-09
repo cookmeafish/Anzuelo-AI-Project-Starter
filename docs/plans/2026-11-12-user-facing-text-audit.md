@@ -71,9 +71,18 @@ or find the first unticked box. Ticked boxes are done; never redo them.
 **Uses / provides:** uses Task 2's groups; provides the fixed engine for Task 4.
 - [ ] For each group, fix it at the source with a test from its real examples. Unproven items are dropped from view
       and logged to a private file.
-- [ ] Apply the wording rules in one place: whole sentences, never cut mid-word, no agent file paths on screen, no
+      (2026-12-09: the fix part is done for both groups, two reviewers approved each: group 1 in b2689d2, f5d0903 and
+      616452c; group 2 in 96d4c9d, 5d33392 and b1a71fc. Left open: no code or test was found that drops unproven items
+      from view and logs them to a private file, so that part is still to build or to confirm under another name.)
+- [x] Apply the wording rules in one place: whole sentences, never cut mid-word, no agent file paths on screen, no
       jargon, at most one extra Stop round when the answer already covered the item.
-- [ ] Run `node tools/hooks/v2/selftest.mjs`. Expected: ALL PASS, with each group's test named.
+      (2026-12-09, two reviewers approved: shortStop's plain() in hooks-main.mjs shows each item's first sentence whole,
+      cuts only quotes, and stops a line over 130 characters at a word (b2689d2, f5d0903); group 2 took engine jargon and
+      agent paths out of the first sentences, pinned by the KINDS test (96d4c9d, 5d33392, b1a71fc). One path stays on
+      purpose, with oversight's OK: the status file named in the work-left-open line. The Stop-round limit is the
+      existing "stop rounds" tests.)
+- [x] Run `node tools/hooks/v2/selftest.mjs`. Expected: ALL PASS, with each group's test named.
+      (2026-12-09 on 6d3d24c: ALL PASS, 544; group 1's tests are the shortStop caps tests, group 2's the KINDS test.)
 
 ## Task 4: replay and release (coding session; oversight checks)
 **Files:** a replay script in tools/starter/; the release chain
