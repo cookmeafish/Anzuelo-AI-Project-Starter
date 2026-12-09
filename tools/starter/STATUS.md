@@ -174,6 +174,9 @@ Phase A, open v2 tests to 0, in batches of about 15 (one chain per batch, releas
   with no summary and empty stderr. Clean pairs alone don't clear it. The release candidate for the owner stays 3c3941f
   plus e864c9c, which passed both chains. Every chain keeps the capture from 6919e90, one file per engine since
   2026-12-09 (.cache/engine-cache-reused.v1.txt, first line naming the engine and step; the detail's last lines); the next failure names its cause, and is fixed with a fail-first test.
+  Update (oversight, 2026-12-09): 3439aed, which includes 1b, passed two consecutive clean pairs (two-chains-3439aed
+  and -r2), with no v1 engine-cache capture in either release copy (only the v2-sweep's expected v2 one). 1b is in that
+  release candidate, which waits on the owner's push; the flake item below stays open, the per-engine capture in place.
 - [ ] Engine-cache flake: the 0e89f04 capture is NOT the flake (corrected 2026-12-09). It was written at 08:51:48 by
   the v2-sweep (old suite ended 08:51:01), which runs the old suite with STARTER_ENGINE=v2 (v2-sweep.mjs:74); its nested
   runs inherit that through nodeIn (selfcheck.mjs:6364). There bench-caches and engine-cache are both known v2 failures
