@@ -591,6 +591,10 @@ try {
     const po = nl?.privateNoteLines?.(pr, '[n](private/p-20260101-person.md)') || '';
     report(po.includes('p-20260101-person: present') && !po.includes('Titled note'), 'publish-safe: a symlinked person folder in profiles/ counts as a person (no titles shown)', po);
   }
+  // Task 5: a requirement row keeps the principle in generic words; the user's exact words, if kept, go to a private note
+  { const pr = fs.readFileSync(path.join(STARTER, 'skills/project-rule/SKILL.md'), 'utf8');
+    report(/tracked\s+row holds only that principle in generic words/.test(pr) && /--new-note/.test(pr) && /linked from the row by its handle/.test(pr),
+      'publish-safe: project-rule keeps the principle in the tracked row and sends the user\'s exact words, if kept, to a private note', ''); }
   // Task 4: the private half's two lists are on the must-ignore list, so the gitignore check fails if they could be
   // committed; the starter's project .gitignore covers them
   {

@@ -142,9 +142,14 @@ Each gap gets a test that records the limit (expected to pass, so a later fix sh
   does not sync between machines.)
 
 ### Task 5: requirements keep the principle; quotes stay private
-- [ ] project-rule writes the principle (generic words) into the tracked row; the user's exact words, if kept at all,
+- [x] project-rule writes the principle (generic words) into the tracked row; the user's exact words, if kept at all,
   go to the private half.
-- [ ] The starter's own `docs/checks/user-requirements.md` passes the quote check.
+  (Done 2026-12-09: project-rule's capture step says so and names `--new-note`; a test pins the wording. The commit
+  check already refuses 8+ of the user's words in a tracked file.)
+- [x] The starter's own `docs/checks/user-requirements.md` passes the quote check.
+  (Checked 2026-12-09: 0 quote hits against this machine's message history, the newest the main checkout holds, last
+  written 2026-11-15. The audit's publish sweep runs the same check over every tracked file on every audit, so it stays
+  checked.)
 
 ### Task 6: the public copy
 - [ ] `node tools/public-copy.mjs <dest>` copies the tracked files without the private half, runs the check on the

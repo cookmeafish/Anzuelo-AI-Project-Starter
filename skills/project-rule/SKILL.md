@@ -11,7 +11,10 @@ cheapest level that holds; every extra file and run costs the user time now and 
 ## Steps
 1. **Capture.** Restate the request as one testable principle in your own words, with today's date and why: "When X,
    always Y" or "Never Z". Never paste the user's message, examples, names or private details (hook:
-   no-verbatim-examples). For a complaint, also note which step was missing; for praise, what worked.
+   no-verbatim-examples). For a complaint, also note which step was missing; for praise, what worked. The tracked
+   row holds only that principle in generic words. If the user's exact words are worth keeping at all, they go in a
+   private note (`node tools/hooks/publish.mjs --new-note "<short generic title>"`), linked from the row by its handle
+   in a sentence saying what it holds; the commit check refuses 8 or more of the user's words in a tracked file.
 2. **Fix the miss first** if there is one, by its runbook.
 3. **Check for conflicts** with AGENTS.md, the runbooks and `docs/BRIEF.md`; if one conflicts, ask which wins. Write the
    user's actual point, not a stricter rule. Then **search every file** (docs, skills, scripts, help text, defaults,
