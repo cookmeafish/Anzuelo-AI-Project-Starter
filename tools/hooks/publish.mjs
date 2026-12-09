@@ -73,21 +73,24 @@ export function termsMatcher(terms, { refuseOnly = false } = {}) {
   return sig(l => {
     const s = unlink(l), low = straight(s.toLowerCase());
     const n = norm(s); if (sym.some(x => low.includes(x)) || (re && re.test(n))) return 'refuse';
-    return !refuseOnly && together(s, n) ? 'flag' : null;
+    return !refuseOnly && together(s) ? 'flag' : null;
   }, 'terms', sym, t, refuseOnly);
 }
 // A name run together (flag only, a known gap): a multi-word name written as one token (quillmerelamp), or a
 // single-word name of 6+ letters inside a domain or handle (getquillmere.com). A domain or handle has a separator
 // between letters; a word ending in a period does not. Shorter run-together forms (under 4 letters) are left out:
 // they turn up inside ordinary words.
-function runTogether(normed) {
+export function runTogether(normed, { exhaustive = false } = {}) { // (exhaustive: no quick pass; the tests compare both)
   const joined = normed.map(x => ({ flat: x.replace(/ /g, ''), multi: x.includes(' ') })).filter(x => x.flat.length >= 4);
-  return (l, normed = norm(l)) => {
+  return l => {
     if (!joined.length) return false;
-    // (a quick pass first: each token part's normal form is a piece of the whole line's normal form without spaces,
-    // so a line that holds no joined name there cannot match below. Most of the check's time went here)
-    const whole = normed.replace(/ /g, ''); if (!joined.some(j => whole.includes(j.flat))) return false;
-    for (const tok of straight(String(l).toLowerCase()).split(/\s+/)) {
+    // (a quick pass first, built from the same text the tokens come from (lowercased, quotes straightened): each token
+    // part's normal form is then a piece of this one without spaces, so a line that holds no joined name here cannot
+    // match below. Most of the check's time went here. Lesson (a review's differential test): reusing the caller's
+    // normal form of the raw line missed a curly-quote possessive and a capital final sigma)
+    const low = straight(String(l).toLowerCase());
+    if (!exhaustive) { const whole = norm(low).replace(/ /g, ''); if (!joined.some(j => whole.includes(j.flat))) return false; }
+    for (const tok of low.split(/\s+/)) {
       const site = /[\p{L}\p{N}][.@/][\p{L}\p{N}]/u.test(tok), parts = tok.split(/[.@/:]+/).map(p => norm(p).replace(/ /g, ''));
       if (joined.some(j => (j.multi || (site && j.flat.length >= 6)) && parts.some(p => p.includes(j.flat)))) return true;
     }
@@ -120,7 +123,7 @@ function itemsMatcher(pd, notes, refuseOnly = false) {
   if (skipped) notes.push(`${skipped} items line(s) skipped: no distinctive word (a common word, a date or a number)`);
   if (!items.length) return null;
   const together = runTogether(short); // (run together, like typed terms: flagged)
-  return sig(l => { const s = unlink(l), n = norm(s); let got = null; for (const it of items) if (it.re ? it.re.test(n) : it.all.every(r => r.test(n))) { if (it.level === 'refuse') return 'refuse'; got = 'flag'; } return got || (!refuseOnly && together(s, n) ? 'flag' : null); }, 'items', items.map(it => [it.re ? String(it.re) : it.all.map(String), it.level]), short, refuseOnly);
+  return sig(l => { const s = unlink(l), n = norm(s); let got = null; for (const it of items) if (it.re ? it.re.test(n) : it.all.every(r => r.test(n))) { if (it.level === 'refuse') return 'refuse'; got = 'flag'; } return got || (!refuseOnly && together(s) ? 'flag' : null); }, 'items', items.map(it => [it.re ? String(it.re) : it.all.map(String), it.level]), short, refuseOnly);
 }
 
 // The user's own words, in full ("said"; older lines only have the short "prompt"), with pasted material, fenced and

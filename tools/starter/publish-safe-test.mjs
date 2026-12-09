@@ -213,6 +213,19 @@ try {
   const tracked = (spawnSync('git', ['ls-files', '*.md'], { cwd: STARTER, encoding: 'utf8' }).stdout || '').split('\n').filter(Boolean);
   const mdFiles = tracked.length ? tracked : fs.readdirSync(STARTER, { recursive: true }).filter(f => /\.md$/.test(f) && !/(^|[\\/])(\.git|node_modules|\.cache|state)([\\/]|$)/.test(f));
   report(mdFiles.length > 100, 'publish-safe: the starter-docs tests below read the starter\'s own .md files', `${mdFiles.length} files`);
+  // (the run-together quick pass never drops a match: two lines a review's fuzz found, and the quick pass against the
+  // token search alone over a fixed set of edge cases: curly and modifier apostrophes, case and final sigma, accents,
+  // ligatures, full-width letters and dots, domains, handles, camel case, digits)
+  {
+    const q = lib?.termsMatcher?.(['Quillmere Lamp']), g = lib?.termsMatcher?.(['νικολας']);
+    const TERMS = ['Quillmere Lamp', 'νικολας', 'Ostrander Kettle', 'Brindlecombe', 'Café Noir', 'Straße Nord'].map(t => lib.norm(t));
+    const EDGE = ['quillmere‘s-lamp', 'x νικολαΣ/cOm y', 'QuillmereLamp', 'quillmere’s.lamp', "quillmere's/lamp", 'quillmereʼs lamp', 'Quillmere’ll.Lamp',
+      'get.QUILLMERELAMP.com', '@quillmerelamp', 'quill.mere.lamp', 'ＱｕｉｌｌｍｅｒｅＬａｍｐ', 'quillmere．lamp', 'qüillmerelamp', 'ostranderkettle2', 'ostrander_kettle',
+      'www.brindlecombe.org', 'brindle-combe.net', 'Brindle’Combe.io', 'cafénoir', 'cafénoir', 'straßenord', 'strassenord', 'O’stranderKettle', 'a‘b quillmere’d-lamp', 'νικολασ.com', 'x ΝΙΚΟΛΑΣ.COM'];
+    const fast = lib?.runTogether?.(TERMS), slow = lib?.runTogether?.(TERMS, { exhaustive: true }), diff = EDGE.filter(l => fast?.(l) !== slow?.(l));
+    report(q?.('quillmere‘s-lamp') === 'flag' && g?.('x νικολαΣ/cOm y') === 'flag' && !!fast && !diff.length,
+      'publish-safe: the run-together quick pass never drops a match (curly-quote possessive, capital final sigma, and a fixed edge set against the token search alone)', JSON.stringify({ diff: diff.length }));
+  }
   const sm = lib?.termsMatcher?.(SHORT), shortHits = sm ? mdFiles.flatMap(f => { try { return fs.readFileSync(path.join(STARTER, f), 'utf8').split('\n').filter(l => sm(l) === 'refuse').map(l => SHORT.filter(t => lib.termsMatcher([t])(l) === 'refuse')).flat(); } catch { return []; } }) : ['(no matcher)'];
   const tails = ["Tim'll come", 'Ann’ve left', "Tim're here", "Ann'd say", "Tim'M fine"];
   report(!!sm && tails.every(l => sm(l) === 'refuse') && lib.termsMatcher(['Birch', 'Marsh'])('two Birches') === 'refuse' && lib.termsMatcher(['Marsh'])('the Marshes') === 'refuse' && lib.termsMatcher(['Birch'])('Birchs') === null,
