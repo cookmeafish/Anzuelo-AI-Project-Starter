@@ -187,6 +187,8 @@ Phase A, open v2 tests to 0, in batches of about 15 (one chain per batch, releas
   repositories, 2 folders without git); 4 others are on .anzuelo/engine. Task 7's two projects are among the moved
   ones, so no move is approved. Each of the 4 moves only on the owner's word, through the dev-only move script (plan
   engine-outside-the-project, Task 7b), run from that project's own session with a backup first.
+  Also (2026-12-09): the 4 projects on .anzuelo/engine run older released engines, as expected; they get this work
+  when the owner approves the push and each upgrades.
 - [ ] Engine-cache flake: the 0e89f04 capture is NOT the flake (corrected 2026-12-09). It was written at 08:51:48 by
   the v2-sweep (old suite ended 08:51:01), which runs the old suite with STARTER_ENGINE=v2 (v2-sweep.mjs:74); its nested
   runs inherit that through nodeIn (selfcheck.mjs:6364). There bench-caches and engine-cache are both known v2 failures

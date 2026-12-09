@@ -40,6 +40,8 @@ import { STATE, absw, rel, rulesText, envOf, SID, DRY_STATE, NO_TRANSCRIPT, setS
 export { absw, rel, rulesText, envOf, transcriptState, stateFile, writeState, STATE_KEEP_DAYS, pruneState, globRe, match, textOf, SNAPSHOT, HASH_MAX, engineOf } from './state.mjs';
 import { FORBID_EXEMPT, countRe, settingUp, ROOT, bulkDir, today, localDate, usageOf, read, readJSON, abs, exists, list, walkStat, esc, DEFAULTS, config, re, secretRes, secretHit, homeDir, privateTermsPath, privateTermsListFile, forbiddenTerms, forbiddenRe } from './settings.mjs';
 import { WORD_KINDS, ignoredWords as ignoredWordsOf, withoutIgnored as withoutIgnoredOf, isPraise as isPraiseOf } from './praise.mjs';
+import { NOTES_FILE, checkRe, stopLogLine, detailsFile, CONTRACT } from './cli.mjs'; // (moved there: plan engine-v2-only, Phase B step 1b)
+export { NOTES_FILE, checkRe, stopLogLine, detailsFile, CONTRACT };
 import { testInputsHash, aiAttributedCommits, gitignoreProblems } from './repo.mjs';
 import { lines as jsonlLines } from './jsonl.mjs';
 import { people, personOf, peopleIn, peopleFor, pathsPeople } from './people.mjs';
@@ -867,7 +869,6 @@ const toolsKnownRuns = x => x.toolsKnown && Array.isArray(x.entries) ? carriedRu
 // without hooks, and the checks read it like the answer. The same lines in the answer still count.
 // Lesson: reviewers of 8 trial projects found answers ending in routing and check bookkeeping ("Probado: ...",
 // "Learned (check): ... → tools/x.mjs", "Playbook: ... · Worth it: ...") that a shop owner or a landlord can't use.
-export const NOTES_FILE = '.cache/turn-notes.md';
 // What a new check (a script or test written after a complaint, a rule or a requirement) is proven on (REQ: check-proven).
 const PROVEN_HINT = 'A new check script or test must fail on what the user complained about (or a real bad sample), pass on every existing file it governs ' +
   '(all of them, from the last commit) and on realistic good samples, one an edge case made from this project\'s own words (a real name or address, a heading, ' +
@@ -3729,10 +3730,6 @@ export function routingOnlyEdits(x) {
   }
   return (x._routingOnly = out);
 }
-// A check's pattern: case-insensitive, unless it starts with "(?c)", for patterns about a status word written in capitals
-// ("FAIL", "PASS"). Lesson (trial round 12): security-report's "no open FAIL" read "the rollback fails" as a FAIL, and the
-// agent reworded a correct sentence to get past it.
-export const checkRe = (s, flags = 'im') => String(s).startsWith('(?c)') ? new RegExp(String(s).slice(4), flags.replace('i', '')) : new RegExp(s, flags);
 // The requirement kinds holds() judges. One it does not know fails closed, held with its name: an unknown kind once held
 // by default and silently met the starter's self-test ask (release chain, 2026-11-15). The v2 self-test checks that every
 // kind v2 judges is listed here.
@@ -4078,9 +4075,6 @@ function logStop(entry) {
   } catch { }
 }
 export const stopLog = (n = 10) => read(path.join(STATE, STOP_LOG)).split('\n').filter(Boolean).map(l => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean).slice(-Math.max(1, n));
-const clock = iso => { const d = new Date(iso); return Number.isNaN(+d) ? '?' : `${localDate(d)} ${d.toTimeString().slice(0, 8)}`; };
-export const stopLogLine = e => `${clock(e.at)}  request ${e.request ? clock(e.request).slice(11) : '?'}  round ${e.round ?? '?'}  ${e.result}` +
-  `${(e.steps || []).length ? `: ${e.steps.join(', ')}` : ''}${(e.waived || []).length ? `  (waived: ${e.waived.join(', ')})` : ''}${e.pending ? `  (${e.pending} background job(s) running)` : ''}${e.session ? `  [${e.session.slice(0, 8)}]` : ''}`;
 
 // A request to pause, stop or restart (in the request or a message typed during the turn): see REQ pause-stops. One
 // definition, in pause.mjs, shared with engine v2.
@@ -4608,10 +4602,6 @@ export function stopOutput(d, cfg = config(), host = HOST) {
 // it: a heading line and at most 3 short items, the full steps and instructions in tools/hooks/state/stop-details.md
 // ("hooks.mjs why" prints them), as the old engine kept them. A Stop that passes clears that file. Lesson (the user,
 // 2026-11-10, many times): the block of instructions there read as noise; Claude Code cannot hide it (checked that day).
-// (one details file per session: two sessions in one project wrote the same file, and the host showed each the other's
-// change, which the agent took as its own steps. Lesson (a project's report, 2026-11-10): a work turn was held to an
-// efficiency review another session of the project had run)
-export const detailsFile = sid => `stop-details${String(sid || '').replace(/[^\w-]/g, '').slice(0, 12) ? `.${String(sid).replace(/[^\w-]/g, '').slice(0, 12)}` : ''}.md`;
 export function v2StopForm(out, cfg = config(), host = HOST, state = STATE, sid = '') {
   const details = path.join(state, detailsFile(sid));
   if (!out || out.decision !== 'block') { try { fs.rmSync(details, { force: true }); } catch { } return out; }
@@ -4682,40 +4672,6 @@ function contextOut(event, text, userLine = '') {
   else process.stdout.write(text);
 }
 
-// ---------- the hook output contract ----------
-// What each hook event prints, for a project's own hooks and scripts that read it (config "externalHooks"). The version
-// goes up whenever a shape or a marker below changes, with a "**Breaking for project hooks:**" line in the starter's
-// changelog. "node tools/hooks/hooks.mjs contract" prints it; "node tools/hooks/selfcheck.mjs --contract" checks the
-// project's files against it. Lesson: twice an upgrade changed what the engine prints (the Stop "reason" moved to
-// hookSpecificOutput.additionalContext) and a project's own script broke on it with no warning.
-export const CONTRACT = {
-  version: 4,
-  events: {
-    session: 'SessionStart. Claude Code: {"hookSpecificOutput":{"hookEventName":"SessionStart","additionalContext":<text>}}; other hosts: <text>. ' +
-      'The text: the session checklist, "--- docs/STATUS.md (where things stand) ---" with its first 40 lines, then "--- notices ---" and one "- <NOTICE>: ..." line each. At most 9,000 characters. ' +
-      'Claude Code: a "systemMessage" with "⚓ <starter name> ..." lines for the user comes with it.',
-    prompt: 'UserPromptSubmit. Same shape as session, hookEventName "UserPromptSubmit". The text: an optional "[rules] ..." line, then "[project hooks: obey these]" and one ' +
-      '"- <HINT>: ..." line each (ROUTE, SKILL, NO RUNBOOK, CLOSEST RUNBOOK, RULE REQUEST, SCOPE, MENU CODE, ...). No output when there is nothing to say. ' +
-      'A message relayed from another session or agent that asks for work gets its hints too, after a first "- RELAYED: ..." line. ' +
-      'Claude Code: when the message sets off something (a runbook, a skill, upset handling, a rule, a question first, ...), a "systemMessage" with "⚓ <starter name> ..." lines for the user comes with it.',
-    pretool: 'PreToolUse. Allowed: no output. Denied: {"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":<text>}}, ' +
-      'and under Claude Code a "systemMessage" ("⚓ <starter name> 🛡️ stopped an action: ...") for the user.',
-    stop: 'Stop. Passed: no output. Steps left, with stopStyle "feedback" (or "auto", the default, under Claude Code): {"hookSpecificOutput":{"hookEventName":"Stop","additionalContext":<steps>},"systemMessage":<short lines for the user>}; ' +
-      'otherwise Codex gets {"decision":"block","reason":<steps>,"systemMessage":<short lines>} and other hosts {"decision":"block","reason":<steps>}. ' +
-      'The steps end with "Names: <tag>, <tag>.". A crashed hook: {"decision":"block","reason":"tools/hooks/hooks.mjs stop CRASHED ..."} on every host. ' +
-      'Read the decision from "hooks.mjs last --json" rather than parsing this text.',
-    commands: 'For project hooks: "jobs <transcript>" prints {"running":N,"ids":[...]}; "shown <key> --session <id>" exits 0 when <key> was already shown in that session, ' +
-      'else records it and exits 1; "last [N] --json" prints the last N Stop decisions [{"at","session","request","round","result","steps","waived"}]; "contract --json" prints this.'
-  },
-  history: [
-    { version: 1, date: 'before 2026-10-18', change: 'Stop prints {"decision":"block","reason"} on every host; session and prompt notices are plain text.' },
-    { version: 2, date: '2026-10-18', change: 'Claude Code: Stop prints hookSpecificOutput.additionalContext and systemMessage instead of decision and reason; session and prompt notices are hookSpecificOutput.additionalContext.',
-      removed: [{ event: 'stop', field: 'reason', host: 'claude-code', read: /\[\s*['"]reason['"]\s*\]|\.get\(\s*['"]reason['"]|\.reason\b/, unless: /additionalContext/ }] },
-    { version: 3, date: '2026-10-20', change: 'systemMessage is several lines (a heading, then one line per step); the resume notice starts "RESUMED:" instead of "INTERRUPTED WORK:"; the unresolved notice names the earlier request.',
-      removed: [{ event: 'session', text: 'INTERRUPTED WORK: RESULT', read: /INTERRUPTED WORK:\s*RESULT/ }] },
-    { version: 4, date: '2026-10-27', change: 'Claude Code: session, prompt and a denied pretool add a "systemMessage" ("⚓ <starter name> ..." lines for the user), and a Stop that passes a work turn prints {"systemMessage"} alone. Nothing was removed.' }
-  ]
-};
 // What a project's own hook files (config "externalHooks") read that the engine no longer prints, and how far behind the
 // contract version they were last checked against (config "hookContract") is. [] means they fit this engine.
 export function contractProblems(cfg = config()) {

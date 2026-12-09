@@ -5,12 +5,61 @@ import './hidewin.mjs'; // child processes start hidden (no console windows)
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { ROOT, DEFAULTS, abs, today, config, read, readJSON, CONFIG, exists, list, privateTermsPath, forbiddenTerms, esc } from './settings.mjs';
+import { ROOT, DEFAULTS, abs, today, config, read, readJSON, CONFIG, exists, list, privateTermsPath, forbiddenTerms, esc, localDate } from './settings.mjs';
 import { STATE, setSession, stateName, writeState, pruneState, STATE_KEEP_DAYS, engineOf, envOf, absw, rel } from './state.mjs';
 import { syncAll, loadRequirements, syncTwin } from './sync.mjs';
 import { flushEngineWrites } from './enginewrites.mjs';
 import { codexRows, backgroundRunning } from './transcript.mjs';
 import { whereWrite } from './paths.mjs';
+import { WORD_KINDS } from './praise.mjs';
+
+// (moved from hooks-main.mjs, which imports and re-exports them: plan engine-v2-only, Phase B step 1b, 2026-12-09)
+export const NOTES_FILE = '.cache/turn-notes.md';
+// A check's pattern: case-insensitive, unless it starts with "(?c)", for patterns about a status word written in capitals
+// ("FAIL", "PASS"). Lesson (trial round 12): security-report's "no open FAIL" read "the rollback fails" as a FAIL, and the
+// agent reworded a correct sentence to get past it.
+export const checkRe = (s, flags = 'im') => String(s).startsWith('(?c)') ? new RegExp(String(s).slice(4), flags.replace('i', '')) : new RegExp(s, flags);
+const clock = iso => { const d = new Date(iso); return Number.isNaN(+d) ? '?' : `${localDate(d)} ${d.toTimeString().slice(0, 8)}`; };
+export const stopLogLine = e => `${clock(e.at)}  request ${e.request ? clock(e.request).slice(11) : '?'}  round ${e.round ?? '?'}  ${e.result}` +
+  `${(e.steps || []).length ? `: ${e.steps.join(', ')}` : ''}${(e.waived || []).length ? `  (waived: ${e.waived.join(', ')})` : ''}${e.pending ? `  (${e.pending} background job(s) running)` : ''}${e.session ? `  [${e.session.slice(0, 8)}]` : ''}`;
+// (one details file per session: two sessions in one project wrote the same file, and the host showed each the other's
+// change, which the agent took as its own steps. Lesson (a project's report, 2026-11-10): a work turn was held to an
+// efficiency review another session of the project had run)
+export const detailsFile = sid => `stop-details${String(sid || '').replace(/[^\w-]/g, '').slice(0, 12) ? `.${String(sid).replace(/[^\w-]/g, '').slice(0, 12)}` : ''}.md`;
+// ---------- the hook output contract ----------
+// What each hook event prints, for a project's own hooks and scripts that read it (config "externalHooks"). The version
+// goes up whenever a shape or a marker below changes, with a "**Breaking for project hooks:**" line in the starter's
+// changelog. "node tools/hooks/hooks.mjs contract" prints it; "node tools/hooks/selfcheck.mjs --contract" checks the
+// project's files against it. Lesson: twice an upgrade changed what the engine prints (the Stop "reason" moved to
+// hookSpecificOutput.additionalContext) and a project's own script broke on it with no warning.
+export const CONTRACT = {
+  version: 4,
+  events: {
+    session: 'SessionStart. Claude Code: {"hookSpecificOutput":{"hookEventName":"SessionStart","additionalContext":<text>}}; other hosts: <text>. ' +
+      'The text: the session checklist, "--- docs/STATUS.md (where things stand) ---" with its first 40 lines, then "--- notices ---" and one "- <NOTICE>: ..." line each. At most 9,000 characters. ' +
+      'Claude Code: a "systemMessage" with "⚓ <starter name> ..." lines for the user comes with it.',
+    prompt: 'UserPromptSubmit. Same shape as session, hookEventName "UserPromptSubmit". The text: an optional "[rules] ..." line, then "[project hooks: obey these]" and one ' +
+      '"- <HINT>: ..." line each (ROUTE, SKILL, NO RUNBOOK, CLOSEST RUNBOOK, RULE REQUEST, SCOPE, MENU CODE, ...). No output when there is nothing to say. ' +
+      'A message relayed from another session or agent that asks for work gets its hints too, after a first "- RELAYED: ..." line. ' +
+      'Claude Code: when the message sets off something (a runbook, a skill, upset handling, a rule, a question first, ...), a "systemMessage" with "⚓ <starter name> ..." lines for the user comes with it.',
+    pretool: 'PreToolUse. Allowed: no output. Denied: {"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":<text>}}, ' +
+      'and under Claude Code a "systemMessage" ("⚓ <starter name> 🛡️ stopped an action: ...") for the user.',
+    stop: 'Stop. Passed: no output. Steps left, with stopStyle "feedback" (or "auto", the default, under Claude Code): {"hookSpecificOutput":{"hookEventName":"Stop","additionalContext":<steps>},"systemMessage":<short lines for the user>}; ' +
+      'otherwise Codex gets {"decision":"block","reason":<steps>,"systemMessage":<short lines>} and other hosts {"decision":"block","reason":<steps>}. ' +
+      'The steps end with "Names: <tag>, <tag>.". A crashed hook: {"decision":"block","reason":"tools/hooks/hooks.mjs stop CRASHED ..."} on every host. ' +
+      'Read the decision from "hooks.mjs last --json" rather than parsing this text.',
+    commands: 'For project hooks: "jobs <transcript>" prints {"running":N,"ids":[...]}; "shown <key> --session <id>" exits 0 when <key> was already shown in that session, ' +
+      'else records it and exits 1; "last [N] --json" prints the last N Stop decisions [{"at","session","request","round","result","steps","waived"}]; "contract --json" prints this.'
+  },
+  history: [
+    { version: 1, date: 'before 2026-10-18', change: 'Stop prints {"decision":"block","reason"} on every host; session and prompt notices are plain text.' },
+    { version: 2, date: '2026-10-18', change: 'Claude Code: Stop prints hookSpecificOutput.additionalContext and systemMessage instead of decision and reason; session and prompt notices are hookSpecificOutput.additionalContext.',
+      removed: [{ event: 'stop', field: 'reason', host: 'claude-code', read: /\[\s*['"]reason['"]\s*\]|\.get\(\s*['"]reason['"]|\.reason\b/, unless: /additionalContext/ }] },
+    { version: 3, date: '2026-10-20', change: 'systemMessage is several lines (a heading, then one line per step); the resume notice starts "RESUMED:" instead of "INTERRUPTED WORK:"; the unresolved notice names the earlier request.',
+      removed: [{ event: 'session', text: 'INTERRUPTED WORK: RESULT', read: /INTERRUPTED WORK:\s*RESULT/ }] },
+    { version: 4, date: '2026-10-27', change: 'Claude Code: session, prompt and a denied pretool add a "systemMessage" ("⚓ <starter name> ..." lines for the user), and a Stop that passes a work turn prints {"systemMessage"} alone. Nothing was removed.' }
+  ]
+};
 
 export const COMMANDS = new Set(['log', 'note', 'waive', 'ignore-word', 'own-checks', 'setting', 'self-allow', 'notices', 'checks', 'why', 'run', 'sync', 'contract', 'shown', 'last', 'prune', 'begin', 'check', 'cost', 'restore', 'bench', 'jobs', 'rule', 'prove']);
 
@@ -20,7 +69,7 @@ export async function cli(cmd, H) {
     if (!/^(add|done|wait)$/.test(verb || '') || !w.join(' ').trim() || !sid) { console.log('usage: node tools/hooks/hooks.mjs log add|done|wait "<item>" (in a session)'); process.exit(1); }
     process.env.ANZUELO_ROOT ||= ROOT; console.log((await import('./v2/worklog.mjs')).logCommand(sid, verb, w.join(' ').trim())); process.exit(0); }
   if (cmd === 'note') { const line = process.argv.slice(3).join(' ').trim(); if (!line) { console.log('usage: node tools/hooks/hooks.mjs note "<line>"'); process.exit(1); } // (a line for the turn's notes (an Issue line, N/A, Learned), appended where the layout keeps them, with one short output line: no shell redirect, no file shown again. Plan quiet-screen, Task 2)
-    const f = whereWrite(H.NOTES_FILE); fs.mkdirSync(path.dirname(f), { recursive: true }); const t = fs.existsSync(f) ? fs.readFileSync(f, 'utf8') : ''; fs.appendFileSync(f, `${t && !t.endsWith('\n') ? '\n' : ''}${line.replace(/\r?\n/g, ' ')}\n`); console.log('noted'); process.exit(0); }
+    const f = whereWrite(NOTES_FILE); fs.mkdirSync(path.dirname(f), { recursive: true }); const t = fs.existsSync(f) ? fs.readFileSync(f, 'utf8') : ''; fs.appendFileSync(f, `${t && !t.endsWith('\n') ? '\n' : ''}${line.replace(/\r?\n/g, ' ')}\n`); console.log('noted'); process.exit(0); }
   // the guards that deny a tool call and are never a Stop step (a waiver can't lift them)
   const GUARD_TAGS = /^(approval-gate|browser-guard|commit-gate|forbidden-command|git-safety|no-overwrite|outward-gate|protect-originals|publish-gate|setup-gate|write-only-via|no-ai-attribution|headless-no-wakeup)$/;
   // waive a step that truly does not apply, out of the user's answer: the Stop hook reads it from this turn's commands
@@ -38,7 +87,7 @@ export async function cli(cmd, H) {
   // the user's whitelist (REQ: trigger-words): node tools/hooks/hooks.mjs ignore-word <upset|praise|rule> "<word>" [--remove]
   if (cmd === 'ignore-word') {
     const a = process.argv.slice(3), remove = a.includes('--remove'), [kind, ...w] = a.filter(s => s !== '--remove');
-    if (!kind || !w.length) { console.log(`usage: node tools/hooks/hooks.mjs ignore-word <${H.WORD_KINDS.join('|')}> "<word or phrase>" [--remove]`); process.exit(2); }
+    if (!kind || !w.length) { console.log(`usage: node tools/hooks/hooks.mjs ignore-word <${WORD_KINDS.join('|')}> "<word or phrase>" [--remove]`); process.exit(2); }
     const r = H.ignoreWord(kind, w.join(' '), remove ? 'remove' : 'add'); console.log(r.msg); process.exit(r.ok ? 0 : 2);
   }
   // the checks the project wrote itself, for an upgrade to turn into "Done when" lines (docs/playbooks/engine.md §3)
@@ -68,7 +117,7 @@ export async function cli(cmd, H) {
   }
   // (each session keeps its own details file: the newest is shown, or the one for a session named: why <session id>)
   if (cmd === 'why') { const want = process.argv[3]; let files = []; try { files = fs.readdirSync(STATE).filter(n => /^stop-details(\.[\w-]+)?\.md$/.test(n)).map(n => ({ n, t: fs.statSync(path.join(STATE, n)).mtimeMs })).sort((a, b) => b.t - a.t); } catch { }
-    const pick = want ? files.find(f => f.n === H.detailsFile(want)) : files[0];
+    const pick = want ? files.find(f => f.n === detailsFile(want)) : files[0];
     let d = pick ? read(path.join(STATE, pick.n)).trim() : '';
     // (the saved list, without the work-log items closed since, and when it was saved: items closed with log done
     // showed as open. Plan quiet-screen, Task 3)
@@ -89,9 +138,9 @@ export async function cli(cmd, H) {
   if (cmd === 'sync') { const ok = syncAll(); try { H.syncRetiredTags(); } catch { } console.log(ok ? 'sync: skills, mirrors, DIRECTORY.md and the CLAUDE.md/AGENTS.md twin are current' : 'sync: FAILED'); process.exit(ok ? 0 : 1); }
   // the hook output contract: its version and what each event prints (--json for scripts)
   if (cmd === 'contract') {
-    if (process.argv.includes('--json')) { console.log(JSON.stringify(H.CONTRACT, (k, v) => v instanceof RegExp ? String(v) : v, 2)); process.exit(0); }
-    console.log(`hook output contract ${H.CONTRACT.version}\n` + Object.entries(H.CONTRACT.events).map(([k, v]) => `- ${k}: ${v}`).join('\n') +
-      '\nHistory:\n' + H.CONTRACT.history.map(h => `- ${h.version} (${h.date}): ${h.change}`).join('\n') + '\nCheck a project\'s own hooks against it: node tools/hooks/selfcheck.mjs --contract');
+    if (process.argv.includes('--json')) { console.log(JSON.stringify(CONTRACT, (k, v) => v instanceof RegExp ? String(v) : v, 2)); process.exit(0); }
+    console.log(`hook output contract ${CONTRACT.version}\n` + Object.entries(CONTRACT.events).map(([k, v]) => `- ${k}: ${v}`).join('\n') +
+      '\nHistory:\n' + CONTRACT.history.map(h => `- ${h.version} (${h.date}): ${h.change}`).join('\n') + '\nCheck a project\'s own hooks against it: node tools/hooks/selfcheck.mjs --contract');
     process.exit(0);
   }
   // for a project's own hooks: print something once per session. Exit 0 = already shown (print only what changed),
@@ -109,7 +158,7 @@ export async function cli(cmd, H) {
   if (cmd === 'last') {
     const n = Number(process.argv.slice(3).find(a => /^\d+$/.test(a)) || 10), rows = H.stopLog(n);
     if (process.argv.includes('--json')) { console.log(JSON.stringify(rows, null, 2)); process.exit(0); }
-    console.log(rows.length ? rows.map(H.stopLogLine).join('\n') : 'no Stop decisions logged yet (tools/hooks/state/stop-log.jsonl)'); process.exit(0);
+    console.log(rows.length ? rows.map(stopLogLine).join('\n') : 'no Stop decisions logged yet (tools/hooks/state/stop-log.jsonl)'); process.exit(0);
   }
   // state hygiene: per-session state files older than 7 days go (--dry only lists them)
   if (cmd === 'prune') {
@@ -193,7 +242,7 @@ export async function cli(cmd, H) {
       if (!check.when || typeof check.when !== 'object' || !Object.keys(check.when).length) bad.push('"when": the turns it applies to, kept specific');
       if (!check.require || typeof check.require !== 'object' || !Object.keys(check.require).length) bad.push('"require": what must have happened');
       for (const part of [check.when || {}, check.require || {}]) for (const k of ['promptMatches', 'promptNotMatches', 'answerMatches', 'answerNotMatches', 'toolRan', 'toolUsed', 'resultMatches'])
-        if (part[k]) { try { H.checkRe(part[k]); } catch (e) { bad.push(`"${k}": bad regex (${e.message})`); } }
+        if (part[k]) { try { checkRe(part[k]); } catch (e) { bad.push(`"${k}": bad regex (${e.message})`); } }
       if (bad.length) { console.log(`not written: ${bad.join('; ')}`); process.exit(2); }
     }
     const d = today(), how = check ? `hook: ${check.tag}` : forbid.length ? 'hook: forbidden-terms' : (opt('--enforced').trim() || 'not checked yet');
@@ -270,8 +319,8 @@ export async function cli(cmd, H) {
     if (before.ok) { console.log('NOT PROVEN: the check passes on the state before the fix, so it would not have caught the problem. Make it test what went wrong.'); process.exit(1); }
     if (!after.ok) { console.log('NOT PROVEN: the check fails on the fixed files. Fix the code or the check.'); process.exit(1); }
     const proven = `Proven: fails on the version before the fix (git HEAD: ${list}); passes on all ${fixed.length} fixed file(s) and the files it covers, ${edge ? `and an edge case: ${edge}` : 'and an edge case: <one from this project\'s own words>'}`;
-    if (edge) { fs.mkdirSync(path.dirname(absw(H.NOTES_FILE)), { recursive: true }); fs.appendFileSync(absw(H.NOTES_FILE), `${proven}\n`); console.log(`PROVEN. Written to ${H.NOTES_FILE}: ${proven}`); }
-    else console.log(`PROVEN on the earlier state. Add the edge case and write this line to ${H.NOTES_FILE}: ${proven}`);
+    if (edge) { fs.mkdirSync(path.dirname(absw(NOTES_FILE)), { recursive: true }); fs.appendFileSync(absw(NOTES_FILE), `${proven}\n`); console.log(`PROVEN. Written to ${NOTES_FILE}: ${proven}`); }
+    else console.log(`PROVEN on the earlier state. Add the edge case and write this line to ${NOTES_FILE}: ${proven}`);
     process.exit(0);
   }
 }
