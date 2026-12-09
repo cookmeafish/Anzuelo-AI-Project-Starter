@@ -9916,6 +9916,18 @@ if (mineB() && (!TAGS || TAGS.includes('layout-split')) && fs.existsSync(path.jo
       && upg.status === 0 && /A line the default added to deliverable\.md\./.test(d) && /A line the default added to ingest\.md\./.test(i) && /own ingest lesson/.test(i),
       'upgrade: with the engine in .anzuelo/engine, a pack runbook copied into the project follows its pack\'s file: an untouched copy gets the default\'s change, an edited one has it merged in and keeps its own',
       JSON.stringify({ ins: ins.status, pk: [pk.status, (pk.stderr || '').slice(0, 200)], dry: (dry.stdout || '').slice(0, 400), upg: [upg.status, (upg.stdout || '').slice(0, 400)], d: /default added/.test(d), i: [/default added/.test(i), /own ingest/.test(i)] }));
+    // (round 2: both sides change the same line of one pack copy, and the pack's other file is gone upstream: the clash
+    // is listed for the user with the merge shown in .cache/merge/ and the copy kept in use; the orphan is named, never
+    // dropped in silence. Oversight, 2026-12-09)
+    { const set = (f, s) => { const L = fs.readFileSync(f, 'utf8').split('\n'); L[8] = s; fs.writeFileSync(f, L.join('\n')); };
+      set(dl, 'The project\'s own line 9.'); set(path.join(up, 'packs/knowledge/files/docs/playbooks/deliverable.md'), 'The default\'s new line 9.');
+      g(up, 'rm', '-q', 'packs/knowledge/files/docs/playbooks/ingest.md'); g(up, 'commit', '-qam', 'pack clash and removal');
+      const dry2 = st('upgrade', '--dry-run'), upg2 = st('upgrade'), d2 = fs.existsSync(dl) ? fs.readFileSync(dl, 'utf8') : '', mg = path.join(loc, '.cache/merge/docs/playbooks/deliverable.md');
+      report(/would list for the user[^\n]*: docs\/playbooks\/deliverable\.md/.test(dry2.stdout) && /no longer follows a default: docs\/playbooks\/ingest\.md/.test(dry2.stdout)
+        && upg2.status === 0 && /docs\/playbooks\/deliverable\.md \(both changed/.test(upg2.stdout) && fs.existsSync(mg) && /The project's own line 9\./.test(d2) && !/^(<<<<<<<|>>>>>>>)/m.test(d2)
+        && /no longer follows a default: docs\/playbooks\/ingest\.md/.test(upg2.stdout) && fs.existsSync(ig) && /own ingest lesson/.test(fs.readFileSync(ig, 'utf8')),
+        'upgrade: with the engine in .anzuelo/engine, a pack copy both sides changed on the same lines is listed for the user (the merge shown in .cache/merge/) and stays in use; one whose pack file is gone is named, kept and in use',
+        JSON.stringify({ dry: (dry2.stdout || '').slice(0, 500), upg: [upg2.status, (upg2.stdout || '').slice(0, 500)], merge: fs.existsSync(mg), own: /own line 9/.test(d2) })); }
   } finally { fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); }
 }
 if (mineB() && (!TAGS || TAGS.includes('layout-split') || TAGS.includes('engine-readonly')) && fs.existsSync(path.join(ROOT, '.starter-template'))) {

@@ -240,8 +240,12 @@ export function splitUpgrade(dry = false) {
     const log = [];
     log.push(old === up ? `the engine is current (${up.slice(0, 7)})` : ff ? `would upgrade the engine ${old.slice(0, 7)} -> ${up.slice(0, 7)} (${n} commit(s))` : `the engine's history and its remote's have split: the real upgrade stops at the pull, to be merged by hand in ${ENGINE}`);
     for (const [f, base] of Object.entries(b.files)) {
+      // (the dry run finds the source in the engine as it is now and reads the new version at that path; the real run
+      // finds it after the pull. A file that moves between the engine's root and a pack reads here as no longer
+      // following a default, and the real run follows it at its new place)
       const mine = path.join(LOCAL, f), src = srcOf(f) || f, next = engineGit('show', `${up}:${src}`);
-      if (!fs.existsSync(mine) || next.status !== 0 || base === up || engineGit('diff', '--quiet', base, up, '--', src).status === 0) continue;
+      if (fs.existsSync(mine) && next.status !== 0) { log.push(`would keep this project's copy in use, but it no longer follows a default: ${f}`); continue; }
+      if (!fs.existsSync(mine) || base === up || engineGit('diff', '--quiet', base, up, '--', src).status === 0) continue;
       const was = engineGit('show', `${base}:${src}`);
       log.push(merge3(fs.readFileSync(mine, 'utf8'), was.status === 0 ? was.stdout : '', next.stdout).ok ? `would merge the default's change into this project's copy: ${f}` : `would list for the user (the project's change and the default's meet): ${f}`);
     }
@@ -259,9 +263,11 @@ export function splitUpgrade(dry = false) {
   if (!resumed && old !== now) return spawnSync(process.execPath, [path.join(ENGINE, 'tools', 'starter.mjs'), ...process.argv.slice(2)], { cwd: process.cwd(), stdio: 'inherit', env: { ...process.env, ANZUELO_UPGRADED_FROM: old } }).status ?? 1;
   console.log(old === now ? `the engine is current (${now.slice(0, 7)})` : `engine ${old.slice(0, 7)} -> ${now.slice(0, 7)} (${(engineGit('rev-list', '--count', `${old}..${now}`).stdout || '').trim()} commit(s))`);
   // each local copy whose default changed since it was made: a three-way merge (its base, the new default, the copy)
-  const merged = [], clash = [];
+  const merged = [], clash = [], gone = [];
   for (const [f, base] of Object.entries(b.files)) {
     const mine = path.join(LOCAL, f), src = srcOf(f);
+    // (a copy whose default is gone, its pack renamed or removed, stays in use and is named: never dropped in silence)
+    if (fs.existsSync(mine) && !src) gone.push(f);
     if (!fs.existsSync(mine) || !src) { delete b.files[f]; continue; }
     if (base === now || engineGit('diff', '--quiet', base, now, '--', src).status === 0) { b.files[f] = now; continue; }
     const was = engineGit('show', `${base}:${src}`);
@@ -272,6 +278,7 @@ export function splitUpgrade(dry = false) {
   b.at = now; saveBasedOn(b);
   if (merged.length) console.log(`merged the default's changes into this project's copies: ${merged.join(', ')}`);
   if (clash.length) console.log(`for the user to decide (the project's change and the default's meet):\n- ${clash.join('\n- ')}`);
+  for (const f of gone) console.log(`kept this project's copy in use, but it no longer follows a default: ${f}`);
   // (REQ: self-run: the project's committed runEach commands go onto the approved list, as in the plain layout's
   // upgrade, so no check it had stops running. The user, 2026-11-10)
   const own = fs.existsSync(path.join(LOCAL, 'tools', 'hooks', 'requirements.json')) ? LOCAL : PROJECT, carried = carryRunEach(own);
