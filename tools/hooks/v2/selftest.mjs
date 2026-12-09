@@ -20,7 +20,7 @@ const readOr = p => { try { return fs.readFileSync(p, 'utf8'); } catch { return 
 const STARTER_REPO = fs.existsSync(path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'starter.mjs')) && fs.existsSync(path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'starter'))
   && !/[\\/]\.anzuelo[\\/]engine$/.test(path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..'));
 import { spawnSync } from 'node:child_process';
-import { otherSuites, registerSuite, waitQuiet, releaseLock, timingLock, testedCommit, SPEED_RECORD } from '../selftest-cache.mjs';
+import { otherSuites, machineBusy, registerSuite, waitQuiet, releaseLock, timingLock, testedCommit, SPEED_RECORD } from '../selftest-cache.mjs';
 
 // (this run is listed with the machine's self-test runs, as the old suite's are, and a time limit is judged strictly
 // only when no other run shares the machine; with others, an over-limit time is printed, not failed. What a time
@@ -40,10 +40,11 @@ let HOOK_TIMES = null;
 const timeVerdict = (within, what, numbers) => {
   // (a time within its limit beside other runs still proves it: load only adds time)
   if (within) return true;
-  const others = otherSuites(undefined, { busy: true });
-  if (others) noted++;
+  const others = otherSuites(undefined, { busy: true }), load = machineBusy();
+  if (others || load) noted++;
   if (others) console.log(`NOTE  ${what}: over its limit (${numbers}) while ${others} other self-test run(s) share the machine; not judged`);
-  return others > 0;
+  else if (load) console.log(`NOTE  ${what}: void: machine busy (load ${load} on ${os.cpus().length} CPUs), over its limit (${numbers}); not judged`);
+  return others > 0 || load > 0;
 };
 
 // (the repo's git status as the run starts: the run must leave it the same, or the release's speed record names no commit)
@@ -84,6 +85,20 @@ const { turnRows, turnActs, worked } = await import('./lib.mjs');
 
 let pass = 0, fail = 0;
 const report = (ok, name, detail = '') => { stopIfAsked(); if (ok) pass++; else { fail++; console.log(`FAIL  ${name}  -> ${detail}`); } };
+// (a load above the CPU count makes a timing void, not failed; the release's quiet-window wait waits for it to drop.
+// Lesson (2026-12-09): a local model's benchmark held the load near 35 on 28 CPUs and release chains failed speed tests)
+{ const busy = typeof machineBusy === 'function' ? [machineBusy({ load: 40, cpus: 28 }), machineBusy({ load: 10, cpus: 28 }), machineBusy({ load: 0, cpus: 4 })] : null;
+  const qd = testDir('quiet-'), qw = load => spawnSync(process.execPath, ['--input-type=module', '-e', `import { waitQuiet, releaseLock, timingLock } from ${JSON.stringify(new URL('../selftest-cache.mjs', import.meta.url).href)}; const q = await waitQuiet(1200, { dir: ${JSON.stringify(qd)}, step: 200 }); if (q) releaseLock(timingLock(${JSON.stringify(qd)})); console.log(q);`],
+    { encoding: 'utf8', env: { ...process.env, ANZUELO_TEST_LOAD: String(load), STARTER_SELFTEST_RUNNING: qd } }).stdout.trim();
+  const waits = [qw(999), qw(0.01)];
+  // (the verdict itself: an over-limit time under that load is a void note, never a failure; its count is restored, so
+  // this probe cannot mark the release's own times as noted)
+  // (with its own empty runs folder, so a suite elsewhere on the machine cannot turn the note into a "shared" one)
+  const was = { l: process.env.ANZUELO_TEST_LOAD, r: process.env.STARTER_SELFTEST_RUNNING }, keep = noted, lines = [], log = console.log;
+  process.env.ANZUELO_TEST_LOAD = '999'; process.env.STARTER_SELFTEST_RUNNING = testDir('quiet-runs-'); console.log = s => lines.push(String(s));
+  let ok; try { ok = timeVerdict(false, 'speed: probe', '{"prompt":99}'); } finally { console.log = log; noted = keep; for (const [k, v] of [['ANZUELO_TEST_LOAD', was.l], ['STARTER_SELFTEST_RUNNING', was.r]]) if (v === undefined) delete process.env[k]; else process.env[k] = v; }
+  report(JSON.stringify(busy) === '[40,0,0]' && JSON.stringify(waits) === '["false","true"]' && ok === true && /void: machine busy \(load 999 on \d+ CPUs\)/.test(lines.join('\n')),
+    'speed: a load above the CPU count makes an over-limit time void (a note, not a failure), and the release waits for the load to drop before timing', JSON.stringify({ busy, waits, ok, lines })); }
 // (the runbook list is parsed once per run, but a runbook rewritten in that run, or a new one, is read fresh)
 {
   const { runbooks } = await import('./lib.mjs');
@@ -4890,8 +4905,9 @@ if (STARTER_REPO) { // (the starter's install and uninstall)
 // (the time verdict: alone, over the limit fails; beside another live self-test run, it is printed and not judged; a
 // run that only waits for its turn adds no load and does not count)
 {
-  const reg = testDir('anzuelo-v2-reg-'), was = process.env.STARTER_SELFTEST_RUNNING;
-  process.env.STARTER_SELFTEST_RUNNING = reg;
+  // (on a quiet machine: the real load must not turn "alone" into a void note)
+  const reg = testDir('anzuelo-v2-reg-'), was = process.env.STARTER_SELFTEST_RUNNING, wasLoad = process.env.ANZUELO_TEST_LOAD;
+  process.env.STARTER_SELFTEST_RUNNING = reg; process.env.ANZUELO_TEST_LOAD = '0.01';
   const log = console.log; let said = ''; console.log = s => { said += s; };
   let got; const notedBefore = noted;
   try {
@@ -4901,7 +4917,7 @@ if (STARTER_REPO) { // (the starter's install and uninstall)
     fs.writeFileSync(path.join(reg, `${process.ppid}.json`), JSON.stringify({}));
     const shared = timeVerdict(false, 'probe', '99 ms');
     got = { alone, fine, waiting, shared, noted: /NOTE {2}probe: over its limit \(99 ms\) while 1 other/.test(said) };
-  } finally { console.log = log; noted = notedBefore; process.env.STARTER_SELFTEST_RUNNING = was ?? ''; if (was === undefined) delete process.env.STARTER_SELFTEST_RUNNING; fs.rmSync(reg, { recursive: true, force: true }); }
+  } finally { console.log = log; noted = notedBefore; process.env.STARTER_SELFTEST_RUNNING = was ?? ''; if (was === undefined) delete process.env.STARTER_SELFTEST_RUNNING; if (wasLoad === undefined) delete process.env.ANZUELO_TEST_LOAD; else process.env.ANZUELO_TEST_LOAD = wasLoad; fs.rmSync(reg, { recursive: true, force: true }); }
   report(!got.alone && got.fine && !got.waiting && got.shared && got.noted, 'speed: a time over its limit fails when the run is alone (or beside a run that only waits), and is printed, not failed, beside another working self-test run', JSON.stringify(got));
 }
 

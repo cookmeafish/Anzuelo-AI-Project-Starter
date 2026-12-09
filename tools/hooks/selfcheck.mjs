@@ -38,7 +38,7 @@ if (process.argv.some(a => a === '--help' || a === '-h')) {
     process.exit(2);
   }
 }
-import { engineStamp, findPass, recordPass, localDay, SMOKE_EVERY, lockState, takeLock, releaseLock, otherSuites, registerSuite, markWaiting, timingLock, shardCount, failureCause, proofHash, readProof, writeProof, SPEED_RECORD,PROOF_FILE, PROOF_PATHS, mainCheckout } from './selftest-cache.mjs';
+import { engineStamp, findPass, recordPass, localDay, SMOKE_EVERY, lockState, takeLock, releaseLock, otherSuites, machineBusy, registerSuite, markWaiting, timingLock, shardCount, failureCause, proofHash, readProof, writeProof, SPEED_RECORD,PROOF_FILE, PROOF_PATHS, mainCheckout } from './selftest-cache.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 // (a state file a test inspects may not exist, e.g. under another engine: that test fails, the rest of its share runs.
@@ -10468,7 +10468,8 @@ if (!TAGS && !HELPER && !REUSE) {
     const wait = process.env.STARTER_NO_TIMING_WAIT ? 0 : 600_000;
     for (const t0 = Date.now(); Date.now() - t0 <= wait; await new Promise(r => setTimeout(r, wait ? 5000 : 0)))
       if (!otherSuites(undefined, { busy: true }) && (turn = takeLock(lock, { what: 'stop timing' }).taken)) break;
-    const others = otherSuites(undefined, { busy: true }) + (turn ? 0 : 1);
+    // (the machine's own load counts as sharing it: void, not failed. Lesson (2026-12-09): a local model's benchmark)
+    const load = machineBusy(), others = otherSuites(undefined, { busy: true }) + (turn ? 0 : 1) + (load ? 1 : 0);
     const samples = [];
     // (under v2, its own Stop on a session, timed by its "V2-STOP-TIMING" line: each check by name)
     const V2T = process.env.STARTER_ENGINE === 'v2';
@@ -10481,7 +10482,7 @@ if (!TAGS && !HELPER && !REUSE) {
     let prev = null;
     if (samples.length && Math.min(...samples.map(s => s.total)) > budget) prev = prevEngineStop(dir, tp);
     const v = samples.length ? stopVerdict(samples, budget, others, prev) : null;
-    if (v) console.log(`stop timing: ${v.total} ms (fastest of ${samples.length}: ${samples.map(s => s.total).join(', ')}; budget ${budget} ms); slowest: ${v.slow.join(', ')}${v.busy ? `; not failed: ${others ? `${others} other self-test run(s) shared the machine` : `the previous engine took ${prev} ms on the same run, so the machine is slow, not the change`}` : prev != null ? `; the previous engine took ${prev} ms on the same run` : ''}`);
+    if (v) console.log(`stop timing: ${v.total} ms (fastest of ${samples.length}: ${samples.map(s => s.total).join(', ')}; budget ${budget} ms); slowest: ${v.slow.join(', ')}${v.busy ? `; not failed: ${others ? (load ? `void: machine busy (load ${load})` : `${others} other self-test run(s) shared the machine`) : `the previous engine took ${prev} ms on the same run, so the machine is slow, not the change`}` : prev != null ? `; the previous engine took ${prev} ms on the same run` : ''}`);
     report(!!v && v.ok, `stop-budget: the Stop hook stays within its ${budget} ms budget on a realistic work turn`, v ? `${v.total} ms, over budget; slowest: ${v.slow.join(', ')}` : 'no STOP-TIMING line from the hook (STARTER_TIMING=1)');
     // (the engine a project runs by default is v2, and this suite pins v1 for its own tests: v2's Stop is timed too,
     // on the same turn, whole process included. Lesson (a field report): the timing line showed only v1's Stop)
