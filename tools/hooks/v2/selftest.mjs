@@ -3202,6 +3202,12 @@ const { noteGaps } = await import('./lib.mjs');
     report(!ow.csrf && !!ow.post && !!ow.host, 'outward: a POST to localhost with an outside Origin header is local; a POST to an outside host, with or without a Host header, is outward', JSON.stringify(ow)); }
   // (publish safety: /home/ inside an http(s) URL is a web path, not a home folder; a real home path and a file:// one
   // still flag. A project's setup audit failed on a county map link, 2026-11-25)
+  // (the Codex Stop block's user line goes through the one filter: with user lines off it is gone, and the agent's own
+  // reason is the same either way, so hiding never hides the work. Phase B step 1b, 2026-12-09: it was sent unfiltered)
+  { const { stopOutput } = await import('../hooks-main.mjs'), d = { steps: ['Run the tests.'], tags: [], reason: 'Not done yet:\n- Run the tests.' }, base = { maxBlocksPerTurn: 3, stopStyle: 'auto' };
+    const off = stopOutput(d, { ...base, userLines: false }, 'codex'), on = stopOutput(d, { ...base, userLines: true }, 'codex');
+    report(off.decision === 'block' && !('systemMessage' in off) && off.reason === on.reason && off.reason === d.reason && /almost done, 1 step left/.test(on.systemMessage || ''),
+      'stop: under Codex, user lines off hide the Stop block\'s user line and leave its reason for the agent unchanged', JSON.stringify({ off, on: { ...on, reason: on.reason === d.reason } })); }
   { const { personalDetails: pd } = await import('../hooks-main.mjs'), who = ['jo', 'smith'].join(''), hp = h => pd(h).some(x => x.what === 'a personal home path');
     const ph = { url: hp('Parcel map: https://maps.example.gov/portal/home/webmap/viewer.html?id=12 (county GIS)'), real: hp(`notes in /home/${who}/projects/a.md`), file: hp(`open file:///home/${who}/notes.md`) };
     report(!ph.url && ph.real && ph.file, 'publish-safety: /home/ inside a web URL is no home path; a real home path and a file:// one still are', JSON.stringify(ph)); }

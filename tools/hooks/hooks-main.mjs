@@ -4589,14 +4589,14 @@ export function userLine(d, cfg = config()) {
 }
 export function stopOutput(d, cfg = config(), host = HOST) {
   const style = cfg.stopStyle === 'feedback' || cfg.stopStyle === 'block' ? cfg.stopStyle : host === 'claude-code' ? 'feedback' : 'block';
-  const line = userLine(d, cfg);
+  const line = visibleLines(userLine(d, cfg), cfg); // (the one filter: user lines off hide it, the reason stays)
   // the agent's copy also stays within what the host shows it; the full steps are in "hooks.mjs why"
   if (d.reason && d.reason.length > HOOK_OUTPUT_MAX) d = { ...d, reason: d.reason.slice(0, HOOK_OUTPUT_MAX - 200).replace(/\n[^\n]*$/, '') + '\n(cut to fit: node tools/hooks/hooks.mjs why prints every step in full)' };
   // (feedback is shown to the user already: no second copy as a systemMessage, as v2. Text audit, 2026-11-12: the same
   // block showed twice at the same second in 432 of 968 Stop moments)
   if (style === 'feedback') return { hookSpecificOutput: { hookEventName: 'Stop', additionalContext: d.reason } };
   // Codex documents systemMessage next to a block, so its user gets the same short line; unknown hosts get the bare block
-  return host === 'codex' ? { decision: 'block', reason: d.reason, systemMessage: line } : { decision: 'block', reason: d.reason };
+  return host === 'codex' ? { decision: 'block', reason: d.reason, ...(line ? { systemMessage: line } : {}) } : { decision: 'block', reason: d.reason };
 }
 // REQ: stop-form, under v2. A held turn reaches the agent in the least visible form the host has: Claude Code's
 // non-error Stop feedback (hookSpecificOutput.additionalContext: the turn continues, no hook error is shown, the same loop

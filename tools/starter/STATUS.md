@@ -235,6 +235,10 @@ Phase A, open v2 tests to 0, in batches of about 15 (one chain per batch, releas
   (Checked 2026-12-08: the guard's only use() hand-in left is H.upsetUnacknowledged (v2/guard.mjs line 230), which runs
   under the old engine only and goes with it (plan engine-v2-only). Its helpers come from shared modules (makeGates,
   makeProof, makeLaunchers). So 1b is done for v2; the user lines are next.)
+  (User lines done 2026-12-09: both engines already filter through one visibleWith (userlines.mjs). The one bypass, the
+  Codex Stop block's user line sent unfiltered, now goes through it; v2 test (user lines off: no line, the agent's
+  reason unchanged) failed first. Both readers resolve the same config file in a fresh split-layout install, and
+  neither has its own userLines default. The CLI is next.)
 - [x] Oversight decisions to carry out (2026-11-12): the held message shows the accepted not-fit wording
   ("<runbook> doesn't fit this task: <why>") with a test that it clears the items; the knowledge pack's deliverable.md
   one-word triggers (guide, proposal, checklist) become phrases, after a read-only router diff over the knowledge-pack
