@@ -5,7 +5,7 @@ import './hidewin.mjs'; // child processes start hidden (no console windows)
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { ROOT, DEFAULTS, abs, today, config, read, readJSON, CONFIG, exists, list, privateTermsPath, forbiddenTerms } from './settings.mjs';
+import { ROOT, DEFAULTS, abs, today, config, read, readJSON, CONFIG, exists, list, privateTermsPath, forbiddenTerms, esc } from './settings.mjs';
 import { STATE, setSession, stateName, writeState, pruneState, STATE_KEEP_DAYS, engineOf, envOf, absw, rel } from './state.mjs';
 import { syncAll, loadRequirements, syncTwin } from './sync.mjs';
 import { flushEngineWrites } from './enginewrites.mjs';
@@ -198,12 +198,12 @@ export async function cli(cmd, H) {
     }
     const d = today(), how = check ? `hook: ${check.tag}` : forbid.length ? 'hook: forbidden-terms' : (opt('--enforced').trim() || 'not checked yet');
     // AGENTS.md: a line under the standing preferences (the section is made when missing)
-    const H = "## The user's standing preferences", ag = read(abs('AGENTS.md')) || '';
+    const PREFS = "## The user's standing preferences", ag = read(abs('AGENTS.md')) || ''; // (not H: that is hooks-main's namespace here)
     const line = `- ${principle.replace(/[.!]?$/, '.')} Why: ${why}. Enforced by ${how}. (${d})`;
     let out;
-    if (!ag.includes(H)) out = `${ag.replace(/\s*$/, '')}\n\n${H}\n${line}\n`;
+    if (!ag.includes(PREFS)) out = `${ag.replace(/\s*$/, '')}\n\n${PREFS}\n${line}\n`;
     else {
-      const at = ag.indexOf(H), next = ag.indexOf('\n## ', at + H.length), end = next < 0 ? ag.length : next;
+      const at = ag.indexOf(PREFS), next = ag.indexOf('\n## ', at + PREFS.length), end = next < 0 ? ag.length : next;
       const sec = ag.slice(at, end).replace(/\n- \(none yet\)[^\n]*/, '').replace(/\s*$/, '');
       out = ag.slice(0, at) + `${sec}\n${line}\n` + (next < 0 ? '' : ag.slice(next));
     }
