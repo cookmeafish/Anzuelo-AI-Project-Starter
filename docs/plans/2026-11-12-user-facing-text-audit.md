@@ -81,7 +81,12 @@ or find the first unticked box. Ticked boxes are done; never redo them.
 (2026-12-09, oversight's decision: the turns behind Task 1's rows stayed on Windows and can't be replayed. The replay
 runs on Linux turns instead: the quiet-screen replay set plus this machine's real starter sessions, with every changed
 line judged on the real output.)
-- [ ] Replay the engine over the collected turns and count shown items per kind, before and after.
+- [x] Replay the engine over the collected turns and count shown items per kind, before and after.
+      (Run 2026-12-09 on the starter's 169 stored holds, 238 items, from before group 1 (b2689d2^) to 6d3d24c: kinds 81
+      to 52, cut lines 93 to 29, median 71 to 73, longest 82 to 131, at most 3 lines per hold in both. The 29 still cut
+      and the jargon count (78 to 100) both come from the stored pre-group-2 wording, now shown whole: all 29 are the
+      old "helpers worked this session" line hitting the 130-character safety cap; group 2's rewording of it fits,
+      which the KINDS test checks. So the "0 cut lines" bar below is not met on stored holds, only on current wording.)
       (2026-12-09, oversight's choice (a): tools/starter/text-replay.mjs renders the stored holds through two commits'
       shortStop, counts only. Stored holds keep the wording of when they were made, so it measures the shortener and
       its caps; the rewordings of groups 1 and 2 were judged by hand instead, by two reviewers on the real shown lines,
