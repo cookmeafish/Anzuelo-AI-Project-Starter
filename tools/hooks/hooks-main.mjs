@@ -4649,7 +4649,7 @@ export function shortStop(full, where = 'tools/hooks/state/stop-details.md') {
     // (a safety cap: a first sentence past 130 characters ends at the last word break before it, outside any quote. The
     // check's own wording is the fix; this only keeps a long one off the screen. Review of b2689d2: 179 shown whole)
     if (t.length > 130) { const at = mask(t).lastIndexOf(' ', 127); if (at > 20) t = t.slice(0, at).replace(/[,;:]$/, '') + '…'; }
-    return /^[A-Z][a-z]/.test(t) ? t.charAt(0).toLowerCase() + t.slice(1) : t; };
+    return /^(?:[A-Z][a-z]|A )/.test(t) ? t.charAt(0).toLowerCase() + t.slice(1) : t; };
   const n = items.length || 1, last = /This is the last check for this request/.test(text);
   const shown = items.slice(0, items.length > 3 ? 2 : 3).map(s => `- ${plain(s)}`);
   if (items.length > 3) shown.push(`- and ${items.length - 2} more`);

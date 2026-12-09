@@ -405,7 +405,7 @@
           }
         ]
       },
-      "message": "A test or build failed this turn and code was changed after it: that is a fix, so the debug skill applies. Say what was wrong and why (\"Root cause: <what and why>\", with the evidence), found before the fix, in one or two sentences the user can follow. A cause not proven by a reproduction is \"Likely cause: <what>, not reproduced here\", never stated as fact. A test written first to fail on purpose: \"Root cause: the feature did not exist yet\"."
+      "message": "Code was changed after a failing test or build: find the cause first (debug skill). That is a fix. Say what was wrong and why (\"Root cause: <what and why>\", with the evidence), found before the fix, in one or two sentences the user can follow. A cause not proven by a reproduction is \"Likely cause: <what>, not reproduced here\", never stated as fact. A test written first to fail on purpose: \"Root cause: the feature did not exist yet\"."
     },
     {
       "tag": "parallel-trigger",

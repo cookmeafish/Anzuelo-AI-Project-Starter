@@ -5468,14 +5468,14 @@ const V2_ASKS = {
   'skill-learn': /^- This turn followed \S+ and its own check failed this turn\. Write the lesson into it/m,
   'plan-required': /^- This turn added \d+ new files \([^\n]*\) without a plan\./m,
   'research-verified': /^- This turn used the web(?: in a knowledge project)?\. Follow the research skill/m,
-  'answer-resent': /^- (The last message is only a note on an answer|The correction quotes text the earlier answer does not hold)/m,
+  'answer-resent': /^- (This reply is only a short note|The correction quotes text the earlier answer does not hold)/m,
   'plan-open': /^- This turn started with (an open plan|open plans) \(/m,
   'gui-review-loop': /^- (A screen changed: take screenshots|GUI files changed \([^\n]*\) and (were edited again|no screenshots)|Look at the latest round before judging it)/m,
   'no-ai-attribution': /^- Commits made this turn credit an AI agent: /m,
   'scope-general': /^- The user named examples of a wider point/m,
   'external-stop': /^- The project's own Stop command \(/m,
   'plain-writing': /^- Make it plain and direct \(docs\/checks\/writing-standards\.md\): /m,
-  'watcher-left': /^- (A watcher you started is|Watchers you started are) still armed: /m,
+  'watcher-left': /^- (A background watch you started is|Background watches you started are) still on\. /m,
   'review-excuse': /^- The answer skips the independent review because no other reviewer is available/m,
   'count-honored': /^- The user asked for \d+ [^\n]*\. Deliver exactly that many/m,
   'skill-reuse': /^- New runbook or skill [^\n]*: first look for an existing skill/m,
@@ -5499,7 +5499,7 @@ const V2_ASKS = {
   'gui-flows': /^- Saved flows exist for the pages you changed/m,
   'gui-driven': /^- (The changed screen was looked at, not driven|The last crawl or flow run printed FAIL lines|The browser is blocked on the owner, so the main flow)/m,
   'gui-warnings': /^- The latest screenshot run reported \d+ warning/m,
-  'upset-learned': /^- (The runbook your Issue line names|Give the point in general terms|Say the root cause|Say first whether it holds|Say what you checked to know it holds|Write the lesson where it stops the next miss|This is about the engine: send the lesson|The user is upset again in this session)/m,
+  'upset-learned': /^- (The runbook for this complaint|Give the point in general terms|Say the root cause|Say first whether it holds|Say what you checked to know it holds|Write the lesson where it stops the next miss|This is about the engine: send the lesson|The user is upset again in this session)/m,
 };
 // (an engine check from requirements.json is recognized by its own message, which v2's evaluator gives as "Check: ...")
 const ENGINE_MSG = await (async () => { const out = {}; try { const b = await import(pathToFileURL(path.join(ROOT, 'tools/hooks/base-checks.mjs')).href); for (const q of [...b.BASE_REQUIREMENTS, ...(b.DEV_CHECKS || (b.DEV_NEW_PROJECT ? [b.DEV_NEW_PROJECT] : []))]) out[q.tag] = q.message; } catch { }

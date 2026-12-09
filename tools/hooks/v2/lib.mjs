@@ -535,7 +535,7 @@ export function quoteGaps(acts) {
       if (run) { hits.push(`${file.split('/').slice(-2).join('/')}: "${run}..."`); break; }
     }
   }
-  return hits.length ? [`The turn wrote the user's own words as a quote (${hits.slice(0, 3).join('; ')}): write the lesson in general terms instead (AGENTS.md rule 14), unless the user asked for that exact text.`] : [];
+  return hits.length ? [`Your reply wrote the user's own words as a quote (${hits.slice(0, 3).join('; ')}): write the lesson in general terms instead (AGENTS.md rule 14), unless the user asked for that exact text.`] : [];
 }
 
 // An engine note ("Issue: ...") shown to the user belongs in the notes file; the answer says it in plain words.
@@ -839,7 +839,7 @@ export function testGaps(acts, history = '') {
   // stands. Lessons: relayed results, "I don't know whether they pass", and a true "81 passed" were all held)
   else if (/\b\d+ (tests? )?passed\b/i.test(acts.answer) && !passes.length
     && ![acts.heard || '', ...acts.calls.map(c => c.out)].join('\n').split('\n').some(l => /\b\d+ (tests? )?passed\b|\bALL PASS\b/i.test(l) && !/\b[1-9]\d* (tests? )?fail/i.test(l))
-    && !(lastCode < 0 && !codeWrite && [...acts.answer.matchAll(/\b(\d+) (?:tests? )?passed\b/gi)].every(m => new RegExp(`(?<!\\d)${m[1]} (tests? )?passed\\b`, 'i').test(history)))) out.push('The answer says tests passed, but no test run passed in this turn: run them, or correct the answer.');
+    && !(lastCode < 0 && !codeWrite && [...acts.answer.matchAll(/\b(\d+) (?:tests? )?passed\b/gi)].every(m => new RegExp(`(?<!\\d)${m[1]} (tests? )?passed\\b`, 'i').test(history)))) out.push('The answer says tests passed, but none passed since the request: run them, or correct the answer.');
   return out;
 }
 
@@ -1581,7 +1581,7 @@ export function claimGaps(acts, history = '') {
   // Oversight, 2026-11-11: a release verdict quoted from the coding session's report was held for earlier helpers)
   const vLine = verdict ? (a.split('\n').find(l => l.includes(verdict.trim().slice(0, 40))) || verdict) : '';
   const SOURCED = /\b(reports?|reported|according to|per (?:the|its|their|your)|as (?:the|your|its) [\w-]+ (?:says|said|reports?)|(?:says|said|told me|confirms?|confirmed) (?:that )?)\b|\b(?:informe|según|reporta|informa)\b/i;
-  if (verdict && !ownPass() && !SOURCED.test(vLine)) out.push(`The answer says "${verdict.trim().slice(0, 80)}", but helpers worked this session. That verdict may be theirs or come from a check that only found a record per item. Say who judged those items (you, re-checking each one, or a helper whose verdict you did not re-check) and what the check behind it tests, or check them yourself first.`);
+  if (verdict && !ownPass() && !SOURCED.test(vLine)) out.push(`The answer says "${verdict.trim().slice(0, 80)}", but other agents also worked this session: say who did what. That verdict may be a helper's or come from a check that only found a record per item. Say who judged those items (you, re-checking each one, or a helper whose verdict you did not re-check) and what the check behind it tests, or check them yourself first.`);
   // (a test "done by hand": nobody here tests by hand, so it says how it ran, or that it is for the user to try. Lesson
   // (the old engine): "Lo probé a mano" described a run a script drove)
   const handClaim = byHandClaim(a);

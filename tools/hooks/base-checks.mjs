@@ -45,9 +45,9 @@ export const DEV_SELF_TESTS = { tag: 'dev-self-tests', rule: '12', when: { files
   // (a look at one scenario, --explain, --route or --contract, runs no tests: it is no run of them. Lesson (this starter's
   // own turn): an --explain after a passing self-test brought the step back)
   require: { anyOf: [{ toolPassed: { cmd: String.raw`\bnode\s+(\S*[\\/])?(selfcheck|selftest)\.mjs(?![^\n|;&]*--(explain|route|contract)\b)`, pass: 'ALL PASS' } }, { releaseProven: true }] }, // (or a release proof naming a commit whose engine files are these: its chains ran the tests in a frozen copy. Oversight, 2026-11-15: held twice after a release for tests not run here)
-  message: 'The starter\'s engine changed: run its self-test (node tools/hooks/v2/selftest.mjs, or node tools/hooks/selfcheck.mjs) until it prints "ALL PASS".' };
+  message: 'The starter\'s engine changed: run its tests until they pass. Its self-test: node tools/hooks/v2/selftest.mjs, or node tools/hooks/selfcheck.mjs, until it prints "ALL PASS".' };
 export const DEV_CHANGELOG = { tag: 'dev-changelog', rule: '12', when: { filesChanged: ENGINE_FILES, filesIgnore: SELF_WRITTEN }, require: { filesChanged: ['tools/starter/STARTER-CHANGELOG.md'] },
-  message: 'Projects learn what changed from tools/starter/STARTER-CHANGELOG.md. Add what this turn changed to today\'s entry.' };
+  message: 'Projects learn what changed from the starter\'s changelog. Add what changed to today\'s entry in tools/starter/STARTER-CHANGELOG.md.' };
 export const DEV_VERIFICATION = { tag: 'dev-verification', rule: '4', when: { filesChanged: ['tools/*.mjs', 'tools/**/*.mjs', 'skills/**/*.mjs', 'library/**/*.mjs', 'packs/**/*.mjs'] },
   require: { answerMatches: String.raw`\b(verif\w*|tests? (pass|ran)|ALL PASS|audit: PASS|checked by running)\b` },
   message: 'Code changed: say how it was verified (the commands run and what they printed), like the app pack\'s verification report.' };
@@ -77,7 +77,7 @@ export const BASE_REQUIREMENTS = [
   // (only when work is left open: finished work is in the CHANGELOG, and a handoff with nothing to hand off is churn.
   // Lesson (efficiency trials): STATUS.md was edited on nearly every turn, two or three times in one feature turn)
   { tag: 'status-handoff', rule: '12', when: { workTurn: true, minToolCalls: 15, answerMatches: String.raw`\b(still open|not (yet )?(done|finished|fixed|tested|verified)|left to do|to do next|next steps?|unfinished|remaining (work|items?|steps?)|blocked (on|by)|waiting (on|for) (you|the user|your)|NOT VERIFIED|pendiente|falta(n)? por|sin terminar|queda(n)? por)\b` }, require: { filesChanged: ['docs/STATUS.md', 'tools/starter/STATUS.md', 'docs/plans/*.md'] }, // (a plan written now records the open work. 2026-11-12)
-    message: 'Work is left open: update docs/STATUS.md (Now / Next / Open questions) so the next session can pick it up cold. In the starter itself: tools/starter/STATUS.md.' },
+    message: 'Work is left open: note it in docs/STATUS.md so the next session can continue. Update its Now / Next / Open questions so a new session can pick it up cold; in the starter itself, tools/starter/STATUS.md.' },
   { tag: 'audit-run', rule: '12', when: { filesChanged: ['CLAUDE.md', 'AGENTS.md', 'docs/MENU.md', 'docs/playbooks/**', 'docs/checks/**', 'skills/**', 'tools/hooks/requirements.json', 'tools/hooks/config.json'] },
     require: { toolPassed: { cmd: String.raw`audit\.mjs`, pass: 'audit: PASS', selfRun: 'node tools/audit.mjs', selfAuto: true } },
     message: 'Project structure changed, and the audit (run by the hooks at the end) reports a FAIL: fix each one; the hooks run it again when you finish.' },
