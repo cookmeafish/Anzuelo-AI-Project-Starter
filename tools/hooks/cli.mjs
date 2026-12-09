@@ -1,13 +1,16 @@
 // The engine's commands for people and agents without hooks (node tools/hooks/hooks.mjs <command>), moved out of
 // hooks-main.mjs group by group (plan engine-v2-only, 1c-CLI). cli(cmd, H) runs one and exits; H is hooks-main's own
 // namespace, for the names that have not left it yet (1d). Each command keeps its exit and output: v2 selftest "cli:".
+import './hidewin.mjs'; // child processes start hidden (no console windows)
 import fs from 'node:fs';
 import path from 'node:path';
-import { ROOT, DEFAULTS, abs, today, config, read } from './settings.mjs';
-import { STATE } from './state.mjs';
+import { spawnSync } from 'node:child_process';
+import { ROOT, DEFAULTS, abs, today, config, read, readJSON } from './settings.mjs';
+import { STATE, setSession, stateName, writeState, pruneState, STATE_KEEP_DAYS } from './state.mjs';
+import { syncAll } from './sync.mjs';
 import { whereWrite } from './paths.mjs';
 
-export const COMMANDS = new Set(['log', 'note', 'waive', 'ignore-word', 'own-checks', 'setting', 'self-allow', 'notices', 'checks', 'why']);
+export const COMMANDS = new Set(['log', 'note', 'waive', 'ignore-word', 'own-checks', 'setting', 'self-allow', 'notices', 'checks', 'why', 'run', 'sync', 'contract', 'shown', 'last', 'prune']);
 
 export async function cli(cmd, H) {
   // (the work log, by hand: add an item, or close or park the open one the words name. v2/worklog.mjs)
@@ -71,4 +74,47 @@ export async function cli(cmd, H) {
       const items = lf ? (JSON.parse(read(path.join(STATE, lf)) || '{}').items || []) : [], kept = W.stillOpen(d, items), gone = d.split('\n').length - kept.split('\n').length;
       d = `${kept}\n\n(the list from the last check, ${new Date(pick.t).toISOString().slice(11, 16)} UTC${gone ? `; ${gone} item${gone > 1 ? 's' : ''} closed since left out` : ''})`; } catch { }
     console.log(d || 'nothing pending: the last answer passed every check.'); process.exit(0); }
+  // run a command and record its result in the run log, for agents whose tool history the hooks can't read
+  if (cmd === 'run') {
+    const line = process.argv.slice(3).join(' ');
+    if (!line) { console.log('usage: node tools/hooks/hooks.mjs run "<command>"'); process.exit(1); }
+    const r = spawnSync(line, { shell: true, cwd: process.cwd(), encoding: 'utf8', maxBuffer: 64 << 20 });
+    process.stdout.write(r.stdout || ''); process.stderr.write(r.stderr || '');
+    H.logRun(line, `${r.stdout || ''}${r.stderr || ''}`, r.status !== 0);
+    process.exit(r.status ?? 1);
+  }
+  // (retired checks are cleaned here, by the sync an upgrade runs, not on every Stop: it reads every runbook)
+  if (cmd === 'sync') { const ok = syncAll(); try { H.syncRetiredTags(); } catch { } console.log(ok ? 'sync: skills, mirrors, DIRECTORY.md and the CLAUDE.md/AGENTS.md twin are current' : 'sync: FAILED'); process.exit(ok ? 0 : 1); }
+  // the hook output contract: its version and what each event prints (--json for scripts)
+  if (cmd === 'contract') {
+    if (process.argv.includes('--json')) { console.log(JSON.stringify(H.CONTRACT, (k, v) => v instanceof RegExp ? String(v) : v, 2)); process.exit(0); }
+    console.log(`hook output contract ${H.CONTRACT.version}\n` + Object.entries(H.CONTRACT.events).map(([k, v]) => `- ${k}: ${v}`).join('\n') +
+      '\nHistory:\n' + H.CONTRACT.history.map(h => `- ${h.version} (${h.date}): ${h.change}`).join('\n') + '\nCheck a project\'s own hooks against it: node tools/hooks/selfcheck.mjs --contract');
+    process.exit(0);
+  }
+  // for a project's own hooks: print something once per session. Exit 0 = already shown (print only what changed),
+  // exit 1 = not shown yet, recorded now (print it in full). A compaction clears it, since the agent lost what it saw.
+  if (cmd === 'shown') {
+    const key = process.argv[3] || '', i = process.argv.indexOf('--session'), sid = String(i > 0 ? process.argv[i + 1] || '' : '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 64);
+    if (!key || key.startsWith('--') || !sid) { console.log('usage: node tools/hooks/hooks.mjs shown <key> --session <session id>   (exit 0: already shown in that session; exit 1: not yet, recorded now)'); process.exit(2); }
+    setSession({ sid });
+    const seen = readJSON(path.join(STATE, stateName('ext-shown.json')), {});
+    if (seen[key]) { console.log(`shown: ${key} (${seen[key]})`); process.exit(0); }
+    writeState('ext-shown.json', { ...seen, [key]: new Date().toISOString() });
+    console.log(`not shown yet: ${key} (recorded now)`); process.exit(1);
+  }
+  // the last N Stop decisions (default 10): time, request start, round, result, steps, waivers
+  if (cmd === 'last') {
+    const n = Number(process.argv.slice(3).find(a => /^\d+$/.test(a)) || 10), rows = H.stopLog(n);
+    if (process.argv.includes('--json')) { console.log(JSON.stringify(rows, null, 2)); process.exit(0); }
+    console.log(rows.length ? rows.map(H.stopLogLine).join('\n') : 'no Stop decisions logged yet (tools/hooks/state/stop-log.jsonl)'); process.exit(0);
+  }
+  // state hygiene: per-session state files older than 7 days go (--dry only lists them)
+  if (cmd === 'prune') {
+    const dry = process.argv.includes('--dry') || process.argv.includes('--dry-run'), gone = pruneState({ dry });
+    const kb = Math.round(gone.reduce((a, g) => a + g.bytes, 0) / 1024);
+    console.log(gone.length ? `${dry ? 'would remove' : 'removed'} ${gone.length} state file(s) older than ${STATE_KEEP_DAYS} days (${kb} KB):\n` + gone.map(g => `  ${g.name} (${g.days} days, ${Math.round(g.bytes / 1024)} KB)`).join('\n')
+      : `nothing to prune: no per-session state file is older than ${STATE_KEEP_DAYS} days`);
+    process.exit(0);
+  }
 }

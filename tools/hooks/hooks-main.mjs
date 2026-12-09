@@ -1082,7 +1082,7 @@ export function syncIfStale(cfg = config(), turnAt = 0) {
 // came with an earlier version): sync takes it out of their hook lists, and the audit never fails on it. Lesson (a field
 // report): retiring playbook-named rolled an upgrade back, because the project's copy of rule-enforcement.md named it.
 export const RETIRED_TAGS = { 'playbook-named': 'runbook-read' };
-function syncRetiredTags() {
+export function syncRetiredTags() {
   const files = ['docs/checks/rule-enforcement.md', 'docs/checks/finish-checklist.md', ...list('docs/playbooks').filter(n => n.endsWith('.md')).map(n => `docs/playbooks/${n}`)];
   for (const f of files) {
     const t = read(abs(f)); if (!t) continue;
@@ -5121,49 +5121,6 @@ if (isMain) {
     const proven = `Proven: fails on the version before the fix (git HEAD: ${list}); passes on all ${fixed.length} fixed file(s) and the files it covers, ${edge ? `and an edge case: ${edge}` : 'and an edge case: <one from this project\'s own words>'}`;
     if (edge) { fs.mkdirSync(path.dirname(absw(NOTES_FILE)), { recursive: true }); fs.appendFileSync(absw(NOTES_FILE), `${proven}\n`); console.log(`PROVEN. Written to ${NOTES_FILE}: ${proven}`); }
     else console.log(`PROVEN on the earlier state. Add the edge case and write this line to ${NOTES_FILE}: ${proven}`);
-    process.exit(0);
-  }
-  // run a command and record its result in the run log, for agents whose tool history the hooks can't read
-  if (cmd === 'run') {
-    const line = process.argv.slice(3).join(' ');
-    if (!line) { console.log('usage: node tools/hooks/hooks.mjs run "<command>"'); process.exit(1); }
-    const r = spawnSync(line, { shell: true, cwd: process.cwd(), encoding: 'utf8', maxBuffer: 64 << 20 });
-    process.stdout.write(r.stdout || ''); process.stderr.write(r.stderr || '');
-    logRun(line, `${r.stdout || ''}${r.stderr || ''}`, r.status !== 0);
-    process.exit(r.status ?? 1);
-  }
-  // (retired checks are cleaned here, by the sync an upgrade runs, not on every Stop: it reads every runbook)
-  if (cmd === 'sync') { const ok = syncAll(); try { syncRetiredTags(); } catch { } console.log(ok ? 'sync: skills, mirrors, DIRECTORY.md and the CLAUDE.md/AGENTS.md twin are current' : 'sync: FAILED'); process.exit(ok ? 0 : 1); }
-  // the hook output contract: its version and what each event prints (--json for scripts)
-  if (cmd === 'contract') {
-    if (process.argv.includes('--json')) { console.log(JSON.stringify(CONTRACT, (k, v) => v instanceof RegExp ? String(v) : v, 2)); process.exit(0); }
-    console.log(`hook output contract ${CONTRACT.version}\n` + Object.entries(CONTRACT.events).map(([k, v]) => `- ${k}: ${v}`).join('\n') +
-      '\nHistory:\n' + CONTRACT.history.map(h => `- ${h.version} (${h.date}): ${h.change}`).join('\n') + '\nCheck a project\'s own hooks against it: node tools/hooks/selfcheck.mjs --contract');
-    process.exit(0);
-  }
-  // for a project's own hooks: print something once per session. Exit 0 = already shown (print only what changed),
-  // exit 1 = not shown yet, recorded now (print it in full). A compaction clears it, since the agent lost what it saw.
-  if (cmd === 'shown') {
-    const key = process.argv[3] || '', i = process.argv.indexOf('--session'), sid = String(i > 0 ? process.argv[i + 1] || '' : '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 64);
-    if (!key || key.startsWith('--') || !sid) { console.log('usage: node tools/hooks/hooks.mjs shown <key> --session <session id>   (exit 0: already shown in that session; exit 1: not yet, recorded now)'); process.exit(2); }
-    setSession({ sid });
-    const seen = readJSON(path.join(STATE, stateName('ext-shown.json')), {});
-    if (seen[key]) { console.log(`shown: ${key} (${seen[key]})`); process.exit(0); }
-    writeState('ext-shown.json', { ...seen, [key]: new Date().toISOString() });
-    console.log(`not shown yet: ${key} (recorded now)`); process.exit(1);
-  }
-  // the last N Stop decisions (default 10): time, request start, round, result, steps, waivers
-  if (cmd === 'last') {
-    const n = Number(process.argv.slice(3).find(a => /^\d+$/.test(a)) || 10), rows = stopLog(n);
-    if (process.argv.includes('--json')) { console.log(JSON.stringify(rows, null, 2)); process.exit(0); }
-    console.log(rows.length ? rows.map(stopLogLine).join('\n') : 'no Stop decisions logged yet (tools/hooks/state/stop-log.jsonl)'); process.exit(0);
-  }
-  // state hygiene: per-session state files older than 7 days go (--dry only lists them)
-  if (cmd === 'prune') {
-    const dry = process.argv.includes('--dry') || process.argv.includes('--dry-run'), gone = pruneState({ dry });
-    const kb = Math.round(gone.reduce((a, g) => a + g.bytes, 0) / 1024);
-    console.log(gone.length ? `${dry ? 'would remove' : 'removed'} ${gone.length} state file(s) older than ${STATE_KEEP_DAYS} days (${kb} KB):\n` + gone.map(g => `  ${g.name} (${g.days} days, ${Math.round(g.bytes / 1024)} KB)`).join('\n')
-      : `nothing to prune: no per-session state file is older than ${STATE_KEEP_DAYS} days`);
     process.exit(0);
   }
   if (!['session', 'prompt', 'pretool', 'posttool', 'stop', 'subagentstop'].includes(cmd)) {
