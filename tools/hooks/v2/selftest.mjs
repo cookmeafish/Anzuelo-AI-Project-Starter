@@ -4081,6 +4081,26 @@ report(!printed.length && logged.length === 2 && /Runbook: open docs\/playbooks\
     fs.rmSync(c, { recursive: true, force: true });
     report(!/RESUMED|INTERRUPTED/.test(done) && /RESUMED|INTERRUPTED/.test(open), 'session: a resume after a turn that ended says nothing about an interruption; after one that never ended it does', [done.slice(-160), open.slice(-160)]);
   }
+  // (the CLI keeps every command's exit and output while it moves out of hooks-main.mjs (plan engine-v2-only, 1c-CLI):
+  // each runs in a bare engine copy, output normalized (the copy's path, times, "N ms"), against a golden captured before
+  // the move; a copy with one usage line changed must fail exactly that command. Oversight, 2026-12-09)
+  {
+    const { createHash } = await import('node:crypto'), repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
+    const own = fs.readdirSync(path.join(repo, 'tools/hooks')).filter(f => f === 'defaults.json' || f.endsWith('.mjs') && !/selfcheck|selftest/.test(f)); // (every engine module, so a new one needs no list here)
+    const copy = () => { const c = testDir('anzuelo-v2-cli-'); fs.mkdirSync(path.join(c, 'tools/hooks/state'), { recursive: true }); fs.cpSync(path.join(repo, 'tools/hooks/v2'), path.join(c, 'tools/hooks/v2'), { recursive: true });
+      for (const f of own) fs.copyFileSync(path.join(repo, 'tools/hooks', f), path.join(c, 'tools/hooks', f));
+      fs.copyFileSync(path.join(repo, 'tools/integrity-check.mjs'), path.join(c, 'tools/integrity-check.mjs')); return c; };
+    const RUNS = [['why'], ['notices'], ['checks'], ['contract'], ['shown'], ['shown', 'k1', '--session', 'clis'], ['last'], ['own-checks'], ['setting'], ['setting', 'engine'], ['jobs'], ['log'], ['note'], ['waive'], ['ignore-word'], ['rule'], ['prove'], ['restore'], ['self-allow'], ['run'], ['prune'], ['sync'], ['begin'], ['check']];
+    const norm = (s, c) => s.split(c).join('<ROOT>').split(os.tmpdir()).join('<TMP>').replace(/\d{4}-\d\d-\d\dT[\d:.]+Z/g, '<TIME>').replace(/\d+(\.\d+)? ?ms\b/g, 'N ms');
+    const shoot = c => Object.fromEntries(RUNS.map(a => { const r = spawnSync(process.execPath, [path.join(c, 'tools/hooks/hooks.mjs'), ...a], { cwd: c, encoding: 'utf8', input: '', timeout: 60_000, env: { ...process.env, STARTER_ENGINE: 'v2', ANZUELO_ROOT: c, CLAUDE_CODE_SESSION_ID: '' } });
+      return [a.join(' '), r.status + ':' + createHash('sha1').update(norm((r.stdout || '') + '\n--\n' + (r.stderr || ''), c)).digest('hex').slice(0, 10)]; }));
+    const GOLDEN = {"why":"0:d5d2766d60","notices":"0:99b5d5d411","checks":"0:663ab9e437","contract":"0:be2613b76d","shown":"2:4fe9766c5b","shown k1 --session clis":"1:cc3a1ca21d","last":"0:7a265c50cb","own-checks":"0:a50d1fb206","setting":"2:e6fd9771ef","setting engine":"0:6ceeb50678","jobs":"0:99e44f0295","log":"1:55b18aa240","note":"1:0c9450e5ab","waive":"2:6406d9d8a0","ignore-word":"2:7c576deb37","rule":"2:c487eaaf7b","prove":"2:cc65562190","restore":"1:e540cc791b","self-allow":"2:bc344e7cdc","run":"1:6f317d52b4","prune":"0:b19c2d1d93","sync":"0:95e0fe8cb7","begin":"1:23d54891f7","check":"1:805264c91c"}; // (captured at 7b8a492, before the move)
+    const now = shoot(copy()), diff = o => RUNS.map(a => a.join(' ')).filter(k => o[k] !== GOLDEN[k]);
+    const bad = copy(), at = ['cli.mjs', 'hooks-main.mjs'].map(f => path.join(bad, 'tools/hooks', f)).find(f => fs.existsSync(f) && fs.readFileSync(f, 'utf8').includes('usage: node tools/hooks/hooks.mjs note '));
+    if (at) fs.writeFileSync(at, fs.readFileSync(at, 'utf8').replace('usage: node tools/hooks/hooks.mjs note ', 'usage: node tools/hooks/hooks.mjs notes '));
+    const broken = diff(shoot(bad));
+    report(diff(now).length === 0 && broken.length === 1 && broken[0] === 'note', 'cli: every command keeps its exit and output (normalized) against the golden from before the move, and a changed usage line fails exactly that command',
+      JSON.stringify({ changed: diff(now), broken, now })); }
   // (during work v2 says nothing about a background run still going, even before another test run: REQ quiet-work)
   {
     const { spawnSync } = await import('node:child_process');

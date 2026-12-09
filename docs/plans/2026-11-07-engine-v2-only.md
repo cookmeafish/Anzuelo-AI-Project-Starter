@@ -101,6 +101,12 @@ Measured 2026-11-07 on HEAD (corrections to the draft are marked):
       upsetUnacknowledged for v1 only, which goes in 1e. Next: the user lines, then the CLI.)
 - [ ] 1c One entry: hook settings and the no-hooks CLI call one v2 entry for session, prompt, pretool, posttool and
       stop. A test pipes every event through it as the claude-code host and checks the agent output and user line.
+  - [ ] 1c-CLI (oversight, 2026-12-09): the CLI commands (hooks-main.mjs begin ... prune) move group by group into
+        tools/hooks/cli.mjs, pure moves with the same names and output; hooks-main hands it every non-event command.
+        First a v2 test pins each command's exit and output (normalized: times, temp paths, session ids, moving
+        counts) against a golden from the head before the move, proven to catch a deliberately broken command.
+        cli.mjs goes on every engine list in its first commit. Each commit: v2, touched tags, audit, trial; one
+        pair at the end. The event dispatch is 1c's second half.
 - [ ] 1d Tests: port each scenario for behavior v2 keeps, unpinned; delete v1-only ones. Every user-requirements row
       keeps a v2 test (audit check). The `engine` key and STARTER_ENGINE are gone; the suite runs under 5 minutes.
 - [ ] 1e Delete hooks.mjs, the shadow, the switch, v1 docs and trial paths; update the 29 docs' paths. The upgrade
