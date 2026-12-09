@@ -115,10 +115,14 @@ const report = (ok, name, detail = '') => { stopIfAsked(); if (ok) pass++; else 
 // v2-sweep's expected v2 failure overwrote the v1 capture and read as the v1 flake. Lesson (two chains, 2026-12-09))
 { const mod = await import('../selftest-cache.mjs'), rc = mod.reusedCapture;
   const v1 = typeof rc === 'function' ? rc({ ANZUELO_CHAIN_STEP: 'selfcheck' }) : null, v2 = typeof rc === 'function' ? rc({ STARTER_ENGINE: 'v2', ANZUELO_CHAIN_STEP: 'v2-sweep' }) : null;
-  const none = typeof rc === 'function' ? rc({}) : null, sc = fs.readFileSync(new URL('../selfcheck.mjs', import.meta.url), 'utf8'), fc = fs.readFileSync(new URL('../../starter/release/frozen-chain.sh', import.meta.url), 'utf8');
+  // (the release script and the old suite are the starter's own files: a project's copy of the engine may lack them, so
+  // their source checks run only where they exist. Lesson (a trial in a release chain, 2026-12-09): reading them crashed
+  // the self-test in every sample project)
+  const src = u => { try { return fs.readFileSync(new URL(u, import.meta.url), 'utf8'); } catch { return null; } };
+  const none = typeof rc === 'function' ? rc({}) : null, sc = src('../selfcheck.mjs'), fc = src('../../starter/release/frozen-chain.sh');
   report(!!v1 && !!v2 && v1.file === '.cache/engine-cache-reused.v1.txt' && v2.file === '.cache/engine-cache-reused.v2.txt' && /engine v1/.test(v1.head) && /step selfcheck/.test(v1.head)
     && /engine v2/.test(v2.head) && /step v2-sweep/.test(v2.head) && none.file === v1.file && /outside a release chain/.test(none.head)
-    && /reusedCapture\(/.test(sc) && !/engine-cache-reused\.txt/.test(sc) && /ANZUELO_CHAIN_STEP="?\$name/.test(fc),
+    && (sc === null || /reusedCapture\(/.test(sc) && !/engine-cache-reused\.txt/.test(sc)) && (fc === null || /ANZUELO_CHAIN_STEP="?\$name/.test(fc)),
   'engine-cache capture: one file per engine, naming the engine and the chain step, so a v2-sweep failure never poses as the v1 flake', JSON.stringify({ v1, v2, none })); }
 // (a load above the CPU count makes a timing void, not failed; the release's quiet-window wait waits for it to drop.
 // Lesson (2026-12-09): a local model's benchmark held the load near 35 on 28 CPUs and release chains failed speed tests)
