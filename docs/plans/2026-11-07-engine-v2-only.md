@@ -210,6 +210,60 @@ unchanged. Counted with the same inventory; line counts include comments (about 
 - Paths/config (2026-11-08): DEFAULTS became tools/hooks/defaults.json (86 settings, checked equal to the old object),
   with one line per setting in tools/hooks/SETTINGS.md: hooks.mjs 9,137 to 8,922.
 
+#### syncAll and the last 4 importers (1b; written 2026-12-09 for oversight's review, before any code)
+Goal: no tool imports hooks-main.mjs (the v2 selftest's LEFT list, now new-project, packs, skills and starter, ends
+empty), with the generated files byte-identical to today.
+
+Inventory: a static walk over hooks-main.mjs at e864c9c, with strings and comments stripped. A plain walk
+over-counted: the word "route" in a text string pulled in the router.
+- syncAll's closure: 41 names, about 383 lines.
+  - syncSkills, with the mirror helpers (generatedSkill, mirrorText, mirrorFresh, stamps, excludeCopies,
+    gitExcludeFile);
+  - syncDirectory (directoryBlock, ownChecks, playbooks, routableSkills, noteMeta, triggersOf, menu,
+    loadRequirements, withKnowledgeDirs);
+  - syncNames, syncEngineChecks (ENGINE_CHECKS, isEngineCheck, shippedChecks, checkKey, ENGINE_CHECKS_HISTORY) and
+    syncTwin;
+  - plus CORE_SKILLS, writeIfChanged, firstHeading and doneWhen.
+  - Every import it needs is already a shared module: settings, enginewrites, paths, state, names, setupinfo, fit,
+    near and menu.
+- What else the four take:
+  - Already in shared modules, only re-exported by hooks-main: usageOf, today, config, ROOT and bulkDir (settings);
+    starterSources, findLibrary, starterLink and STARTER_LINK (fit); setupCompleteness and setupInterview
+    (setupinfo); flushEngineWrites (enginewrites).
+  - Owned by hooks-main, all small: TEST_GLOBS (3 lines), noteEngineChange (6), changelogSince (12), breakingItems
+    (7), upgradeReport (13), withReviewBlock (14), fastestBench (11), probeEngine (16) and fitGaps (13).
+  - onPath comes out of makeGates(io) but uses no io.
+- Shared with the hook itself: playbooks, routableSkills, noteMeta, triggersOf and loadRequirements also serve
+  hooks-main's router and end check. The new module owns them, and hooks-main imports them back (one copy).
+
+Steps: one commit each, and the LEFT list loses one name per importer commit. Before each: the v2 selftest, the
+touched selfcheck tags and the audit.
+- [ ] S1 tools/hooks/sync.mjs: the 41 names move whole (only imports change). hooks-main imports and re-exports them
+  until the last caller has moved. Tests:
+  - v2: sync.mjs imports neither hooks-main.mjs nor hooks.mjs.
+  - A golden run: the old and the new syncAll, each on its own scratch copy of the starter, give no diff (DIRECTORY.md,
+    skill mirrors, names, engine checks, the twin, the git exclude lines).
+- [ ] S2 Small moves:
+  - onPath becomes a module-level export of gates.mjs; makeGates returns the same function.
+  - The upgrade helpers (TEST_GLOBS, noteEngineChange, changelogSince, breakingItems, upgradeReport, withReviewBlock,
+    fastestBench, probeEngine) move to tools/hooks/upgrade.mjs, and fitGaps moves to fit.mjs if its closure is
+    fit-only.
+  - Each keeps a re-export in hooks-main until its callers move.
+- [ ] S3 skills.mjs imports settings, fit, sync and enginewrites. LEFT -1.
+- [ ] S4 packs.mjs, including its dynamic import of syncAll after install/prune. LEFT -1.
+- [ ] S5 starter.mjs. LEFT -1.
+- [ ] S6 new-project.mjs: the static import, plus the three child `-e` imports (flushEngineWrites, fitGaps,
+  setupInterview) and the `import * as h` use, which point at the new modules in the destination. LEFT empty, and the
+  test then asserts that no module imports the old entry.
+  - Risk: those child imports run against the destination's engine. They must run after its engine files are copied,
+    and the order needs checking.
+  - Test: upgrade a project made from the last release tag, whose engine has no sync.mjs.
+- [ ] S7 The new engine files go on the three lists (new-project's file list, the v2 selftest copy lists,
+  PROOF_PATHS), and the size budget is measured again.
+Done when: LEFT is empty; the golden sync diff is empty; v2 and the selfcheck tags dev-new-project, upgrade-review and
+layout-split pass, plus the skills and packs tags; then one chain pair.
+Not in this section: deleting the old engine's code (1d) and the CLI (1c).
+
 ### Task 2: one place for each rule
 **Files:** `AGENTS.md`, `docs/checks/user-requirements.md` (generated), `tools/hooks/requirements.json` (retired), `skills/project-rule/SKILL.md`, `tools/audit.mjs`
 **Uses / provides:** uses Task 1
