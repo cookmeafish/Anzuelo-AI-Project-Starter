@@ -4,7 +4,8 @@
 //   node tools/audit.mjs --full    + the hook self-tests and ablation tests (and, in the starter, the trial)
 //   node tools/audit.mjs --setup   + the hook self-tests and the setup gate (SETUP-PROMPT.md may be deleted only when this passes)
 // FAIL = fix before finishing. WARN = worth fixing. Fix the project, never weaken a sweep to make it pass.
-import './hooks/hidewin.mjs'; // child processes start hidden (no console windows)
+import { blockingStdio } from './hooks/hidewin.mjs'; // child processes start hidden (no console windows)
+blockingStdio(); // (stdout and stderr blocking: process.exit() never cuts long output; see hidewin.mjs)
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -22,7 +23,6 @@ import { termsMatcher, privateNameMasker, privateTarget } from './hooks/publish.
 import { listAll, split, ENGINE as ENGINE_DIR, PROJECT as PROJECT_DIR, LOCAL as LOCAL_DIR, keepList, kind, recordMap } from './hooks/paths.mjs';
 import { pending as alwaysPendingIn } from './always.mjs';
 import { clauseRowProblem, tagsInText, contractProblems, unknownHooks } from './hooks/reqrows.mjs';
-for (const s of [process.stdout, process.stderr]) try { s._handle?.setBlocking?.(true); } catch { } // (pipe writes are asynchronous off Windows; process.exit() would cut long output. See new-project.mjs)
 // The v2 parity ratchet (see "every REQ tag is enforced and tested"): requirement tags no v2 test names yet, and the day
 // it began. Each port lowers the number in the same commit.
 // (the number is a record, tools/starter/reviews/v2-untested.txt, that this audit lowers itself when fewer tags lack a

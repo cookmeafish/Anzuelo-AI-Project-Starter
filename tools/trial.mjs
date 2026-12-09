@@ -9,7 +9,8 @@
 // second upgrade change anything?", "did anything private from the starter leak in?".
 // (its hook promises were written for the old engine, v1, so it pins v1; the default engine, v2, has its own self-test)
 process.env.STARTER_ENGINE ||= 'v1';
-import './hooks/hidewin.mjs'; // child processes start hidden (no console windows)
+import { blockingStdio } from './hooks/hidewin.mjs'; // child processes start hidden (no console windows)
+blockingStdio(); // (stdout and stderr blocking: process.exit() never cuts long output; see hidewin.mjs)
 import { testDir, TEST_ROOT, cleanOld, cleanDead, watchStop, keepFailed } from './hooks/testtmp.mjs'; // fixtures under one temp root, removed at exit
 cleanDead(); watchStop(); // (what a killed run left first: its process is gone; a STOP file ends this run)
 import fs from 'node:fs';

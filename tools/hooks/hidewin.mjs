@@ -31,3 +31,12 @@ if (!cp[HIDDEN]) {
   cp[HIDDEN] = true;
   try { module.syncBuiltinESMExports(); } catch { }
 }
+
+// For an entry script that prints a lot and ends with process.exit(): its stdout and stderr made blocking, so the
+// exit never cuts the tail. Off Windows, pipe writes are asynchronous, and process.exit() drops what the reader has
+// not drained (the move to Linux, 2026-11-23: an upgrade's output was cut at 64 KB, its summary lost; 2026-12-09: a
+// release chain's self-check lost its summary and failing-tests line under load, 2 runs in 30 in a repro, none once
+// blocking, because only three entry scripts had the fix). Only entry scripts call it: every parent of these reads as it runs or into a file.
+// (pipes only, and never a throw: a terminal or a file is left alone, and a stream with no handle or no setBlocking
+// (Windows, a closed stream) is skipped. Returns how many it made blocking)
+export const blockingStdio = (streams = [process.stdout, process.stderr]) => { let n = 0; for (const s of streams) try { if (s && !s.isTTY && s._type === 'pipe' && typeof s._handle?.setBlocking === 'function') { s._handle.setBlocking(true); n++; } } catch { } return n; };

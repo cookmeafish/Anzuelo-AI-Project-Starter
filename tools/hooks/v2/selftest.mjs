@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Engine v2 self-test: a scratch project with one runbook, and transcripts of real turn shapes. Runs in seconds.
-import '../hidewin.mjs'; // child processes start hidden (no console windows)
+import { blockingStdio } from '../hidewin.mjs'; // child processes start hidden (no console windows)
+blockingStdio(); // (stdout and stderr blocking: process.exit() never cuts long output; see hidewin.mjs)
 import { testDir, TEST_ROOT, cleanOld, cleanDead, stopIfAsked, watchStop } from '../testtmp.mjs'; // fixtures under one temp root, removed at exit
 cleanDead(); watchStop(); // (what a killed run left first: its process is gone; a STOP file ends this run)
 import fs from 'node:fs';
@@ -3189,7 +3190,7 @@ const { noteGaps } = await import('./lib.mjs');
     // (an install after VAR=val, sudo with flags or timeout N, through python -m pip or uv pip, still counts, named as typed
     // (a quoted package too); install words in a heredoc body are test input, as in a scratch-folder probe. Review of
     // b2689d2 and oversight's own hold, 2026-12-09)
-    const { installs } = await import('../worth.mjs'), forms = ['python3 -m pip install x', 'uv pip install x', 'NODE_ENV=dev npm i x', 'CI=1 npm i x', 'sudo -E pip install x', 'timeout 60 npm install x', 'pip install "requests"'];
+    const { installs } = await import('../worth.mjs'), forms = ['python3 -m pip install x', 'uv pip install x', 'NODE_ENV=dev npm i x', 'CI=1 npm i x', 'sudo -E pip install x', 'timeout 60 npm install x', 'pip install "requests"', 'sudo -u bob npm i x', 'python3.11 -m pip install x'];
     const named = forms.map(c => installs(`git status && ${c} && git status`)), probe = w([`mkdir -p ${path.join(os.tmpdir(), 'sp')} && cd ${path.join(os.tmpdir(), 'sp')} && cat > t.mjs <<'EOF'\nnpm i foo\npip install requests\nEOF\nnode t.mjs`, "cat > t.mjs <<'EOF'\nnpm i foo\nEOF\nnode t.mjs", 'node -e "console.log(1) // npm i foo"']);
     report(named.every((n, i) => n.length === 1 && n[0] === forms[i]) && probe.length === 0, 'worth-it: an install after VAR=val, sudo, timeout, or through python -m pip or uv pip counts, named as typed; install words in a heredoc body or a node -e string are none', JSON.stringify({ named, probe }));
     report(scratch.length === 0 && real.length === 1 && (real[0].msg.match(/packs\.mjs install knowledge/g) || []).length === 1, 'worth-it: an install in a scratch folder adds nothing to the project; one in the project is weighed, listed once', JSON.stringify({ scratch: scratch.length, real: real[0]?.msg.slice(0, 120) })); }
@@ -5515,8 +5516,32 @@ if (STARTER_REPO) { // (the starter's install and uninstall)
     for (const [k, a] of [['p1', 0.1], ['p2', 0.2], ['p3', 0.3]]) mk(k, 'TWO-CHAINS DONE\nBOTH PASS', a * day);
     mk('old', 'TWO-CHAINS DONE\nBOTH PASS', 9 * day); mk('old-r2', 'before A', 0.05 * day, false);
     lm.pruneChainLogs(ld, now); const left = fs.readdirSync(ld);
-    report(!left.some(f => f.startsWith('chainB-old-') && !f.startsWith('chainB-old-r2-')) && left.includes('chainB-old-r2-cache') && left.includes('chainB-old-r2-v2-sweep.mjs.txt') && left.includes('chainB-p1-cache'),
-      'leaks: a pruned run takes chain B\'s step logs and kept evidence folder with it, never a run whose key goes on from it', JSON.stringify(left.filter(f => /old/.test(f)))); }
+    // (the names are the ones two-chains.sh writes, read from it: chain B's logs by the run's key, never its commit alone, and
+    // a rerun name other than r<N> refused. Review of f5d0903: the step logs were named by the commit, so a rerun's went
+    // with the first run's, and the test used a name the script never wrote)
+    const tc = fileURLToPath(new URL('../../starter/release/two-chains.sh', import.meta.url)), sh = fs.readFileSync(tc, 'utf8'), names = [...sh.matchAll(/chainB-\$(\w+)-/g)].map(m => m[1]);
+    const free = spawnSync('bash', [tc, 'abc', 'retry'], { encoding: 'utf8', env: { ...process.env, HOME: testDir('chainhome-') } });
+    report(!left.some(f => f.startsWith('chainB-old-') && !f.startsWith('chainB-old-r2-')) && left.includes('chainB-old-r2-cache') && left.includes('chainB-old-r2-v2-sweep.mjs.txt') && left.includes('chainB-p1-cache') && names.length >= 2 && names.every(n => n === 'KEY') && /chainB-\$KEY-\$\(basename \$step\)\.txt/.test(sh) && free.status === 2,
+      'leaks: a pruned run takes chain B\'s step logs (named by the run\'s key, as two-chains.sh writes them) and kept evidence folder with it, never a rerun\'s (r<N>, the only rerun name allowed)', JSON.stringify({ left: left.filter(f => /old/.test(f)), names, free: free.status })); }
+  // (every script a release chain runs as a step, and each long-output entry script, makes its stdout and stderr
+  // blocking first, so process.exit() never cuts its tail; and that works: a child whose reader waits cannot exit before
+  // its output is read, and loses none, where a plain one loses its summary. 2026-12-09: a chain's self-check lost its
+  // summary and failing-tests line under load, 2 runs in 30 in a repro, because only three entry scripts had the fix)
+  { const { spawn } = await import('node:child_process'), R = fileURLToPath(new URL('../../../', import.meta.url)), rd = f => fs.readFileSync(path.join(R, f), 'utf8');
+    const steps = [...new Set(['tools/starter/release/frozen-chain.sh', 'tools/starter/release/two-chains.sh'].flatMap(f => [...rd(f).matchAll(/for step in ([^;]+);/g)].flatMap(m => m[1].replace(/"/g, '').trim().split(/\s+/))))];
+    const entry = [...steps, 'tools/starter.mjs', 'tools/new-project.mjs', 'tools/hooks/hooks.mjs'], open = entry.filter(f => !/^blockingStdio\(\);|setBlocking\?\.\(true\)/m.test(rd(f)));
+    const hw = JSON.stringify(path.join(R, 'tools/hooks/hidewin.mjs')), kid = block => `const H = await import(${hw}); ${block ? 'H.blockingStdio?.();' : ''} for (let i = 0; i < 30000; i++) console.log('PASS  line ' + i + ' ' + 'x'.repeat(60)); console.log('SUMMARY-LINE'); process.exit(1);`;
+    const run = block => new Promise(res => { const c = spawn(process.execPath, ['--input-type=module', '-e', kid(block)], { stdio: ['ignore', 'pipe', 'ignore'] }); let out = '', exitedEarly = false; c.stdout.pause();
+      c.on('exit', () => { exitedEarly = exitedEarly || !c.stdout.readableFlowing; }); setTimeout(() => { c.stdout.on('data', d => { out += d; }); c.stdout.resume(); }, 1500); c.on('close', code => res({ code, exitedEarly, summary: /SUMMARY-LINE/.test(out), lines: out.split('\n').length })); });
+    const [blocked, plain] = [await run(true), await run(false)];
+    // (and a no-op, never a throw, for a terminal, a file, a stream with no handle or no setBlocking, a throwing one or
+    // none: only a pipe is made blocking. Oversight, 2026-12-09: it must never break a user's project)
+    const { blockingStdio } = await import('../hidewin.mjs'), hit = [], pipe = name => ({ _type: 'pipe', _handle: { setBlocking: () => hit.push(name) } });
+    let safe; try { safe = blockingStdio([{ ...pipe('tty'), isTTY: true }, { ...pipe('file'), _type: 'fs' }, { _type: 'pipe' }, { _type: 'pipe', _handle: {} }, { _type: 'pipe', _handle: { setBlocking() { throw new Error('closed'); } } }, null, pipe('pipe')]); } catch (e) { safe = String(e); }
+    const toFile = spawnSync('sh', ['-c', `"${process.execPath}" --input-type=module -e "const H = await import(${hw.replace(/"/g, '\\"')}); console.log(H.blockingStdio())" > "${path.join(testDir('stdio-'), 'o.txt')}" && echo ok`], { encoding: 'utf8' });
+    report(safe === 1 && hit.join() === 'pipe' && toFile.stdout.trim() === 'ok', 'chain: blockingStdio makes only a pipe blocking: a terminal, a file, a stream with no handle or setBlocking, a throwing one or none is left alone, never a throw', JSON.stringify({ safe, hit, toFile: toFile.stdout + toFile.stderr }));
+    report(steps.length >= 6 && !open.length && blocked.code === 1 && blocked.summary && blocked.lines > 30000 && !blocked.exitedEarly && !plain.summary,
+      'chain: every chain step and long-output entry script blocks its stdio first; a blocking child waits for its reader and keeps every line, a plain one loses its summary', JSON.stringify({ steps: steps.length, open, blocked, plain })); }
   // (the newest passed pair's logs are the release evidence: never pruned, whatever came after; an older passed one goes)
   { const lm = await import('../../starter/leaks.mjs'), ld = testDir('chainpass-'), day = 864e5, now = Date.now();
     const mk = (k, text, age) => { const t = (now - age) / 1000; for (const f of [`two-chains-${k}.txt`, `two-chains-${k}.done`, `chain-${k}.log`]) { fs.writeFileSync(path.join(ld, f), f.endsWith('.txt') ? text : 'x'); fs.utimesSync(path.join(ld, f), t, t); } };

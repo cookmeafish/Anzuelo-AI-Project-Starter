@@ -11,6 +11,8 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 REPO=${ANZUELO_RELEASE_REPO:-$(cd "$(git -C "$HERE" rev-parse --path-format=absolute --git-common-dir)/.." && pwd)}
 WORK=${ANZUELO_RELEASE_WORK:-$(cd "$HERE/../../.." && pwd)}
 L="$HOME/.anzuelo-frozen/logs"; mkdir -p "$L"
+case "$2" in ''|r[0-9]*) ;; *) echo "two-chains: a rerun name is r<N> (r2, r3), not '$2': the logs' prune tells runs apart by it"; exit 2;; esac
+case "$2" in r*[!0-9]*) echo "two-chains: a rerun name is r<N> (r2, r3), not '$2'"; exit 2;; esac
 SHA=$1; KEY=$1${2:+-$2}; OUT=$L/two-chains-$KEY.txt
 # (the release scripts run as committed in the commit under test, copied out first, never from the working checkout: an
 # edit there during the run cannot change it. Lesson (2026-11-15): a mid-run edit to frozen-chain.sh killed a chain. A
@@ -58,7 +60,7 @@ if ! grep -q '^CHAIN PASS' "$L/chain-$KEY.log" && { grep -q '^FAIL stopped' "$L/
 if ! grep -q '^CHAIN PASS' "$L/chain-$KEY.log"; then echo "chain A failed: chain B not started" >> "$OUT"; touch "$L/two-chains-$KEY.done"; echo "TWO-CHAINS DONE" >> "$OUT"; exit 1; fi
 git -C "$REPO" worktree add -q --detach "$HOME/.anzuelo-frozen/rel-$KEY-r2" "$SHA" 2>> "$OUT"
 cd "$HOME/.anzuelo-frozen/rel-$KEY-r2" && node tools/hooks/wire.mjs > /dev/null 2>&1; mkdir -p .cache
-fail=0; for step in tools/hooks/v2/selftest.mjs tools/hooks/selfcheck.mjs tools/starter/v2-sweep.mjs tools/starter/real-turns/run.mjs tools/trial.mjs tools/audit.mjs; do [ -f "$TEMP/anzuelo-tests/STOP" ] && [ "$TEMP/anzuelo-tests/STOP" -nt "$OUT" ] && { echo "chain B stopped (stop-tests)" >> "$OUT"; fail=1; break; }; node "$PWD/$step" > ".cache/chainB-$(basename $step).txt" 2>&1 || { fail=1; echo "chain B FAIL $step" >> "$OUT"; cp ".cache/chainB-$(basename $step).txt" "$L/chainB-$SHA-$(basename $step).txt"; grep -m5 '^FAIL' ".cache/chainB-$(basename $step).txt" >> "$OUT"; }; done
+fail=0; for step in tools/hooks/v2/selftest.mjs tools/hooks/selfcheck.mjs tools/starter/v2-sweep.mjs tools/starter/real-turns/run.mjs tools/trial.mjs tools/audit.mjs; do [ -f "$TEMP/anzuelo-tests/STOP" ] && [ "$TEMP/anzuelo-tests/STOP" -nt "$OUT" ] && { echo "chain B stopped (stop-tests)" >> "$OUT"; fail=1; break; }; node "$PWD/$step" > ".cache/chainB-$(basename $step).txt" 2>&1 || { fail=1; echo "chain B FAIL $step" >> "$OUT"; cp ".cache/chainB-$(basename $step).txt" "$L/chainB-$KEY-$(basename $step).txt"; grep -m5 '^FAIL' ".cache/chainB-$(basename $step).txt" >> "$OUT"; }; done
 echo "chain B done (fail=$fail)" >> "$OUT"
 # (both chains together against the snapshot chain A took before it began; nothing else may run beside them: a suite
 # run alongside once left its test folders and failed this check, 2026-11-14)

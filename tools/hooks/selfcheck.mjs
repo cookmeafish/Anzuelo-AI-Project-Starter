@@ -12,7 +12,8 @@
 // Add a scenario for every new REQ tag (project-rule skill): one where the rule is skipped, one where it is followed.
 // These scenarios test the old engine (v1), so they pin it; tools/hooks/v2/selftest.mjs tests v2, the default.
 process.env.STARTER_ENGINE ||= 'v1';
-import './hidewin.mjs'; // child processes start hidden (no console windows)
+import { blockingStdio } from './hidewin.mjs'; // child processes start hidden (no console windows)
+blockingStdio(); // (stdout and stderr blocking: process.exit() never cuts long output; see hidewin.mjs)
 import { testDir, TEST_ROOT, cleanOld, cleanDead, stopIfAsked, watchStop } from './testtmp.mjs'; // fixtures under one temp root, removed at exit
 import fs from 'node:fs';
 import os from 'node:os';

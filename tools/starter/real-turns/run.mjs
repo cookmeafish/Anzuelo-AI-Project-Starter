@@ -6,7 +6,8 @@
 //   node tools/starter/real-turns/run.mjs [<fixtures dir>] [--keep]
 //   node tools/starter/real-turns/run.mjs --project <dir>   (after an upgrade: replay in that project, name what broke)
 // Prints REAL TURNS: PASS (n) or one FAIL line per fixture and layout; exit 1 on any FAIL.
-import '../../hooks/hidewin.mjs'; // child processes start hidden (no console windows)
+import { blockingStdio } from '../../hooks/hidewin.mjs'; // child processes start hidden (no console windows)
+blockingStdio(); // (stdout and stderr blocking: process.exit() never cuts long output; see hidewin.mjs)
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
