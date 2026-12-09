@@ -237,11 +237,18 @@ const ORDINARY = new Set(('website web site app apps blog shop store online offl
   'new old other unknown misc general internal external public private personal work school university college hospital ' +
   'city town street road avenue north south east west central downtown center centre home studio lab').split(' '));
 const fieldKey = k => words(k).some(w => FIELDS.has(w) || (w.endsWith('s') && FIELDS.has(w.slice(0, -1))));
-function dataValue(v) {
-  const s = String(v ?? '').trim().replace(/^["']|["']$/g, '');
+// (by key: a handle or username is one token, lowercase as often as not; a company, client, brand or owner of 2+ words
+// all capitalised is a name even when each word is ordinary, "Green Field Services")
+const keyIs = (k, set) => words(k).some(w => set.has(w) || (w.endsWith('s') && set.has(w.slice(0, -1))));
+const HANDLE_KEYS = new Set(['handle', 'username']), BUSINESS_KEYS = new Set(['company', 'client', 'brand', 'owner']);
+function dataValue(v, key = '') {
+  const s = String(v ?? '').trim().replace(/^["']|["']$/g, ''); // (an @ before a handle drops out with the other marks)
   if (s.length < 4 || s.length > 60 || SCALAR.test(s) || /^www\.|\S@\S+\.\S|[\\/]/i.test(s)) return null; // (a URL has a slash: the path rule covers it)
-  const w = words(s), lower = engineText().lower;
-  const strong = (s.match(/[\p{L}\p{N}]+/gu) || []).some(t => /^\p{Lu}/u.test(t) && words(t).every(x => distinctive(x) && !EVERYDAY.includes(x) && !ORDINARY.has(x) && !lower.has(x)));
+  const w = words(s), lower = engineText().lower, plain = x => distinctive(x) && !EVERYDAY.includes(x) && !ORDINARY.has(x) && !lower.has(x);
+  const toks = s.match(/[\p{L}\p{N}]+/gu) || [];
+  if (keyIs(key, HANDLE_KEYS)) return toks.length === 1 && w.length === 1 && plain(w[0]) ? s : null;
+  if (keyIs(key, BUSINESS_KEYS) && toks.length >= 2 && toks.length <= 6 && toks.every(t => /^\p{Lu}/u.test(t)) && w.some(distinctive)) return s;
+  const strong = toks.some(t => /^\p{Lu}/u.test(t) && words(t).every(plain));
   return w.length && w.length <= 6 && strong ? s : null;
 }
 // (a YAML value: quoted, up to its closing quote; plain, without a trailing " # comment")
@@ -250,8 +257,8 @@ function yamlValues(text, out) {
   let listKey = null;
   for (const l of text.split(/\r?\n/)) {
     const kv = l.match(/^\s*(?:-\s+)?([^:#\s][^:#]*?)\s*:\s*(.*)$/), li = l.match(/^\s*-\s+(.+)$/);
-    if (kv && !/^\s*-\s+[^:]*$/.test(l)) { listKey = kv[2].trim() ? null : (fieldKey(kv[1]) ? kv[1] : null); if (kv[2].trim() && fieldKey(kv[1])) out.push(yamlScalar(kv[2])); }
-    else if (li && listKey) out.push(yamlScalar(li[1]));
+    if (kv && !/^\s*-\s+[^:]*$/.test(l)) { listKey = kv[2].trim() ? null : (fieldKey(kv[1]) ? kv[1] : null); if (kv[2].trim() && fieldKey(kv[1])) out.push([kv[1], yamlScalar(kv[2])]); }
+    else if (li && listKey) out.push([listKey, yamlScalar(li[1])]);
   }
 }
 function csvRows(text, sep) {
@@ -267,17 +274,21 @@ function csvRows(text, sep) {
 function dataValues(f, text) {
   const out = []; if (text.charCodeAt(0) === 0xFEFF) text = text.slice(1); // (a UTF-8 byte-order mark first breaks JSON.parse)
   if (/\.json$/i.test(f)) {
-    const walk = (v, key) => { if (Array.isArray(v)) v.forEach(x => walk(x, key)); else if (v && typeof v === 'object') for (const [k, x] of Object.entries(v)) walk(x, k); else if (typeof v === 'string' && key && fieldKey(key)) out.push(v); };
+    const walk = (v, key) => { if (Array.isArray(v)) v.forEach(x => walk(x, key)); else if (v && typeof v === 'object') for (const [k, x] of Object.entries(v)) walk(x, k); else if (typeof v === 'string' && key && fieldKey(key)) out.push([key, v]); };
     walk(JSON.parse(text), null);
   } else if (/\.[ct]sv$/i.test(f)) {
     const [head = [], ...rows] = csvRows(text, /\.tsv$/i.test(f) ? '\t' : ','), cols = head.map((h, i) => fieldKey(h) ? i : -1).filter(i => i >= 0);
-    for (const r of rows) for (const i of cols) out.push(r[i]);
+    for (const r of rows) for (const i of cols) out.push([head[i], r[i]]);
   } else if (/\.md$/i.test(f)) { const m = text.match(/^---\r?\n([\s\S]*?)\r?\n---/); if (m) yamlValues(m[1], out); }
   else yamlValues(text, out);
   return out;
 }
 // (the rules' own fingerprint: a change to the fields or the value rules refreshes the cache)
-const DATA_RULES = createHash('sha1').update([[...FIELDS].join(' '), [...ORDINARY].join(' '), DATA_EXT, SCALAR, dataValue, yamlScalar, yamlValues, csvRows, dataValues].map(String).join('\n')).digest('hex').slice(0, 12);
+// (everything a name decision reads: the word lists, the engine docs' lowercase words and the functions' source)
+let rulesMemo = null;
+const dataRules = () => rulesMemo ||= createHash('sha1').update([[...FIELDS].join(' '), [...ORDINARY].join(' '), [...HANDLE_KEYS, ...BUSINESS_KEYS].join(' '),
+  EVERYDAY, [...COMMON].sort().join(' '), [...engineText().lower].sort().join(' '), DATA_EXT, SCALAR, dataValue, keyIs, yamlScalar, yamlValues, csvRows, dataValues,
+  distinctive, words, norm].map(String).join('\n')).digest('hex').slice(0, 12);
 // (a Set of word runs, never one regex of every name: tens of thousands of names stay fast and can't overflow. The
 // same words as the typed-terms matcher: whole word parts, a plural or a number after the last word)
 function nameSet(terms) {
@@ -313,7 +324,7 @@ function dataNames(root, notes) {
   if (src.length > DATA_MAX) { notes.push(`private data: ${src.length - DATA_MAX} file(s) past the first ${DATA_MAX} skipped`); src.length = DATA_MAX; }
   const stats = src.map(f => { try { const s = fs.statSync(f); return s.isFile() ? [f, s] : null; } catch { return null; } }).filter(Boolean);
   const lists = ['generic.txt', 'allow.txt'].map(n => { try { const s = fs.statSync(path.join(pd, n)); return `${n}|${s.size}|${s.mtimeMs}`; } catch { return n; } });
-  const key = `${DATA_RULES}:${engineText().lower.size}:${[...lists, ...stats.map(([f, s]) => `${f}|${s.size}|${s.mtimeMs}`)].join(';')}`;
+  const key = `${dataRules()}:${[...lists, ...stats.map(([f, s]) => `${f}|${s.size}|${s.mtimeMs}`)].join(';')}`;
   const state = where(base)('tools/hooks/state/data-terms.json'), c = readJSON(state);
   let terms;
   if (c.key === key && Array.isArray(c.terms)) { terms = c.terms; if (c.notes) notes.push(...c.notes); }
@@ -321,7 +332,7 @@ function dataNames(root, notes) {
     const found = new Set(), own = [];
     for (const [f, s] of stats) {
       if (s.size > DATA_BYTES) { skipped++; continue; }
-      try { for (const v of dataValues(f, fs.readFileSync(f, 'utf8'))) { const d = dataValue(v); if (d) found.add(d); } } catch { bad++; }
+      try { for (const v of dataValues(f, fs.readFileSync(f, 'utf8'))) { const d = dataValue(v[1], v[0]); if (d) found.add(d); } } catch { bad++; }
     }
     if (skipped) own.push(`private data: ${skipped} file(s) over 1 MB skipped`);
     if (bad) own.push(`private data: ${bad} file(s) could not be read: skipped`);
@@ -353,6 +364,8 @@ function privatePaths(root, term) {
   return [...ls([]), ...ls(['--others', '--exclude-standard'])];
 }
 const label = n => `(private-named file #${n}; list them with: node tools/hooks/publish.mjs --names)`;
+// (a path is private-named by a typed term or item, or by a name from the private data: one numbering for both)
+const namedPath = (root, term) => { const dm = dataMatcher(root, []); return l => term(l) || (dm ? dm(l) : false); };
 const UNNUMBERED = '(a private name)';
 
 // For the audit and public-copy: each printed line with every occurrence of a private path (exact string, spaces
@@ -361,7 +374,7 @@ const UNNUMBERED = '(a private name)';
 // replaced word by word with an unnumbered label.
 export function privateNameMasker(root) {
   root = path.resolve(root);
-  const term = privateMatcher(root, config(root), []), list = privatePaths(root, term);
+  const term = privateMatcher(root, config(root), []), list = privatePaths(root, namedPath(root, term));
   const byLength = list.map((p, i) => [p, label(i + 1)]).sort((a, b) => b[0].length - a[0].length);
   // (a trailing ":4" or end punctuation stays outside the label)
   const core = tok => tok.replace(/(?::\d+)*[:.,]*$/, '');
@@ -391,7 +404,8 @@ export function publishCheck({ root, staged = false, message = '', files: withFi
   const { names, files } = withFiles ? contents(root, staged) : { names: [], files: [] };
   const named = new Map(); for (const f of names) { const t = term(pathWords(f)); if (t) named.set(f, t); }
   for (const [f, t] of named) hits.push({ file: f, line: null, kind: 'path', level: lvl(t) });
-  for (const f of names) if (!named.has(f) && dm?.(pathWords(f))) hits.push({ file: f, line: null, kind: 'datapath', level: 'flag' });
+  const dataNamed = new Set(names.filter(f => !named.has(f) && dm?.(pathWords(f))));
+  for (const f of dataNamed) hits.push({ file: f, line: null, kind: 'datapath', level: 'flag' });
   for (const [f, rows] of files) {
     if (/^\.private-terms$/.test(f) || FORBID_EXEMPT.test(f)) continue;
     if (!LICENSES.test(f)) {
@@ -419,8 +433,8 @@ export function publishCheck({ root, staged = false, message = '', files: withFi
   }
   // (a file whose own name is private is shown by its place in that list, never by its name: here and in the audit)
   // (numbered as --names lists them; a staged name git doesn't list yet comes after)
-  const order = privatePaths(root, term); for (const f of named.keys()) if (!order.includes(f)) order.push(f);
-  for (const h of hits) h.place = `${named.has(h.file) ? label(order.indexOf(h.file) + 1) : shownName(h.file)}${h.line ? `:${h.line}` : ''}`;
+  const order = privatePaths(root, l => term(l) || dm?.(l)); for (const f of [...named.keys(), ...dataNamed]) if (!order.includes(f)) order.push(f);
+  for (const h of hits) h.place = `${named.has(h.file) || dataNamed.has(h.file) ? label(order.indexOf(h.file) + 1) : shownName(h.file)}${h.line ? `:${h.line}` : ''}`;
   const KIND = { data: 'names something from the private data (check this)', datapath: 'file name names something from the private data (check this)',item: 'names a private item',path: 'private item in the file name', message: 'private item or quote in the commit message', quote: "quotes the user's own words", transcript: 'looks like pasted third-party text (check this)' };
   const n = l => hits.filter(h => h.level === l).length;
   const text = [...(hits.length ? [`publish check: ${n('refuse')} refused, ${n('flag')} to check, ${n('warn')} warning(s) (places only; the private text is not shown)`, ...hits.map(h => `- ${h.place} ${KIND[h.kind]}${h.level === 'refuse' || h.level === 'warn' ? ` [${h.level}]` : ''}`)] : []), ...notes.map(x => `publish check: ${x}`)].join('\n');
@@ -439,7 +453,7 @@ export function commitGate(opts) {
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const root = gitText(process.cwd(), ['rev-parse', '--show-toplevel']).trim() || process.cwd();
-  if (process.argv.includes('--names')) { privatePaths(root, privateMatcher(root, config(root), [])).forEach((f, i) => console.log(`#${i + 1} ${shownName(f)}`)); process.exit(0); } // (asked for by the user, on their own screen)
+  if (process.argv.includes('--names')) { privatePaths(root, namedPath(root, privateMatcher(root, config(root), []))).forEach((f, i) => console.log(`#${i + 1} ${shownName(f)}`)); process.exit(0); } // (asked for by the user, on their own screen)
   const r = publishCheck({ root, staged: process.argv.includes('--staged') });
   if (r.text) console.log(r.text);
   process.exit(r.hits.some(h => h.level === 'refuse') ? 1 : 0);
