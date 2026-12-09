@@ -10,9 +10,14 @@ export const CLAUSE_RULE_SINCE = '2026-12-08';
 // Lesson (STATUS 12b): a runbook named a check that did not exist, and only the end check caught it, after a release.
 export const hookNames = text => {
   const out = [];
-  for (const m of String(text).matchAll(/\(hook: ([^)]*)\)/g)) {
-    const body = m[1].replace(/\s+/g, ' ').split(';')[0].trim(); if (/^(N\/A|audit sweep|<)/i.test(body)) continue;
-    body.split(',').forEach((it, i) => { const s = it.trim(), w = s.split(' ')[0]; if (/^[a-z][\w-]*$/.test(w) && (i === 0 || s === w)) out.push(w); });
+  // (any case of "hook", a line break after the colon; a word is read without backticks, a trailing . , : and case, so
+  // `name`, "name." and "Name" are names too. Lesson (a review): each of those let a made-up name pass)
+  for (const m of String(text).matchAll(/\(hook:\s*([^)]*)\)/gi)) {
+    const body = m[1].replace(/\s+/g, ' ').split(';')[0].trim(); if (/^(N\/A|none\b|audit sweep|<)/i.test(body)) continue;
+    body.split(',').forEach((it, i) => {
+      const s = it.trim().replace(/`/g, ''), first = s.split(' ')[0], w = first.replace(/[.,:]+$/, '').toLowerCase();
+      if (/^[a-z][\w-]*$/.test(w) && (i === 0 || s === first)) out.push(w);
+    });
   }
   return out;
 };
