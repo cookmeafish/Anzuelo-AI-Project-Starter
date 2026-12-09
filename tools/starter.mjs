@@ -44,7 +44,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import { spawnSync } from 'node:child_process';
-import { ROOT, STARTER_LINK, starterLink, starterSources, syncAll, setupCompleteness, usageOf, noteEngineChange } from './hooks/hooks-main.mjs';
+import { ROOT, usageOf } from './hooks/settings.mjs';
+import { STARTER_LINK, starterLink, starterSources } from './hooks/fit.mjs';
+import { syncAll } from './hooks/sync.mjs';
+import { setupCompleteness } from './hooks/setupinfo.mjs';
+import { noteEngineChange } from './hooks/upgrade.mjs';
 import { registry } from './packs.mjs';
 import { behindUpstream } from './hooks/repo.mjs';
 import { where, whereWrite, split, kind, keepList, stateOutside, ENGINE, LOCAL, PROJECT } from './hooks/paths.mjs';
@@ -523,7 +527,8 @@ if (cmd === 'link') {
   const same = f => { try { return fs.readFileSync(path.join(link, f)).equals(fs.readFileSync(at(f))); } catch { return false; } };
   // (and the release proof, which every release rewrites with its commit: a release that changed only a skill or the
   // self-test was called "the newest" by the five files alone. A project, 2026-11-13)
-  const current = ['tools/hooks/engine-proof.json', 'tools/hooks/hooks.mjs', 'tools/hooks/hooks-main.mjs', 'tools/hooks/engine-checks.json', 'tools/new-project.mjs', 'tools/audit.mjs'].every(same);
+  // (sync.mjs and upgrade.mjs hold engine code moved out of hooks-main.mjs: engine-v2-only 1b)
+  const current = ['tools/hooks/engine-proof.json', 'tools/hooks/hooks.mjs', 'tools/hooks/hooks-main.mjs', 'tools/hooks/sync.mjs', 'tools/hooks/upgrade.mjs', 'tools/hooks/engine-checks.json', 'tools/new-project.mjs', 'tools/audit.mjs'].every(same);
   if (before === after && current && !process.argv.includes('--force')) { console.log('Done: this project already runs the newest starter, so there is nothing to upgrade. (--force upgrades anyway.)'); process.exit(0); }
   console.log(before === after ? 'Upgrading from the current starter (--force).' : `Got the newest starter (${g('rev-list', '--count', `${before}..${after}`).stdout.trim()} new change(s)). Upgrading this project from it.`);
   const r = spawnSync(process.execPath, [path.join(link, 'tools', 'new-project.mjs'), ROOT, '--upgrade', ...upgradeFlags()], { encoding: 'utf8', stdio: 'inherit' });
@@ -637,7 +642,7 @@ if (cmd === 'link') {
     }
   }
   // the project's own engine can lag behind the linked starter even when the starter itself is current
-  if (link && !['tools/hooks/hooks.mjs', 'tools/hooks/hooks-main.mjs', 'tools/hooks/engine-checks.json'].every(f => { try { return fs.readFileSync(path.join(link, f)).equals(fs.readFileSync(at(f))); } catch { return false; } }))
+  if (link && !['tools/hooks/hooks.mjs', 'tools/hooks/hooks-main.mjs', 'tools/hooks/sync.mjs', 'tools/hooks/upgrade.mjs', 'tools/hooks/engine-checks.json'].every(f => { try { return fs.readFileSync(path.join(link, f)).equals(fs.readFileSync(at(f))); } catch { return false; } }))
     console.log('this project: its engine is older than the linked starter (node tools/starter.mjs update, or upgrade)');
   const fb = feedbackLines(), sent = reportedLines();
   if (fb.length) console.log(`starter feedback: ${fb.length} line(s) in ${FEEDBACK}, ${fb.filter(l => !alreadySent(l, [...sent])).length} not reported yet (node tools/starter.mjs report)`);

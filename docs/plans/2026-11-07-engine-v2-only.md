@@ -272,7 +272,7 @@ Rules for every step:
 - [x] S4 (done 2026-12-09) packs.mjs, including its dynamic import of syncAll after install or prune. That import is covered by the
   v2 selftest's `packs.mjs install knowledge` in a split layout (selftest.mjs about line 2996) and by selfcheck's setup
   (selfcheck.mjs line 226). LEFT -1.
-- [ ] S5 starter.mjs. LEFT -1.
+- [x] S5 (done 2026-12-09) starter.mjs. LEFT -1.
 - [ ] S6 new-project.mjs: the static import, plus the child probes, which point at the new modules in the
   destination.
   - The probes are flushEngineWrites at about :812 and fitGaps at about :855. The one at about :881 reads
