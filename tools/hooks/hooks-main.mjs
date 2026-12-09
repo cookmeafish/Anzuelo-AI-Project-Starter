@@ -22,7 +22,7 @@ import { fileURLToPath } from 'node:url';
 import { PROJECT, ENGINE, LOCAL, where, whereWrite, relOf, listAll, kind, split, resolver } from './paths.mjs';
 import { withOwnTemp } from './testtmp.mjs';
 import { runText, gitPush, outwardCommand, sedInPlaceFiles } from './shell.mjs';
-import { VERBATIM_ENGINE } from './settings.mjs';
+import { VERBATIM_ENGINE, CONFIG } from './settings.mjs';
 export { VERBATIM_ENGINE } from './settings.mjs';
 import { section } from './settings.mjs';
 import { nameProblems, nameFiles, lostRules, INTERVIEW, INTERVIEW_AFTER, INTERVIEW_APP, setupInterview, unanswered, packsFor, setupPrompts, ONE_LEAD, ME_LEAD, SEVERAL_LEAD, NOT_SEPARATE, peopleAnswer, localRepoAnswer, setupCompleteness } from './setupinfo.mjs';
@@ -59,7 +59,7 @@ import { endsAsking } from './decide.mjs';
 import { externalStopSteps as extStop } from './extstop.mjs';
 import { reviewExcuse } from './excuse.mjs';
 // (moved to tools/hooks/upgrade.mjs, engine-v2-only 1b)
-import { fitGaps, fastestBench, noteEngineChange, probeEngine, TEST_GLOBS, SELF_ONLY_REVIEW, withReviewBlock, upgradeReport, changelogSince, breakingItems } from './upgrade.mjs';
+import { fitGaps, fastestBench, noteEngineChange, probeEngine, TEST_GLOBS, withReviewBlock, upgradeReport, changelogSince, breakingItems } from './upgrade.mjs';
 export { fitGaps, fastestBench, noteEngineChange, probeEngine, TEST_GLOBS, withReviewBlock, upgradeReport, changelogSince, breakingItems };
 // (the generated files and their readers: tools/hooks/sync.mjs, engine-v2-only 1b S1)
 import { REQS, NOTE_META, noteMetaDirty, noteMeta, triggersOf, folderKey, memo, playbooks, playbooksRead, routableSkills, routableSkillsRead, menu, syncTwin, CORE_SKILLS, GEN_START, GEN_END, ENGINE_MTIME, MIRROR_STAMPS, STAMPS_DIRTY, stamps, mirrorFresh, stampMirror, saveStamps, writeIfChanged, firstHeading, doneWhen, generatedSkill, mirrorText, syncSkills, COPIES_MARK, COPIES_END, gitExcludeFile, excludeCopies, directoryBlock, syncDirectory, names, stampNames, syncNames, syncAll, ENGINE_CHECKS, isEngineCheck, shippedChecks, checkKey, ENGINE_CHECKS_HISTORY, syncEngineChecks, loadRequirements, knowledgeRe, withKnowledgeDirs } from './sync.mjs';
@@ -119,7 +119,6 @@ export { isWakeTool, WAKE_ASK, wakeupsPending };
 // ROOT is the project; engine files are found through abs() (paths.mjs decides the root per path, and in the starter
 // every root is this one folder).
 const HOOKS = path.join(ENGINE, 'tools', 'hooks');
-const CONFIG = () => where('tools/hooks/config.json');
 
 // ---------- small helpers ----------
 // Stop timing, behind STARTER_TIMING=1: each phase and check is timed, and the Stop hook prints "STOP-TIMING {json}" on
