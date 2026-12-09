@@ -184,11 +184,16 @@ const engineHead = () => (engineGit('rev-parse', 'HEAD').stdout || '').trim();
 const BASED_ON = () => path.join(LOCAL, 'based-on.json');
 function basedOn() { let b = {}; try { b = JSON.parse(fs.readFileSync(BASED_ON(), 'utf8')); } catch { } return { at: b.at || '', files: b.files || {} }; }
 function saveBasedOn(b) { fs.mkdirSync(LOCAL, { recursive: true }); fs.writeFileSync(BASED_ON(), JSON.stringify(b, null, 2) + '\n'); }
-// every local copy of a file the engine also has (runbooks, skills, checklists, the rules, requirements)
+// The engine file a local copy follows: the same path, else the payload of an installed pack that put it there
+// (packs/<pack>/files/<path>). Lesson (oversight, 2026-12-09): only same-path copies were merged, so a pack's runbook
+// copied into .anzuelo/local kept its old triggers on every upgrade, edited or not
+const packsOn = () => { try { return [].concat(JSON.parse(fs.readFileSync(path.join(LOCAL, 'tools/hooks/config.json'), 'utf8')).packs || []).filter(n => /^[\w-]+$/.test(String(n))); } catch { return []; } };
+const srcOf = p => fs.existsSync(path.join(ENGINE, p)) ? p : packsOn().map(n => `packs/${n}/files/${p}`).find(q => fs.existsSync(path.join(ENGINE, q))) || null;
+// every local copy of a file the engine also has (runbooks, skills, checklists, the rules, requirements, pack runbooks)
 function localCopies() {
   const out = [];
   const walk = d => { let es = []; try { es = fs.readdirSync(path.join(LOCAL, d || '.'), { withFileTypes: true }); } catch { return; }
-    for (const e of es) { const p = d ? `${d}/${e.name}` : e.name; if (e.isDirectory()) { if (!/^(\.git|\.cache|state)$/.test(e.name)) walk(p); } else if (kind(p) === 'both' && fs.existsSync(path.join(ENGINE, p))) out.push(p); } };
+    for (const e of es) { const p = d ? `${d}/${e.name}` : e.name; if (e.isDirectory()) { if (!/^(\.git|\.cache|state)$/.test(e.name)) walk(p); } else if (kind(p) === 'both' && srcOf(p)) out.push(p); } };
   walk('');
   return out;
 }
@@ -235,9 +240,9 @@ export function splitUpgrade(dry = false) {
     const log = [];
     log.push(old === up ? `the engine is current (${up.slice(0, 7)})` : ff ? `would upgrade the engine ${old.slice(0, 7)} -> ${up.slice(0, 7)} (${n} commit(s))` : `the engine's history and its remote's have split: the real upgrade stops at the pull, to be merged by hand in ${ENGINE}`);
     for (const [f, base] of Object.entries(b.files)) {
-      const mine = path.join(LOCAL, f), next = engineGit('show', `${up}:${f}`);
-      if (!fs.existsSync(mine) || next.status !== 0 || base === up || engineGit('diff', '--quiet', base, up, '--', f).status === 0) continue;
-      const was = engineGit('show', `${base}:${f}`);
+      const mine = path.join(LOCAL, f), src = srcOf(f) || f, next = engineGit('show', `${up}:${src}`);
+      if (!fs.existsSync(mine) || next.status !== 0 || base === up || engineGit('diff', '--quiet', base, up, '--', src).status === 0) continue;
+      const was = engineGit('show', `${base}:${src}`);
       log.push(merge3(fs.readFileSync(mine, 'utf8'), was.status === 0 ? was.stdout : '', next.stdout).ok ? `would merge the default's change into this project's copy: ${f}` : `would list for the user (the project's change and the default's meet): ${f}`);
     }
     if (old !== up && ff) log.push('would make the wiring again (wire.mjs), and note the change in the project\'s engine log');
@@ -256,11 +261,11 @@ export function splitUpgrade(dry = false) {
   // each local copy whose default changed since it was made: a three-way merge (its base, the new default, the copy)
   const merged = [], clash = [];
   for (const [f, base] of Object.entries(b.files)) {
-    const mine = path.join(LOCAL, f);
-    if (!fs.existsSync(mine) || !fs.existsSync(path.join(ENGINE, f))) { delete b.files[f]; continue; }
-    if (base === now || engineGit('diff', '--quiet', base, now, '--', f).status === 0) { b.files[f] = now; continue; }
-    const was = engineGit('show', `${base}:${f}`);
-    const m = merge3(fs.readFileSync(mine, 'utf8'), was.status === 0 ? was.stdout : '', fs.readFileSync(path.join(ENGINE, f), 'utf8'));
+    const mine = path.join(LOCAL, f), src = srcOf(f);
+    if (!fs.existsSync(mine) || !src) { delete b.files[f]; continue; }
+    if (base === now || engineGit('diff', '--quiet', base, now, '--', src).status === 0) { b.files[f] = now; continue; }
+    const was = engineGit('show', `${base}:${src}`);
+    const m = merge3(fs.readFileSync(mine, 'utf8'), was.status === 0 ? was.stdout : '', fs.readFileSync(path.join(ENGINE, src), 'utf8'));
     if (m.ok) { fs.writeFileSync(mine, m.text); b.files[f] = now; merged.push(f); fs.rmSync(path.join(LOCAL, '.cache', 'merge', f), { force: true }); }
     else { const out = path.join(LOCAL, '.cache', 'merge', f); fs.mkdirSync(path.dirname(out), { recursive: true }); fs.writeFileSync(out, m.text); clash.push(`${f} (both changed the same lines: ${path.relative(PROJECT, out).split(path.sep).join('/')} shows them; the project's copy is used until it is decided)`); }
   }

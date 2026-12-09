@@ -175,6 +175,12 @@ Phase A, open v2 tests to 0, in batches of about 15 (one chain per batch, releas
   real flake is under v1, in the old-suite step (logs/chainB-98343f9-selfcheck.mjs.txt:31), and is still unexplained;
   the leading suspect stays the local model's load. The capture now names the engine and step, one file per engine, so
   the v2-sweep cannot overwrite a v1 one (oversight, 2026-12-09); the next v1 failure names its cause.
+- [x] Split-layout pack runbooks (oversight, 2026-12-09): with the engine in .anzuelo/engine, a pack runbook copied into
+  .anzuelo/local kept its old text on every upgrade, edited or not: localCopies (starter.mjs) only counted copies at
+  the engine's own path, and pack files live under packs/<pack>/files/. Confirmed with a split-layout upgrade, then
+  fixed: srcOf() maps a copy to an installed pack's file, and the dry run and the merge read base and new from it.
+  Pinned by a layout-split test. Caveat: a copy never recorded in based-on.json takes the last upgrade's commit as its
+  base, so one made from an older default may be listed for the user instead of merged.
 - [ ] Low priority (oversight, 2026-12-09): the publish check's first run after a list or engine change takes about
   4.6 s on the starter at normal load (warm runs 0.8 s, which the audits hit). Memoizing norm() per distinct line
   within a run would cut it. Accepted as is for now.

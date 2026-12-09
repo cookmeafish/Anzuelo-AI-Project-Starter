@@ -9893,6 +9893,31 @@ if (mineB() && (!TAGS || TAGS.includes('layout-split')) && fs.existsSync(path.jo
       'install: the audit fails on an engine record in the project\'s own folders, and the adoption review proposes the project\'s own CHANGELOG.md (recordPaths)', JSON.stringify({ clean: (/[^\n]*nothing of the engine[^\n]*/.exec(clean) || [''])[0], strayed: (/[^\n]*nothing of the engine[^\n]*/.exec(strayed) || [''])[0], setup: (sp.stdout || sp.stderr || '').slice(0, 300) }));
   } finally { fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); }
 }
+// (a pack's runbook copied into .anzuelo/local follows its pack's file in the engine: an upgrade gives an untouched copy
+// the default's change and merges it into an edited one, as for a same-path copy. Lesson (oversight, 2026-12-09): only
+// copies at the engine's own path were merged, so every pack runbook kept its old triggers on each upgrade)
+if (mineB() && (!TAGS || TAGS.includes('layout-split')) && fs.existsSync(path.join(ROOT, '.starter-template'))) {
+  const tmp = testDir('starter-test-packup-');
+  try {
+    const g = (cwd, ...a) => spawnSync('git', ['-c', 'user.email=t@example.com', '-c', 'user.name=t', ...a], { cwd, encoding: 'utf8' });
+    const up = path.join(tmp, 'up'), proj = path.join(tmp, 'p'), eng = path.join(proj, '.anzuelo', 'engine'), loc = path.join(proj, '.anzuelo', 'local');
+    g(tmp, 'clone', '-q', ROOT, up); fs.mkdirSync(proj); fs.writeFileSync(path.join(proj, 'main.py'), 'print("hi")\n');
+    const ins = spawnSync(process.execPath, [path.join(ROOT, 'tools/starter.mjs'), 'install', proj, '--private', 'no'], { encoding: 'utf8', timeout: 300000 });
+    g(eng, 'remote', 'set-url', 'origin', up);
+    for (const f of [path.join(proj, 'SETUP-PROMPT.md'), path.join(loc, 'SETUP-PROMPT.md')]) fs.rmSync(f, { force: true }); // (setup done)
+    const pk = spawnSync(process.execPath, [path.join(eng, 'tools/packs.mjs'), 'install', 'knowledge'], { cwd: proj, encoding: 'utf8' });
+    const dl = path.join(loc, 'docs/playbooks/deliverable.md'), ig = path.join(loc, 'docs/playbooks/ingest.md');
+    if (fs.existsSync(ig)) fs.appendFileSync(ig, '\n- the project\'s own ingest lesson\n');
+    for (const n of ['deliverable.md', 'ingest.md']) { const f = path.join(up, 'packs/knowledge/files/docs/playbooks', n), L = fs.readFileSync(f, 'utf8').split('\n'); L.splice(8, 0, `A line the default added to ${n}.`); fs.writeFileSync(f, L.join('\n')); }
+    g(up, 'commit', '-qam', 'pack defaults changed');
+    const st = (...a) => spawnSync(process.execPath, [path.join(eng, 'tools/starter.mjs'), ...a], { cwd: proj, encoding: 'utf8', timeout: 300000 });
+    const dry = st('upgrade', '--dry-run'), upg = st('upgrade'), d = fs.existsSync(dl) ? fs.readFileSync(dl, 'utf8') : '', i = fs.existsSync(ig) ? fs.readFileSync(ig, 'utf8') : '';
+    report(ins.status === 0 && pk.status === 0 && /would merge the default's change into this project's copy: docs\/playbooks\/deliverable\.md/.test(dry.stdout) && /would merge the default's change into this project's copy: docs\/playbooks\/ingest\.md/.test(dry.stdout)
+      && upg.status === 0 && /A line the default added to deliverable\.md\./.test(d) && /A line the default added to ingest\.md\./.test(i) && /own ingest lesson/.test(i),
+      'upgrade: with the engine in .anzuelo/engine, a pack runbook copied into the project follows its pack\'s file: an untouched copy gets the default\'s change, an edited one has it merged in and keeps its own',
+      JSON.stringify({ ins: ins.status, pk: [pk.status, (pk.stderr || '').slice(0, 200)], dry: (dry.stdout || '').slice(0, 400), upg: [upg.status, (upg.stdout || '').slice(0, 400)], d: /default added/.test(d), i: [/default added/.test(i), /own ingest/.test(i)] }));
+  } finally { fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); }
+}
 if (mineB() && (!TAGS || TAGS.includes('layout-split') || TAGS.includes('engine-readonly')) && fs.existsSync(path.join(ROOT, '.starter-template'))) {
   // an upgrade is a git pull in .anzuelo/engine: what the project made (.anzuelo/local and its own files) hashes the same
   // before and after; an edit inside the engine is refused (REQ: engine-readonly) and points at a local copy; a local
