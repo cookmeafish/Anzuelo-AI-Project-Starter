@@ -75,7 +75,9 @@ else {
   out = `${r.stdout || ''}\n${r.stderr || ''}`;
   try { fs.mkdirSync(path.join(ROOT, '.cache'), { recursive: true }); fs.writeFileSync(path.join(ROOT, '.cache/v2-sweep.txt'), out); } catch { }
 }
-const total = /selfcheck: \w+[^\n]*\((\d+) passed, (\d+) failed/.exec(out);
+// (the suite's own last summary line, at a line start: a FAIL line's detail can quote a nested run's summary, and sweeps
+// reported its "231 passed" for a full run of 1,679, 2026-12-09)
+const total = [...out.matchAll(/^selfcheck: \w+[^\n]*?\((\d+) passed, (\d+) failed/gm)].at(-1);
 if (!total) { release(true); console.error('v2-sweep: the suite printed no total line; it did not finish'); process.exit(2); }
 // (a test's name is the text between "FAIL  " and "  -> ": the detail after it changes from run to run)
 const failing = [...new Set([...out.matchAll(/^FAIL  (.+?)(?:  -> |$)/gm)].map(m => m[1].trim()))].sort();

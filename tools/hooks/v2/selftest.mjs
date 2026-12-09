@@ -1559,6 +1559,14 @@ report(wrote.length === 0, 'end: with none routed, a runbook the turn wrote and 
         report(shrink.status === 0 && JSON.stringify(shrunk) === '["stop: c"]' && /taken off the list \(2 -> 1\)/.test(shrink.stdout) && worse.status === 1
           && JSON.stringify(retiredLeft) === '["stop: c"]' && /1 on the list: 0 open, 1 retired/.test(shrink.stdout),
           'chain: a sweep where a listed test passes and nothing new fails passes and takes that test off the list (and off the retired file, counting open and retired); a new failure still fails it and leaves the list as it was', JSON.stringify({ shrink: shrink.status, shrunk, retiredLeft, out: shrink.stdout.slice(0, 300) }));
+        // (the totals come from the suite's own last summary line, never from a nested run's summary quoted inside a FAIL
+        // line's detail; with no own summary line the run did not finish. Lesson (2026-12-09): sweeps reported "231
+        // passed" for a full run of 1,679, read from the engine-cache test's failure detail)
+        fs.writeFileSync(path.join(sw, 'r4.txt'), 'PASS  stop: a\nFAIL  stop: c  -> nested: selfcheck: FAIL (231 passed, 2 failed)\nselfcheck: FAIL (1 passed, 1 failed)\n');
+        fs.writeFileSync(path.join(sw, 'r5.txt'), 'PASS  stop: a\nFAIL  stop: c  -> nested: selfcheck: FAIL (231 passed, 2 failed)\n');
+        const own = run('--from', path.join(sw, 'r4.txt')), cut = run('--from', path.join(sw, 'r5.txt'));
+        report(own.status === 0 && /PASS \(1 passed, 1 failed;/.test(own.stdout) && cut.status === 2 && /printed no total line/.test(cut.stderr),
+          'chain: the sweep\'s totals come from the suite\'s own summary line, not a nested summary quoted in a failure; with none, the run did not finish', JSON.stringify({ own: [own.status, own.stdout.slice(-200)], cut: [cut.status, (cut.stderr || '').slice(0, 200)] }));
         // (the sweep runs on a frozen copy of the folder as it is now, uncommitted and new files included, so the main folder
         // stays free to edit; inside a frozen copy it runs in place)
         const repo = path.join(sw, 'repo'), frozenBase = path.join(sw, 'frozen'), g = (a, cwd = repo) => spawnSync('git', a, { cwd, encoding: 'utf8' });
