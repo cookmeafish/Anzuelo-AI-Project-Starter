@@ -96,6 +96,9 @@ if (args.includes('--write')) {
 // because ports made listed tests pass, good news read as a failure)
 if (newFails.length) {
   console.log(`FAIL v2-sweep: ${newFails.length} test(s) fail under v2 that are not on the list (regressions):\n- ${newFails.slice(0, 40).join('\n- ')}`);
+  // (and each regression's own detail, from the run's output: the release chain's second copy, which holds the full
+  // output, is removed when the chain ends. Lesson (2026-12-09): an engine-cache regression could not be explained)
+  for (const n of newFails.slice(0, 5)) { const d = out.split('\n').find(l => l.startsWith(`FAIL  ${n}`)); if (d) console.log(`detail: ${d.slice(0, 1500)}`); }
   if (fixed.length) console.log(`(also, ${fixed.length} listed test(s) pass now; a failing run leaves the list as it was):\n- ${fixed.slice(0, 40).join('\n- ')}`);
 } else if (fixed.length) {
   const keep = listed.filter(n => now.has(n));

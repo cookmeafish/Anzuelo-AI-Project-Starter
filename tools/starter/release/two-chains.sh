@@ -62,6 +62,9 @@ echo "chain B done (fail=$fail)" >> "$OUT"
 A="$HOME/.anzuelo-frozen/rel-$KEY"
 node tools/starter/leaks.mjs --compare "$A/.cache/leaks-before.json" --skip-paged --record "$A/tools/hooks/engine-proof.json" beforeCleanup >> "$OUT" 2>&1 || { echo "chain B: LEAKS (both chains together)" >> "$OUT"; fail=1; }
 echo "after B: $(pool)" >> "$OUT"
+# (chain B's full sweep output and any capture files go to the logs first: removing its copy took them, and a chain B
+# regression could not be explained. 2026-12-09)
+mkdir -p "$L/chainB-$KEY-cache" && cp -p .cache/v2-sweep.txt .cache/engine-cache-reused.*.txt .cache/selfcheck-last.txt "$L/chainB-$KEY-cache/" 2>/dev/null
 cd "$REPO" && git worktree remove --force "$HOME/.anzuelo-frozen/rel-$KEY-r2" && git worktree prune
 # (the paged pool judged after chain B's copy is gone and 60 s of settling: the copies' file cache is not a leak, and
 # growth that survives cleanup is. Chain A's copy stays for the proof commit. Oversight, 2026-11-15)

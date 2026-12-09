@@ -1602,8 +1602,8 @@ report(wrote.length === 0, 'end: with none routed, a runbook the turn wrote and 
         // the proof inside the pushed commit, whatever the engine)
         const gg = fs.readFileSync(path.resolve(path.dirname(tool), '..', 'hooks', 'git-guard.mjs'), 'utf8');
         const gated = !/selftest\.json|STARTER_ENGINE/.test(gg) && /proofCovers\(/.test(gg);
-        report(gated && wrote === 0 && same.status === 0 && worse.status === 1 && /not on the list[\s\S]*- stop: d/.test(worse.stdout) && /pass now[\s\S]*- stop: a/.test(worse.stdout) && grow.status === 1,
-          'chain: the v2 sweep fails on a new v2 failure and on a listed test that passes now; its list only shrinks; the push gate reads only the pushed commit\'s proof, no record a run writes', JSON.stringify({ wrote, same: same.status, worse: worse.status, grow: grow.status }));
+        report(gated && wrote === 0 && same.status === 0 && worse.status === 1 && /not on the list[\s\S]*- stop: d/.test(worse.stdout) && /^detail: FAIL {2}stop: d {2}-> z$/m.test(worse.stdout) && !/^detail: FAIL {2}stop: c/m.test(worse.stdout) && /pass now[\s\S]*- stop: a/.test(worse.stdout) && grow.status === 1,
+          'chain: the v2 sweep fails on a new v2 failure, printing its detail line, and on a listed test that passes now; its list only shrinks; the push gate reads only the pushed commit\'s proof, no record a run writes', JSON.stringify({ wrote, same: same.status, worse: worse.status, grow: grow.status }));
       }
       // (replays read transcripts line by line in chunks, so no session is skipped for its size: the reader gives the
       // same lines at any chunk size, a character split across chunks included, and no replay tool reads a transcript
