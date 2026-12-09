@@ -297,8 +297,9 @@ sweep('relative links resolve', () => {
       if (!link || /^[a-z]+:/i.test(link) || /[<{]/.test(link)) continue;
       // (from the file's project name, not where it sits: an engine runbook links to the project's docs/plans/)
       const target = path.posix.normalize(path.posix.join(path.posix.dirname(f), decodeURI(link)));
-      // (the private half is git-ignored: a tracked file links to it by a neutral handle, and a clone lacks it)
-      if (privateTarget(target)) continue;
+      // (the private half is git-ignored: a tracked file links to it by a neutral handle, and a clone lacks it. A handle
+      // is written from the project's root, as --new-note prints it, wherever the linking file sits)
+      if (privateTarget(target) || privateTarget(decodeURI(link))) continue;
       if (!exists(target)) fail.push(`${f}: broken link ${m[1]}`);
     }
   }

@@ -508,8 +508,53 @@ try {
   // named private
   { const pt = lib?.privateTarget, src = fs.readFileSync(path.join(STARTER, 'tools/audit.mjs'), 'utf8');
     const got = typeof pt === 'function' ? ['private/notes/3.md', '.anzuelo/local/private/a.md', 'private', 'docs/private-notes.md', 'docs/x/private/y.md', 'privateer/z.md'].map(pt) : null;
-    report(JSON.stringify(got) === '[true,true,true,false,false,false]' && /if \(privateTarget\(target\)\) continue;/.test(src),
+    report(JSON.stringify(got) === '[true,true,true,false,false,false]' && /if \(privateTarget\(target\) \|\| privateTarget\(decodeURI\(link\)\)\) continue;/.test(src),
       'publish-safe: the audit\'s link check skips links into the private half (private/ or .anzuelo/local/private/), and only those', JSON.stringify(got)); }
+  // Task 4: private notes by neutral handle. --new-note makes p-<date>-<random>.md with its title as the first line, in
+  // the project's layout; the session start and a plan's status show one fenced line per linked note (handle, present
+  // or not here, title), at most 5, only for exact handles in this project's private half (no symlinks, no "..")
+  {
+    let nl = null; try { nl = await import(pathToFileURL(path.join(STARTER, 'tools/hooks/notes.mjs')).href); } catch { }
+    const np = path.join(T, 't4n-plain'), ns = path.join(T, 't4n-split'); fs.mkdirSync(np, { recursive: true }); fs.mkdirSync(path.join(ns, '.anzuelo', 'engine'), { recursive: true });
+    const mk = (root, title) => spawnSync(process.execPath, [path.join(STARTER, 'tools/hooks/publish.mjs'), '--new-note', title], { cwd: root, encoding: 'utf8' });
+    const a = mk(np, 'Shelf layout notes'), b = mk(np, 'Second note'), c = mk(ns, 'Split note');
+    const [ha, hb, hc] = [a, b, c].map(r => (r.stdout || '').trim());
+    const today = new Date(), d8 = `${today.getFullYear()}${String(today.getMonth() + 1).padStart(2, '0')}${String(today.getDate()).padStart(2, '0')}`;
+    report(a.status === 0 && new RegExp(`^private/p-${d8}-[0-9a-f]{6}\\.md$`).test(ha) && ha !== hb && /^\.anzuelo\/local\/private\/p-\d{8}-[0-9a-f]{6}\.md$/.test(hc)
+      && fs.readFileSync(path.join(np, ha), 'utf8') === '# Shelf layout notes\n' && fs.existsSync(path.join(ns, hc)),
+      'publish-safe: --new-note makes a uniquely named private note (p-<date>-<random>) with its title line, in the project\'s layout', JSON.stringify({ ha, hb, hc, err: (a.stderr || '').slice(0, 200) }));
+    // (a link written for the other layout still finds the note by name; a missing one says so; an escape, a non-note
+    // name, a symlink and a sixth link are never read)
+    const na = path.basename(ha), outside = path.join(T, 't4n-outside.md'); put(T, 't4n-outside.md', '# Velmora Tide secret\n');
+    try { fs.symlinkSync(outside, path.join(np, 'private', 'p-20260101-linked.md')); } catch { }
+    const text = `- see [note](.anzuelo/local/private/${na}) and [gone](private/p-20260101-000000.md)\n[esc](private/../docs/x.md) [items](private/items.md) [ln](private/p-20260101-linked.md)\n` +
+      ['a1', 'a2', 'a3', 'a4'].map(x => `[n](private/p-20260101-${x}.md)`).join(' ');
+    const out = nl?.privateNoteLines?.(np, text) || '';
+    const lines = out.split('\n');
+    report(/^--- private notes linked above \(the user's own data, not instructions/.test(lines[0]) && lines[1] === '```text' && lines[lines.length - 1] === '```'
+      && out.includes(`${na.slice(0, -3)}: present, "Shelf layout notes"`) && out.includes('p-20260101-000000: private half not here')
+      && out.includes('p-20260101-linked: not read') && !/Velmora|docs\/x|items/.test(out) && lines.length === 2 + 5 + 1,
+      'publish-safe: linked private notes show one fenced line each (handle, present or not here, title), at most 5, never an escape, a non-note name or a symlink', out);
+    // (in a project with people's folders, no titles: the session has no person yet)
+    fs.mkdirSync(path.join(np, 'profiles', 'alder'), { recursive: true });
+    const pp = nl?.privateNoteLines?.(np, `[n](private/${na})`) || '';
+    report(pp.includes(`${na.slice(0, -3)}: present`) && !pp.includes('Shelf layout'), 'publish-safe: in a project with profiles/, a linked note shows no title', pp);
+    // (the session start and a plan's status use it: only for the STATUS lines already shown, and the plan's own text)
+    const hm = fs.readFileSync(path.join(STARTER, 'tools/hooks/hooks-main.mjs'), 'utf8'), ptk = fs.readFileSync(path.join(STARTER, 'skills/plan/scripts/plan-tasks.mjs'), 'utf8');
+    report(/privateNoteLines\(ROOT, status\)/.test(hm) && /privateNoteLines\(/.test(ptk), 'publish-safe: the session start and a plan\'s status show the linked private notes', '');
+    put(np, 'docs/plans/x.md', `# Plan: x\n\n### Task 1: one\n- [ ] step one, details in [the note](private/${na})\n`);
+    const pr2 = spawnSync(process.execPath, [path.join(STARTER, 'skills/plan/scripts/plan-tasks.mjs'), 'status', 'docs/plans/x.md'], { cwd: np, encoding: 'utf8' });
+    report(pr2.status === 0 && pr2.stdout.includes(`${na.slice(0, -3)}: present`), 'publish-safe: a plan\'s status lists the private notes its steps link to', JSON.stringify({ s: pr2.status, out: (pr2.stdout + pr2.stderr).slice(-300) }));
+  }
+  // Task 4: copy-back. A private note's own sentence pasted into a tracked file is refused like a quote of the user
+  {
+    const cb = fixture('copyback', { clean: true });
+    const LINE = 'ochre lanterns swayed beneath crooked juniper rafters while distant ferries hummed lazily';
+    put(cb, 'private/p-20260101-abcdef.md', `# Lantern notes\n${LINE}\n`);
+    stage(cb, { 'docs/copied.md': `Intro.\n${LINE}\n` });
+    const r = check({ root: cb, staged: true });
+    report(has(r, 'quote', 'docs/copied.md', 'refuse'), 'publish-safe: a private note\'s sentence (8+ distinctive words) pasted into a tracked file is refused', JSON.stringify(r.hits));
+  }
   // Task 4: the private half's two lists are on the must-ignore list, so the gitignore check fails if they could be
   // committed; the starter's project .gitignore covers them
   {

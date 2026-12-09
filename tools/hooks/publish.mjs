@@ -16,6 +16,7 @@ import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
 import { DEFAULTS, privateTermsListFile, homeDir, FORBID_EXEMPT, privateDir as privateDirOf } from './settings.mjs';
 import { resolver } from './paths.mjs';
+import { newNote, privateNotesText } from './notes.mjs';
 
 const ENGINE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 export const VERSION = 3; // (in the quote cache's key: a cache from an older way of cutting runs is rebuilt)
@@ -398,7 +399,8 @@ export function publishCheck({ root, staged = false, message = '', files: withFi
   const cfg = config(root), notes = [];
   const refuse = cfg.publishable === false ? 'warn' : 'refuse', lvl = l => l === 'refuse' ? refuse : l;
   const term = privateMatcher(root, cfg, notes), dm = dataMatcher(root, notes); // (data-derived names flag only: Task 3b)
-  const user = userRuns(root, notes, log), asked = staged || message ? askedRuns(root, sid) : new Set(), hits = [];
+  // (a private note's own sentences count as the user's words: pasted into a tracked file, they are a quote of it)
+  const user = new Set([...userRuns(root, notes, log), ...runsOf(privateNotesText(root))]), asked = staged || message ? askedRuns(root, sid) : new Set(), hits = [];
   const { names, files } = withFiles ? contents(root, staged) : { names: [], files: [] };
   const named = new Map(); for (const f of names) { const t = term(pathWords(f)); if (t) named.set(f, t); }
   for (const [f, t] of named) hits.push({ file: f, line: null, kind: 'path', level: lvl(t) });
@@ -433,7 +435,7 @@ export function publishCheck({ root, staged = false, message = '', files: withFi
   // (numbered as --names lists them; a staged name git doesn't list yet comes after)
   const order = privatePaths(root, l => term(l) || dm?.(l)); for (const f of [...named.keys(), ...dataNamed]) if (!order.includes(f)) order.push(f);
   for (const h of hits) h.place = `${named.has(h.file) || dataNamed.has(h.file) ? label(order.indexOf(h.file) + 1) : shownName(h.file)}${h.line ? `:${h.line}` : ''}`;
-  const KIND = { data: 'names something from the private data (check this)', datapath: 'file name names something from the private data (check this)',item: 'names a private item',path: 'private item in the file name', message: 'private item or quote in the commit message', quote: "quotes the user's own words", transcript: 'looks like pasted third-party text (check this)' };
+  const KIND = { data: 'names something from the private data (check this)', datapath: 'file name names something from the private data (check this)',item: 'names a private item',path: 'private item in the file name', message: 'private item or quote in the commit message', quote: "quotes the user's own words (their messages or a private note)", transcript: 'looks like pasted third-party text (check this)' };
   const n = l => hits.filter(h => h.level === l).length;
   const text = [...(hits.length ? [`publish check: ${n('refuse')} refused, ${n('flag')} to check, ${n('warn')} warning(s) (places only; the private text is not shown)`, ...hits.map(h => `- ${h.place} ${KIND[h.kind]}${h.level === 'refuse' || h.level === 'warn' ? ` [${h.level}]` : ''}`)] : []), ...notes.map(x => `publish check: ${x}`)].join('\n');
   return { hits, notes, text, secretNames: order };
@@ -451,6 +453,9 @@ export function commitGate(opts) {
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const root = gitText(process.cwd(), ['rev-parse', '--show-toplevel']).trim() || process.cwd();
+  // (a new private note: its link path for the tracked file, named by date and random letters, never by its subject)
+  const ni = process.argv.indexOf('--new-note');
+  if (ni > 0) { console.log(newNote(root, process.argv.slice(ni + 1).join(' '))); process.exit(0); }
   if (process.argv.includes('--names')) { privatePaths(root, namedPath(root, privateMatcher(root, config(root), []))).forEach((f, i) => console.log(`#${i + 1} ${shownName(f)}`)); process.exit(0); } // (asked for by the user, on their own screen)
   const r = publishCheck({ root, staged: process.argv.includes('--staged') });
   if (r.text) console.log(r.text);

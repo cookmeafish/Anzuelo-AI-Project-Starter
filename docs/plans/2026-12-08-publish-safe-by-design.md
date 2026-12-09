@@ -122,10 +122,24 @@ Each gap gets a test that records the limit (expected to pass, so a later fix sh
   worktree keep their own lists; a split project's worktree takes its layout from the main folder.
   Known limit: with `--separate-git-dir` nothing records the main folder, so its worktrees keep their own lists and
   do not see the main folder's (fails safe: never another folder's lists).)
-- [ ] Neutral handles from tracked files to the private half; resume reads both and says "private half not here";
+- [x] Neutral handles from tracked files to the private half; resume reads both and says "private half not here";
   the audit link check skips private targets.
-- [ ] The plan, research, review and session-handoff runbooks say: the generic part is tracked, the user's own items
+  (Done 2026-12-09, design by oversight's review: a handle is `p-<yyyymmdd>-<6 hex>.md`, made by
+  `publish.mjs --new-note "<title>"` with its short title as the first line, and linked from the project's root
+  (`private/...` or `.anzuelo/local/private/...`), found by name in either layout. tools/hooks/notes.mjs: the session
+  start (for the STATUS lines it shows) and `plan-tasks.mjs status` (for the plan's text) print one fenced line per
+  linked note, at most 5: handle, present or "private half not here", and its title; never its content, nothing when
+  nothing is linked, no title in a project with profiles/. Only an exact handle that is a plain file directly in this
+  project's private half is read (no symlinks, no subfolders, no ".."). Copy-back: every private note's sentences count
+  as the user's words, so 8+ distinctive words pasted into a tracked file are refused. The audit's link check skips a
+  link into the private half. `.anzuelo/local/private` is per project: `.anzuelo/local` sits in each project's own
+  folder, a git repository of its own with no remote when the user says yes at install (adding a remote later would
+  send the private half there).)
+- [x] The plan, research, review and session-handoff runbooks say: the generic part is tracked, the user's own items
   and people go to the private half.
+  (Done 2026-12-09: a "Private half" section in docs/playbooks/plan.md and the plan, research, session-handoff and
+  security-review skills: every link sits in a sentence saying generically what the note is for, and the private half
+  does not sync between machines.)
 
 ### Task 5: requirements keep the principle; quotes stay private
 - [ ] project-rule writes the principle (generic words) into the tracked row; the user's exact words, if kept at all,

@@ -61,6 +61,7 @@ import { reviewExcuse } from './excuse.mjs';
 // (moved to tools/hooks/upgrade.mjs, engine-v2-only 1b)
 import { fitGaps, fastestBench, noteEngineChange, probeEngine, TEST_GLOBS, withReviewBlock, upgradeReport, changelogSince, breakingItems } from './upgrade.mjs';
 export { fitGaps, fastestBench, noteEngineChange, probeEngine, TEST_GLOBS, withReviewBlock, upgradeReport, changelogSince, breakingItems };
+import { privateNoteLines } from './notes.mjs'; // (one line per private note STATUS links to: publish-safe Task 4)
 // (the generated files and their readers: tools/hooks/sync.mjs, engine-v2-only 1b S1)
 import { REQS, NOTE_META, noteMetaDirty, noteMeta, triggersOf, folderKey, memo, playbooks, playbooksRead, routableSkills, routableSkillsRead, menu, syncTwin, CORE_SKILLS, GEN_START, GEN_END, ENGINE_MTIME, MIRROR_STAMPS, STAMPS_DIRTY, stamps, mirrorFresh, stampMirror, saveStamps, writeIfChanged, firstHeading, doneWhen, generatedSkill, mirrorText, syncSkills, COPIES_MARK, COPIES_END, gitExcludeFile, excludeCopies, directoryBlock, syncDirectory, names, stampNames, syncNames, syncAll, ENGINE_CHECKS, isEngineCheck, shippedChecks, checkKey, ENGINE_CHECKS_HISTORY, syncEngineChecks, loadRequirements, knowledgeRe, withKnowledgeDirs } from './sync.mjs';
 export { noteMeta, triggersOf, playbooks, routableSkills, menu, syncTwin, CORE_SKILLS, generatedSkill, mirrorText, syncSkills, excludeCopies, directoryBlock, syncDirectory, names, stampNames, syncNames, syncAll, ENGINE_CHECKS, isEngineCheck, shippedChecks, checkKey, ENGINE_CHECKS_HISTORY, loadRequirements, knowledgeRe };
@@ -1750,6 +1751,8 @@ function cmdSession(data) {
   // (light mode, a project whose own rules are already large: no status dump at the start. Oversight, 2026-11-13)
   const status = cfg.light ? '' : read(abs('docs/STATUS.md')).split(/\r?\n/).slice(0, 40).join('\n').trim();
   if (status) parts.push('--- docs/STATUS.md (where things stand) ---\n' + status);
+  // (the private notes those lines link to: one line each, never their content. Plan publish-safe-by-design, Task 4)
+  const priv = status ? privateNoteLines(ROOT, status) : ''; if (priv) parts.push(priv);
   // (a resumed conversation already saw this session's reminders: only new ones are shown. Lesson (probe): every resume
   // showed the user the same six reminders again)
   const before = new Set(/resume/i.test(data.source || '') ? readJSON(stateFile('reminders-shown.json'), {}).keys || [] : []);

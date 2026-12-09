@@ -61,6 +61,12 @@ if (cmd === 'status') {
   const notes = datedNotes();
   console.log(resume ? `\nResume at Task ${resume.n}: ${resume.name}` : '\nAll tasks ticked.');
   if (notes) console.log(`Dated notes in the plan: ${notes} (read them before continuing)`);
+  // (the private notes the plan links to: one line each, present or not here; the engine's notes.mjs, beside this
+  // script's engine or in the project, and nothing when neither has it)
+  if (/\]\((?:\.\/)?(?:private|\.anzuelo\/local\/private)\/p-/.test(text)) for (const u of [new URL('../../../tools/hooks/notes.mjs', import.meta.url), new URL(`file://${process.cwd().replace(/\\/g, '/').replace(/^(?!\/)/, '/')}/tools/hooks/notes.mjs`)]) {
+    let m = null; try { m = await import(u.href); } catch { continue; }
+    const out = m.privateNoteLines(process.cwd(), text); if (out) console.log(`\n${out}`); break;
+  }
   if (closed) console.log(`Plan closed: ${statusLine}`);
   if (blocked) console.log(`Plan blocked: ${statusLine}. Read its Tried: and Options: notes; continue only with tasks that don't depend on the blocked one.`);
   process.exit(0);

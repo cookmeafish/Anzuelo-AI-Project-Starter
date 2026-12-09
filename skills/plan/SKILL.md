@@ -223,6 +223,13 @@ approved plan straight through without asking "shall I continue?". These rules k
 `plan-tasks.mjs status` shows a blocked plan as blocked, and `check` warns when it has no `Tried:` or `Options:` note.
 Examples and the reasons behind each rule: [references.md](references.md), "Without check-ins".
 
+## Private half
+Keep the generic part (the method, the steps, the decision) in the tracked file. The user's own items, people, quotes
+and private data go in a private note: `node tools/hooks/publish.mjs --new-note "<short generic title>"` makes one and
+prints its link. Put the link in a sentence that says in generic words what the note is for, such as "the supplier
+details are in [a private note](private/p-20261209-ab12cd.md)", never a name. The private half stays on this machine: it
+does not sync to other machines or clones, so a note that is not here is reported as missing, never rebuilt from memory.
+
 ## Done when
 - [ ] Open questions were settled before writing (judgment: only the conversation shows what was open): asked one at a time, or written as assumptions (step 0). Any spike
   is deleted and its answer is in "Context".
