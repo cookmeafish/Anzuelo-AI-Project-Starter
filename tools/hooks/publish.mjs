@@ -36,7 +36,19 @@ const gitText = (root, args) => String(git(root, args, { encoding: 'utf8' }).std
 const readJSON = f => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return {}; } };
 // (a possessive 's and a contraction tail after a name, 'll 'd 've 're 'm, go: "Tim'll" reads Tim; any other
 // apostrophe inside a word joins it: "don't" reads "dont", never the name Don)
-export const norm = s => String(s).replace(/(\p{L})['’](?:s|ll|d|ve|re|m)(?![\p{L}])/giu, '$1').replace(/(\p{L})['’](?=\p{L})/gu, '$1').replace(/(\p{Ll})(\p{Lu})/gu, '$1 $2').toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+// (plain ASCII takes a fast path, the same steps with ASCII classes: NFKD and the mark strip change nothing there. Any
+// other input takes the original, untouched. publish-safe-test proves both give the same result on every tracked line
+// and a fuzz. Oversight, 2026-12-09: the cold check spent about half its 4.6 s here)
+const ASCII_ONLY = /^[\x00-\x7F]*$/;
+const normAscii = s => s
+  .replace(/([A-Za-z])'(?:s|ll|d|ve|re|m)(?![A-Za-z])/gi, '$1')
+  .replace(/([A-Za-z])'(?=[A-Za-z])/g, '$1')
+  .replace(/([a-z])([A-Z])/g, '$1 $2')
+  .toLowerCase()
+  .replace(/[^a-z0-9]+/g, ' ')
+  .trim();
+export const norm = s => { const t = String(s); return ASCII_ONLY.test(t) ? normAscii(t) : normOriginal(t); };
+export const normOriginal = s => String(s).replace(/(\p{L})['’](?:s|ll|d|ve|re|m)(?![\p{L}])/giu, '$1').replace(/(\p{L})['’](?=\p{L})/gu, '$1').replace(/(\p{Ll})(\p{Lu})/gu, '$1 $2').toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 const words = s => norm(s).split(' ').filter(Boolean);
 const distinctive = w => !COMMON.has(w) && !/^\d+$/.test(w) && w.length >= 3;
 const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');

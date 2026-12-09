@@ -213,6 +213,30 @@ try {
   const tracked = (spawnSync('git', ['ls-files', '*.md'], { cwd: STARTER, encoding: 'utf8' }).stdout || '').split('\n').filter(Boolean);
   const mdFiles = tracked.length ? tracked : fs.readdirSync(STARTER, { recursive: true }).filter(f => /\.md$/.test(f) && !/(^|[\\/])(\.git|node_modules|\.cache|state)([\\/]|$)/.test(f));
   report(mdFiles.length > 100, 'publish-safe: the starter-docs tests below read the starter\'s own .md files', `${mdFiles.length} files`);
+  // (norm's ASCII fast path gives exactly the original's result: every line of the starter's tracked files, an ASCII fuzz
+  // (apostrophes and contraction tails, camel case, digits, punctuation, every case) and a synthetic private term in
+  // ASCII forms (mixed case, split by punctuation, run together); the terms matcher finds the term in each form either
+  // way; and the fast path is at most 85% of the original's time over the same lines, measured in this process, so load
+  // cannot fail it. Non-ASCII input always takes the original. Oversight, 2026-12-09: the cold publish check spent half
+  // its 4.6 s in norm)
+  {
+    const slow = lib?.normOriginal, fast = lib?.norm;
+    const tracked = spawnSync('git', ['-C', STARTER, 'ls-files', '-z'], { encoding: 'utf8' }).stdout.split('\0').filter(f => f && !/\.(png|jpe?g|gif|ico|webp|pdf|zip|woff2?)$/i.test(f));
+    const corpus = tracked.flatMap(f => { try { const b = fs.readFileSync(path.join(STARTER, f)); return b.includes(0) ? [] : b.toString('utf8').split('\n'); } catch { return []; } });
+    let seed = 7; const rnd = n => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed % n; };
+    const AL = "aZbYcX09 '-_./:@#QuillmereLAMPostrander'sll'd've're'm DonT TimLL", fuzz = Array.from({ length: 20000 }, () => Array.from({ length: 1 + rnd(40) }, () => AL[rnd(AL.length)]).join(''));
+    // (alternating case, "qUiLlMeRe", is left out: the camel-case split breaks it at every change, in the original too;
+    // reported to oversight 2026-12-09, a matcher question, not this fast path's)
+    const FORMS = ['Quillmere Lamp', 'QUILLMERE lamp', 'Quillmere-Lamp', 'quillmere.lamp', 'quillmere_lamp', 'Quillmere/Lamp', 'QuillmereLamp', 'quillmerelamp', "Quillmere's Lamp", "the Quillmere'll lamp", 'x QUILLMERE.LAMP y'];
+    const all = [...corpus, ...fuzz, ...FORMS], ascii = all.filter(l => /^[\x00-\x7F]*$/.test(l));
+    const diff = typeof slow === 'function' ? all.filter(l => fast(l) !== slow(l)).slice(0, 5) : ['no normOriginal export'];
+    const m = lib?.termsMatcher?.(['Quillmere Lamp']), missed = m ? FORMS.filter(l => !m(l)) : ['no matcher'];
+    const time = f => { const t0 = process.hrtime.bigint(); for (const l of ascii) f(l); return Number(process.hrtime.bigint() - t0); };
+    let ratio = 1; if (typeof slow === 'function') { time(fast); time(slow); ratio = Math.min(...[0, 1, 2].map(() => time(fast) / time(slow))); }
+    report(!diff.length && ascii.length > 1000 && ratio <= 0.85, 'publish-safe: norm\'s ASCII fast path equals the original on every tracked line, an ASCII fuzz and a private term\'s ASCII forms, and takes at most 85% of its time',
+      JSON.stringify({ lines: all.length, ascii: ascii.length, diffs: diff.length, ratio: Number(ratio.toFixed(2)) }));
+    report(!missed.length, 'publish-safe: the terms matcher finds a private term in each ASCII form (mixed case, split by punctuation, run together, possessive)', `${missed.length} form(s) missed`);
+  }
   // (the run-together quick pass never drops a match: two lines a review's fuzz found, and the quick pass against the
   // token search alone over a fixed set of edge cases: curly and modifier apostrophes, case and final sigma, accents,
   // ligatures, full-width letters and dots, domains, handles, camel case, digits)
