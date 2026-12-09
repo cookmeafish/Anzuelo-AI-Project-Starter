@@ -162,6 +162,12 @@ One session of steps 1 to 7, run back to back:
 - Edit code with the Edit tool, or for bulk edits a Node string-replace script written with the Write tool. Never use
   sed, echo, a heredoc or `node -e` with regexes or backslashes: the shell eats the escapes, and the edit fails or
   changes the wrong text (at least six times in one session).
+- The Edit and Write tools change two things on the way in. A backslash-u or backslash-x escape for a control or
+  separator character (the line and paragraph separators, ESC, BEL) is written as the raw character, which ends a
+  regex or string in JavaScript source. A trailing space at the end of the new text is dropped (`"a: " + x` became
+  `"a:" + x`). After such an edit, `node --check` the file and grep it for the raw byte. Write those characters from
+  their codes in a scratch script (String.fromCharCode), and keep a needed space inside the text, not at its end.
+  Lesson (2026-12-09): both hit the same session, once breaking a test file and once a committed message.
 - A decision for the user is written for someone who has never seen the engine's insides: what happens today, what the
   change would do, what it costs, then the question. Never copy it from the plan's notes; every internal name (end
   check, setup, Stop checks, sweep numbers, file names) gets a plain description or is left out. Lesson (2026-11-07):
