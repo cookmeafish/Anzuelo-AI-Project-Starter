@@ -157,6 +157,11 @@ Phase A, open v2 tests to 0, in batches of about 15 (one chain per batch, releas
   2026-11-12: every open name is ported, fixed or triaged; the last fixes (stop rounds, other session, fit-checklist x3,
   stop-budget x2, engine-cache, own-scenarios-run, host-fixtures) wait for the post-restart sweep to leave the list.
   After the restart: v2 selftest (speed must pass), two chains with the 5-minute pool log, release, notices, prune.
+- [ ] 1b stays unreleased (oversight, 2026-12-09): engine-cache failed 2 times in 7 selfcheck runs since 1b and never
+  in the kept logs before it. On 98343f9's chain B, the nested reused run printed its own-probe FAIL, then exited 1
+  with no summary and empty stderr. Clean pairs alone don't clear it. The release candidate for the owner stays 3c3941f
+  plus e864c9c, which passed both chains. Every chain keeps the capture from 6919e90 (.cache/engine-cache-reused.txt
+  and the detail's last lines); the next failure names its cause, and is fixed with a fail-first test.
 - [ ] Unexplained flake (2026-12-09): the first release chain on c92d6fa (1b head) failed one old-suite test,
   "engine-cache: a project reuses a recorded engine pass ...". The rerun's chain A (c92d6fa-r1) passed it.
   Evidence: it passes alone on c92d6fa and on 3c3941f in the chain's environment (no STARTER_ENGINE; with the
