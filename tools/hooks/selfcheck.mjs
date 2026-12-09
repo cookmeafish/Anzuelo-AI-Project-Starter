@@ -704,7 +704,7 @@ const STOP = [
     const count = (fs.readFileSync(path.join(ROOT, 'skills/debug/SKILL.md'), 'utf8').split(/^## Done when/m)[1] || '').split(/^## /m)[0].match(/^- \[ \]/gm)?.length || 0;
     const all = Array.from({ length: count }, (_, i) => `Done ${i + 1}: checked with tests/invoice.test.mjs and the saved invoices`).join('\n') + '\n';
     return [
-      { ...base, name: 'upset-acknowledged: the runbook "acknowledged" named was never opened: blocked', files: files(''), expect: { block: true, tags: ['upset-learned'], says: /was not opened this turn/ } },
+      { ...base, name: 'upset-acknowledged: the runbook "acknowledged" named was never opened: blocked', files: files(''), expect: { block: true, tags: ['upset-learned'], says: /was not opened (this turn|before this answer)/ } },
       { ...base, name: 'upset-acknowledged: the runbook opened, its checklist not recorded to the end: blocked', files: files('Done 1: listed both symptoms\n'), tools: read, expect: { block: true, tags: ['upset-learned'], says: /checklist .* is not finished/ } },
       { ...base, name: 'upset-acknowledged: the runbook followed to the end and the outcome verified: passes that check', tools: read,
         files: files(all + 'Verified: node tools/invoice.mjs 41.995 - prints 42.00\nScope: every amount rounds half up - the total and all 14 line amounts checked\n'), expect: { not: ['upset-learned'] } },
@@ -5460,7 +5460,7 @@ const V2_ASKS = {
   'headless-resume': /^- This run is headless/m,
   'notice-answer': /^- This run is headless \(claude -p or the SDK\): its caller gets only the last message/m,
   'data-valid': /docs\/checks\/always\.md item \d+: The validator passes/,
-  'claim-checked': /^- (The answer says (the (push|commit) happened, but the last git|git holds no earlier version|the lesson was reported|the change only makes projects better|a test was done by hand|this is enforced|"[^"\n]*", but helpers worked this session)|The answer promises it can't happen again|This turn waived app-\w+-pass)/m,
+  'claim-checked': /^- (The answer says (the (push|commit) happened, but the last git|git holds no earlier version|the lesson was reported|the change only makes projects better|a test was done by hand|this is enforced|"[^"\n]*", but (helpers|other agents also) worked this session)|The answer promises it can't happen again|This turn waived app-\w+-pass)/m,
   'check-proven': /^- The new check \([^\n]*\) is not proven/m,
   'watched-inputs': /^- \S+ was updated while you worked/m,
   'decision-logged': /item \d+: A choice the user made is logged in docs\/DECISIONS\.md/,
@@ -5893,7 +5893,7 @@ if (mineB() && (!TAGS || TAGS.includes('stop-follow-on'))) {
     const c1 = ans(A), note = ans('Answer unchanged; done: the lesson.');
     applyEdits(dir, { 'plans/meals-week43.md': () => '# Meals\n- Monday: soup\n' }, Date.now());
     const c2 = ans(A), late = steps(c2).filter(l => !steps(c1).includes(l));
-    report(/Save the plan for the week/.test(b.stdout) && c1.status === 1 && steps(c1).some(l => /item 2: Save the plan/.test(l)) && !steps(c1).some(l => /^- Open /.test(l)) && note.status === 1 && /only a note on an answer/.test(note.stdout) && !late.length && c2.status === 0,
+    report(/Save the plan for the week/.test(b.stdout) && c1.status === 1 && steps(c1).some(l => /item 2: Save the plan/.test(l)) && !steps(c1).some(l => /^- Open /.test(l)) && note.status === 1 && /only a note on an answer|only a short note/.test(note.stdout) && !late.length && c2.status === 0,
       'stop-follow-on guard: without hooks (check --answer-file): the preview names the checks, round 1 names what the fix sets off, a bare "answer unchanged" fails, and the named steps pass',
       `begin: ${b.stdout.slice(0, 200)} | c1: ${c1.stdout.slice(0, 300)} | note: ${note.stdout.slice(0, 150)} | late: ${late.join(' / ')} | c2: ${c2.stdout.slice(0, 200)}`);
   } finally { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); }
