@@ -160,7 +160,7 @@ const RANK = { refuse: 2, flag: 1, null: 0 };
 // plain line; "Name: description" and "Name | ..." give the name. An item needs a distinctive word (not a common word,
 // a weekday, a month or a number). Up to 4 words it matches as a phrase; longer, when all its distinctive words appear.
 // A single-word item that is an everyday word only flags. Items listed in generic.txt (reviewed, generic) never count.
-function itemsMatcher(pd, notes, refuseOnly = false) {
+export function itemsMatcher(pd, notes, refuseOnly = false, exhaustive = false) { // (exhaustive: no quick pass; tests compare)
   if (!fs.existsSync(pd)) { notes.push('no private half: only the typed private lists were checked'); return null; }
   const files = ['items.md', 'items.txt'].map(n => path.join(pd, n)).filter(f => fs.existsSync(f));
   if (!files.length) { notes.push('no items list in the private half (items.md): only the typed private lists were checked'); return null; }
@@ -179,8 +179,8 @@ function itemsMatcher(pd, notes, refuseOnly = false) {
   if (skipped) notes.push(`${skipped} items line(s) skipped: no distinctive word (a common word, a date or a number)`);
   if (!items.length) return null;
   const together = runTogether(short), keys = keysRe(nameWords(items.flatMap(it => it.words))); // (run together, like typed terms: flagged)
-  return sig(l => { const s = unlink(l), ns = caseForms(s, keys); let got = null; for (const it of items) if (ns.some(n => it.re ? it.re.test(n) : it.all.every(r => r.test(n)))) { if (it.level === 'refuse') return 'refuse'; got = 'flag'; } if (got || refuseOnly) return got;
-    const lf = looseMay(s, keys) && looseForm(s), loose = lf && items.some(it => it.re ? it.re.test(lf) : it.all.every(r => r.test(lf)));
+  return sig(l => { const s = unlink(l), ns = caseForms(s, exhaustive ? null : keys); let got = null; for (const it of items) if (ns.some(n => it.re ? it.re.test(n) : it.all.every(r => r.test(n)))) { if (it.level === 'refuse') return 'refuse'; got = 'flag'; } if (got || refuseOnly) return got;
+    const lf = (exhaustive || looseMay(s, keys)) && looseForm(s), loose = lf && items.some(it => it.re ? it.re.test(lf) : it.all.every(r => r.test(lf)));
     return loose || together(s) ? 'flag' : null; }, 'items', items.map(it => [it.re ? String(it.re) : it.all.map(String), it.level]), short, refuseOnly);
 }
 

@@ -270,7 +270,12 @@ try {
       const lines = [...spawnSync('git', ['-C', STARTER, 'ls-files', '-z'], { encoding: 'utf8' }).stdout.split('\0').filter(f => /\.(md|mjs|json|txt|sh)$/.test(f))
         .flatMap(f => { try { return fs.readFileSync(path.join(STARTER, f), 'utf8').split('\n'); } catch { return []; } }), ...fz];
       const dq = qm && xm ? lines.filter(l => qm(l) !== xm(l)).length : -1, hits = xm ? fz.filter(l => xm(l)).length : 0;
-      report(dq === 0 && hits > 1000, 'publish-safe: the loose form\'s quick pass drops nothing (the matcher with and without it agrees on every tracked line and a fuzz of mangled names)', JSON.stringify({ lines: lines.length, diffs: dq, fuzzHits: hits }));
+      // (the items matcher has the same quick pass and is compared the same way; the data-name matcher has none: it
+      // always builds every form, so there is nothing to compare)
+      const ipd = path.join(T, 'items-diff'); fs.mkdirSync(ipd, { recursive: true }); fs.writeFileSync(path.join(ipd, 'items.md'), NAMES.map(n => `- ${n}`).join('\n') + '\n');
+      const iq = lib?.itemsMatcher?.(ipd, []), ix = lib?.itemsMatcher?.(ipd, [], false, true);
+      const di = iq && ix ? lines.filter(l => iq(l) !== ix(l)).length : -1;
+      report(dq === 0 && di === 0 && hits > 1000, 'publish-safe: the loose form\'s quick pass drops nothing (the terms and items matchers with and without it agree on every tracked line and a fuzz of mangled names)', JSON.stringify({ lines: lines.length, diffs: dq, itemDiffs: di, fuzzHits: hits }));
     }
     report(lv.every((v, i) => v === want[i]), 'publish-safe: a private name with one capital inside it, a hyphen inside it or dots between its letters is flagged, never refused; NaN, parseInt, getElementById, e-mail and e.g. stay clean', JSON.stringify(lv));
   }

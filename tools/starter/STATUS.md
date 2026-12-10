@@ -213,6 +213,12 @@ Phase A, open v2 tests to 0, in batches of about 15 (one chain per batch, releas
   base, so one made from an older default may be listed for the user instead of merged.
 - [ ] Later (oversight, 2026-12-09): the old suite makes 174 whole fixture copies a run (no Linux leak: at most +3 MB
   slab per suite). Move its read-only copyProject() blocks onto takeCopy only if its run time ever blocks a release.
+- [ ] Later: privacy matcher forms (oversight, 2026-12-10; a reviewer of 9684960 found them, not caused by it). A
+  private name still slips past every form when written: with a plural or digit on a case-mixed word (QuillMeres,
+  QuillMere2); with a mark plus a capital inside (Quill'Mere, Quill.Mere); with "_" or "--" inside; partly dotted;
+  behind a prefix (getQuillMere). Also: a dotted spelling of 3 letters or fewer no longer flags (the 4-letter
+  minimum; accepted). Each gets a fail-first case in publish-safe-test and the before/after false-hit count.
+  Speed after 9684960: cold 4.6 s against 3.3 s before the case forms (775e46f), from per-call cost over ~355k calls.
 - [ ] Low priority (oversight, 2026-12-09): the publish check's first run after a list or engine change takes about
   4.6 s on the starter at normal load (warm runs 0.8 s, which the audits hit). Memoizing norm() per distinct line
   within a run would cut it. Accepted as is for now.
