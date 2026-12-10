@@ -203,7 +203,8 @@ Phase A, open v2 tests to 0, in batches of about 15 (one chain per batch, releas
   reused run's stdout cut mid-list with exit 1. On Linux, pipe writes are asynchronous, and selfcheck's process.exit()
   dropped what its reader had not drained: 2 runs in 30 lost the summary in a repro, 0 in 30 with stdout blocking.
   616452c makes every chain step's stdio blocking (blockingStdio, hidewin.mjs). Close it after 5 more clean pairs with
-  no engine-cache miss (oversight). Tally: 6 clean since the fix (616452c, f98881c, f98881c-r2, b1a71fc, b1a71fc-r2, eb28b69); of the 5 more: 3.
+  no engine-cache miss (oversight). Tally: 8 clean since the fix (616452c, f98881c, f98881c-r2, b1a71fc, b1a71fc-r2, eb28b69, 4837fda, f13d319); of the 5 more: 5.
+  Closed (2026-12-10): the 5 more clean pairs ran with no engine-cache miss.
 - [x] Split-layout pack runbooks (oversight, 2026-12-09): with the engine in .anzuelo/engine, a pack runbook copied into
   .anzuelo/local kept its old text on every upgrade, edited or not: localCopies (starter.mjs) only counted copies at
   the engine's own path, and pack files live under packs/<pack>/files/. Confirmed with a split-layout upgrade, then
@@ -228,7 +229,7 @@ Phase A, open v2 tests to 0, in batches of about 15 (one chain per batch, releas
   "empty state after bench" seen first came from a local run under STARTER_ENGINE=v2, where bench-caches is a known
   v2 failure, not from the chain. The detail now leads with each condition and the failing-tests line, so a next
   occurrence names its cause. Cause found and fixed in 616452c: the cut stdout ("Engine-cache flake" above holds the
-  evidence and the tally); open until that entry closes.
+  evidence and the tally). Closed with that entry (2026-12-10).
 - [ ] Field note (2026-12-09, no fix yet; oversight asked for it logged): the outward-action guard (REQ outward-gate,
   v2/guard.mjs, OUTWARD_MCP) refused a two-way local-AI hand-off (mcp__local-ai__submit_local_task): the word "submit"
   matched. Cause: the starter's own sessions run the released engine (main, e50aee9), which predates the

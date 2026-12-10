@@ -77,38 +77,58 @@ const SYM = /[^\p{L}\p{N}\s._'’‘-]/u;
 // (the forms a line is matched in: its normal form, which splits camelCase, and, when it has a lower-to-upper change,
 // its plain lowercase form too, so a case mix ("qUiLlMeRe") never hides a name the split would break apart. Every
 // matcher below uses both. Oversight, 2026-12-09)
-// Lowercased: each case-mixed word and a word with any case change right beside one ("qUiLlMeRe LaMp"), never the
-// whole line: "NaN" further along a line with "getElementById" stays NaN, not the name Nan.
-const MIXED = /\p{Ll}\p{Lu}\S*\p{Ll}\p{Lu}/u, CHANGE = /\p{Ll}\p{Lu}/u;
-const caseForms = s => {
+// Lowercased: each case-mixed word, and a word of 4+ letters with a case change right beside one ("qUiLlMeRe LaMp"),
+// never the whole line or a shorter word: "NaN" beside "getElementById" stays NaN, not the name Nan. (4 letters, the
+// loose form's minimum too: 5 would lose LaMp. Oversight review, 2026-12-09)
+const MIXED = /\p{Ll}\p{Lu}\S*\p{Ll}\p{Lu}/u, CHANGE = /\p{Ll}\p{Lu}/u, MIN_LETTERS = 4;
+const letters = w => (w.match(/\p{L}/gu) || []).length;
+// (kre, the names' quick pass below, when given: the second form differs only in tokens with a lower-to-upper change
+// inside, so an ASCII line needs it only if a name word matched there holds one. Most code lines skip it)
+const caseForms = (s, kre) => {
   if (!MIXED.test(s)) return [norm(s)];
+  if (kre && ASCII_ONLY.test(s) && ![...s.matchAll(kre)].some(m => /[a-z][A-Z]/.test(m[0]))) return [norm(s)];
   const ws = s.split(/(\s+)/), mixed = i => i >= 0 && i < ws.length && MIXED.test(ws[i]); // (words at even places)
-  const low = ws.map((w, i) => i % 2 === 0 && (mixed(i) || (CHANGE.test(w) && (mixed(i - 2) || mixed(i + 2)))) ? w.toLowerCase() : w);
+  const near = (w, i) => CHANGE.test(w) && letters(w) >= MIN_LETTERS && (mixed(i - 2) || mixed(i + 2));
+  const low = ws.map((w, i) => i % 2 === 0 && (mixed(i) || near(w, i)) ? w.toLowerCase() : w);
   return [norm(s), norm(low.join(''))];
 };
 // (a flag-only form: the line in plain lowercase, with a hyphen inside a word and the dots of a dotted spelling
 // dropped, so a name with one capital inside it (QuillMere), split by a hyphen (Quill-mere) or spelled with dots
 // (q.u.i.l.l) is shown for checking. Never refused: one capital inside a word is ordinary in code (NaN, parseInt).
-// Only a word of 5+ letters loses its case split: lowercased, "NaN" would read as the name Nan. null when the line
-// has none of the three. Oversight, 2026-12-09)
+// Only a word of 4+ letters loses its case split (lowercased, "NaN" would read as the name Nan), and only a dotted
+// spelling of 4+ letters is joined (so "e.g." never reads as a 2-letter term). null when the line has none of the
+// three. Oversight, 2026-12-09)
 const LOOSE = /\p{Ll}\p{Lu}|\p{L}-\p{L}|\p{L}\.\p{L}/u;
+// (a quick pass before the loose form, which cost the cold check 2 s when built for nearly every line of code: an
+// ASCII line can match in its loose form only if it holds a word of a name in any case, with - . or ' allowed between
+// its letters, since the loose form keeps the line's letters in order and drops only those marks. And it starts after
+// a non-letter: the loose form is only asked once the normal forms found nothing, so a new match uses a word the loose
+// form changed (a hyphen inside, a dotted spelling, a 4+-letter run lowercased), each a whole run of letters and marks.
+// It is a whole word (a plural allowed), and the word itself holds a mark or a lower-to-upper change: a name word with
+// neither is the same in the normal form, which found nothing. (Longest names first: a shorter unchanged one at the
+// same place never hides a changed longer one; a match skipped inside another holds a mark, so that one passes.)
+// Without these, everyday name words sent 60% of lines through. One regex on the raw line (the check makes about
+// 900,000 calls). Other lines always get the form. Tests compare with the exhaustive matcher)
+const nameWords = names => names.flatMap(n => n.split(' ')).filter(w => /^[a-z0-9]+$/.test(w));
+const keysRe = keys => keys.length ? new RegExp(`(?<![a-z])(?:${[...new Set(keys)].sort((a, b) => b.length - a.length).map(k => [...k].join("[-.']?")).join('|')})(?:[-.']?e)?(?:[-.']?s)?(?![a-z])`, 'gi') : null;
+const looseMay = (s, kre) => !ASCII_ONLY.test(s) || (!!kre && [...s.matchAll(kre)].some(m => /[-.']|[a-z][A-Z]/.test(m[0])));
 const looseForm = s => LOOSE.test(s) ? norm(s
   .replace(/(?<=\p{L})-(?=\p{L})/gu, '')
-  .replace(/(?<![\p{L}\p{N}])\p{L}(?:\.\p{L})+(?![\p{L}\p{N}])/gu, m => m.replace(/\./g, ''))
-  .replace(/\p{L}{5,}/gu, w => /\p{Ll}\p{Lu}/u.test(w) ? w.toLowerCase() : w)) : null;
+  .replace(/(?<![\p{L}\p{N}])\p{L}(?:\.\p{L}){3,}(?![\p{L}\p{N}])/gu, m => m.replace(/\./g, ''))
+  .replace(/\p{L}{4,}/gu, w => CHANGE.test(w) ? w.toLowerCase() : w)) : null;
 const unlink = s => String(s).replace(/\[([^\]]*)\]\([^)]*\)/g, '$1'); // (a markdown link reads as its text)
 const straight = s => s.replace(/[’‘]/g, "'");
 // (a matcher's fingerprint: what it matches, hashed, so a cache of its results misses when a list changes)
 const sig = (fn, ...parts) => { if (fn) fn.sig = createHash('sha1').update(JSON.stringify(parts)).digest('hex').slice(0, 16); return fn; };
-export function termsMatcher(terms, { refuseOnly = false } = {}) {
+export function termsMatcher(terms, { refuseOnly = false, exhaustive = false } = {}) { // (exhaustive: no quick pass; tests compare)
   const all = [...new Set(terms.map(s => straight(String(s).trim())).filter(s => /[\p{L}\p{N}]/u.test(s)))]; if (!all.length) return null;
   const sym = all.filter(x => SYM.test(x)).map(x => x.toLowerCase()), t = [...new Set(all.filter(x => !SYM.test(x)).map(norm).filter(Boolean))];
-  const re = t.length ? phrase(t) : null, together = runTogether(t);
+  const re = t.length ? phrase(t) : null, together = runTogether(t), keys = keysRe(nameWords(t));
   return sig(l => {
     const s = unlink(l), low = straight(s.toLowerCase());
-    if (sym.some(x => low.includes(x)) || (re && caseForms(s).some(n => re.test(n)))) return 'refuse';
+    if (sym.some(x => low.includes(x)) || (re && caseForms(s, exhaustive ? null : keys).some(n => re.test(n)))) return 'refuse';
     if (refuseOnly) return null;
-    const lf = re && looseForm(s);
+    const lf = re && (exhaustive || looseMay(s, keys)) && looseForm(s);
     return (lf && re.test(lf)) || together(s) ? 'flag' : null;
   }, 'terms', sym, t, refuseOnly);
 }
@@ -153,14 +173,14 @@ function itemsMatcher(pd, notes, refuseOnly = false) {
     if (!d.length || generic.has(norm(name))) { if (!generic.has(norm(name))) skipped++; continue; }
     const everyday = w.length === 1 && EVERYDAY.includes(w[0]); // (the built-in list and generic.txt only: oversight, 2026-12-08)
     if (w.length <= 4) short.push(w.join(' '));
-    items.push(w.length <= 4 ? { re: phrase([w.join(' ')]), level: everyday ? 'flag' : 'refuse' }
-      : { all: d.map(x => phrase([x])), level: 'refuse' });
+    items.push(w.length <= 4 ? { re: phrase([w.join(' ')]), level: everyday ? 'flag' : 'refuse', words: w }
+      : { all: d.map(x => phrase([x])), level: 'refuse', words: d });
   }
   if (skipped) notes.push(`${skipped} items line(s) skipped: no distinctive word (a common word, a date or a number)`);
   if (!items.length) return null;
-  const together = runTogether(short); // (run together, like typed terms: flagged)
-  return sig(l => { const s = unlink(l), ns = caseForms(s); let got = null; for (const it of items) if (ns.some(n => it.re ? it.re.test(n) : it.all.every(r => r.test(n)))) { if (it.level === 'refuse') return 'refuse'; got = 'flag'; } if (got || refuseOnly) return got;
-    const lf = looseForm(s), loose = lf && items.some(it => it.re ? it.re.test(lf) : it.all.every(r => r.test(lf)));
+  const together = runTogether(short), keys = keysRe(nameWords(items.flatMap(it => it.words))); // (run together, like typed terms: flagged)
+  return sig(l => { const s = unlink(l), ns = caseForms(s, keys); let got = null; for (const it of items) if (ns.some(n => it.re ? it.re.test(n) : it.all.every(r => r.test(n)))) { if (it.level === 'refuse') return 'refuse'; got = 'flag'; } if (got || refuseOnly) return got;
+    const lf = looseMay(s, keys) && looseForm(s), loose = lf && items.some(it => it.re ? it.re.test(lf) : it.all.every(r => r.test(lf)));
     return loose || together(s) ? 'flag' : null; }, 'items', items.map(it => [it.re ? String(it.re) : it.all.map(String), it.level]), short, refuseOnly);
 }
 

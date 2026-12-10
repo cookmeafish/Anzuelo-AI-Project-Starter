@@ -249,13 +249,29 @@ try {
     // (one capital inside a word, a hyphen inside a word, or dots between letters: flagged, never refused, for an item,
     // a typed term and a data name; code words with one capital (NaN, parseInt, getElementById) and e-mail or e.g.
     // stay clean. Oversight, 2026-12-09)
-    const lc = fixture('loosecase', { clean: true, cfg: { publishable: true, forbiddenTerms: ['Brindle Coveharbor', 'Nan'] } });
+    // (and a short word beside a case-mixed one keeps its case: "getElementById NaN" is not the term Nan; a 2-letter
+    // term never matches a dotted "e.g.". Oversight review of f13d319)
+    const lc = fixture('loosecase', { clean: true, cfg: { publishable: true, forbiddenTerms: ['Brindle Coveharbor', 'Nan', 'Eg'] } });
     put(lc, 'private/notes.md', '---\nclient: Vennabrook Mill\n---\n');
     const LINES = ['QuillMere Lamp', 'the quilLmere lamp', 'qUillmere lamp', 'Quill-mere Lamp', 'q.u.i.l.l.m.e.r.e lamp', 'Brindle Cove-harbor',
-      'BrindleCoveHarbor', 'VennaBrook Mill', 'Venna-brook Mill', 'NaN from parseInt and getElementById, by e-mail, e.g. i.e.'];
+      'BrindleCoveHarbor', 'VennaBrook Mill', 'Venna-brook Mill', 'NaN from parseInt and getElementById, by e-mail, e.g. i.e.', 'getElementById NaN', 'see e.g. this'];
     stage(lc, { 'docs/l.md': LINES.join('\n') + '\n' });
     const rl = check({ root: lc, staged: true }), lv = LINES.map((_, i) => at(rl, 'docs/l.md', i + 1).map(h => h.level).sort().join(','));
-    const want = ['flag', 'flag', 'flag', 'flag', 'flag', 'flag', 'flag', 'flag', 'flag', ''];
+    const want = ['flag', 'flag', 'flag', 'flag', 'flag', 'flag', 'flag', 'flag', 'flag', '', '', ''];
+    // (the loose form's quick pass drops nothing: the matcher with and without it agrees on every tracked line and a
+    // fuzz of the names written with hyphens, dots, apostrophes and case changes)
+    {
+      const NAMES = ['Quillmere Lamp', 'Ostrander Kettle', 'Brindle Coveharbor', 'Nan', 'Tim', 'Fennis', 'Café Noir'];
+      const qm = lib?.termsMatcher?.(NAMES), xm = lib?.termsMatcher?.(NAMES, { exhaustive: true });
+      let sd = 11; const rn = n => { sd = (sd * 1103515245 + 12345) % 2147483648; return sd % n; };
+      const mangle = w => [...w].map(c => { const r = rn(10); return (r < 2 ? c.toUpperCase() : c.toLowerCase()) + (r === 3 ? '-' : r === 4 ? '.' : r === 5 ? "'" : ''); }).join('');
+      const PRE = ['x ', 'x', 'getX', '(', 'a.', 'b-', "c'", 'aB', '2'];
+      const fz = Array.from({ length: 20000 }, () => `${PRE[rn(PRE.length)]}${NAMES[rn(NAMES.length)].split(' ').map(mangle).join(rn(3) ? ' ' : '-')}${['', "'s", 's', '2', 'X'][rn(5)]} y`);
+      const lines = [...spawnSync('git', ['-C', STARTER, 'ls-files', '-z'], { encoding: 'utf8' }).stdout.split('\0').filter(f => /\.(md|mjs|json|txt|sh)$/.test(f))
+        .flatMap(f => { try { return fs.readFileSync(path.join(STARTER, f), 'utf8').split('\n'); } catch { return []; } }), ...fz];
+      const dq = qm && xm ? lines.filter(l => qm(l) !== xm(l)).length : -1, hits = xm ? fz.filter(l => xm(l)).length : 0;
+      report(dq === 0 && hits > 1000, 'publish-safe: the loose form\'s quick pass drops nothing (the matcher with and without it agrees on every tracked line and a fuzz of mangled names)', JSON.stringify({ lines: lines.length, diffs: dq, fuzzHits: hits }));
+    }
     report(lv.every((v, i) => v === want[i]), 'publish-safe: a private name with one capital inside it, a hyphen inside it or dots between its letters is flagged, never refused; NaN, parseInt, getElementById, e-mail and e.g. stay clean', JSON.stringify(lv));
   }
   // (the run-together quick pass never drops a match: two lines a review's fuzz found, and the quick pass against the
