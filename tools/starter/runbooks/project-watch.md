@@ -41,9 +41,10 @@ never get this file.
    - a. Fast-forward its linked starter copy from this folder: `git -C <copy> pull --ff-only <starter> main`.
    - b. Hand the upgrade to its session: it opens `docs/playbooks/engine.md` and records its checklist (its hooks route
      the message there; without that line each upgrade turn spent two Stop rounds on it).
-   - c. The session commits its own work, then runs `starter.mjs upgrade --dry-run`, `upgrade`, and
-     `node tools/hooks/selfcheck.mjs --full` (the plain self-test reuses recorded results, so a handoff that means
-     every test names `--full`).
+   - c. The session commits its own work, then runs `starter.mjs upgrade --dry-run`, `upgrade`, the v2 self-test
+     (`tools/hooks/v2/selftest.mjs`) and the audit. Never the whole `selfcheck.mjs` in a project: the release chain
+     ran it, and the engine runbook forbids it there (2026-12-13: a notice asked for `--full`, and a project session
+     rightly refused it).
    - d. It reports back. Upgrade from here only when no session works there and it has nothing uncommitted (engine
      runbook, Pitfalls).
    - e. Never ask the user to start an upgrade: this job is the authority for it. Check the project's processes that
