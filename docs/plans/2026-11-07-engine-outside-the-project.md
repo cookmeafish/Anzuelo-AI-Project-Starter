@@ -291,22 +291,30 @@ the first draft was wrong on config.json (--remove keeps it) and on folder-level
   Then the audit and the v2 self-test after, failures compared with before. The expected tracked deletions are
   committed in the project's git as their own commit, separate from anything else.
 - Left for the project's session, listed in the report: any AGENTS.md rules edit kept, and the move commit to review.
-- [ ] Dry run first, by default: lists the engine files to move, each engine file the project changed (compared with
+- [x] Dry run first, by default: lists the engine files to move, each engine file the project changed (compared with
       the starter commit it was made from), and what it would keep as a local copy; writes nothing. `--apply` moves.
-- [ ] Refuses `--apply` without a backup: a git tag in a git repository, a tarball outside the project otherwise; it
+- [x] Refuses `--apply` without a backup: a git tag in a git repository, a tarball outside the project otherwise; it
       prints the one-command rollback before it changes anything.
-- [ ] Keeps the project's edits: each changed engine file becomes a local copy (`starter.mjs override`) before the
+- [x] Keeps the project's edits: each changed engine file becomes a local copy (`starter.mjs override`) before the
       engine files are removed and the engine is installed in .anzuelo/engine and wired.
-- [ ] Proves the move: a hash of every non-engine file before and after (identical), the audit and the v2 selftest
+- [x] Proves the move: a hash of every non-engine file before and after (identical), the audit and the v2 selftest
       before and after with counts compared; it stops and rolls back on a difference.
 - [ ] Test: a fixture project with one edited runbook and one edited hook config; after the move both edits survive
       as local copies; the same test fails on a plain move (engine files removed, nothing kept).
-- [ ] Tests, each failing first (oversight's review, 2026-12-13): an edit outside "## Project lessons" (a skill's
+- [x] Tests, each failing first (oversight's review, 2026-12-13): an edit outside "## Project lessons" (a skill's
       script) with no starter .git (refused) and with one (kept as a local copy); a requirements.json check still
       applying after the move; no adopted-app default and no setup after the move; a second run exits 0 and changes
       nothing; a failure forced mid-move rolls back to identical bytes, refs, hooksPath and no outside state folder;
       a project without docs/plans/README.md ends with it in place and the plan skill's link resolving; a plan already
       in .anzuelo/local/docs/plans makes the move refuse and name it.
+- Done (2026-12-13, release candidate ba6f5c28, two clean release pairs): the boxes ticked above are met by
+  tools/starter/move-to-anzuelo.mjs (dry run by default; tarball plus tag before `--apply` with the rollback printed;
+  edited engine files kept as local copies; hashes, the audit and the v2 self-test before and after, rolled back on a
+  difference) and its four v2 tests (kept edits and own runbooks, plans README, no setup or adopted defaults, a second
+  run changes nothing; the dry run's report and one plain commit; forced failures and thrown errors roll back to
+  identical files, refs and hooks path; refusals, a plan already in .anzuelo/local and a starter without git
+  included). Open: the fixture box's "fails on a plain move" was never run as such (the script has no plain mode); and
+  the real moves, which wait on the owner's own sentence.
 - [ ] Later, once every project the owner approved has moved: the audit's old-layout warning becomes a failure outside
       the starter (with its test).
 
