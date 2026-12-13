@@ -242,7 +242,11 @@ the first draft was wrong on config.json (--remove keeps it) and on folder-level
   their references and scripts, .githooks, tools/*.mjs) with the text the starter shipped (shippedTexts), not only a
   "## Project lessons" heading. Each one, before --remove, becomes a local copy through one mechanism:
   `starter.mjs override` semantics into `.anzuelo/local`, its edit kept. No shipped text available (no starter .git):
-  the move refuses.
+  the move refuses. An edited engine code file (tools/*.mjs, tools/hooks/*, .githooks: no local-copy mechanism exists
+  for code) makes the move refuse and name it; the project decides what to do with that edit first.
+- The project's own runbooks, checks and skills (in docs/playbooks, docs/checks, skills, not engine files) move into
+  `.anzuelo/local`: the new layout reads and lists them only there (paths.mjs where and listAll; a file kept in the
+  project is never listed). The dry run names each one, and the report offers `local-repo yes` so they keep a history.
 - Moved into `.anzuelo/local`, the stale project copies then deleted: `tools/hooks/config.json` and
   `tools/hooks/requirements.json` (--remove keeps them, and the engine would read a fresh template in
   .anzuelo/local, so the project's declared checks would stop applying: paths.mjs resolver), `tools/starter/runbooks/`
@@ -252,9 +256,13 @@ the first draft was wrong on config.json (--remove keeps it) and on folder-level
   moved project (its state was inside before), unless the project's own config says otherwise.
 - Tracked notes and records stay in git and stay read: the records through `recordPaths` (BRIEF, CHANGELOG,
   DECISIONS, security, foundation; paths.mjs RECORDS), the other engine notes through `keepInProject` naming exact
-  files (STATUS, glossary, menu, names, lessons and the rest the project has) plus `docs/plans` and `docs/reviews`,
-  folders that hold no engine default. Never a folder of runbooks, checks or skills: kept as a folder, a deleted
-  default (research.md) resolves into the project and its readers break.
+  files (STATUS, glossary, menu, names, lessons and the rest the project has) plus `docs/plans` and `docs/reviews`
+  as folders (reviewed 2026-12-13: the session notice, the audit and plan-tasks.mjs see a kept folder's plans). One
+  engine default sits in docs/plans: its README.md (new-project.mjs ENGINE_IF_MISSING; the plan skill and fit.mjs
+  read it, and a kept path has no engine fallback), so the move writes the template README.md into the project when
+  it is missing. Plans already in `.anzuelo/local/docs/plans` would go unseen once the folder is kept: the move
+  refuses and names them. Never a folder of runbooks, checks or skills: kept as a folder, a deleted default
+  (research.md) resolves into the project and its readers break.
 - Setup does not restart: everything install adds to an adopted folder is undone when the project was set up already
   (starter.mjs install, the adopted-app block): the `adopted` date, light, records:false, appGates, the suspended
   a11y check, `.starter/original-files.txt` and the SETUP-PROMPT.md copy. pre-install.json gets fresh:false and the
@@ -280,7 +288,9 @@ the first draft was wrong on config.json (--remove keeps it) and on folder-level
 - [ ] Tests, each failing first (oversight's review, 2026-12-13): an edit outside "## Project lessons" (a skill's
       script) with no starter .git (refused) and with one (kept as a local copy); a requirements.json check still
       applying after the move; no adopted-app default and no setup after the move; a second run exits 0 and changes
-      nothing; a failure forced mid-move rolls back to identical bytes, refs, hooksPath and no outside state folder.
+      nothing; a failure forced mid-move rolls back to identical bytes, refs, hooksPath and no outside state folder;
+      a project without docs/plans/README.md ends with it in place and the plan skill's link resolving; a plan already
+      in .anzuelo/local/docs/plans makes the move refuse and name it.
 - [ ] Later, once every project the owner approved has moved: the audit's old-layout warning becomes a failure outside
       the starter (with its test).
 
