@@ -66,7 +66,8 @@ export function setting(key, value) {
   return { ok: true, msg: `${key}: ${show(now)} -> ${show(v)}` };
 }
 export const stopLog = (n = 10) => read(path.join(STATE, STOP_LOG)).split('\n').filter(Boolean).map(l => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean).slice(-Math.max(1, n));
-export const NOTES_FILE = '.cache/turn-notes.md';
+import { NOTES_FILE } from './turnlines.mjs'; // (one name for the notes file: turnlines.mjs, plan step 1b)
+export { NOTES_FILE };
 // A check's pattern: case-insensitive, unless it starts with "(?c)", for patterns about a status word written in capitals
 // ("FAIL", "PASS"). Lesson (trial round 12): security-report's "no open FAIL" read "the rollback fails" as a FAIL, and the
 // agent reworded a correct sentence to get past it.

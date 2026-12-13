@@ -99,6 +99,11 @@ Measured 2026-11-07 on HEAD (corrections to the draft are marked):
       typical requests routed through v2, loaded only by the setup gate and audit --setup; router diff list sent to
       oversight), the gates built in the guard; the guard takes nothing through use() (ratchet test at 0), except
       upsetUnacknowledged for v1 only, which goes in 1e. Next: the user lines, then the CLI.)
+      (2026-12-13, user lines slice 1: acknowledgedLine, runningLine, sessionUserLine, the Issue-line readers
+      (lastIssue, issueCount, issueParts), turnNotes, brand and NOTES_FILE moved whole into the base module
+      tools/hooks/turnlines.mjs, which imports neither v2 nor the old engine (v2's turn loader comes in as an
+      argument); hooks-main.mjs and cli.mjs import and re-export them. Left for slice 2: passLine and decidedLines,
+      which need the trigger-word readers (isUpset, isPraise, isRuleRequest), the ledger and learnedLines.)
 - [ ] 1c One entry: hook settings and the no-hooks CLI call one v2 entry for session, prompt, pretool, posttool and
       stop. A test pipes every event through it as the claude-code host and checks the agent output and user line.
   - [x] 1c-CLI (oversight, 2026-12-09; done 2026-12-09 in 42cc9a7 (the golden test), c0e75fc, bb90db3, 9e3fcba and

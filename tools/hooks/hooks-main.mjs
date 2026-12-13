@@ -40,7 +40,10 @@ import { STATE, absw, rel, rulesText, envOf, SID, DRY_STATE, NO_TRANSCRIPT, setS
 export { absw, rel, rulesText, envOf, transcriptState, stateFile, writeState, STATE_KEEP_DAYS, pruneState, globRe, match, textOf, SNAPSHOT, HASH_MAX, engineOf } from './state.mjs';
 import { FORBID_EXEMPT, countRe, settingUp, ROOT, bulkDir, today, localDate, usageOf, read, readJSON, abs, exists, list, walkStat, esc, DEFAULTS, config, re, secretRes, secretHit, homeDir, privateTermsPath, privateTermsListFile, forbiddenTerms, forbiddenRe } from './settings.mjs';
 import { WORD_KINDS, ignoredWords as ignoredWordsOf, withoutIgnored as withoutIgnoredOf, isPraise as isPraiseOf } from './praise.mjs';
-import { NOTES_FILE, checkRe, stopLogLine, detailsFile, CONTRACT, STOP_LOG, logRun, stopLog, setting, projectChecks, syncRetiredTags, RETIRED_TAGS } from './cli.mjs'; // (moved there: plan engine-v2-only, Phase B step 1b)
+// (the user lines a turn shows as it goes, moved whole: plan engine-v2-only step 1b; re-exported for the old suite)
+import { NOTES_FILE, brand, turnNotes, sessionUserLine, ACKED, lastIssue, issueCount, issueParts, RUNNING, runningLine, acknowledgedLine } from './turnlines.mjs';
+export { turnNotes, sessionUserLine, lastIssue, issueCount, issueParts, runningLine, acknowledgedLine };
+import { checkRe, stopLogLine, detailsFile, CONTRACT, STOP_LOG, logRun, stopLog, setting, projectChecks, syncRetiredTags, RETIRED_TAGS } from './cli.mjs'; // (moved there: plan engine-v2-only, Phase B step 1b)
 export { NOTES_FILE, checkRe, stopLogLine, detailsFile, CONTRACT, STOP_LOG, logRun, stopLog, setting, projectChecks, syncRetiredTags, RETIRED_TAGS };
 import { testInputsHash, aiAttributedCommits, gitignoreProblems } from './repo.mjs';
 import { lines as jsonlLines } from './jsonl.mjs';
@@ -864,13 +867,6 @@ const toolsKnownRuns = x => x.toolsKnown && Array.isArray(x.entries) ? carriedRu
 const PROVEN_HINT = 'A new check script or test must fail on what the user complained about (or a real bad sample), pass on every existing file it governs ' +
   '(all of them, from the last commit) and on realistic good samples, one an edge case made from this project\'s own words (a real name or address, a heading, ' +
   `a word the user's language shares with a flagged list, quoted text). One line in ${NOTES_FILE}: "Proven: fails on ...; passes on all <N> existing ..., ..., and an edge case: ...".`;
-export function turnNotes(since) {
-  try {
-    const st = fs.statSync(abs(NOTES_FILE));
-    if (since && st.mtimeMs < since - 1000) return ''; // an earlier turn's notes
-    return read(abs(NOTES_FILE));
-  } catch { return ''; }
-}
 export function context(t, cfg, answerOverride) {
   // (helper agents' tool calls count as this turn's work, REQ helper-work-counts; the answer stays the main session's)
   const withHelpers = inTimeOrder(t.entries, t.helperEntries);
@@ -2184,17 +2180,12 @@ export function promptUserLine(hints, p = '') {
 // {"hide": ["praise", "skill", ...]} (the status-lines runbook changes it). Lesson (the user): "i dont wanna force these
 // icons tho ... a runbook to disable them if the user doesn't want a specific one or 2 of them or all of them".
 export { LINE_KINDS };
-// The lines' mark: the anchor and the starter's name from docs/names.json, as the Stop banner has it (REQ: name-var)
-const brand = () => `⚓ ${names().STARTER_NAME || 'Project checks'}`;
 // (one filter for both engines, v2's, in userlines.mjs: plan step 1b)
 export const visibleLines = (text, cfg = config()) => visibleWith(text, cfg.userLines ?? true, brand());
 // The line the user sees when a session starts: only what needs the user. Being on duty, intact files and the agent's
 // own chores (an upgrade to review, an open plan, a runbook to harden, the inbox) are implied: the agent gets them as
 // notices and acts on them, and the user sees what it does ("running", "improving" a named runbook). Lesson (the user):
 // "it doesnt gotta tell me the obvious things that are implied"; "why tell me this instead of hardening it without input"
-export function sessionUserLine(notes) {
-  return notes.some(x => x.startsWith('INTERRUPTED WORK IS BROKEN')) ? `${brand()} ❗ files from before the interruption need fixing first` : '';
-}
 
 // The line the user sees when a work turn passes its checks: what the hooks confirmed (REQ: prompt-visible). Lesson
 // (the user): "i want visual queues for when anzuelo does anything to help the project".
@@ -2302,7 +2293,7 @@ function cmdPretool(data) {
   if (r) { deny(r); return; }
   // (an Issue line written from the shell, which the edit hook never sees, is acknowledged at the next tool call.
   // Lesson (the user): an Issue line appended with echo showed the user nothing)
-  const acked = HOST === 'claude-code' ? acknowledgedLine(NOTES_FILE, data) : '';
+  const acked = HOST === 'claude-code' ? acknowledgedLine(NOTES_FILE, data, V2_TURN) : '';
   // REQ: quiet-work. Two notices only, each once, in the main session (a helper never started the session's runs and
   // never got the user's message): the agent's own test run still going, and a new user message while helpers run.
   // (under v2, none: nothing during work but safety refusals. The user, 2026-11-07: a reminder at the start, quiet work,
@@ -2326,7 +2317,7 @@ function cmdPretool(data) {
   const img = MIDTURN ? (() => { try { const m = MIDTURN.missingImages(data); return m && fresh('images-told.json', [m], x => `${data.agent_id}|${x.at}|${x.nums.join(',')}`).length ? MIDTURN.imagesNote(m) : ''; } catch { return ''; } })() : '';
   const notes = [late, img, ...(data.agent_id || V2_PRETOOL ? [] : [overlapNotice(data), (() => { try { return scopeNotice(data); } catch { return null; } })()])].filter(Boolean).join('\n');
   // (no 💬 line: the user sees their own message and the answer to it. Lesson (2026-11-12): four such lines in two minutes)
-  const ack = HOST === 'claude-code' ? [acked, runningLine(d)].filter(Boolean).map(l => visibleLines(l)).filter(Boolean).join('\n') : '';
+  const ack = HOST === 'claude-code' ? [acked, runningLine(d, V2_TURN)].filter(Boolean).map(l => visibleLines(l)).filter(Boolean).join('\n') : '';
   if (brief || bare || notes || ack) process.stdout.write(JSON.stringify({ ...(brief || bare || notes ? { hookSpecificOutput: { hookEventName: 'PreToolUse', ...(brief || bare ? { updatedInput: d.tool_input } : {}), ...(notes ? { additionalContext: notes } : {}) } } : {}), ...(ack ? { systemMessage: ack } : {}) }));
 }
 // A command that starts by changing to the folder it already runs in ("cd <project> && ..."): the cd is dropped in
@@ -2470,55 +2461,8 @@ function cmdPosttool(data) {
     && !String(data.tool_input.command).split(/&&|\|\||;|\n|\|/).every(s => READ_ONLY.test(s.trim()) || !s.trim())) syncAll();
   // (REQ: quiet-work: no notices after a tool call; the Stop check asks for what is still missing. Only the user's
   // "acknowledged" line is shown)
-  const ack = acknowledgedLine(p, data);
+  const ack = acknowledgedLine(p, data, V2_TURN);
   if (ack) contextOut('PostToolUse', 'ACKNOWLEDGED: the user was shown that this issue is being fixed.\n', ack);
-}
-// The user sees "acknowledged" the moment the agent writes its "Issue:" line (learn-from-upset), not only when the turn
-// ends; the end-of-turn line then says it was fixed. Lesson (the user): the line should show as soon as the agent has
-// decided it is a real issue to fix.
-const ACKED = 'acknowledged.json';
-// the newest "Issue:" line: the notes file keeps earlier turns' lines above this turn's. (Lesson (the user): only the
-// first complaint of a session was acknowledged; the first Issue line was read every time, already acknowledged)
-export const lastIssue = notes => [...String(notes || '').matchAll(/^[\s>*_-]*issue\s*:\s*(.+)$/gim)].pop()?.[1];
-export const issueCount = notes => [...String(notes || '').matchAll(/^[\s>*_-]*issue\s*:\s*\S/gim)].length;
-// "Issue: <problem> | runbook: <name> | fixed when: <outcome>": what is wrong, the runbook or skill that finds its root
-// cause and fixes it, and the checkable outcome that means it is truly fixed. (Lesson (the user): "acknowledged" alone,
-// with no runbook followed, is not enough; it must say the runbook and lead to an actionable outcome)
-export function issueParts(text) {
-  const t = String(text || '').replace(/\s+/g, ' ').trim();
-  const rb = /\|\s*runbook\s*:\s*([^|]+)/i.exec(t)?.[1] || '', when = (/\|\s*fixed when\s*:\s*([^|]+)/i.exec(t)?.[1] || '').trim();
-  const name = rb.replace(/\\/g, '/').replace(/[`'"]/g, '').replace(/^.*?(docs\/playbooks\/|tools\/starter\/runbooks\/|skills\/)/, '').replace(/\/SKILL\.md$|\.md$/i, '').replace(/\s+(runbook|skill)$/i, '').trim();
-  const file = [`docs/playbooks/${name}.md`, `skills/${name}/SKILL.md`, `tools/starter/runbooks/${name}.md`].find(f => /^[\w.-]+$/.test(name) && exists(f)) || '';
-  return { problem: t.split('|')[0].trim(), none: /^none\b/i.test(t), runbook: name, file, when, ok: /^none\b/i.test(t) || (!!file && when.split(' ').length >= 3) };
-}
-// The user sees each runbook or skill the agent actually opens, once per turn: "running the X runbook". (Lesson (the
-// user): "any runbook that anzuelo helps the ai agent run will need the anzuelo is running x runbook")
-const RUNNING = 'running-shown.json';
-// (and each one it changes: "improving the X runbook". Lesson (the user): "i want anzuelo to tell me that its upgrading x
-// run book")
-export function runningLine(d) {
-  const name = d.tool_name || '', inp = d.tool_input || {};
-  if (/^(Edit|Write|MultiEdit)$/.test(name)) {
-    const m = /(?:^|\/)(?:docs\/playbooks\/([\w-]+)\.md|skills\/([\w-]+)\/SKILL\.md|tools\/starter\/runbooks\/([\w-]+)\.md)$/.exec(String(inp.file_path || '').replace(/\\/g, '/'));
-    const n = m && (m[1] || m[2] || m[3]), f = n && [`docs/playbooks/${n}.md`, `tools/starter/runbooks/${n}.md`, `skills/${n}/SKILL.md`].find(exists);
-    const turnAt = readJSON(stateFile('turn.json'), {}).at || '', st = readJSON(stateFile(RUNNING), {}), seen = st.turn === turnAt ? st.names || [] : [];
-    if (!f || n.startsWith('_') || seen.includes(`edit:${n}`)) return '';
-    writeState(RUNNING, { turn: turnAt, names: [...seen, `edit:${n}`] });
-    return `${brand()} 🔧 improving the ${n} ${f.startsWith('skills/') ? 'skill' : 'runbook'}`;
-  }
-  const text = name === 'Read' ? String(inp.file_path || '') : /^(Bash|PowerShell)$/.test(name) ? String(inp.command || '') : '';
-  const names = name === 'Skill' ? [String(inp.skill || inp.name || '').replace(/^.*:/, '')]
-    : [...text.replace(/\\/g, '/').matchAll(/(?:docs\/playbooks\/([\w-]+)\.md|skills\/([\w-]+)\/SKILL\.md|tools\/starter\/runbooks\/([\w-]+)\.md)/g)].map(m => m[1] || m[2] || m[3]);
-  const turnAt = readJSON(stateFile('turn.json'), {}).at || '', st = readJSON(stateFile(RUNNING), {}), seen = st.turn === turnAt ? st.names || [] : [];
-  // (a skill run, or the runbook routed from the user's prompt: one read for reference or named in a command is not run.
-  // Lesson (2026-11-12): runbooks only probed by routing tests showed as "running")
-  const routed = String((V2_TURN && SID ? V2_TURN(SID)?.runbook : '') || '').replace(/^.*\//, '').replace(/\.md$/, '');
-  const fresh = [...new Set(names)].filter(n => n && (name === 'Skill' || n === routed) && !seen.includes(n) && (exists(`docs/playbooks/${n}.md`) || exists(`skills/${n}/SKILL.md`) || exists(`tools/starter/runbooks/${n}.md`)));
-  if (!fresh.length) return '';
-  writeState(RUNNING, { turn: turnAt, names: [...seen, ...fresh] });
-  const file = n => [`docs/playbooks/${n}.md`, `tools/starter/runbooks/${n}.md`, `skills/${n}/SKILL.md`].find(exists);
-  const count = n => { const k = ledgerItems(read(abs(file(n)))).length; return k ? ` (✅ ${k} item${k > 1 ? 's' : ''} to check off)` : ''; };
-  return fresh.map(n => (file(n).startsWith('skills/') ? `${brand()} ⚡ running the ${n} skill` : `${brand()} 📖 running the ${n} runbook`) + count(n)).join('\n');
 }
 // REQ: upset-acknowledged. When the user sounds upset, nothing gets changed or run until the agent has written its
 // "Issue:" line (learn-from-upset step 1), which shows the user "acknowledged" at once; "Issue: none - <why>" when the
@@ -2622,28 +2566,6 @@ export function upsetUnacknowledged(name, inp, tp = '') {
   const why = !it ? ' An Issue line written in this same reply is not visible to this check yet: append that same line to the notes, unchanged.'
     : !it.file ? ` Your Issue line names no runbook or skill that exists${it.runbook ? ` ("${it.runbook}" was not found)` : ''}.` : ' Your Issue line has no "fixed when" outcome of at least 3 words.';
   return `REQ: upset-acknowledged. The user sounds upset, and has not been shown that you understood yet.${why} First open skills/learn-from-upset/SKILL.md, pick the runbook or skill that finds the root cause and fixes this (DIRECTORY.md; debug for a bug), and write one line to ${NOTES_FILE}: "Issue: <what went wrong, in general terms> | runbook: <name> | fixed when: <a checkable outcome>" (the user sees it as "acknowledged" at once), or "Issue: none - <why>" if nothing is wrong (an Edit of that file, or a shell command that appends to it, goes through now; other changes wait). Then retry.`;
-}
-export function acknowledgedLine(p, data = {}) {
-  if (p !== '.cache/turn-notes.md') return '';
-  // (under v2 the turn's start is in v2's own record, and with none no note is this turn's. Lesson (the user, in the
-  // desktop app): v2 writes no turn.json, so a new session read the whole shared notes file and showed another
-  // session's old "acknowledged" line at its first tool call)
-  const v2at = engineOf() === 'v2' ? (V2_TURN && SID ? V2_TURN(SID)?.at : '') || '' : null;
-  if (v2at === '') return '';
-  const turn = v2at || readJSON(stateFile('turn.json'), {}).at || '', was = readJSON(stateFile(ACKED), {});
-  // (this turn's notes only, and an issue no earlier turn acknowledged: the notes file carries over between turns.
-  // Lesson (probe): a later, unrelated turn showed the earlier turn's "acknowledged" at its first tool call)
-  // (the problem, the runbook that will fix it, and what fixed means; shown only once all three are there)
-  // (the line must be this session's own: its call wrote it (this one, or one in its transcript), not a peer's in the
-  // shared notes file; the summary its first clause, whole. Lesson (2026-11-12): a peer's Issue line showed, cut mid-word)
-  const it = issueParts(lastIssue(turnNotes(Date.parse(turn) || 0))), issue = clip(it.problem);
-  // (compared without quotes and backslashes: in a call's JSON, or a shell echo, a quote is escaped. Lesson (2026-11-13):
-  // every Issue line that quoted something showed nothing, in every write form)
-  const bare = x => String(x).replace(/["'`\\]/g, ''), has = (o, s) => bare(JSON.stringify(o || {})).includes(bare(s));
-  const own = s => !!s && (has(data.tool_input, s) || (() => { try { return transcriptRows(data.transcript_path || '').some(r => r.type === 'assistant' && (r.message?.content || []).some(b => b?.type === 'tool_use' && /turn-notes|hooks\.mjs["']?\s+note\b/.test(JSON.stringify(b.input || {})) && has(b.input, s))); } catch { return false;} })());
-  if (!issue || it.none || !it.ok || (v2at !== null && !own(it.problem.slice(0, 40))) || was.issue === issue || (was.past || []).includes(issue)) return '';
-  writeState(ACKED, { turn, issue, past: [...(was.past || []), ...(was.issue && was.turn !== turn ? [was.issue] : [])].slice(-20) });
-  return `${brand()} 🚨 acknowledged: ${issue}`;
 }
 // the named runbook's "Done when" checklist, for the agent, when the issue is acknowledged (checked at Stop)
 export function issueChecklist() {
