@@ -1992,6 +1992,18 @@ report(onStop({ stop_hook_active: true, transcript_path: transcript([user('add a
     const sr = path.join(dir, 'tools/starter/runbooks'); fs.mkdirSync(sr, { recursive: true }); fs.writeFileSync(path.join(sr, 'improvement-loop.md'), '---\nname: improvement-loop\ntriggers: do multiple tests\n---\n# Loop\n');
     const marker = fs.existsSync(path.join(dir, '.starter-template')), inProject = marker ? null : rbs().some(b => /tools\/starter\/runbooks/.test(b.file)); fs.rmSync(path.join(dir, 'tools/starter'), { recursive: true, force: true });
     report(!filler && !rule && !verbs && !quoted && !adverbs && lines?.file === 'docs/playbooks/status-lines.md' && real?.file === 'docs/playbooks/invoices.md' && inProject !== true, 'route: filler words and common verbs never make a runbook guess, a real match still does, and a project never lists the starter\'s own runbooks', JSON.stringify({ filler, rule, verbs, quoted, adverbs, lines, real, marker, inProject })); }
+  // (browser safety: Playwright's bundled Chromium and JSON that only mentions a browser pass; a script launching the
+  // installed Chrome or Edge, or JSON settings that do, are flagged. Oversight, 2026-12-13)
+  { const B = await import(new URL('../../browser-safety.mjs', import.meta.url).href).catch(() => null), f = (n, t) => B ? B.drivesInstalledBrowser(n, t) : null;
+    const pass = { bundled: f('drive.mjs', "const b = await chromium.launch({ headless: true });"), bundledWin: f('x.mjs', "const p = 'ms-playwright/chromium-1140/chrome-win/chrome.exe';"),
+      text: f('bank.json', '{"q": "2 explorer.exe started chrome.exe, then msedge.exe", "a": "Edge with --no-sandbox is unsafe"}') };
+    const flag = { installed: f('drive.mjs', "const b = await chromium.launch({ executablePath: CHROME, args: ['--no-sandbox'] });"), channel: f('d.ts', "chromium.launch({ channel: 'msedge' })"),
+      winPath: f('d.py', "p = 'C:\\\\Program Files\\\\Google\\\\Chrome\\\\Application\\\\chrome.exe'"), linuxPath: f('d.sh', 'exec /usr/bin/google-chrome --headless'),
+      profile: f('d.mjs', "userDataDir: process.env.LOCALAPPDATA + '/Google/Chrome/User Data'"), sandbox: f('d.mjs', "chromium.launch({ args: ['--no-sandbox'] })"),
+      jsonKey: f('cfg.json', '{"use": {"channel": "chrome"}}'), jsonPath: f('cfg.json', '{"executablePath": "/usr/bin/chromium"}') };
+    const wired = /drivesInstalledBrowser\(f, read\(abs\(f\)\)\)/.test(fs.readFileSync(new URL('../../audit.mjs', import.meta.url), 'utf8'));
+    report(!!B && Object.values(pass).every(v => v === false) && Object.values(flag).every(v => v === true) && wired,
+      'browser safety: Playwright\'s bundled Chromium and JSON text that mentions a browser pass; launching the installed Chrome or Edge (path, channel, profile, --no-sandbox) is flagged, in code and in JSON settings', JSON.stringify({ pass, flag, wired })); }
   // (an engine clone made before its remote's history was rewritten: the upgrade names the rewritten twin of its commit
   // and prints the recovery, a backup branch first and then the reset, and runs neither. Oversight, 2026-12-13)
   { const H = await import(new URL('../../engine-history.mjs', import.meta.url).href).catch(() => null), d = testDir('hist-split-'), up = path.join(d, 'up'), cl = path.join(d, 'clone');

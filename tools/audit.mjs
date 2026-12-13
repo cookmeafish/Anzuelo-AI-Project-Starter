@@ -27,6 +27,7 @@ import { keepsHooksPath } from './hooks/wire.mjs';
 import { rulesMarks } from './hooks/sync.mjs';
 import { lostChecks, lostLine } from './checks-gap.mjs';
 import { starterOnly, notShipped } from './template-files.mjs';
+import { drivesInstalledBrowser } from './browser-safety.mjs';
 // The v2 parity ratchet (see "every REQ tag is enforced and tested"): requirement tags no v2 test names yet, and the day
 // it began. Each port lowers the number in the same commit.
 // (the number is a record, tools/starter/reviews/v2-untested.txt, that this audit lowers itself when fewer tags lack a
@@ -592,9 +593,9 @@ if (isRepo) await (async () => { const { publishCheck } = await import('./hooks/
 }); })();
 
 sweep('browser safety (never the installed Chrome/Edge)', () => {
-  const rx = /executablePath\s*[:=]|channel\s*:\s*['"](chrome|msedge)['"]|CHROME_BIN|(?<!chrome-win(64)?[\\/])(chrome|msedge)\.exe/i;
-  const files = walk('', p => /\.(mjs|cjs|js|ts|py|ps1|sh|bat|cmd|json)$/.test(p) && !p.startsWith('tools/hooks/') && p !== 'tools/audit.mjs', [], /^(\.git|node_modules|\.starter|state)$/);
-  return { fail: files.filter(f => rx.test(read(abs(f)))).map(f => `${f} drives the installed browser (agent copies in ignored folders count too)`) };
+  // (one rule, tools/browser-safety.mjs: JSON is data, only its launch settings count)
+  const files = walk('', p => /\.(mjs|cjs|js|ts|py|ps1|sh|bat|cmd|json)$/.test(p) && !p.startsWith('tools/hooks/') && !['tools/audit.mjs', 'tools/browser-safety.mjs'].includes(p), [], /^(\.git|node_modules|\.starter|state)$/);
+  return { fail: files.filter(f => drivesInstalledBrowser(f, read(abs(f)))).map(f => `${f} drives the installed browser (agent copies in ignored folders count too)`) };
 });
 
 sweep('git hygiene', () => {
