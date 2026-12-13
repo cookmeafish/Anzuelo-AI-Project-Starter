@@ -2948,7 +2948,7 @@ if (STARTER_REPO) {
     cacheKept: read(path.join(pm, '.cache/app/keep.txt')) === 'the app\'s own\n' && gitq(pm, 'ls-files', '--error-unmatch', '.cache/app/keep.txt').status === 0,
     noRootDirectory: !fs.existsSync(path.join(pm, 'DIRECTORY.md')) && fs.existsSync(path.join(pm, '.anzuelo/local/DIRECTORY.md')),
     codexHooks: cx.includes('.anzuelo/engine/tools/hooks/hooks.mjs') && cx.includes('own-codex.mjs'),
-    codexRules: ag.includes('.anzuelo/engine/AGENTS.md') && fs.existsSync(path.join(pm, '.anzuelo/engine/AGENTS.md')) && ag.length < 1000,
+    codexRules: ag.includes('<!-- anzuelo:rules') && ag.includes(read(path.join(pm, '.anzuelo/engine/AGENTS.md')).split('\n').find(l => /^## Hard rules/.test(l)) || '\0') && gitq(pm, 'ls-files', '--error-unmatch', 'AGENTS.md').status !== 0 && gitq(pm, 'check-ignore', '-q', 'AGENTS.md').status === 0,
   };
   // (a kept runbook's generated skill is made again in the project, from the engine's listing: removed, then a sync)
   let regenerated = false;
@@ -2975,7 +2975,7 @@ if (STARTER_REPO) {
     'move-to-anzuelo: a moved project keeps its own runbook tracked in the project and listed by the engine, its edited engine runbook and skill script as local copies, its hook setting and project check, its records and tracked plan, gets the plans README, shows no setup or adopted defaults, runs its hooks, and a second run changes nothing; a plain remove then install loses some of these',
     JSON.stringify({ status: mv?.status, moved: km, readme, hooksRun, idem, againStatus: again?.status, plain: kp, err: `${mv?.stderr || ''}`.slice(-400) }));
   report(!!pm && mv?.status === 0 && all(extra) && regenerated,
-    'move-to-anzuelo: the dry run names a dropped engine data file, a tracked .cache file and an untracked file; the move is one plain commit on the branch without the untracked file, the tracked .cache file stays, the root DIRECTORY.md goes, Codex keeps the engine\'s and the project\'s own hooks and gets the rules through a root AGENTS.md pointer, and a kept runbook\'s skill is generated again in the project',
+    'move-to-anzuelo: the dry run names a dropped engine data file, a tracked .cache file and an untracked file; the move is one plain commit on the branch without the untracked file, the tracked .cache file stays, the root DIRECTORY.md goes, Codex keeps the engine\'s and the project\'s own hooks and gets the rules inline in a root AGENTS.md kept out of git, and a kept runbook\'s skill is generated again in the project',
     JSON.stringify({ extra, regenerated, dry: `${dry?.stdout || ''}`.slice(0, 600) }));
   // (3) a failure forced mid-move rolls back to the same bytes, commit, tags and hooks path; nothing set aside is left
   // (and an error thrown mid-move, as a failed file copy would, rolls back the same way: every error, not only the
@@ -2985,10 +2985,20 @@ if (STARTER_REPO) {
     const rb = pr ? move(pr, '--apply', how, at) : null, r1 = pr ? snap(pr) : null;
     rolls[`${how} ${at}`] = { ok: rb?.status === 1 && /Rolled back/.test(rb?.stderr || '') && (how === '--fail-at' || /unexpected error/.test(rb?.stderr || '')) && !r1?.error && JSON.stringify(r0) === JSON.stringify(r1), err: r1?.error || `${rb?.stderr || ''}`.slice(-160) };
   }
+  // (the rollback removes only this project's own state folder, by its exact name: a neighbour's folder whose name
+  // shares the prefix, made while the move runs, stays. Review of the move, 2026-12-13: it matched by prefix)
+  const home = path.join(u, 'home'), nb = [path.join(home, '.anzuelo-state', 'rollback-neighbour-1a2b3c4d'), path.join(home, '.anzuelo-state', 'rollbackish')];
+  const { spawn } = await import('node:child_process');
+  const neighbours = !pr ? null : await new Promise(res => {
+    const c = spawn(process.execPath, [path.join(root, 'tools/starter/move-to-anzuelo.mjs'), pr, '--apply', '--quick', '--throw-at', 'after-install', '--backup-dir', path.join(u, 'backups')], { env: { ...envM, HOME: home } });
+    let made = false, out = ''; c.stderr.on('data', () => { });
+    c.stdout.on('data', d => { out += d; if (!made && /Backup:/.test(out)) { made = true; for (const x of nb) fs.mkdirSync(x, { recursive: true }); } });
+    c.on('close', code => res({ code, made, kept: nb.every(x => fs.existsSync(x)), same: JSON.stringify(snap(pr)) === JSON.stringify(r0) }));
+  });
   const leftAside = fs.readdirSync(u).filter(n => /^rollback\.failed-move-/.test(n));
-  report(!!pr && Object.values(rolls).every(r => r.ok) && !leftAside.length,
-    'move-to-anzuelo: a failure forced after the carry-over, and an error thrown after the install or the carry-over, each roll the project back to identical files, commit, tags and git hooks path, with nothing left set aside',
-    JSON.stringify({ rolls, leftAside }));
+  report(!!pr && Object.values(rolls).every(r => r.ok) && !leftAside.length && neighbours?.code === 1 && neighbours.made && neighbours.kept && neighbours.same,
+    'move-to-anzuelo: a failure forced after the carry-over, and an error thrown after the install or the carry-over, each roll the project back to identical files, commit, tags and git hooks path, with nothing left set aside, and another project\'s state folder whose name shares the prefix is left alone',
+    JSON.stringify({ rolls, leftAside, neighbours }));
   // (4) each refusal names its reason and changes nothing: both layouts at once, uncommitted changes, edited engine
   // code, a git operation in progress, a detached HEAD, a plan already in .anzuelo/local; (5) a starter without its git
   // history cannot tell the project's edits apart, so it refuses
@@ -3008,6 +3018,55 @@ if (STARTER_REPO) {
   report(!!pf && Object.keys(refusals).length === 6 && Object.values(refusals).every(v => v === 'ok') && nr?.status === 1 && /no git history/.test(nr?.stderr || '') && fs.existsSync(P('tools/hooks/hooks.mjs')),
     'move-to-anzuelo: it refuses, naming why and changing nothing, with both layouts at once, uncommitted changes, edited engine code, a merge in progress, a detached HEAD, a plan already in .anzuelo/local, and from a starter without its git history',
     JSON.stringify({ refusals, noGit: nr?.status, err: `${nr?.stderr || ''}`.slice(-200) }));
+  // (Codex reads only the root AGENTS.md and follows no import: in a fresh engine-outside install, sync writes the rules
+  // the engine loads into a marked block there. Block only, the file is per machine and kept out of git; with the
+  // project's own text it is the project's file (no ignore line), that text never touched, and the block follows the
+  // rules (a local copy wins); uninstall takes the block out, and a block-only file goes with its ignore line. Review of
+  // the move, 2026-12-13)
+  const fresh = name => { const p = path.join(u, name); fs.mkdirSync(p); gitq(p, 'init', '-q'); fs.writeFileSync(path.join(p, 'README.md'), '# An app\n'); gitq(p, 'add', '-A'); gitq(p, 'commit', '-q', '-m', 'app');
+    const r = spawnSync(process.execPath, [path.join(root, 'tools/starter.mjs'), 'install', p, '--private', 'no'], { encoding: 'utf8', timeout: 600000, env: { ...envM, HOME: home } }); return r.status === 0 ? p : null; };
+  const hk = (p, ...a) => spawnSync(process.execPath, a, { cwd: p, encoding: 'utf8', timeout: 300000, env: { ...envM, HOME: home } });
+  const ignoreLines = p => [path.join(p, '.gitignore'), path.join(p, '.git/info/exclude')].map(read).join('\n').split('\n').filter(l => l === '/AGENTS.md').length;
+  const OWN = '# An app\n\nOwn notes for every agent.\n', blocks = t => (t.match(/<!-- anzuelo:rules/g) || []).length;
+  const fa = fresh('rules-own'), fb = fresh('rules-only'), rs = {};
+  if (fa) {
+    const t0 = read(path.join(fa, 'AGENTS.md')), engRule = read(path.join(fa, '.anzuelo/engine/AGENTS.md')).split('\n').find(l => /^## Hard rules/.test(l)) || '\0';
+    rs.blockOnly = blocks(t0) === 1 && t0.includes(engRule) && !t0.replace(/<!-- anzuelo:rules[^\n]*-->\n[\s\S]*?<!-- \/anzuelo:rules -->\n?/, '').trim() && ignoreLines(fa) === 1 && gitq(fa, 'check-ignore', '-q', 'AGENTS.md').status === 0 && !gitq(fa, 'status', '--porcelain', '--', 'AGENTS.md').stdout.trim();
+    fs.writeFileSync(path.join(fa, 'AGENTS.md'), `${OWN}\n${t0}`); hk(fa, '.anzuelo/engine/tools/hooks/hooks.mjs', 'sync');
+    const t1 = read(path.join(fa, 'AGENTS.md'));
+    rs.projectsFile = t1.startsWith(OWN) && blocks(t1) === 1 && ignoreLines(fa) === 0 && gitq(fa, 'check-ignore', '-q', 'AGENTS.md').status !== 0;
+    fs.writeFileSync(path.join(fa, '.anzuelo/local/AGENTS.md'), `${read(path.join(fa, '.anzuelo/engine/AGENTS.md'))}\n- zzlocal: a rule this project added\n`); hk(fa, '.anzuelo/engine/tools/hooks/hooks.mjs', 'sync');
+    const t2 = read(path.join(fa, 'AGENTS.md'));
+    rs.followsRules = t2.startsWith(OWN) && blocks(t2) === 1 && t2.includes('zzlocal');
+    const un = hk(fa, '.anzuelo/engine/tools/starter.mjs', 'uninstall');
+    rs.uninstallKeepsOwn = un.status === 0 && read(path.join(fa, 'AGENTS.md')) === OWN;
+  }
+  if (fb) { const un = hk(fb, '.anzuelo/engine/tools/starter.mjs', 'uninstall'); rs.uninstallBlockOnly = un.status === 0 && !fs.existsSync(path.join(fb, 'AGENTS.md')) && ignoreLines(fb) === 0; }
+  const { GITIGNORE_MARK } = await import((await import('node:url')).pathToFileURL(path.join(root, 'tools/hooks/wire.mjs')).href);
+  rs.markPinned = read(path.join(root, 'tools/hooks/sync.mjs')).includes(`'${GITIGNORE_MARK}'`);
+  report(!!fa && !!fb && Object.keys(rs).length === 6 && Object.values(rs).every(Boolean),
+    'rules block: a fresh engine-outside install gets the rules inline in the root AGENTS.md, block only and kept out of git; the project\'s own text there makes it the project\'s file (no ignore line), never touched, while the block follows the rules a local copy changes; uninstall takes the block out and keeps the project\'s text, and a block-only file goes with its ignore line',
+    JSON.stringify(rs));
+  // (a repository with worktrees keeps git's hooks path (wire says so at install); the audit warns, naming the guard,
+  // and never fails "git hooks are not enabled". Lesson (a project, 2026-12-13): the upgrade and the audit contradicted each other)
+  { const p = path.join(u, 'hooks-wt'); fs.mkdirSync(p); gitq(p, 'init', '-q'); fs.writeFileSync(path.join(p, 'README.md'), '# An app\n'); gitq(p, 'add', '-A'); gitq(p, 'commit', '-q', '-m', 'app'); gitq(p, 'worktree', 'add', '-q', path.join(u, 'hooks-wt-2'), '-b', 'side');
+    const ins = spawnSync(process.execPath, [path.join(root, 'tools/starter.mjs'), 'install', p, '--private', 'no'], { encoding: 'utf8', timeout: 600000, env: { ...envM, HOME: home } });
+    const au = ins.status === 0 ? hk(p, '.anzuelo/engine/tools/audit.mjs') : null, out = `${au?.stdout || ''}${au?.stderr || ''}`;
+    const wt = { installed: ins.status === 0, said: /uses git LFS or worktrees/.test(`${ins.stdout}`), hooksPathUnset: !gitq(p, 'config', 'core.hooksPath').stdout.trim(), noFail: !!au && !/git hooks are not enabled/.test(out), warns: /in-session guard checks the agent's commits/.test(out) };
+    report(Object.values(wt).every(Boolean), 'audit: a repository with worktrees, whose hooks path the install kept as it is, gets a warning naming the in-session guard, never "git hooks are not enabled"', JSON.stringify(wt)); }
+}
+if (STARTER_REPO) { // (an upgrade copies every module an engine module imports. Lesson (a project, 2026-12-13): a new one was missing from the list, and the project's audit crashed)
+  const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
+  const eng = (() => { try { return JSON.parse(spawnSync(process.execPath, [path.join(root, 'tools/new-project.mjs'), '--engine-files'], { encoding: 'utf8', timeout: 60000 }).stdout); } catch { return []; } })(), missing = [];
+  for (const f of eng.filter(x => x.endsWith('.mjs'))) for (const m of fs.readFileSync(path.join(root, f), 'utf8').matchAll(/(?:\bfrom\s*|\bimport\s*\(?\s*)['"](\.{1,2}\/[^'"]+\.mjs)['"]/g)) {
+    const r = path.posix.normalize(path.posix.join(path.posix.dirname(f), m[1])); if (r.startsWith('tools/') && !r.startsWith('tools/starter/') && fs.existsSync(path.join(root, r)) && !eng.includes(r)) missing.push(r); }
+  report(eng.length > 50 && eng.includes('tools/audit.mjs') && !missing.length, 'engine files: every module an engine module imports is on the engine list, so an upgrade copies it', JSON.stringify({ n: eng.length, missing: [...new Set(missing)] }));
+}
+{ // (the proof is never written into a project's engine folder; elsewhere it is. Lesson (two projects, 2026-12-13): the leftover stopped the next update)
+  const { writeProof, PROOF_FILE } = await import('../selftest-cache.mjs'), d = testDir('proofclone-'), eng = path.join(d, 'p', '.anzuelo', 'engine'), plain = path.join(d, 'starter');
+  for (const x of [eng, plain]) fs.mkdirSync(path.join(x, 'tools/hooks'), { recursive: true });
+  const pw = { clone: writeProof(eng, 'e'.repeat(24), 5), cloneFile: fs.existsSync(path.join(eng, PROOF_FILE)), plain: writeProof(plain, 'e'.repeat(24), 5), plainFile: fs.existsSync(path.join(plain, PROOF_FILE)) };
+  report(!pw.clone && !pw.cloneFile && pw.plain && pw.plainFile, 'proof: a run inside a project\'s engine folder (.anzuelo/engine) never writes the engine proof there; the starter\'s own run does', JSON.stringify(pw));
 }
 if (STARTER_REPO) { // (the starter's own text; a project may have no AGENTS.md)
   const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
@@ -4113,8 +4172,9 @@ report(!printed.length && logged.length === 2 && /Runbook: open docs\/playbooks\
       report(/^⚓ .+? ⏸️ paused: nothing new starts/.test(pz.typed) && !/⏸️/.test(pz.relayed) && !/⏸️/.test(pz.plain), 'start: a pause the user typed shows the ⏸️ paused line; a relayed pause or an ordinary prompt does not', JSON.stringify(pz)); }
     // (outward-gate judges the destination: a two-way task to a local MCP server (same machine, nothing leaves; config localMcpServers) is not outward; a one-way task there, and a mail or chat tool, still are. Owner's standing choice, 2026-12-08: local AI first)
     { const og = (tool_name, tool_input = {}) => /REQ: outward-gate/.test(guard({ session_id: '', tool_name, tool_input }, base) || '');
-      const mg = { twoWay: og('mcp__local-ai__submit_local_task', { project: 'x', task: 'add a test' }), oneWay: og('mcp__local-ai__submit_local_task', { project: 'x', task: 'scan', mode: 'one_way' }), mail: og('mcp__mailer__send_email', { to: 'a@b.c' }), chat: og('mcp__chat__post_message', { text: 'hi' }) };
-      report(!mg.twoWay && mg.oneWay && mg.mail && mg.chat, 'guard: a two-way task to a local MCP server is not outward; a one-way task there, mail and chat still need the user\'s OK', JSON.stringify(mg)); }
+      const mg = { twoWay: og('mcp__local-ai__submit_local_task', { project: 'x', task: 'add a test' }), oneWay: og('mcp__local-ai__submit_local_task', { project: 'x', task: 'scan', mode: 'one_way' }), mail: og('mcp__mailer__send_email', { to: 'a@b.c' }), chat: og('mcp__chat__post_message', { text: 'hi' }),
+        form: og('mcp__browser__submit_form', { selector: '#signup' }) }; // (a web form submit is outward: insurance against a later widening of localMcpServers. Oversight, 2026-12-13)
+      report(!mg.twoWay && mg.oneWay && mg.mail && mg.chat && mg.form, 'guard: a two-way task to a local MCP server is not outward; a one-way task there, mail, chat and a web form submit still need the user\'s OK', JSON.stringify(mg)); }
     report(!data.some(hy) && src.every(hy), 'guard: sed -i or a heredoc into the scratchpad, temp or .cache (also through a variable the command sets) is data and passes; into src/ it is refused', JSON.stringify({ data: data.map(hy), src: src.map(hy) }));
     // (what runs, not what is quoted, for git-safety (shell.mjs actionText): a force-push string held as a JSON value, or
     // named in a heredoc note, passes; a real one, one inside bash -c, and one handed to execSync still refuse. Plan
@@ -4959,7 +5019,10 @@ if (STARTER_REPO) { // (the starter's install and uninstall)
   // lines.mjs (end 3,199 to 3,186) so the old engine uses the same filter without loading v2 (plan step 1b))
   // (base: 4,625 from 2026-12-08: the commit hook's two calls to the publish check (plan publish-safe-by-design); the
   // check itself, publish.mjs, loads only at commit time and is not counted)
-  const cap = { guard: 800, reminder: 400, end: 3200, base: 4625 }, ALL = 6000;
+  // (base: 4,660 from 2026-12-13, oversight's decision (option a, counted honestly): the rules block in the root
+  // AGENTS.md for Codex with the engine outside the project (sync.mjs syncRulesBlock and rulesIgnored), which a pointer
+  // file could not replace since Codex follows no import; and paths.mjs stateDirOf for the move's exact-name rollback)
+  const cap = { guard: 800, reminder: 400, end: 3200, base: 4660 }, ALL = 6000;
   const got = Object.fromEntries(Object.entries(parts).map(([k, fs_]) => [k, fs_.reduce((n, f) => n + size(f), 0)]));
   const lines = got.guard + got.reminder + got.end;
   const checks = [...(/const list = \[([^\]]*)\]/.exec(fs.readFileSync(path.join(here, 'end.mjs'), 'utf8'))?.[1] || '').matchAll(/\.\.\.(?:H\()?(\w+)\(/g)].filter(m => m[1] !== 'H').length; // (H(...) marks a held source: the check inside counts, the mark does not)
@@ -5452,7 +5515,8 @@ if (STARTER_REPO) { // (the starter's install and uninstall)
       const got = CP ? CP(doc, ['guard-a', 'stray']) : ['none'];
       report(got.length === 3 && got.some(p => /Clean turns stay quiet/.test(p)) && got.some(p => /guard-z/.test(p)) && got.some(p => /stray/.test(p)) && !got.some(p => /acknowledged/.test(p)), 'audit: the real-turn contract: a behavior with no fixture and no "waiting:" reason fails, as do a named fixture that is missing and a fixture no behavior names', JSON.stringify(got)); }
     // (a filler word inside a markdown link or image target is a file name nobody reads, not writing; the same word in the text still counts. Item 1c, from a project)
-    { const { writingProblems: wp } = await import('../writing.mjs'), inTarget = wp('See the [setup notes](docs/delve-setup.md) and ![map](img/in-conclusion.png).', undefined, 'file'), inText = wp('We delve into the [setup notes](docs/setup.md).', undefined, 'file');
+    // (judged with the engine's own defaults, never the project's config: a project's own filler list may lack the word. Lesson (a project, 2026-12-13): its list emptied both results)
+    { const { writingProblems: wp } = await import('../writing.mjs'), dcfg = JSON.parse(fs.readFileSync(path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'defaults.json'), 'utf8')), inTarget = wp('See the [setup notes](docs/delve-setup.md) and ![map](img/in-conclusion.png).', dcfg, 'file'), inText = wp('We delve into the [setup notes](docs/setup.md).', dcfg, 'file');
       report(!inTarget.length && inText.some(p => /delve/.test(p)), 'writing: a filler word in a link or image target is not flagged; in the text it is', JSON.stringify({ inTarget, inText })); }
     // (ordinary advice with "ignore" in it is no instruction to an AI. Item 1c, from a project: a game guide's "ignore her" was flagged)
     { const { INJ_PLANTED: P, INJ_AIMED: A } = await import('../injection.mjs'), advice = 'When the healer calls for help, ignore her and focus the boss. Ignore the adds until phase two.';

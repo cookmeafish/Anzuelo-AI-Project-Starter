@@ -275,8 +275,11 @@ the first draft was wrong on config.json (--remove keeps it) and on folder-level
   change log says "moved", not "installed". config.json is compared before and after: only the intended keys change.
 - Rules load once: the root CLAUDE.md copy goes, and AGENTS.md loses the old copy of the engine rules (compared with
   the shipped AGENTS.md first: an edit the project made to the rules part is reported and kept, never dropped). The
-  root AGENTS.md becomes a short pointer to `.anzuelo/engine/AGENTS.md` (and the local copy), so Codex and other
-  agents that read the root file still get the rules and it never goes stale. The old root DIRECTORY.md goes (the
+  root AGENTS.md holds the rules inline in a marked block (`<!-- anzuelo:rules -->`) that each sync rewrites from the
+  rules in use (a local copy wins), because Codex reads only the root file and follows no import; the project's own
+  text there is never touched. Block only, the file is per machine and kept out of git (an ignore line under the
+  engine's mark); with the project's own text it is the project's file. `starter.mjs uninstall` takes the block out
+  (a block-only file goes, with its ignore line). Fresh installs get the same block. The old root DIRECTORY.md goes (the
   engine makes it in .anzuelo/local). Codex: `.codex/hooks.json` is rewired to `.anzuelo/engine` (install keeps the
   old file but does not update it); a failed wire or unreadable file rolls back, and the proof checks the project's
   own Codex hooks are all still there.

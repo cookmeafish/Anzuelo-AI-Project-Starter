@@ -106,6 +106,9 @@ export function readProof(dir) { try { const j = JSON.parse(fs.readFileSync(path
 // commit the run tested, when its files were exactly that commit's (testedCommit); a run on changed files leaves it out.
 // `speed`: whether each suite's time limits were judged with the machine to itself ({ stop, v2 }), not only noted.
 export function writeProof(dir, engine, tests, commit = null, speed = null) {
+  // (never into a project's engine folder: that clone is read-only and its proof is the release's. Lesson (two projects,
+  // 2026-12-13): a project's own self-test ran there as "the starter", rewrote the proof, and the leftover stopped the next update)
+  if (/[\\/]\.anzuelo[\\/]engine$/.test(path.resolve(dir))) return false;
   const now = readProof(dir);
   if (now && now.engine === engine && now.tests === tests && (!commit || now.commit === commit) && JSON.stringify(now.speed ?? null) === JSON.stringify(speed)) return false;
   fs.writeFileSync(path.join(dir, PROOF_FILE), JSON.stringify({ _comment: 'Written by tools/hooks/selfcheck.mjs in the starter when every test passes: the hash of the engine those tests ran on, and the commit they tested when the files were exactly that commit. A project whose engine hashes the same reuses that result (tools/hooks/selftest-cache.mjs); the starter is pushed only for that commit (git-guard.mjs pre-push). Do not edit.', engine, tests, ...(commit ? { commit } : {}), ...(speed ? { speed } : {}) }, null, 2) + '\n');

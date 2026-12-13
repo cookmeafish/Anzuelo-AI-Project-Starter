@@ -49,8 +49,8 @@ export const stateOutside = (local, project) => { try { if (JSON.parse(fs.readFi
   // never into the user's profile. Lesson (2026-11-13): test installs left state folders in the real profile)
   // (named by its whole place under the temp folder, so removing a test folder removes the state of every project in it:
   // testtmp.mjs. Lesson (release chain, 2026-11-13): state kept an hour after its test grew the temp folder past budget)
-  const t = testStateName(project); if (t) return path.join(os.tmpdir(), 'anzuelo-tests', 'state', t);
-  return path.join(os.homedir(), '.anzuelo-state', `${path.basename(project).replace(/[^\w.-]+/g, '-')}-${createHash('sha1').update(path.resolve(project).toLowerCase()).digest('hex').slice(0, 8)}`); };
+  return stateDirOf(project); };
+export const stateDirOf = project => { const t = testStateName(project); return t ? path.join(os.tmpdir(), 'anzuelo-tests', 'state', t) : path.join(os.homedir(), '.anzuelo-state', `${path.basename(project).replace(/[^\w.-]+/g, '-')}-${createHash('sha1').update(path.resolve(project).toLowerCase()).digest('hex').slice(0, 8)}`); };
 export const testStateName = p => { const tmp = path.resolve(os.tmpdir()), r = path.relative(tmp, path.resolve(p)); return !r || r.startsWith('..') || path.isAbsolute(r) ? null : r.toLowerCase().replace(/[\\/]+/g, '~').replace(/[^\w.~-]+/g, '-'); };
 // When the engine came into the project (the install's record, else its file time): a turn or ask from before was never under it. Field report, 2026-11-13: held 4 rounds on asks from before the install
 export const engineSinceAt = local => { const f = path.join(local, 'pre-install.json'); try { return JSON.parse(fs.readFileSync(f, 'utf8')).at || fs.statSync(f).mtime.toISOString(); } catch { return ''; } };

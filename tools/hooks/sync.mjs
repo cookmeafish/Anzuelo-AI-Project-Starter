@@ -86,10 +86,41 @@ export const routableSkillsRead = (skillsDir) => {
 // (menu codes: tools/hooks/menu.mjs, shared with engine v2; moved whole 2026-11-10)
 export const menu = () => menuOf(ROOT);
 // ---------- shared checks ----------
+// The rules inline in the root AGENTS.md, for Codex (engine in .anzuelo/): a marked block refreshed from the rules the
+// engine loads (the local copy, else the engine's), the project's own text outside it never touched. A file holding
+// only the block is made per machine and kept out of git, like CLAUDE.local.md; once the project writes its own text
+// there, it is the project's file and the ignore line goes. Review of the move, 2026-12-13: a pointer to the rules
+// depended on the model choosing to open it.
+export const RULES_BLOCK = /<!-- anzuelo:rules[^\n]*-->\r?\n[\s\S]*?<!-- \/anzuelo:rules -->\r?\n?/;
+const RULES_IGNORE = '/AGENTS.md', IGNORE_MARK = '# The project engine and its wiring (made on each machine, never committed)'; // (wire.mjs GITIGNORE_MARK; a test pins them equal)
+function syncRulesBlock() {
+  try {
+    const agents = config().wireAgents; if (Array.isArray(agents) && !agents.map(String).includes('codex')) return true;
+    const f = path.join(PROJECT, 'AGENTS.md'), had = fs.existsSync(f) ? fs.readFileSync(f, 'utf8') : null, rules = read(where('AGENTS.md'));
+    if (!rules) return true;
+    const block = `<!-- anzuelo:rules: made by the engine from its rules on each sync; write outside this block -->\n${rules.replace(/\s*$/, '\n')}<!-- /anzuelo:rules -->\n`;
+    const next = had === null ? block : RULES_BLOCK.test(had) ? had.replace(RULES_BLOCK, () => block) : `${had.replace(/\s*$/, '\n\n')}${block}`;
+    if (next !== had) fs.writeFileSync(f, next);
+    rulesIgnored(!next.replace(RULES_BLOCK, '').trim());
+    return true;
+  } catch { return false; }
+}
+// The ignore line for a block-only AGENTS.md, right under the engine's mark in .gitignore or git's exclude file
+// (wherever the wiring put its block), added or taken out. No git process: the exclude file is found from .git.
+export function rulesIgnored(on, root = PROJECT) {
+  const gitDir = (() => { const g = path.join(root, '.git'); try { if (fs.statSync(g).isDirectory()) return g; const d = path.resolve(root, /^gitdir:\s*(.+)$/m.exec(fs.readFileSync(g, 'utf8'))[1].trim()); try { return path.resolve(d, fs.readFileSync(path.join(d, 'commondir'), 'utf8').trim()); } catch { return d; } } catch { return null; } })();
+  for (const g of [path.join(root, '.gitignore'), ...(gitDir ? [path.join(gitDir, 'info', 'exclude')] : [])]) {
+    let t; try { t = fs.readFileSync(g, 'utf8'); } catch { continue; }
+    const i = t.indexOf(IGNORE_MARK); if (i < 0) continue;
+    const eol = t.indexOf('\n', i) + 1 || t.length, has = t.slice(eol).split(/\r?\n/)[0] === RULES_IGNORE;
+    if (on && !has) fs.writeFileSync(g, `${t.slice(0, eol)}${eol === t.length && !t.endsWith('\n') ? '\n' : ''}${RULES_IGNORE}\n${t.slice(eol)}`);
+    if (!on && has) fs.writeFileSync(g, t.slice(0, eol) + t.slice(eol).replace(/^[^\n]*\n?/, ''));
+  }
+}
 export function syncTwin() {
   // (with the engine in .anzuelo/engine there is no twin: CLAUDE.local.md imports the rules, and a project's own
-  // CLAUDE.md is its own)
-  if (split) return true;
+  // CLAUDE.md is its own. Codex reads only the root AGENTS.md and follows no import: the rules go there inline, below)
+  if (split) return syncRulesBlock();
   // CLAUDE.md (Claude Code) and AGENTS.md (Codex and other agents) are twins: the newer one wins.
   // Only files that both declare the twin contract are synced. Lesson-in-advance: an adopted folder may have its own,
   // different CLAUDE.md and AGENTS.md, and an automatic "newer wins" copy would destroy one of them.

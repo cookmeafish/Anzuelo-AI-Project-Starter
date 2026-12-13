@@ -47,7 +47,7 @@ import os from 'node:os';
 import { spawnSync } from 'node:child_process';
 import { ROOT, usageOf } from './hooks/settings.mjs';
 import { STARTER_LINK, starterLink, starterSources } from './hooks/fit.mjs';
-import { syncAll } from './hooks/sync.mjs';
+import { syncAll, RULES_BLOCK, rulesIgnored } from './hooks/sync.mjs';
 import { setupCompleteness } from './hooks/setupinfo.mjs';
 import { noteEngineChange } from './hooks/upgrade.mjs';
 import { registry } from './packs.mjs';
@@ -322,6 +322,13 @@ export function splitUninstall(dry) {
   if (fs.existsSync(at('CLAUDE.local.md'))) {
     const t = fs.readFileSync(at('CLAUDE.local.md'), 'utf8'), rest = t.split(/\r?\n/).filter(l => !/^@\.anzuelo\/(local|engine)\/AGENTS\.md\s*$/.test(l)).join('\n').trim();
     if (rest !== t.trim()) { save('CLAUDE.local.md'); if (!dry) rest ? fs.writeFileSync(at('CLAUDE.local.md'), rest + '\n') : fs.rmSync(at('CLAUDE.local.md')); log.push(`unwired  CLAUDE.local.md (the engine's rules${rest ? '; your own lines kept' : ''})`); }
+  }
+  // (the rules block in the root AGENTS.md comes out, the project's own text kept; a file holding only the block goes,
+  // with its ignore line. Review of the move, 2026-12-13)
+  if (fs.existsSync(at('AGENTS.md')) && RULES_BLOCK.test(fs.readFileSync(at('AGENTS.md'), 'utf8'))) {
+    const rest = fs.readFileSync(at('AGENTS.md'), 'utf8').replace(RULES_BLOCK, '').replace(/\s*$/, '');
+    save('AGENTS.md'); if (!dry) { rest ? fs.writeFileSync(at('AGENTS.md'), rest + '\n') : fs.rmSync(at('AGENTS.md')); rulesIgnored(false, PROJECT); }
+    log.push(`unwired  AGENTS.md (the engine's rules block${rest ? '; your own text kept' : '; nothing else was in it, so it went'})`);
   }
   // (what install saved: git's hooks path and the agent files as they were before it; a file install made, holding only
   // what wiring adds, goes. Lesson (two field reports): a rollback left git's hooks path at the deleted engine)

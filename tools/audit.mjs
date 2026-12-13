@@ -23,6 +23,7 @@ import { termsMatcher, privateNameMasker, privateTarget } from './hooks/publish.
 import { listAll, split, ENGINE as ENGINE_DIR, PROJECT as PROJECT_DIR, LOCAL as LOCAL_DIR, keepList, kind, recordMap } from './hooks/paths.mjs';
 import { pending as alwaysPendingIn } from './always.mjs';
 import { clauseRowProblem, tagsInText, contractProblems, unknownHooks } from './hooks/reqrows.mjs';
+import { keepsHooksPath } from './hooks/wire.mjs';
 // The v2 parity ratchet (see "every REQ tag is enforced and tested"): requirement tags no v2 test names yet, and the day
 // it began. Each port lowers the number in the same commit.
 // (the number is a record, tools/starter/reviews/v2-untested.txt, that this audit lowers itself when fewer tags lack a
@@ -189,7 +190,9 @@ sweep('hooks wired for every agent', () => {
     // the project's own hooks are kept (wire.mjs); they pass when they call ours
     const own = hp || '.git/hooks', calls = ['commit-msg', 'pre-push', 'pre-commit'].every(g => /\.githooks\//.test(read(abs(`${own}/${g}`)) || ''));
     const real = hp || (exists('.git/hooks') && fs.readdirSync(abs('.git/hooks')).some(n => !n.endsWith('.sample')));
-    if (!real) fail.push('git hooks are not enabled: run node tools/hooks/wire.mjs');
+    // (LFS or worktrees: wire keeps git's hooks path on purpose (keepsHooksPath), and the in-session guard checks the agent's commits)
+    if (!real && split && keepsHooksPath(PROJECT_DIR)) warn.push('git hooks are not set: this repository uses git LFS or worktrees, so git\'s hooks path stays as it is; the in-session guard checks the agent\'s commits');
+    else if (!real) fail.push('git hooks are not enabled: run node tools/hooks/wire.mjs');
     else if (!calls) warn.push(`the project's own git hooks (${own}) don't call .githooks/commit-msg, pre-commit and pre-push, so git does not check AI attribution, secrets or .gitignore (the agent hooks still do)`);
   }
   return { fail, warn };

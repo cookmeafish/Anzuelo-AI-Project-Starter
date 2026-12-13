@@ -32,6 +32,12 @@ const hasHooks = d => HOOK_FILES.some(f => fs.existsSync(path.join(d, f)));
 // without the AI-credit and secret checks), and agent settings whose hook or status-line command runs a file that is
 // not there. Read at every session start and by the upgrade probe. Lesson (two field reports): a rolled-back move left
 // git's hooks path at a deleted folder, and nothing said so, so commits went unchecked.
+// (a repository with LFS or worktrees keeps git's hooks path as it is (see wire below); one test for wire and the audit,
+// so the audit never fails what wire chose. Lesson (a project, 2026-12-13): the upgrade said "stays as it is", the audit failed it)
+export const keepsHooksPath = dir => /filter\.lfs\./.test(spawnSync('git', ['config', '--local', '--get-regexp', '^filter\\.lfs\\.'], { cwd: dir, encoding: 'utf8' }).stdout || '')
+  || fs.existsSync(path.join(dir, '.git', 'lfs')) || /filter=lfs/.test((() => { try { return fs.readFileSync(path.join(dir, '.gitattributes'), 'utf8'); } catch { return ''; } })())
+  || (spawnSync('git', ['worktree', 'list', '--porcelain'], { cwd: dir, encoding: 'utf8' }).stdout || '').split(/\n(?=worktree )/).length > 1;
+
 export function wiringProblems(dir) {
   const out = [], at = (...p) => path.join(dir, ...p);
   if (fs.existsSync(at('.git'))) {
@@ -191,9 +197,7 @@ export function wire(dir, { dry = false } = {}) {
     // commits are still checked by the in-session guard. Lesson (a review of a large app, 2026-11-13))
     // (the repository's own LFS: its local config, its lfs folder or a filter=lfs line; Git for Windows turns LFS
     // filters on for the whole system, which says nothing about this repository)
-    else if (split && (/filter\.lfs\./.test(spawnSync('git', ['config', '--local', '--get-regexp', '^filter\\.lfs\\.'], { cwd: dir, encoding: 'utf8' }).stdout || '')
-      || fs.existsSync(path.join(dir, '.git', 'lfs')) || /filter=lfs/.test((() => { try { return fs.readFileSync(at('.gitattributes'), 'utf8'); } catch { return ''; } })())
-      || (spawnSync('git', ['worktree', 'list', '--porcelain'], { cwd: dir, encoding: 'utf8' }).stdout || '').split(/\n(?=worktree )/).length > 1))
+    else if (split && keepsHooksPath(dir))
       log.push('not set  git\'s hooks path: this repository uses git LFS or worktrees, so it stays as it is; the agent\'s commits are checked by the in-session guard');
     else {
       if (!dry) spawnSync('git', ['config', 'core.hooksPath', GITHOOKS], { cwd: dir });

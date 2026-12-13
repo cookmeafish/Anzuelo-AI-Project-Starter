@@ -80,6 +80,12 @@ for (const s of CORE_SKILLS) (function walk(d) {
   if (!fs.existsSync(at)) return;
   for (const n of fs.readdirSync(at)) { const p = `${d}/${n}`; fs.statSync(path.join(STARTER, p)).isDirectory() ? walk(p) : ENGINE.push(p); }
 })(`skills/${s}`);
+// (every module an engine module imports is engine too, followed through, so a new one can't be left off the list
+// above; the starter's own tools (tools/starter/) are not. Lesson (a project, 2026-12-13): a new module the audit
+// imports was missing from the hand list, upgrades never copied it, and the project's audit crashed on its import)
+for (let i = 0; i < ENGINE.length; i++) { const f = ENGINE[i]; if (!f.endsWith('.mjs')) continue; let t = ''; try { t = fs.readFileSync(path.join(STARTER, f), 'utf8'); } catch { continue; }
+  for (const m of t.matchAll(/(?:\bfrom\s*|\bimport\s*\(?\s*)['"](\.{1,2}\/[^'"]+\.mjs)['"]/g)) { const r = path.posix.normalize(path.posix.join(path.posix.dirname(f), m[1]));
+    if (r.startsWith('tools/') && !r.startsWith('tools/starter/') && !ENGINE.includes(r) && fs.existsSync(path.join(STARTER, r))) ENGINE.push(r); } }
 // (--engine-files: the list above as JSON, for the audit's "engine outside .anzuelo/" sweep: one list, kept here)
 if (process.argv.includes('--engine-files')) { console.log(JSON.stringify(ENGINE)); process.exit(0); }
 // Never copied into a project: the starter's own files, personal or machine state, and generated output.
@@ -556,6 +562,11 @@ if (flag('--upgrade') || (auto && madeFromStarter)) {
     }
     put(f, { overwrite: true });
   }
+  // (the engine code it shipped, by blob id, stored in the project's git: the publish check judges an engine file only on
+  // the lines the project changed. A blob gc took is no record: that file is checked in full. Oversight, 2026-12-13)
+  if (!dry && fs.existsSync(path.join(dest, '.git'))) { const code = ENGINE.filter(f => /^(tools\/hooks\/.+\.mjs|\.githooks\/[^/]+)$/.test(f) && fs.existsSync(path.join(STARTER, f)));
+    const h = spawnSync('git', ['hash-object', '-w', '--no-filters', '--stdin-paths'], { cwd: dest, encoding: 'utf8', input: code.map(f => path.join(STARTER, f)).join('\n') + '\n' }), ids = (h.stdout || '').trim().split('\n');
+    if (h.status === 0 && ids.length === code.length) { fs.mkdirSync(path.join(dest, 'tools/hooks/state'), { recursive: true }); fs.writeFileSync(path.join(dest, 'tools/hooks/state/engine-shipped.json'), JSON.stringify({ files: Object.fromEntries(code.map((f, i) => [f, ids[i]])) }) + '\n'); } }
   for (const f of ENGINE_IF_MISSING) if (fs.existsSync(path.join(STARTER, f))) put(f);
   // GUI used to be core: a project that has its runbook now has the gui pack. Each installed pack's engine files are refreshed.
   const cp = path.join(dest, 'tools', 'hooks', 'config.json');

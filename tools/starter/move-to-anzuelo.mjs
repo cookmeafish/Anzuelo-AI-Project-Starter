@@ -14,7 +14,8 @@ import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { kind, RECORDS } from '../hooks/paths.mjs';
+import { kind, RECORDS, stateDirOf } from '../hooks/paths.mjs';
+import { RULES_BLOCK } from '../hooks/sync.mjs';
 blockingStdio(); // (stdout and stderr blocking: process.exit() never cuts the report; see hidewin.mjs)
 
 const STARTER = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -111,7 +112,7 @@ console.log(`Move of ${dest} to the engine-outside layout${apply ? '' : ' (dry r
 - kept in the project and still read there: ${list([...keepFiles, ...Object.keys(recordPaths)])}
 - the engine's scratch (.cache) moved into .anzuelo/local${trackedCache.length ? `, except the files git tracks there, which stay: ${trackedCache.join(', ')}` : ''}
 - files git does not track stay out of the move commit: ${untracked.length ? `${untracked.length} (${untracked.slice(0, 8).join(', ')}${untracked.length > 8 ? ', ...' : ''})` : 'none'}
-- rules: ${has('AGENTS.md') ? (editedBoth.includes('AGENTS.md') ? 'AGENTS.md has project edits: they become the local copy of the rules' : 'AGENTS.md is the shipped rules: the engine\'s are loaded') : 'no AGENTS.md'}; the root AGENTS.md becomes a short pointer to the rules in .anzuelo/, for Codex and other agents that read it; root CLAUDE.md ${has('CLAUDE.md') ? 'removed (CLAUDE.local.md loads the rules)' : 'absent'}; root DIRECTORY.md ${has('DIRECTORY.md') ? 'removed (the engine makes it in .anzuelo/local)' : 'absent'}
+- rules: ${has('AGENTS.md') ? (editedBoth.includes('AGENTS.md') ? 'AGENTS.md has project edits: they become the local copy of the rules' : 'AGENTS.md is the shipped rules: the engine\'s are loaded') : 'no AGENTS.md'}; the root AGENTS.md then holds the rules in a block the engine refreshes on each sync, for Codex and other agents that read it, kept out of git like CLAUDE.local.md; root CLAUDE.md ${has('CLAUDE.md') ? 'removed (CLAUDE.local.md loads the rules)' : 'absent'}; root DIRECTORY.md ${has('DIRECTORY.md') ? 'removed (the engine makes it in .anzuelo/local)' : 'absent'}
 - Codex: ${codexOwn ? '.codex/hooks.json rewired to .anzuelo/engine, the project\'s own Codex hooks kept' : 'not wired here'}`);
 if (!apply) { console.log('\nRun again with --apply to move (a backup comes first; any failure rolls back).'); process.exit(0); }
 
@@ -123,13 +124,15 @@ if (spawnSync('tar', ['-czf', tarball, '-C', path.dirname(dest), path.basename(d
 if (isGit) git('tag', `anzuelo-move-${stamp}`);
 const aside = `${dest}.failed-move-${stamp}`;
 console.log(`\nBackup: ${tarball}${isGit ? ` (and git tag anzuelo-move-${stamp})` : ''}.\nRollback, if ever needed: mv "${dest}" "${aside}" && tar -xzf "${tarball}" -C "${path.dirname(dest)}"`);
-const outsideBefore = new Set((() => { try { return fs.readdirSync(path.join(os.homedir(), '.anzuelo-state')); } catch { return []; } })());
+// (this project's own state folder outside it, by its exact name: a neighbour whose name shares the prefix is never
+// touched. Review of the move, 2026-12-13: the rollback matched folders by name prefix)
+const stateDir = stateDirOf(dest), stateWas = fs.existsSync(stateDir);
 function rollback(why) {
   console.error(`\nMove failed: ${why}\nRolling back.`);
   try { fs.renameSync(dest, aside); } catch (e) { stop(`rollback could not set the folder aside (${e.message}); restore by hand: tar -xzf "${tarball}" -C "${path.dirname(dest)}"`); }
   if (spawnSync('tar', ['-xzf', tarball, '-C', path.dirname(dest)]).status !== 0) stop(`rollback could not unpack ${tarball}; the moved folder is at ${aside}`);
-  // (what the install made outside the folder: its state folder under the profile)
-  try { for (const n of fs.readdirSync(path.join(os.homedir(), '.anzuelo-state'))) if (!outsideBefore.has(n) && n.startsWith(path.basename(dest).replace(/[^\w.-]+/g, '-'))) fs.rmSync(path.join(os.homedir(), '.anzuelo-state', n), { recursive: true, force: true }); } catch { }
+  // (what the install made outside the folder: its own state folder, when it was not there before)
+  if (!stateWas) fs.rmSync(stateDir, { recursive: true, force: true });
   fs.rmSync(aside, { recursive: true, force: true });
   stop(`Rolled back: ${dest} is as it was before the move.`);
 }
@@ -210,10 +213,9 @@ if (!has('docs/plans/README.md') && fs.existsSync(path.join(ENG, 'docs/plans/REA
 if (!hadSetup) fs.rmSync(path.join(LOCAL, 'SETUP-PROMPT.md'), { force: true });
 fs.rmSync(path.join(LOCAL, '.starter', 'original-files.txt'), { force: true });
 try { const pf = path.join(LOCAL, 'pre-install.json'), p = JSON.parse(fs.readFileSync(pf, 'utf8')); fs.writeFileSync(pf, JSON.stringify({ ...p, fresh: false }, null, 2) + '\n'); } catch { }
-// (rules: Claude Code loads them through CLAUDE.local.md; the root AGENTS.md, which Codex and other agents read, points
-// at them, so it never goes stale after an upgrade. Review of the move, 2026-12-13: removed, Codex had no rules)
-const hadRules = has('AGENTS.md') || copies.has('AGENTS.md');
-if (hadRules) fs.writeFileSync(at('AGENTS.md'), `# Rules for AI agents\n\nThis project's rules are in \`.anzuelo/engine/AGENTS.md\`${fs.existsSync(path.join(LOCAL, 'AGENTS.md')) ? `, with this project's own changes in \`.anzuelo/local/AGENTS.md\` (that one wins where the two differ)` : ''}. Read ${fs.existsSync(path.join(LOCAL, 'AGENTS.md')) ? 'both' : 'it'} before any work. Claude Code loads them through \`CLAUDE.local.md\`.\n`);
+// (rules: Claude Code loads them through CLAUDE.local.md; the old root AGENTS.md goes, and the sync below writes the
+// rules inline into a marked block of a new one, for Codex, which follows no import (sync.mjs syncRulesBlock))
+fs.rmSync(at('AGENTS.md'), { force: true });
 fs.rmSync(at('CLAUDE.md'), { force: true });
 fs.rmSync(at('DIRECTORY.md'), { force: true }); // (the engine makes it in .anzuelo/local; the root copy was the old engine's)
 // (the change log says what happened: moved, not a fresh install)
@@ -268,6 +270,9 @@ if (isGit) {
   git('add', '-A');
   const added = new Set(zlist(git('diff', '--cached', '--name-only', '-z', '--diff-filter=A'))), back = untracked.filter(f => added.has(f));
   if (back.length && spawnSync('git', ['reset', '-q', '--pathspec-from-file=-', '--pathspec-file-nul'], { cwd: dest, input: back.join('\0') + '\0' }).status !== 0) rollback('could not leave the untracked files out of the move commit');
+  // (the root AGENTS.md now holds only the engine's rules block, made per machine and ignored: it leaves git, as the
+  // old rules copy it replaces)
+  if (has('AGENTS.md') && !fs.readFileSync(at('AGENTS.md'), 'utf8').replace(RULES_BLOCK, '').trim() && git('ls-files', '--error-unmatch', 'AGENTS.md').status === 0) git('rm', '-q', '--cached', '--', 'AGENTS.md');
   const c = git('commit', '-q', '-m', 'Engine moved into .anzuelo/: its files left the project; edited defaults are local copies in .anzuelo/local, and the project\'s own runbooks, checks and skills stay here');
   if (c.status !== 0 && !/nothing to commit/.test(`${c.stdout}${c.stderr}`)) rollback(`the move commit failed: ${(c.stderr || c.stdout).slice(-400)}`);
 }

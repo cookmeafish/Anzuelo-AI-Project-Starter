@@ -499,6 +499,20 @@ function copyContents({ dir, names, links = new Set() }) {
   return { names, files, unread };
 }
 
+// The engine code an upgrade shipped into a project (tools/hooks/state/engine-shipped.json, by blob id in its git):
+// f -> its lines, null for engine code with no shipped text on record (or a blob gc took), undefined for anything else
+// and in the starter itself, which judges its own engine in full.
+function shippedLines(root) {
+  if (fs.existsSync(path.join(root, '.starter-template'))) return () => undefined;
+  let rec = {}; try { rec = JSON.parse(fs.readFileSync(path.join(root, 'tools/hooks/state/engine-shipped.json'), 'utf8')).files || {}; } catch { }
+  const seen = new Map();
+  return f => {
+    if (!rec[f] && !/^(tools\/hooks\/.+\.mjs|\.githooks\/[^/]+)$/.test(f)) return undefined;
+    if (!seen.has(f)) { const r = /^[0-9a-f]{40,64}$/.test(rec[f] || '') ? git(root, ['cat-file', 'blob', rec[f]], { encoding: 'utf8' }) : null; seen.set(f, r?.status === 0 ? new Set(r.stdout.split(/\r?\n/)) : null); }
+    return seen.get(f);
+  };
+}
+
 export function publishCheck({ root, staged = false, message = '', files: withFiles = true, log = '', sid, copy = null } = {}) {
   root = path.resolve(root);
   const cfg = config(root), notes = [];
@@ -514,10 +528,14 @@ export function publishCheck({ root, staged = false, message = '', files: withFi
   for (const [f, t] of named) hits.push({ file: f, line: null, kind: 'path', level: lvl(t) });
   const dataNamed = new Set(names.filter(f => !named.has(f) && dm?.(pathWords(f))));
   for (const f of dataNamed) hits.push({ file: f, line: null, kind: 'datapath', level: 'flag' });
-  const nc = !staged && !copy && withFiles ? nameCache(root, term, dm, refuse) : null;
-  for (const [f, rows, id] of files) {
+  const nc = !staged && !copy && withFiles ? nameCache(root, term, dm, refuse) : null, shipped = shippedLines(root);
+  for (let [f, rows, id] of files) {
     if (/^\.private-terms$/.test(f) || FORBID_EXEMPT.test(f)) continue;
-    const got = LICENSES.test(f) ? null : nc?.get(id);
+    // (an engine file in a project is judged only on the lines that differ from the text the engine shipped; with no
+    // shipped text on record it is checked in full and its hits say so. Lesson (a project, 2026-12-13): the engine's
+    // own code and test fixtures were listed as the project's private data and quotes)
+    const sh = shipped(f), at1 = hits.length; if (sh) { rows = rows.filter(r => !sh.has(r.l.replace(/\r$/, ''))); id = null; }
+    const got = LICENSES.test(f) || !id ? null : nc?.get(id);
     if (got) for (const [n, kind, level] of got) hits.push({ file: f, line: n, kind, level });
     else if (!LICENSES.test(f)) { const at0 = hits.length;
       // (a name split over up to 3 lines, as the quote check joins them, is reported at its first line when the join
@@ -533,7 +551,7 @@ export function publishCheck({ root, staged = false, message = '', files: withFi
         if (t) hits.push({ file: f, line: n, kind: 'item', level: lvl(t) });
         else if (dm?.(l)) hits.push({ file: f, line: n, kind: 'data', level: 'flag' });
       });
-      nc?.set(id, hits.slice(at0).map(h => [h.line, h.kind, h.level]));
+      if (id) nc?.set(id, hits.slice(at0).map(h => [h.line, h.kind, h.level]));
     }
     // (at commit time a run the file's committed version already holds is no new quote: git can list an unchanged or
     // barely touched line as added. Lesson (a review): a note quoting committed text refused every later edit there)
@@ -543,6 +561,7 @@ export function publishCheck({ root, staged = false, message = '', files: withFi
     // Oversight, 2026-12-09)
     for (const q of qs) hits.push({ file: f, line: q.line, kind: 'quote', level: q.words >= REFUSE_AT && !q.asked && (staged || !q.note) ? refuse : 'flag' });
     const tl = transcriptLine(rows); if (tl) hits.push({ file: f, line: tl, kind: 'transcript', level: 'flag' });
+    if (sh === null) for (const h of hits.slice(at1)) h.engineFull = true;
   }
   nc?.save();
   if (message) {
@@ -556,7 +575,7 @@ export function publishCheck({ root, staged = false, message = '', files: withFi
   for (const h of hits) h.place = `${named.has(h.file) || dataNamed.has(h.file) ? label(order.indexOf(h.file) + 1) : shownName(h.file)}${h.line ? `:${h.line}` : ''}`;
   const KIND = { data: 'names something from the private data (check this)', datapath: 'file name names something from the private data (check this)',item: 'names a private item',path: 'private item in the file name', message: 'private item or quote in the commit message', quote: "quotes the user's own words (their messages or a private note)", transcript: 'looks like pasted third-party text (check this)', unread: 'not checked: binary, too large or not text (check this by hand)', linkname: 'link target names a private item' };
   const n = l => hits.filter(h => h.level === l).length;
-  const text = [...(hits.length ? [`publish check: ${n('refuse')} refused, ${n('flag')} to check, ${n('warn')} warning(s) (places only; the private text is not shown)`, ...hits.map(h => `- ${h.place} ${KIND[h.kind]}${h.level === 'refuse' || h.level === 'warn' ? ` [${h.level}]` : ''}`)] : []), ...notes.map(x => `publish check: ${x}`)].join('\n');
+  const text = [...(hits.length ? [`publish check: ${n('refuse')} refused, ${n('flag')} to check, ${n('warn')} warning(s) (places only; the private text is not shown)`, ...hits.map(h => `- ${h.place} ${KIND[h.kind]}${h.engineFull ? ' (engine code with no shipped text on record: checked in full)' : ''}${h.level === 'refuse' || h.level === 'warn' ? ` [${h.level}]` : ''}`)] : []), ...notes.map(x => `publish check: ${x}`)].join('\n');
   return { hits, notes, text, secretNames: order };
 }
 

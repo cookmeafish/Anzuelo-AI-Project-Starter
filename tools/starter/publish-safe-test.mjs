@@ -810,6 +810,34 @@ try {
       'publish-safe: a .gitignore that would let the private lists be committed fails the gitignore check; the starter\'s project .gitignore passes it',
       JSON.stringify({ bare: bare.slice(0, 300), ready: ready.slice(0, 300) }));
   }
+
+  // In a project, engine code is judged only on the lines that differ from the text the engine shipped (recorded by the
+  // upgrade in tools/hooks/state/engine-shipped.json, the blob in the project's git); no shipped text on record, or a
+  // blob gc took: checked in full, and its hits say so. The starter judges its own engine in full. Oversight, 2026-12-13
+  {
+    const SHIP = `// engine code\nexport const note = 'tuned on ${ITEMS[0]}';\nexport const x = 1;\n`, ADD = `export const y = '${ITEMS[1]}';\n`;
+    const proj = fixture('engine-shipped');
+    const hashW = t => spawnSync('git', ['hash-object', '-w', '--stdin'], { cwd: proj, input: t, encoding: 'utf8' }).stdout.trim();
+    put(proj, 'tools/hooks/sync.mjs', SHIP); put(proj, '.githooks/pre-commit', `#!/bin/sh\n# ${ITEMS[0]}\n`); put(proj, 'tools/hooks/v2/selftest.mjs', SHIP);
+    put(proj, 'tools/hooks/state/engine-shipped.json', JSON.stringify({ files: { 'tools/hooks/sync.mjs': hashW(SHIP), '.githooks/pre-commit': hashW(`#!/bin/sh\n# ${ITEMS[0]}\n`) } }));
+    git(proj, 'add', '-A');
+    const full = check({ root: proj }), staged = check({ root: proj, staged: true });
+    const e = {
+      unchanged: !at(full, 'tools/hooks/sync.mjs').length && !at(full, '.githooks/pre-commit').length && !at(staged, 'tools/hooks/sync.mjs').length,
+      ownStill: at(full, 'tools/score.mjs').length > 0,
+      noRecordFull: at(full, 'tools/hooks/v2/selftest.mjs', 2).length > 0 && at(full, 'tools/hooks/v2/selftest.mjs').every(h => h.engineFull) && /no shipped text on record/.test(full.text),
+    };
+    put(proj, 'tools/hooks/sync.mjs', SHIP + ADD); git(proj, 'add', '-A');
+    const one = check({ root: proj }), oneS = check({ root: proj, staged: true });
+    e.addedOnly = at(one, 'tools/hooks/sync.mjs').map(h => h.line).join() === '4' && at(oneS, 'tools/hooks/sync.mjs').map(h => h.line).join() === '4' && !at(one, 'tools/hooks/sync.mjs').some(h => h.engineFull);
+    put(proj, 'tools/hooks/state/engine-shipped.json', JSON.stringify({ files: { 'tools/hooks/sync.mjs': 'f'.repeat(40) } }));
+    const gone = check({ root: proj });
+    e.blobGoneFull = at(gone, 'tools/hooks/sync.mjs').map(h => h.line).sort().join() === '2,4' && at(gone, 'tools/hooks/sync.mjs').every(h => h.engineFull);
+    const st = fixture('engine-starter'); put(st, '.starter-template', ''); put(st, 'tools/hooks/sync.mjs', SHIP); put(st, 'tools/hooks/state/engine-shipped.json', JSON.stringify({ files: { 'tools/hooks/sync.mjs': spawnSync('git', ['hash-object', '-w', '--stdin'], { cwd: st, input: SHIP, encoding: 'utf8' }).stdout.trim() } })); git(st, 'add', '-A');
+    const sc = check({ root: st });
+    e.starterFull = at(sc, 'tools/hooks/sync.mjs', 2).length > 0 && !at(sc, 'tools/hooks/sync.mjs').some(h => h.engineFull);
+    report(Object.values(e).every(Boolean), 'publish-safe: in a project, engine code is judged only on the lines it changed from the shipped text; with no shipped text on record (or the blob gone) it is checked in full and says so; the project\'s own code and the starter\'s engine are checked in full', JSON.stringify(e));
+  }
 } finally { fs.rmSync(T, { recursive: true, force: true }); }
 
 console.log(`publish-safe: ${failed ? `FAIL (${failed} failed)` : 'ALL PASS'}`);
