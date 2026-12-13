@@ -28,6 +28,7 @@ import { createHash } from 'node:crypto';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { CORE_SKILLS, isEngineCheck, shippedChecks, checkKey, ENGINE_CHECKS_HISTORY } from './hooks/sync.mjs';
 import { lostChecks, lostLine } from './checks-gap.mjs';
+import { starterOnly } from './template-files.mjs';
 import { today as localToday, usageOf } from './hooks/settings.mjs';
 import { changelogSince, breakingItems, upgradeReport, withReviewBlock, fastestBench, probeEngine, noteEngineChange } from './hooks/upgrade.mjs';
 import { wire } from './hooks/wire.mjs';
@@ -1057,7 +1058,7 @@ if (hadInstructions && !dry) for (const f of ['CLAUDE.md', 'AGENTS.md']) if (fs.
   fs.copyFileSync(path.join(dest, f), path.join(dest, '.starter', 'original-rules', f));
 }
 for (const f of files) {
-  if (f === 'README.md' || f.startsWith('tools/starter/') && !/^tools\/starter\/(README\.project\.md|gitignore\.project)$/.test(f)) continue;
+  if (f === 'README.md' || starterOnly(f)) continue; // (the starter's own plans and tools/starter/: template-files.mjs)
   if (f === 'tools/starter/README.project.md') { if (!existing.includes('README.md')) put(f, { as: 'README.md' }); else put(f, { as: 'README.starter.md' }); continue; }
   if (f === 'tools/starter/gitignore.project') {
     const gi = path.join(dest, '.gitignore');
@@ -1087,7 +1088,6 @@ for (const f of files) {
   // merges them. Both get renamed, so the twin sync can't copy one over the user's file.
   if ((f === 'CLAUDE.md' || f === 'AGENTS.md') && hadInstructions) { put(f, { as: f.replace('.md', '.starter.md') }); continue; }
   if (f === 'CLAUDE.md' || f.startsWith('.claude/')) continue; // made for this machine by wire (tools/hooks/wire.mjs)
-  if (/^docs\/plans\/(?!README\.md$)/.test(f)) continue; // the starter's own development plans, not the project's
   put(f);
 }
 if (!dry) {

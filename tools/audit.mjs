@@ -26,6 +26,7 @@ import { clauseRowProblem, tagsInText, contractProblems, unknownHooks } from './
 import { keepsHooksPath } from './hooks/wire.mjs';
 import { rulesMarks } from './hooks/sync.mjs';
 import { lostChecks, lostLine } from './checks-gap.mjs';
+import { starterOnly, notShipped } from './template-files.mjs';
 // The v2 parity ratchet (see "every REQ tag is enforced and tested"): requirement tags no v2 test names yet, and the day
 // it began. Each port lowers the number in the same commit.
 // (the number is a record, tools/starter/reviews/v2-untested.txt, that this audit lowers itself when fewer tags lack a
@@ -310,6 +311,8 @@ sweep('relative links resolve', () => {
       // is written from the project's root, as --new-note prints it, wherever the linking file sits)
       if (privateTarget(target) || privateTarget(decodeURI(link))) continue;
       if (!exists(target)) fail.push(`${f}: broken link ${m[1]}`);
+      // (in the starter, a file projects get must not link to one they lack: it resolves here and breaks there)
+      else if (isTemplate && !notShipped(f) && starterOnly(target)) fail.push(`${f}: link ${m[1]} resolves only in the starter (a new project does not get ${target})`);
     }
   }
   return { fail, note: `${files.length} files` };

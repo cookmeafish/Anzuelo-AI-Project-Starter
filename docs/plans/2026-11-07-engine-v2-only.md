@@ -327,7 +327,7 @@ the CLI (1c).
       project-watch runbook's step 1 names the warning). Not done, on purpose: incident-trigger
       on the skill opened (it requires that skill, so as a check it could never fail; the start reminder already
       suggests incident-response from the words, as a hint, and nothing about it changes).
-      docs/reviews/2026-12-13-shipped-checks-mapping.md.
+      tools/starter/reviews/2026-12-13-shipped-checks-mapping.md.
 - [ ] Audit fails on a rule with no check, or a check whose rule text says otherwise; project-rule writes two sources.
 - [ ] Run `node tools/audit.mjs`. Expected: PASS.
 

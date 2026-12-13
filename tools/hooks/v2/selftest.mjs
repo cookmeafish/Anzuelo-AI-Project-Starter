@@ -3590,6 +3590,14 @@ report(madeUp.length === 2 && /9f8e7d6/.test(madeUp[0]) && /src\/missing\.js/.te
     'engine checks: a pack or library-skill check missing from engine-checks.json (the file gone, or a tag not listed) is named with its fix by the audit and both upgrades and in the project-watch runbook; a complete file, a check shipped off or switched off, and a project\'s own check give nothing',
     JSON.stringify({ r, lines, wired, watch }));
 }
+{ // (one rule for what a new project does not get, used by the copy and by the starter's audit, which fails a link from a
+  // file projects get to one they lack. Lesson (2026-12-13): a note in docs/ linked to ../plans/, passed in the starter,
+  // and failed every new project's audit)
+  const T = await import(new URL('../../template-files.mjs', import.meta.url).href).catch(() => null), src = f => { try { return fs.readFileSync(new URL(`../../${f}`, import.meta.url), 'utf8'); } catch { return ''; } };
+  const cases = T ? [T.starterOnly('docs/plans/2026-11-07-x.md'), !T.starterOnly('docs/plans/README.md'), T.starterOnly('tools/starter/STATUS.md'), !T.starterOnly('tools/starter/README.project.md'), !T.starterOnly('docs/playbooks/plan.md'), T.notShipped('README.md'), !T.notShipped('docs/security.md')] : [];
+  const wired = /starterOnly\(f\)/.test(src('new-project.mjs')) && /!notShipped\(f\) && starterOnly\(target\)/.test(src('audit.mjs'));
+  report(cases.length === 7 && cases.every(Boolean) && wired, 'template files: the starter\'s own plans and tools/starter/ are one rule for the copy and the audit, which fails a link from a file projects get to one they lack', JSON.stringify({ cases, wired }));
+}
 { // (REQ: upgrade-review: each item decided with its reason, "later" with its moment, an adopted pack installed; held on a
   // turn about the project once a day, never on the user's own work)
   const { upgradeGaps } = await import('./lib.mjs'), nag = path.join(dir, 'tools/hooks/state/v2-upgrade-nag.json'), was = fs.existsSync(path.join(dir, 'docs/DECISIONS.md')) ? fs.readFileSync(path.join(dir, 'docs/DECISIONS.md'), 'utf8') : null;

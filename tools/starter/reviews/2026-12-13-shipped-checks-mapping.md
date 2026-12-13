@@ -1,7 +1,7 @@
 # Shipped pack and library checks under v2 (engine-v2-only Task 2)
 
-Date: 2026-12-13. Related: [engine-v2-only plan](../plans/2026-11-07-engine-v2-only.md) (Task 2),
-[only-the-simple-engine 3b](../plans/2026-11-07-only-the-simple-engine.md).
+Date: 2026-12-13. Related: [engine-v2-only plan](../../../docs/plans/2026-11-07-engine-v2-only.md) (Task 2),
+[only-the-simple-engine 3b](../../../docs/plans/2026-11-07-only-the-simple-engine.md).
 
 ## Correction: they already run
 
