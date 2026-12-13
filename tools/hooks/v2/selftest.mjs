@@ -1992,6 +1992,22 @@ report(onStop({ stop_hook_active: true, transcript_path: transcript([user('add a
     const sr = path.join(dir, 'tools/starter/runbooks'); fs.mkdirSync(sr, { recursive: true }); fs.writeFileSync(path.join(sr, 'improvement-loop.md'), '---\nname: improvement-loop\ntriggers: do multiple tests\n---\n# Loop\n');
     const marker = fs.existsSync(path.join(dir, '.starter-template')), inProject = marker ? null : rbs().some(b => /tools\/starter\/runbooks/.test(b.file)); fs.rmSync(path.join(dir, 'tools/starter'), { recursive: true, force: true });
     report(!filler && !rule && !verbs && !quoted && !adverbs && lines?.file === 'docs/playbooks/status-lines.md' && real?.file === 'docs/playbooks/invoices.md' && inProject !== true, 'route: filler words and common verbs never make a runbook guess, a real match still does, and a project never lists the starter\'s own runbooks', JSON.stringify({ filler, rule, verbs, quoted, adverbs, lines, real, marker, inProject })); }
+  // (copies of one skill that differ, one not made by sync: a stale copy launching the installed browser is named as
+  // that; a plain difference is named; an identical copy and a marked mirror (its SKILL.md re-pointed) are not. Oversight,
+  // 2026-12-13: an agent folder's old copy of a project skill kept the unsafe launch)
+  { const C = await import(new URL('../../skill-copies.mjs', import.meta.url).href).catch(() => null), R = testDir('skill-copies-');
+    const put = (f, t) => { fs.mkdirSync(path.dirname(path.join(R, f)), { recursive: true }); fs.writeFileSync(path.join(R, f), t); };
+    const SAFE = "const b = await chromium.launch();\n", UNSAFE = "const b = await chromium.launch({ executablePath: CHROME, args: ['--no-sandbox'] });\n";
+    put('.claude/skills/run-app/SKILL.md', '# run\n'); put('.claude/skills/run-app/drive.mjs', SAFE); put('.agents/skills/run-app/SKILL.md', '# run\n'); put('.agents/skills/run-app/drive.mjs', UNSAFE);
+    put('.claude/skills/notes/SKILL.md', '# notes v2\n'); put('.agents/skills/notes/SKILL.md', '# notes v1\n');
+    put('.claude/skills/same/SKILL.md', '# same\n'); put('.agents/skills/same/SKILL.md', '# same\n');
+    put('skills/plan/SKILL.md', '# plan [x](../../docs/a.md)\n'); put('skills/plan/s.mjs', 'x\n'); put('.agents/skills/plan/SKILL.md', '# plan [x](../../../docs/a.md)\n'); put('.agents/skills/plan/s.mjs', 'x\n'); put('.agents/skills/plan/.mirror', 'generated\n');
+    const d = C ? C.differingCopies(R, ['skills', '.claude/skills', '.agents/skills']) : null; fs.rmSync(R, { recursive: true, force: true });
+    const by = n => (d || []).find(x => x.name === n), lines = d ? d.map(C.copiesLine) : [];
+    const wired = /differingCopies\(PROJECT_DIR, \[cfg\.skillsDir, \.\.\.cfg\.skillMirrors\]\)/.test(fs.readFileSync(new URL('../../audit.mjs', import.meta.url), 'utf8'));
+    report(!!d && d.length === 2 && by('run-app')?.unsafe.join() === '.agents/skills/run-app' && /^\.agents\/skills\/run-app is a stale copy[^\n]*launches the installed browser/.test(lines.find(l => l.includes('run-app')) || '')
+      && by('notes') && !by('notes').unsafe.length && !by('same') && !by('plan') && wired,
+      'skill copies: a differing copy sync did not make is named, a stale one that launches the installed browser as that; an identical copy and a marked mirror are not', JSON.stringify({ d, wired })); }
   // (the private half's own repository follows the project's commits: a project commit, through the engine's post-commit
   // hook, commits .anzuelo/local with the same subject, as the project's identity, leaving it clean and its churn out;
   // install, upgrade and the local-repo answer commit it too, and the audit names one left uncommitted. Oversight,

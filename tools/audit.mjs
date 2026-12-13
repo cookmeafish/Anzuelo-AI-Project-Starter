@@ -29,6 +29,7 @@ import { lostChecks, lostLine } from './checks-gap.mjs';
 import { starterOnly, notShipped } from './template-files.mjs';
 import { drivesInstalledBrowser } from './browser-safety.mjs';
 import { privateRepoState } from './private-repo.mjs';
+import { differingCopies, copiesLine } from './skill-copies.mjs';
 // The v2 parity ratchet (see "every REQ tag is enforced and tested"): requirement tags no v2 test names yet, and the day
 // it began. Each port lowers the number in the same commit.
 // (the number is a record, tools/starter/reviews/v2-untested.txt, that this audit lowers itself when fewer tags lack a
@@ -288,7 +289,11 @@ sweep('generated files are current (skills, mirrors, DIRECTORY.md)', () => {
   // a mirror is the skill with its relative links re-pointed from the mirror's folder (hooks.mjs mirrorText)
   for (const m of cfg.skillMirrors) for (const n of skillNames) if (read(abs(`${m}/${n}/SKILL.md`)) !== mirrorText(read(abs(`${cfg.skillsDir}/${n}/SKILL.md`)), `${cfg.skillsDir}/${n}`, `${m}/${n}`)) fail.push(`${m}/${n}/SKILL.md differs from ${cfg.skillsDir}/${n}/SKILL.md (sync)`);
   if (!read(abs('DIRECTORY.md')).includes(directoryBlock(cfg))) fail.push('DIRECTORY.md is out of date (sync)');
-  return { fail };
+  // (copies of one skill that differ, one not made by sync: named, never changed; a stale copy that launches the installed
+  // browser fails. tools/skill-copies.mjs. Oversight, 2026-12-13)
+  const warn = [];
+  for (const d of differingCopies(PROJECT_DIR, [cfg.skillsDir, ...cfg.skillMirrors])) (d.unsafe.length ? fail : warn).push(copiesLine(d));
+  return { fail, warn };
 });
 
 sweep('menu codes point at real runbooks', () => {
