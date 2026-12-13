@@ -299,7 +299,10 @@ the first draft was wrong on config.json (--remove keeps it) and on folder-level
       engine files are removed and the engine is installed in .anzuelo/engine and wired.
 - [x] Proves the move: a hash of every non-engine file before and after (identical), the audit and the v2 selftest
       before and after with counts compared; it stops and rolls back on a difference.
-- [ ] Test: a fixture project with one edited runbook and one edited hook config; after the move both edits survive
+- [x] (2026-12-13: the v2 move test runs a plain remove-then-install on the same fixture beside the move and requires
+      it to lose the edits; it does: the edited engine runbook and skill script, the hook setting, the project check
+      and the records are gone. The test also fails on the move script with its carry-over and proof sections cut.)
+      Test: a fixture project with one edited runbook and one edited hook config; after the move both edits survive
       as local copies; the same test fails on a plain move (engine files removed, nothing kept).
 - [x] Tests, each failing first (oversight's review, 2026-12-13): an edit outside "## Project lessons" (a skill's
       script) with no starter .git (refused) and with one (kept as a local copy); a requirements.json check still
@@ -313,8 +316,7 @@ the first draft was wrong on config.json (--remove keeps it) and on folder-level
   difference) and its four v2 tests (kept edits and own runbooks, plans README, no setup or adopted defaults, a second
   run changes nothing; the dry run's report and one plain commit; forced failures and thrown errors roll back to
   identical files, refs and hooks path; refusals, a plan already in .anzuelo/local and a starter without git
-  included). Open: the fixture box's "fails on a plain move" was never run as such (the script has no plain mode); and
-  the real moves, which wait on the owner's own sentence.
+  included). Open: the real moves, which wait on the owner's own sentence.
 - [ ] Later, once every project the owner approved has moved: the audit's old-layout warning becomes a failure outside
       the starter (with its test).
 

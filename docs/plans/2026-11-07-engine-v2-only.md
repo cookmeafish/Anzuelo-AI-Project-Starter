@@ -318,6 +318,12 @@ the CLI (1c).
 - [ ] A rule's text lives in AGENTS.md only (CLAUDE.md stays generated); its check is a Done when marker or a test.
 - [ ] user-requirements.md becomes a generated index (rule, date, where checked); requirements.json's safety items
       move into the v2 guard config; memory notes point to the rule instead of restating it.
+- [ ] The checks the starter ships for packs and library skills (packs/*/pack.json, library/catalog.json; 2026-12-13
+      count: app 21, knowledge 9, library 36), which an install puts in the project's requirements.json, where v2
+      never reads them (lib.mjs ALWAYS note), each become a Done when marker on the runbook or skill they guard, in the
+      starter, so every project gets them by upgrade. Split per pack and per library group into tasks of 1 to 3 files
+      with built-in tests for the local AI; each test fails first (the marker missing, the check not run by v2). Merged
+      from only-the-simple-engine 3b (oversight, 2026-12-13: one plan for one rule).
 - [ ] Audit fails on a rule with no check, or a check whose rule text says otherwise; project-rule writes two sources.
 - [ ] Run `node tools/audit.mjs`. Expected: PASS.
 
