@@ -289,6 +289,13 @@ report(r.book?.name === 'export' && /^Runbook: open docs\/playbooks\/export\.md/
   const orders = ['never use em dashes again', 'de ahora en adelante usa siempre euros', 'nunca más uses guiones largos'].map(p => route(p, withFeature)?.name);
   const asides = ['I will never do that again, sorry', 'no lo vuelvo a hacer nunca más', 'I always forget where the menu file is, can you open it'].map(p => route(p, withFeature)?.name);
   report(orders.every(n => n === 'project') && asides.every(n => n !== 'project'), 'start: "never <do X> again", "de ahora en adelante ...", "nunca más ..." route to the project runbook; an apology or "always" in passing does not', { orders, asides });
+  // (an order opening with always/never and a verb is a rule; the same words in a question, a phrasal verb, reported
+  // speech or a pasted line are not. Two reviews of ALWAYS_DO, 2026-12-13: 14 of 33 ordinary messages fired it)
+  const aOrders = ['always run the tests before you commit', 'Never push to main.', 'Please always cite sources.', 'The export works. Always add the totals row to it.'].map(p => route(p, withFeature)?.name);
+  const aAsides = ['Always use the newest version? Or pin it? What do you think?', 'Never run the migration script on prod, right?', 'Always test it first, right?', 'Always run into this error on CI',
+    'Hmm. Always end up with merge conflicts after a rebase', 'Never commit to main was the rule at my old job.', 'Always start with npm install, the README says.', 'Never start a sentence like that, my teacher said.',
+    'Here is the log:\nAlways run make before deploy (warning from build.sh)', 'Never mind, it works', 'Always the same error here', 'Nunca funciona'].map(p => route(p, withFeature)?.name);
+  report(aOrders.every(n => n === 'project') && aAsides.every(n => n !== 'project'), 'start: an order opening with always/never and a verb routes to the project runbook; the same words in a question, a phrasal verb, reported speech, a joke or a pasted line do not', { aOrders, aAsides });
 }
 { // (REQ: question-answered: a question that opens a turn is answered first; one typed while a turn runs is answered in
   // the next message and gets no runbook; a request, even one phrased "can you ...?", is no question)
