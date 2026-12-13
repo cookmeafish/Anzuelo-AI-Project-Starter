@@ -117,3 +117,8 @@ const ES_LABELS = [[null, '"## Terminado" (Finished)'], [/root-cause/, '"Causa r
 export const esLabelList = (scope = null) => ES_LABELS.filter(([r]) => !r || scope == null || r.test(scope)).map(([, l]) => l).join(', ');
 export const labelsEsHint = (scope = null) => `Write in Spanish: the whole answer, its labels and your progress updates while you work; the checks accept these labels: ${esLabelList(scope)}.`;
 export const LABELS_ES_HINT = labelsEsHint();
+// Spanish: the common short words outnumber the English ones (as the old engine tells them apart). Moved from v2's
+// lib.mjs (2026-12-13) so the tool-time lines both engines show speak the user's language too.
+const ES_WORDS = /(?<![\p{L}])(el|la|los|las|de|del|en|un|y|es|se|al|lo|que|para|con|por|una|est[aá]|esta|este|mi|tu|todo|pero|como|tiene|quiero|hay|desde|sobre|cada|otra|vez)(?![\p{L}])/giu;
+const EN_WORDS = /\b(the|and|to|of|is|that|it|for|with|my|this|you|on|are|please|what|from|have|be)\b/gi;
+export const isSpanish = text => { const s = String(text || '').slice(0, 2000), es = (s.match(ES_WORDS) || []).length, en = (s.match(EN_WORDS) || []).length; return es >= 3 && es > en * 2; };

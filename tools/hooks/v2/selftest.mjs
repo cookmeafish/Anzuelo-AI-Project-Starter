@@ -8,7 +8,7 @@ import { importClosure } from '../../engine-graph.mjs'; // (one file list, follo
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url'; // (decodes the path: a project folder with a space or non-ASCII letter. Lesson (a project, 2026-11-13): pathname kept %20 and crashed)
+import { fileURLToPath, pathToFileURL } from 'node:url'; // (decodes the path: a project folder with a space or non-ASCII letter. Lesson (a project, 2026-11-13): pathname kept %20 and crashed)
 // (the starter's own tests (its install, release guard, history and tools) run only in the starter; a project runs the
 // engine's. Lesson (a project, 2026-11-13): the v2 self-test, first run after an upgrade, crashed on the starter's tools)
 // (a test copy of the engine gets the engine's settings, never the host project's own: its Stop command, external hooks
@@ -2831,6 +2831,11 @@ const { questionGaps } = await import('./lib.mjs');
   const lastAt = seen.findIndex(o => /last check for this request/.test(o?.reason || ''));
   report(seen.slice(0, MAX_BLOCKS).every(o => o?.decision === 'block') && lastAt === MAX_BLOCKS - 1 && seen[MAX_BLOCKS] === null,
     'end: draft checks never count toward the block cap; the real stops get every round, the last says so, then it lets go', seen.map(o => o?.decision || null));
+  // (a turn the cap ends with steps not done says so to the user, in the user's language, as the old engine did; the
+  // user: a turn that ended with steps left looked finished. Oversight's parity review, 2026-12-13: v2 showed nothing)
+  const capLine = (sid, ask) => { onPrompt({ session_id: sid, prompt: ask }); const t = transcript([user(ask), edit]); let o = null; for (let i = 0; i <= MAX_BLOCKS; i++) o = onStop({ transcript_path: t, session_id: sid }, { show: true }); return o?.systemMessage || ''; };
+  const capEn = capLine('cap2', 'add a csv export'), capEs = capLine('cap3', 'agrega una exportación csv con los totales del mes, por favor, y que se vea en la página de informes');
+  report(/⚠️ ended with \d+ steps? not done: \S/.test(capEn) && /⚠️ terminó con \d+ pasos? sin hacer: \S/.test(capEs), 'end: a turn the cap ends with steps not done shows "⚠️ ended with N steps not done: <first>", in the user\'s language', JSON.stringify({ capEn, capEs }));
 }
 // (the hooks are named by kind everywhere the user or agent reads about them: Reminder, Guard, Check)
 if (STARTER_REPO) { // (the release push stops at its first failed step: a refused merge pushes nothing. Lesson (2026-11-14):
@@ -3624,6 +3629,19 @@ report(madeUp.length === 2 && /9f8e7d6/.test(madeUp[0]) && /src\/missing\.js/.te
   report(here && !defined.length && layered && parts.problem === 'the export label is wrong' && parts.ok === false && T.lastIssue('Issue: a\nIssue: b') === 'b' && T.issueCount('Issue: a\nIssue: b') === 2,
     'turn lines: acknowledged, running, the session line and the Issue-line readers live in turnlines.mjs, which imports neither v2 nor the old engine; hooks-main.mjs and cli.mjs define none of them',
     JSON.stringify({ here, defined, layered, parts }));
+  // (the running line speaks the user's language, as the old engine's prompt-time line did. Oversight's parity review,
+  // 2026-12-13: it was English only)
+  {
+    // (in a copy of the engine: the shared modules take their root from where they sit, never from ANZUELO_ROOT)
+    const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..'), c = testDir('anzuelo-v2-lang-');
+    fs.mkdirSync(path.join(c, 'tools/hooks/state'), { recursive: true }); fs.mkdirSync(path.join(c, 'skills/zzlang'), { recursive: true });
+    for (const f of HOOK_FILES) { fs.mkdirSync(path.dirname(path.join(c, 'tools/hooks', f)), { recursive: true }); fixtureCopy(repo, f, path.join(c, 'tools/hooks', f)); }
+    fs.writeFileSync(path.join(c, 'skills/zzlang/SKILL.md'), '---\nname: zzlang\ndescription: x\n---\n# zz\n');
+    const run = ask => { fs.rmSync(path.join(c, 'tools/hooks/state/running-shown.json'), { force: true }); const t = transcript([user(ask)]);
+      return spawnSync(process.execPath, ['--input-type=module', '-e', `const T = await import(${JSON.stringify(pathToFileURL(path.join(c, 'tools/hooks/turnlines.mjs')).href)}); process.stdout.write(T.runningLine({ tool_name: 'Skill', tool_input: { skill: 'zzlang' }, transcript_path: ${JSON.stringify(t)} }));`], { cwd: c, encoding: 'utf8', env: { ...process.env, ANZUELO_ROOT: '' } }).stdout || ''; };
+    const en = run('add a csv export for the monthly totals please'), es = run('agrega una exportación csv con los totales del mes, por favor');
+    report(/⚡ running the zzlang skill/.test(en) && /⚡ usando la skill zzlang/.test(es), 'turn lines: the running line is in the user\'s language (English, Spanish)', JSON.stringify({ en, es }));
+  }
 }
 { // (one rule for what a new project does not get, used by the copy and by the starter's audit, which fails a link from a
   // file projects get to one they lack. Lesson (2026-12-13): a note in docs/ linked to ../plans/, passed in the starter,
@@ -4828,13 +4846,12 @@ report(!printed.length && logged.length === 2 && /Runbook: open docs\/playbooks\
       const D = (date, why) => `dropped: ${date} ${why}`, RUN = 'tooltime: running the', NOT_FIT = D('2026-12-08', 'the answer itself says which runbook or skill did not fit and why (V2_SHOWS not-fit)');
       const FORMS = {
         '…': 'v2: ⏸️ paused', '… stopped an action: …': 'tooltime: stopped an action: ',
-        '⚠️ ended with … step… not done: …': 'open: v2 shows nothing when its end check reaches its round limit (end.mjs, capped); raised with oversight 2026-12-13',
-        '⚠️ ended with … step… not done: … {(+… more: node tools/hooks/hooks.mjs why)}': 'open: with the line above',
-        '⚡ brought in the … skill…': RUN, '⚡ trajo … …': 'open: the running line has no Spanish form', '⚡ trajo … … {las skills}': 'open: the running line has no Spanish form', '⚡ trajo … … {la skill}': 'open: the running line has no Spanish form',
+        '⚠️ ended with … step… not done: …': 'v2: ended with ', '⚠️ ended with … step… not done: … {(+… more: node tools/hooks/hooks.mjs why)}': 'v2: node tools/hooks/hooks.mjs why',
+        '⚡ brought in the … skill…': RUN, '⚡ trajo … …': 'tooltime: usando la skill', '⚡ trajo … … {las skills}': 'tooltime: usando la skill', '⚡ trajo … … {la skill}': 'tooltime: usando la skill',
         '✅ checks passed…': D('2026-12-08', 'the routine pass line read as approval of the answer; a turn held and then fixed shows "caught:" (a3c25568)'), '✅ checks passed… {after … fix round…}': D('2026-12-08', 'with the routine pass line (a3c25568)'),
         '🌟 what worked is kept in …': D('2026-12-08', 'praise is saved as a rule or a lesson and shows as 📜 or 🧠 (V2_SHOWS praise)'), '🌱 new runbook made: …': 'v2: 🌱 new runbook made: ',
         '💬 pregunta: se responde primero.': D('2026-11-12', 'the user sees their message and its answer (V2_SHOWS question)'), '💬 question: it gets answered first.': D('2026-11-12', 'the user sees their message and its answer (V2_SHOWS question)'),
-        '📖 abrió el runbook …': 'open: the running line has no Spanish form', '📖 abrió el runbook … {/….md}': 'open: the running line has no Spanish form', '📖 abrió el runbook … {(✅ … puntos que marcar)}': 'open: the running line has no Spanish form',
+        '📖 abrió el runbook …': 'tooltime: siguiendo el runbook', '📖 abrió el runbook … {/….md}': 'tooltime: siguiendo el runbook', '📖 abrió el runbook … {(✅ … puntos que marcar)}': 'tooltime: que marcar',
         '📖 pulled up the … runbook…': RUN, '📖 pulled up the … runbook… {/….md}': RUN, '📖 pulled up the … runbook… {(✅ … items to check off)}': 'tooltime: to check off',
         '📜 requirement now enforced in …': 'v2: 📜 requirement now enforced in ', '📜 rule saved in …': 'v2: 📜 rule saved in ', '📜 rule saved in … {, with a check}': 'v2: , with a check',
         '🚨 …: …': 'tooltime: 🚨 acknowledged: ', '🚨 …: … {acknowledged}': 'tooltime: 🚨 acknowledged: ',

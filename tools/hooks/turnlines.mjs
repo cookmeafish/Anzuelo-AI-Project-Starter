@@ -5,7 +5,8 @@
 import fs from 'node:fs';
 import { ROOT, abs, read, readJSON, exists } from './settings.mjs';
 import { SID, stateFile, writeState, engineOf } from './state.mjs';
-import { transcriptRows } from './transcript.mjs';
+import { transcriptRows, promptOf } from './transcript.mjs';
+import { isSpanish } from './labels.mjs';
 import { ledgerItems } from './donewhen.mjs';
 import { clip } from './writing.mjs';
 import { namesIn } from './names.mjs';
@@ -71,8 +72,10 @@ export function runningLine(d, loadTurn = null) {
   if (!fresh.length) return '';
   writeState(RUNNING, { turn: turnAt, names: [...seen, ...fresh] });
   const file = n => [`docs/playbooks/${n}.md`, `tools/starter/runbooks/${n}.md`, `skills/${n}/SKILL.md`].find(exists);
-  const count = n => { const k = ledgerItems(read(abs(file(n)))).length; return k ? ` (✅ ${k} item${k > 1 ? 's' : ''} to check off)` : ''; };
-  return fresh.map(n => (file(n).startsWith('skills/') ? `${brand()} ⚡ running the ${n} skill` : `${brand()} 📖 running the ${n} runbook`) + count(n)).join('\n');
+  // (in the user's language, as the old engine's prompt-time line was. Oversight's parity review, 2026-12-13: English only)
+  const es = (() => { try { return isSpanish([...transcriptRows(d.transcript_path || '')].reverse().map(promptOf).find(p => p) || ''); } catch { return false; } })();
+  const count = n => { const k = ledgerItems(read(abs(file(n)))).length; return !k ? '' : es ? ` (✅ ${k} punto${k > 1 ? 's' : ''} que marcar)` : ` (✅ ${k} item${k > 1 ? 's' : ''} to check off)`; };
+  return fresh.map(n => (file(n).startsWith('skills/') ? `${brand()} ⚡ ${es ? `usando la skill ${n}` : `running the ${n} skill`}` : `${brand()} 📖 ${es ? `siguiendo el runbook ${n}` : `running the ${n} runbook`}`) + count(n)).join('\n');
 }
 
 export function acknowledgedLine(p, data = {}, loadTurn = null) {

@@ -12,7 +12,7 @@ import { roots, resolver, engineSinceAt } from '../paths.mjs';
 import { shellParts } from '../shell.mjs';
 import { withOwnTemp, recordRunTime } from '../testtmp.mjs';
 import { people, personOf, peopleIn, peopleFor } from '../people.mjs';
-import { inEnglish, EN_COPIES } from '../labels.mjs';
+import { inEnglish, EN_COPIES, isSpanish } from '../labels.mjs';
 import { writingProblems, plainWritingMsg } from '../writing.mjs';
 import { BASE_REQUIREMENTS, FAILED_RUN, MISSING_TOOL, PROBLEM_WORDS, DEV_CHECKS, interruptedRun, rerunPassed } from '../base-checks.mjs';
 import { knowledgeFromFiles as knowledgeFromFilesOf, figureProblems as figureProblemsOf, knowledgeProblems as knowledgeProblemsOf, staleWhy } from '../knowledge.mjs';
@@ -239,10 +239,7 @@ export function route(prompt, books = runbooks(), opts = {}) {
   if (best && !askOnly && !(rule && best.score < 1000)) return { ...best.book, matched: best.phrase, trigger: best.trigger };
   return rule ? { ...proj, matched: 'standing rule' } : null;
 }
-// Spanish: the common short words outnumber the English ones (as the old engine tells them apart).
-const ES_WORDS = /(?<![\p{L}])(el|la|los|las|de|del|en|un|y|es|se|al|lo|que|para|con|por|una|est[aá]|esta|este|mi|tu|todo|pero|como|tiene|quiero|hay|desde|sobre|cada|otra|vez)(?![\p{L}])/giu;
-const EN_WORDS = /\b(the|and|to|of|is|that|it|for|with|my|this|you|on|are|please|what|from|have|be)\b/gi;
-export const isSpanish = text => { const s = String(text || '').slice(0, 2000), es = (s.match(ES_WORDS) || []).length, en = (s.match(EN_WORDS) || []).length; return es >= 3 && es > en * 2; };
+export { isSpanish }; // (labels.mjs, shared with the tool-time lines: the running line speaks the user's language)
 // A Spanish request's common task words in English, for routing only (the old engine's map, no word with two senses),
 // built on first use: compiling them took about 15 ms in every hook run.
 let routeEs = null;

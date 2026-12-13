@@ -32,6 +32,9 @@ const LEARNED = /^[\s>*_-]*learned\s*\((one-off|lesson|rule|check|skill|engine)\
 // line said in the answer and never written to the notes (a written one was shown when written); never "fixed".
 // Lesson (2026-11-12): every part of this line was shown false the same day.
 export const passLine = arg => visible(passText(arg));
+// A turn the end check's round limit ended with steps not done says so, in the user's language, as the old engine did.
+// The user: a turn that ended with steps left looked finished. Oversight's parity review, 2026-12-13: v2 showed nothing.
+export const endedLine = (left, es) => { const n = left.length, A = brand(); return !n ? '' : visible(`${A} ⚠️ ${es ? `terminó con ${n} paso${n > 1 ? 's' : ''} sin hacer` : `ended with ${n} step${n > 1 ? 's' : ''} not done`}: ${clip(left[0])}${n > 1 ? ` (+${n - 1} ${es ? 'más' : 'more'}: node tools/hooks/hooks.mjs why)` : ''}`); };
 // The pass line's text, before the user's settings hide any part of it. evidence: what the end check proved
 // ({ checked, book, written }), passed in by end.mjs.
 export function passText({ acts = {}, turn = {}, rounds = 0, evidence = {} } = {}) {

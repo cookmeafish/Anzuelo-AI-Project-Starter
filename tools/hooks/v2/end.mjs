@@ -4,7 +4,7 @@ import '../hidewin.mjs'; import { fitStaleGaps } from '../fitstale.mjs'; // chil
 import { withNote, correctionsOf } from '../correct.mjs';
 import fs from 'node:fs'; import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { passLine, verdictsOf, recordVerdicts } from './lines.mjs'; import * as W from './worklog.mjs';
+import { passLine, endedLine, verdictsOf, recordVerdicts } from './lines.mjs'; import * as W from './worklog.mjs';
 import { planRequired, OPEN_WORK, planOpen } from '../planreq.mjs';
 import { keyWords, closestRunbook, coreRunbook, userWords as userWordsOf } from '../near.mjs';
 import { appendHistory } from '../history.mjs';
@@ -317,7 +317,7 @@ function onStopIn(data, opts = {}) {
   } catch { }
   if (!out && passed && !opts.shadow && !process.env.STARTER_BENCH) recordVerdicts(data.session_id, passed.turn.at, verdictsOf(passed)); // (REQ: trigger-words: the turn's yes/no on its trigger log row)
   // (a turn that passed tells the user what the engine did, where the host shows it: opts.show. REQ: prompt-visible)
-  const line = !out && passed && opts.show ? passLine(passed) : ''; if (!out && passed?.rounds && passed.turn?.firstItems?.length && !process.env.V2_NO_STATE) try { fs.appendFileSync(at('tools/hooks/state/v2-tally.jsonl'), JSON.stringify({ d: new Date().toLocaleDateString('sv'), k: 'c' }) + '\n'); } catch { } // (a held-then-fixed turn is tallied for the next day's summary. Plan quiet-screen, Task 4b)
+  const line = !out && passed && opts.show ? passLine(passed) : !out && decided.capped && opts.show ? endedLine(decided.left || [], decided.es) : ''; if (!out && passed?.rounds && passed.turn?.firstItems?.length && !process.env.V2_NO_STATE) try { fs.appendFileSync(at('tools/hooks/state/v2-tally.jsonl'), JSON.stringify({ d: new Date().toLocaleDateString('sv'), k: 'c' }) + '\n'); } catch { } // (a held-then-fixed turn is tallied for the next day's summary. Plan quiet-screen, Task 4b)
   return out || (line ? { systemMessage: line } : null);
 }
 // A stop after a block re-checks what a script can, up to MAX_BLOCKS per request, the last asking to say plainly what is
@@ -669,7 +669,7 @@ function judge(data, { shadow = false } = {}) {
   const t0 = turn.at && new Date(Number.isNaN(+turn.at) ? turn.at : +turn.at);
   decided = { request: t0 && !Number.isNaN(+t0) ? t0.toISOString() : '', round: rounds + 1 };
   // (the cap ends the turn with its last steps not done: logged as such, never as a pass)
-  if (rounds >= (projectConfig().light ? 1 : MAX_BLOCKS)) { decided.capped = true; return null; } // (light mode: one round, never three. Field report, 2026-11-13)
+  if (rounds >= (projectConfig().light ? 1 : MAX_BLOCKS)) { decided.capped = true; decided.left = turn.lastItems || turn.firstItems || []; decided.es = isSpanish(acts.heard || ''); return null; } // (light mode: one round, never three. Field report, 2026-11-13)
   // REQ: pause-stops. The user asked to pause, stop or restart (in the request or a message typed during the turn): the
   // turn ends now, nothing more asked; the next session's checks pick up what is open (the guard still refused anything
   // unsafe during the work). Lesson (a field report): after "get to a good pausing point, I will restart the computer",
@@ -763,7 +763,7 @@ function judge(data, { shadow = false } = {}) {
   if (last) parts.push('This is the last check for this request: whatever you can\'t do, say plainly in the answer that it is not done and why.');
   // (a Spanish request is told the Spanish labels of what it is held to, as the old engine did)
   if (list.length && isSpanish(acts.heard || '')) parts.push(labelsEsHint(list.join(' ').toLowerCase().replace(/\s+/g, '-')));
-  if (turn.at && !shadow) saveTurn(data.session_id, { ...turn, blocked: turn.at, rounds: rounds + 1, lastBlock: Date.now(), firstItems: again && Array.isArray(turn.firstItems) ? turn.firstItems : list.map(itemKey) });
+  if (turn.at && !shadow) saveTurn(data.session_id, { ...turn, blocked: turn.at, rounds: rounds + 1, lastBlock: Date.now(), firstItems: again && Array.isArray(turn.firstItems) ? turn.firstItems : list.map(itemKey), lastItems: list.map(itemKey) });
   if (check) parts.push(`Check that these items of ${check.file} are really done (one that doesn't fit: "item N doesn't fit: <why>"; none of them: "${check.file.replace(/^.*\//, '')} doesn't fit this task: <why>"):\n${check.items.map(it => `${it.n}. ${it.text}`).join('\n')}`);
   // (after a block: a short note in the user's language of only what changed, the check left out, not the answer again.
   // The user, 2026-11-07: run the check before answering instead)
