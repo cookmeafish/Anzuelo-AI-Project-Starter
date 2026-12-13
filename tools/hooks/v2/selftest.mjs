@@ -3582,7 +3582,9 @@ report(madeUp.length === 2 && /9f8e7d6/.test(madeUp[0]) && /src\/missing\.js/.te
   const lines = r ? { none: G.lostLine(r.none, 'FIX'), part: G.lostLine(r.part, 'FIX'), full: G.lostLine(r.full, 'FIX') } : null;
   fs.rmSync(gd, { recursive: true, force: true });
   const src = f => fs.readFileSync(new URL(`../../${f}`, import.meta.url), 'utf8'), wired = ['audit.mjs', 'new-project.mjs', 'starter.mjs'].every(f => /lostLine\(lostChecks\(/.test(src(f)));
-  const watch = /pack or library-skill check/.test(fs.readFileSync(new URL('../../starter/runbooks/project-watch.md', import.meta.url), 'utf8'));
+  // (the project-watch runbook is the starter's own: a project has none to check. Lesson (trial, baced284): reading it
+  // there threw, and the self-test stopped in every sample project)
+  const pw = new URL('../../starter/runbooks/project-watch.md', import.meta.url), watch = !fs.existsSync(pw) || /pack or library-skill check/.test(fs.readFileSync(pw, 'utf8'));
   report(!!r && r.none.missingFile && r.none.lost.join() === 'p1,s1' && /engine-checks\.json is missing; FIX$/.test(lines.none) && !r.part.missingFile && r.part.lost.join() === 's1' && /does not list s1; FIX$/.test(lines.part)
     && !r.full.lost.length && lines.full === '' && wired && watch,
     'engine checks: a pack or library-skill check missing from engine-checks.json (the file gone, or a tag not listed) is named with its fix by the audit and both upgrades and in the project-watch runbook; a complete file, a check shipped off or switched off, and a project\'s own check give nothing',
