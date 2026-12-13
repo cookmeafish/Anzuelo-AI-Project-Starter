@@ -27,6 +27,7 @@ import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { CORE_SKILLS, isEngineCheck, shippedChecks, checkKey, ENGINE_CHECKS_HISTORY } from './hooks/sync.mjs';
+import { lostChecks, lostLine } from './checks-gap.mjs';
 import { today as localToday, usageOf } from './hooks/settings.mjs';
 import { changelogSince, breakingItems, upgradeReport, withReviewBlock, fastestBench, probeEngine, noteEngineChange } from './hooks/upgrade.mjs';
 import { wire } from './hooks/wire.mjs';
@@ -991,6 +992,9 @@ if (flag('--upgrade') || (auto && madeFromStarter)) {
   // (Lesson: "0 failing before, 1 after" left a project guessing which check and whether to worry)
   const named = after.failed.map(s => `${s}${onlyNew(s) ? ' (expected: new candidates to decide in the review)' : before.failed.includes(s) ? ' (failed before too)' : ''}`);
   console.log(`\nChecks: ${before.failed.length} failing before, ${after.failed.length} after${named.length ? `: ${named.join('; ')}` : ''}. Hooks: ${Object.entries(after.speed).map(([k, v]) => `${k} ${before.speed[k] ?? '?'} → ${v} ms`).join(', ') || 'not timed'}.`);
+  // (a pack or library-skill check the new engine-checks.json does not list still will not run: the engine no longer
+  // ships it. Said here, after the copy, so the upgrade's re-check is the audit's same comparison)
+  { const l = lostLine(lostChecks(path.join(dest, 'tools/hooks/requirements.json'), path.join(dest, 'tools/hooks/engine-checks.json')), 'the engine no longer ships them: remove them from tools/hooks/requirements.json, or keep them knowing they do not run'); if (l) console.log(l); }
   const open = items.filter(i => !i.includes('||'));
   console.log(upgradeReport({ open, news, last, today, revTo, stLine }));
   console.log(summary(open.length));

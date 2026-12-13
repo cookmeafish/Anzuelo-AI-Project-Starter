@@ -55,6 +55,7 @@ import { behindUpstream } from './hooks/repo.mjs';
 import { where, whereWrite, split, kind, keepList, stateOutside, ENGINE, LOCAL, PROJECT } from './hooks/paths.mjs';
 import { scriptsIn } from './hooks/wire.mjs';
 import { carryRunEach } from './hooks/selfcmds.mjs';
+import { lostChecks, lostLine } from './checks-gap.mjs';
 
 // (each path goes where paths.mjs says: in the starter, all one folder; in a project, packs and library are the engine's)
 const CONFIG = where('tools/hooks/config.json');
@@ -295,6 +296,7 @@ export function splitUpgrade(dry = false) {
   // the plain upgrade does. Plan real-turn suite, Task 4)
   const rtRun = path.join(ENGINE, 'tools', 'starter', 'real-turns', 'run.mjs'), rt = fs.existsSync(rtRun) ? spawnSync(process.execPath, [rtRun, '--project', PROJECT], { cwd: PROJECT, encoding: 'utf8', timeout: 300000 }) : null;
   { const ask = codexAsk(PROJECT, LOCAL); if (ask) console.log(ask); }
+  { const l = lostLine(lostChecks(path.join(own, 'tools/hooks/requirements.json'), path.join(ENGINE, 'tools/hooks/engine-checks.json')), 'the engine no longer ships them: remove them from the project\'s requirements.json, or keep them knowing they do not run'); if (l) console.log(l); }
   if (rt && rt.status !== 0) console.log(`\nREAL TURNS BROKEN HERE:${String(rt.stdout || '').split('\n').filter(l => /^BROKE here:/.test(l)).map(l => l.slice(12)).join('; ') || String(rt.stderr || '').slice(-200)}`);
   return w.status === 0 ? 0 : 1;
 }

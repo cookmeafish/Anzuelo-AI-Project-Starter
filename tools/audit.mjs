@@ -25,6 +25,7 @@ import { pending as alwaysPendingIn } from './always.mjs';
 import { clauseRowProblem, tagsInText, contractProblems, unknownHooks } from './hooks/reqrows.mjs';
 import { keepsHooksPath } from './hooks/wire.mjs';
 import { rulesMarks } from './hooks/sync.mjs';
+import { lostChecks, lostLine } from './checks-gap.mjs';
 // The v2 parity ratchet (see "every REQ tag is enforced and tested"): requirement tags no v2 test names yet, and the day
 // it began. Each port lowers the number in the same commit.
 // (the number is a record, tools/starter/reviews/v2-untested.txt, that this audit lowers itself when fewer tags lack a
@@ -211,6 +212,8 @@ sweep('every "Done when" item says how it is proven', () => {
 sweep('requirements.json is valid', () => {
   if (reqError) return { fail: [`does not parse: ${reqError}`] };
   const fail = [], warn = disabled.map(d => `baseline check "${d.tag}" is turned off: ${d.reason}`), seen = new Set();
+  // (a pack or library-skill check the engine-checks.json in use does not list never runs: named, with the fix)
+  { const l = lostLine(lostChecks(abs('tools/hooks/requirements.json'), abs('tools/hooks/engine-checks.json')), `run the engine upgrade (node ${split ? '.anzuelo/engine/' : ''}tools/starter.mjs upgrade)`); if (l) warn.push(l); }
   const regexKeys = ['promptMatches', 'promptNotMatches', 'answerMatches', 'answerNotMatches', 'toolRan', 'toolUsed', 'resultMatches'];
   const installed = cfg.packs || [];
   for (const r of fileReqs) {

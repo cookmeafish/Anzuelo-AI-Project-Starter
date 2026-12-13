@@ -18,6 +18,9 @@ never get this file.
    - Hook speed: the newest upgrade log or `tools/hooks/state/runs.jsonl` (prompt, pretool and Stop times) against
      the budgets `hookBudgetMs` (1000 ms median per event) and `stopBudgetMs` (500 ms) in `tools/hooks/hooks.mjs`.
    - Its self-test: the last full run (`.cache/selfcheck-last.txt`); run it again only when nothing else is running.
+   - Checks it is losing: its audit's warning "pack or library-skill check(s) do not run here" (sweep "requirements.json
+     is valid") means its pack or library checks are silent. The fix is the engine upgrade; a line left after the
+     upgrade names checks the engine no longer ships.
    - What the user met: upset messages and false alarms in `tools/hooks/state/triggers.jsonl`, hook errors and blocked
      turns in its newest session transcripts.
 1b. **Every new addition in a project gets a third perspective, unasked** (user, 2026-11-15: always). When a

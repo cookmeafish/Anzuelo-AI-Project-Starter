@@ -318,11 +318,13 @@ the CLI (1c).
 - [ ] A rule's text lives in AGENTS.md only (CLAUDE.md stays generated); its check is a Done when marker or a test.
 - [ ] user-requirements.md becomes a generated index (rule, date, where checked); requirements.json's safety items
       move into the v2 guard config; memory notes point to the rule instead of restating it.
-- [ ] The checks the starter ships for packs and library skills (app 21, knowledge 9, library 36) already run under
+- [x] The checks the starter ships for packs and library skills (app 21, knowledge 9, library 36) already run under
       v2: engineChecks() keeps each requirements.json entry whose tag is in the shipped engine-checks.json, which holds
       all 66 (reproduced 2026-12-13: 65 of 66 returned, version-bump ships off; 1 of 66 without engine-checks.json).
-      Left, each failing first: (a) a v2 self-test pinning that pack and skill entries run; (b) an upgrade check that
-      regenerates or warns about a missing or out-of-date engine-checks.json. Not done, on purpose: incident-trigger
+      Done, each failing first: (a) a v2 self-test pinning that pack and skill entries run, and v2 names the root when
+      the file is missing (2f8db5d5); (b) the audit warns, and both upgrades re-check after the copy, when a pack or
+      skill tag is missing from the engine-checks.json in use (tools/checks-gap.mjs; never at hook time; the
+      project-watch runbook's step 1 names the warning). Not done, on purpose: incident-trigger
       on the skill opened (it requires that skill, so as a check it could never fail; the start reminder already
       suggests incident-response from the words, as a hint, and nothing about it changes).
       docs/reviews/2026-12-13-shipped-checks-mapping.md.

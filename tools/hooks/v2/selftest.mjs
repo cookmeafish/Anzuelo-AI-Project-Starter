@@ -3572,6 +3572,22 @@ report(madeUp.length === 2 && /9f8e7d6/.test(madeUp[0]) && /src\/missing\.js/.te
     'engine checks: every pack and library check shipped on runs from a project\'s requirements.json with the shipped engine-checks.json; without that file one stderr line names the root used and ANZUELO_ROOT',
     JSON.stringify({ packed: packed.length, missing, stderrWith: withFile.stderr.slice(0, 200), stderrWithout: without.stderr.slice(0, 300) }));
 }
+{ // (a pack or library-skill check missing from the engine-checks.json in use is named by the audit and by both upgrades,
+  // never at hook time: a missing file, a missing tag; nothing on a complete file, a check shipped off or switched off)
+  const G = await import(new URL('../../checks-gap.mjs', import.meta.url).href).catch(() => null), gd = testDir('checks-gap-');
+  const w = (f, o) => { fs.writeFileSync(path.join(gd, f), JSON.stringify(o)); return path.join(gd, f); };
+  const reqs = w('req.json', { requirements: [{ tag: 'p1', pack: 'app' }, { tag: 's1', skill: 'x' }, { tag: 'p2', pack: 'app', enabled: false }, { tag: 'p3', pack: 'app' }, { tag: 'own1' }], disabled: [{ tag: 'p3' }] });
+  const full = w('full.json', { requirements: [{ tag: 'p1' }, { tag: 's1' }] }), part = w('part.json', { requirements: [{ tag: 'p1' }] });
+  const r = G ? { none: G.lostChecks(reqs, path.join(gd, 'absent.json')), part: G.lostChecks(reqs, part), full: G.lostChecks(reqs, full) } : null;
+  const lines = r ? { none: G.lostLine(r.none, 'FIX'), part: G.lostLine(r.part, 'FIX'), full: G.lostLine(r.full, 'FIX') } : null;
+  fs.rmSync(gd, { recursive: true, force: true });
+  const src = f => fs.readFileSync(new URL(`../../${f}`, import.meta.url), 'utf8'), wired = ['audit.mjs', 'new-project.mjs', 'starter.mjs'].every(f => /lostLine\(lostChecks\(/.test(src(f)));
+  const watch = /pack or library-skill check/.test(fs.readFileSync(new URL('../../starter/runbooks/project-watch.md', import.meta.url), 'utf8'));
+  report(!!r && r.none.missingFile && r.none.lost.join() === 'p1,s1' && /engine-checks\.json is missing; FIX$/.test(lines.none) && !r.part.missingFile && r.part.lost.join() === 's1' && /does not list s1; FIX$/.test(lines.part)
+    && !r.full.lost.length && lines.full === '' && wired && watch,
+    'engine checks: a pack or library-skill check missing from engine-checks.json (the file gone, or a tag not listed) is named with its fix by the audit and both upgrades and in the project-watch runbook; a complete file, a check shipped off or switched off, and a project\'s own check give nothing',
+    JSON.stringify({ r, lines, wired, watch }));
+}
 { // (REQ: upgrade-review: each item decided with its reason, "later" with its moment, an adopted pack installed; held on a
   // turn about the project once a day, never on the user's own work)
   const { upgradeGaps } = await import('./lib.mjs'), nag = path.join(dir, 'tools/hooks/state/v2-upgrade-nag.json'), was = fs.existsSync(path.join(dir, 'docs/DECISIONS.md')) ? fs.readFileSync(path.join(dir, 'docs/DECISIONS.md'), 'utf8') : null;
