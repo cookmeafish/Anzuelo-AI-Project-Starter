@@ -294,7 +294,7 @@ report(r.book?.name === 'export' && /^Runbook: open docs\/playbooks\/export\.md/
   const aOrders = ['always run the tests before you commit', 'Never push to main.', 'Please always cite sources.', 'The export works. Always add the totals row to it.'].map(p => route(p, withFeature)?.name);
   const aAsides = ['Always use the newest version? Or pin it? What do you think?', 'Never run the migration script on prod, right?', 'Always test it first, right?', 'Always run into this error on CI',
     'Hmm. Always end up with merge conflicts after a rebase', 'Never commit to main was the rule at my old job.', 'Always start with npm install, the README says.', 'Never start a sentence like that, my teacher said.',
-    'Here is the log:\nAlways run make before deploy (warning from build.sh)', 'Never mind, it works', 'Always the same error here', 'Nunca funciona'].map(p => route(p, withFeature)?.name);
+    'Here is the log:\nAlways run make before deploy (warning from build.sh)', 'Never answer that fast again lol', 'It works, always.', 'Never use tabs again? Why not?', 'Here is the log:\nnever deploy on fridays again (warning)', 'Never mind, it works', 'Always the same error here', 'Nunca funciona'].map(p => route(p, withFeature)?.name);
   report(aOrders.every(n => n === 'project') && aAsides.every(n => n !== 'project'), 'start: an order opening with always/never and a verb routes to the project runbook; the same words in a question, a phrasal verb, reported speech, a joke or a pasted line do not', { aOrders, aAsides });
 }
 { // (REQ: question-answered: a question that opens a turn is answered first; one typed while a turn runs is answered in
