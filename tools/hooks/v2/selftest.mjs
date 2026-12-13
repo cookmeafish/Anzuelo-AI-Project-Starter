@@ -2871,6 +2871,81 @@ if (STARTER_REPO) { // (an upgrade from the last release: new-project's children
       JSON.stringify({ install: ins.status, moved, sync: sy?.status, audit: au?.status, auditFails: (au?.stdout || '').split('\n').filter(l => /^\s*FAIL/.test(l)).slice(0, 3), hooksRun, err: (ins.stderr || sy?.stderr || '').slice(-300) }));
   }
 }
+if (STARTER_REPO) {
+  // (moving an old-layout project into .anzuelo/: a set-up project with a project lesson in a default runbook, its own
+  // hook setting, its engine records and a tracked plan keeps all four, shows no setup, and its hooks run; a plain
+  // remove then install loses some of that, which is why the move script exists. Plan engine-outside-the-project 7b)
+  const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..'), u = testDir('anzuelo-v2-move-'), envM = { ...process.env, ANZUELO_SESSION_GATE: 'off' };
+  for (const k of Object.keys(envM)) if (/^(STARTER|ANZUELO)_ENGINE$|^ANZUELO_ROOT$|^CLAUDE_PROJECT_DIR$/.test(k)) delete envM[k];
+  const gitq = (cwd, ...a) => spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.invalid', ...a], { cwd, encoding: 'utf8' });
+  const LESSON = '## Project lessons\n- keep the saved list in the order the user built it\n', HIST = '{"t":"2026-12-01","text":"a logged request"}\n', TWEAK = '\n// project tweak: a wider column\n';
+  const REQ = { tag: 'move-test-row', when: { promptMatches: 'zzmovetest' }, require: { answerMatches: 'zz' }, message: 'a synthetic project check' };
+  const move = (p, ...a) => spawnSync(process.execPath, [path.join(root, 'tools/starter/move-to-anzuelo.mjs'), p, ...a, '--quick', '--backup-dir', path.join(u, 'backups')], { encoding: 'utf8', timeout: 900000, env: envM });
+  const make = (name, { noReadme = false, localPlan = false } = {}) => {
+    const p = path.join(u, name);
+    if (spawnSync(process.execPath, [path.join(root, 'tools/new-project.mjs'), p, '--name', 'Move Test', '--desc', 'a move test project', '--git', '--auto'], { encoding: 'utf8', timeout: 600000, env: envM }).status !== 0) return null;
+    gitq(p, 'config', 'user.name', 't'); gitq(p, 'config', 'user.email', 't@example.invalid');
+    fs.rmSync(path.join(p, 'SETUP-PROMPT.md'), { force: true }); // (set up already)
+    fs.appendFileSync(path.join(p, 'docs/playbooks/revise-text.md'), `\n${LESSON}`); // (the project's own runbook)
+    fs.appendFileSync(path.join(p, 'docs/playbooks/plan.md'), `\n${LESSON}`); // (an engine runbook)
+    fs.appendFileSync(path.join(p, 'skills/plan/scripts/plan-tasks.mjs'), TWEAK); // (an edit outside "Project lessons": a core skill's script)
+    const cf = path.join(p, 'tools/hooks/config.json'); fs.writeFileSync(cf, JSON.stringify({ ...JSON.parse(fs.readFileSync(cf, 'utf8')), autonomy: 'auto' }, null, 2) + '\n');
+    const rf = path.join(p, 'tools/hooks/requirements.json'), rq = JSON.parse(fs.readFileSync(rf, 'utf8')); rq.requirements.push(REQ); fs.writeFileSync(rf, JSON.stringify(rq, null, 2) + '\n');
+    fs.mkdirSync(path.join(p, 'tools/hooks/state'), { recursive: true }); fs.writeFileSync(path.join(p, 'tools/hooks/state/history.jsonl'), HIST);
+    fs.mkdirSync(path.join(p, 'docs/plans'), { recursive: true }); fs.writeFileSync(path.join(p, 'docs/plans/2026-12-01-sort.md'), '# Plan: sort\n\n- [ ] sort the list\n');
+    if (noReadme) fs.rmSync(path.join(p, 'docs/plans/README.md'), { force: true });
+    gitq(p, 'add', '-A'); gitq(p, 'commit', '-q', '--no-verify', '-m', 'set up');
+    if (localPlan) { fs.mkdirSync(path.join(p, '.anzuelo/local/docs/plans'), { recursive: true }); fs.writeFileSync(path.join(p, '.anzuelo/local/docs/plans/2026-12-02-stray.md'), '# Plan: stray\n'); }
+    return p;
+  };
+  const read = f => { try { return fs.readFileSync(f, 'utf8'); } catch { return ''; } }, { createHash } = await import('node:crypto');
+  const snap = p => { const m = {}; const go = r => { for (const e of fs.readdirSync(path.join(p, r || '.'), { withFileTypes: true })) { const q = r ? `${r}/${e.name}` : e.name; if (q === '.git') continue; e.isDirectory() ? go(q) : e.isFile() && (m[q] = createHash('sha1').update(fs.readFileSync(path.join(p, q))).digest('hex')); } }; go(''); return { files: m, head: gitq(p, 'rev-parse', 'HEAD').stdout.trim(), hooksPath: gitq(p, 'config', '--get', 'core.hooksPath').stdout.trim(), tags: gitq(p, 'tag').stdout.trim() }; };
+  const kept = (p, cfgWas) => {
+    const L = path.join(p, '.anzuelo/local'), cfgRaw = read(path.join(L, 'tools/hooks/config.json')), cfg = (() => { try { return JSON.parse(cfgRaw); } catch { return {}; } })();
+    const reqs = (() => { try { return JSON.parse(read(path.join(L, 'tools/hooks/requirements.json'))).requirements; } catch { return []; } })();
+    return { engine: fs.existsSync(path.join(p, '.anzuelo/engine/tools/hooks/hooks.mjs')), oldEngineGone: !fs.existsSync(path.join(p, 'tools/hooks/hooks.mjs')),
+      ownLesson: read(path.join(L, 'docs/playbooks/revise-text.md')).includes(LESSON.split('\n')[1]),
+      engineLesson: read(path.join(L, 'docs/playbooks/plan.md')).includes(LESSON.split('\n')[1]), scriptEdit: read(path.join(L, 'skills/plan/scripts/plan-tasks.mjs')).includes(TWEAK.trim()),
+      setting: cfg.autonomy === 'auto', check: reqs.some(r => r.tag === REQ.tag) && !fs.existsSync(path.join(p, 'tools/hooks/requirements.json')),
+      records: read(path.join(L, 'tools/hooks/state/history.jsonl')) === HIST,
+      plan: gitq(p, 'ls-files', '--error-unmatch', 'docs/plans/2026-12-01-sort.md').status === 0 && fs.existsSync(path.join(p, 'docs/plans/2026-12-01-sort.md')),
+      noSetup: !fs.existsSync(path.join(L, 'SETUP-PROMPT.md')) && !fs.existsSync(path.join(p, 'SETUP-PROMPT.md')) && !fs.existsSync(path.join(L, '.starter/original-files.txt')),
+      noAdoptedDefaults: cfgWas === undefined || cfgRaw === cfgWas };
+  };
+  const all = k => Object.values(k).every(Boolean);
+  // (1) the move: everything the project made stays and is read, the edits included, with no setup and no adopted-app
+  // defaults; the plans README written into the kept folder; its hooks run
+  const pm = make('moved', { noReadme: true }), cfgWas = pm ? read(path.join(pm, 'tools/hooks/config.json')) : undefined, mv = pm ? move(pm, '--apply') : null, km = pm ? kept(pm, cfgWas) : {};
+  const readme = !!pm && fs.existsSync(path.join(pm, 'docs/plans/README.md'));
+  const hooksRun = all(km) && ['prompt', 'stop'].every(cmd => { const r = spawnSync(process.execPath, ['.anzuelo/engine/tools/hooks/hooks.mjs', cmd], { cwd: pm, encoding: 'utf8', timeout: 60000, env: envM, input: JSON.stringify({ session_id: 'move', prompt: 'what does this project do?', stop_hook_active: true }) }); return !r.error && !/\[hooks (v2 )?\w+\] error|CRASHED|ERR_MODULE_NOT_FOUND|SETUP IN PROGRESS|BOOTSTRAP NEEDED/.test(`${r.stderr || ''}${r.stdout || ''}`); });
+  // (2) a second run: says so, exits 0, changes nothing
+  const s1 = pm ? snap(pm) : null, again = pm ? move(pm, '--apply') : null, s2 = pm ? snap(pm) : null;
+  const idem = again?.status === 0 && /already moved/.test(again.stdout) && JSON.stringify(s1) === JSON.stringify(s2) && !gitq(pm, 'status', '--porcelain', '--untracked-files=no').stdout.trim();
+  // (contrast: the two existing commands alone lose some of it)
+  const pp = make('plain');
+  if (pp) { spawnSync(process.execPath, [path.join(root, 'tools/new-project.mjs'), pp, '--remove'], { encoding: 'utf8', timeout: 300000, env: envM }); spawnSync(process.execPath, [path.join(root, 'tools/starter.mjs'), 'install', pp, '--private', 'no'], { encoding: 'utf8', timeout: 600000, env: envM }); }
+  const kp = pp ? kept(pp, undefined) : {};
+  report(!!pm && mv?.status === 0 && all(km) && readme && hooksRun && idem && !!pp && kp.engine && !all(kp),
+    'move-to-anzuelo: a moved project keeps its own and edited runbooks, an edited skill script, its hook setting and project check, its records and tracked plan, gets the plans README, shows no setup or adopted defaults, runs its hooks, and a second run changes nothing; a plain remove then install loses some of these',
+    JSON.stringify({ status: mv?.status, moved: km, readme, hooksRun, idem, againStatus: again?.status, plain: kp, err: `${mv?.stderr || ''}`.slice(-400) }));
+  // (3) a failure forced mid-move rolls back to the same bytes, commit, tags and hooks path; nothing set aside is left
+  const pr = make('rollback'), r0 = pr ? snap(pr) : null, rb = pr ? move(pr, '--apply', '--fail-at', 'after-carry') : null, r1 = pr ? snap(pr) : null;
+  const leftAside = fs.readdirSync(u).filter(n => /^rollback\.failed-move-/.test(n));
+  report(!!pr && rb?.status !== 0 && /Rolled back/.test(rb?.stderr || '') && JSON.stringify(r0) === JSON.stringify(r1) && !leftAside.length,
+    'move-to-anzuelo: a failure forced after the carry-over rolls the project back to identical files, commit, tags and git hooks path, with nothing left set aside',
+    JSON.stringify({ status: rb?.status, same: JSON.stringify(r0) === JSON.stringify(r1), leftAside, err: `${rb?.stderr || ''}`.slice(-300) }));
+  // (4) a plan already in .anzuelo/local makes the move refuse and name it, changing nothing; (5) a starter without its
+  // git history cannot tell the project's edits apart, so it refuses
+  const pl = make('localplan', { localPlan: true }), l0 = pl ? snap(pl) : null, lr = pl ? move(pl, '--apply') : null;
+  const st = path.join(u, 'starter-nogit'); fs.mkdirSync(st);
+  const ar = spawnSync('git', ['archive', 'HEAD'], { cwd: root, maxBuffer: 1 << 29 }), unpacked = ar.status === 0 && spawnSync('tar', ['-x', '-f', '-'], { cwd: st, input: ar.stdout }).status === 0;
+  const gl = (...a) => (spawnSync('git', a, { cwd: root, encoding: 'utf8' }).stdout || '').split('\n').filter(Boolean);
+  for (const f of new Set([...gl('diff', '--name-only', 'HEAD', '--', 'tools'), ...gl('ls-files', '--others', '--exclude-standard', '--', 'tools')])) if (fs.existsSync(path.join(root, f))) { fs.mkdirSync(path.dirname(path.join(st, f)), { recursive: true }); fs.copyFileSync(path.join(root, f), path.join(st, f)); }
+  const pn = make('nogit'), nr = pn && unpacked ? spawnSync(process.execPath, [path.join(st, 'tools/starter/move-to-anzuelo.mjs'), pn, '--apply', '--quick', '--backup-dir', path.join(u, 'backups')], { encoding: 'utf8', timeout: 300000, env: envM }) : null;
+  report(!!pl && lr?.status === 1 && /2026-12-02-stray\.md/.test(lr?.stderr || '') && JSON.stringify(l0) === JSON.stringify(snap(pl)) && nr?.status === 1 && /no git history/.test(nr?.stderr || '') && fs.existsSync(path.join(pn, 'tools/hooks/hooks.mjs')),
+    'move-to-anzuelo: a plan already in .anzuelo/local makes the move refuse and name it, and a starter without its git history refuses (it cannot tell the project\'s edits apart); neither changes the project',
+    JSON.stringify({ localPlan: lr?.status, named: /2026-12-02-stray\.md/.test(lr?.stderr || ''), noGit: nr?.status, err: `${nr?.stderr || ''}`.slice(-200) }));
+}
 if (STARTER_REPO) { // (the starter's own text; a project may have no AGENTS.md)
   const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
   const { V2_SESSION } = await import('../hooks-main.mjs');
@@ -3954,7 +4029,7 @@ report(!printed.length && logged.length === 2 && /Runbook: open docs\/playbooks\
     // (scratch, temp and .cache are data, also through a variable the command sets; src/ is still refused. Oversight, 2026-11-24)
     const data = [`S=/tmp/claude-1000/-p/abc/scratchpad; sed -i 's/old/new/' "$S/stop_fixture.py"`, `S="${os.tmpdir()}/run1" && sed -i 's/a/b/' $S/fixture.py`, "cat > .cache/total_check.old.py <<'EOF'\ndef old(): return 1\nEOF", `B=/tmp/claude-1000/-p/abc/scratchpad/inproj; cd "$B/My App" && printf 'export const a = 1;\\n' > lib/a.mjs`];
     const src = ["sed -i 's/old/new/' src/stop_fixture.py", "cat > src/total_check.py <<'EOF'\ndef new(): return 2\nEOF", `S=src; sed -i 's/a/b/' "$S/app.py"`, `cd src && printf 'x' > app.mjs`];
-    { const { setSession } = await import('../state.mjs'), { onPrompt: op } = await import('./start.mjs'), { at: atL } = await import('./lib.mjs'), sid = `hyg${process.pid}`, st = p => path.join(ROOT, 'tools/hooks/state', p), rule = /File changes: Edit\/Write only/;
+    { const { setSession } = await import('../state.mjs'), { onPrompt: op } = await import('./start.mjs'), { at: atL } = await import('./lib.mjs'), sid = `hyg${process.pid}`, sAbs = (await import('../settings.mjs')).abs, st = p => sAbs(`tools/hooks/state/${p}`) /* (where the guard writes, in either layout: under .anzuelo/local when the engine is outside, which ROOT/tools/hooks/state missed) */, rule = /File changes: Edit\/Write only/;
       // (the suite's guard and reminder resolve different roots (settings.mjs was loaded before ANZUELO_ROOT); in a real hook both are the project, as v2-turn already relies on: the guard's count file is carried over)
       const line = s => { try { fs.mkdirSync(path.dirname(atL(`tools/hooks/state/v2-hygiene.${sid}`)), { recursive: true }); if (st(`v2-hygiene.${sid}`) !== atL(`tools/hooks/state/v2-hygiene.${sid}`) && fs.existsSync(st(`v2-hygiene.${sid}`))) fs.copyFileSync(st(`v2-hygiene.${sid}`), atL(`tools/hooks/state/v2-hygiene.${sid}`)); } catch { } const o = op({ session_id: sid, prompt: s })?.hookSpecificOutput?.additionalContext || ''; try { fs.copyFileSync(atL(`tools/hooks/state/v2-hygiene.${sid}`), st(`v2-hygiene.${sid}`)); } catch { } return o; };
       try { setSession({ sid }); guard({ session_id: sid, ...bash(src[0]) }, base); const one = line('add the totals row'); guard({ session_id: sid, ...bash(src[1]) }, base); const two = line('add the tax row'), three = line('add the fee row');
