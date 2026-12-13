@@ -2039,6 +2039,42 @@ report(onStop({ stop_hook_active: true, transcript_path: transcript([user('add a
     r.wired = (st.match(/commitPrivate\(/g) || []).length >= 3 && /privateRepoState\(LOCAL_DIR\)/.test(src('tools/audit.mjs'))
       && (!STARTER_REPO || (spawnSync('git', ['ls-files', '-s', '.githooks/post-commit'], { cwd: repo, encoding: 'utf8' }).stdout || '').startsWith('100755'));
     report(Object.keys(r).length === 7 && Object.entries(r).every(([k, v]) => k !== 'error' && v === true), 'private records: a project commit commits .anzuelo/local through the post-commit hook with the same subject, as the project\'s identity, leaving it clean and its churn out; nothing new, no commit; install, upgrade, the local-repo answer and the audit are wired', JSON.stringify(r)); }
+  // (the private commit never touches the project's repository whatever git exported to the hook (GIT_DIR,
+  // GIT_INDEX_FILE), from a linked worktree too; never concludes a merge in progress there; never waits on a signing
+  // prompt. Two reviews of the first version, 2026-12-13)
+  { const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..'), mod = path.join(repo, 'tools/private-repo.mjs'), { importClosure } = await import('../../engine-graph.mjs');
+    const T = testDir('private-safe-'), noG = { GIT_CONFIG_GLOBAL: path.join(T, 'no-global'), GIT_CONFIG_NOSYSTEM: '1' }, r = {};
+    const g = (cwd, ...a) => spawnSync('git', ['-c', 'user.name=Owner', '-c', 'user.email=owner@example.invalid', ...a], { cwd, encoding: 'utf8', env: { ...process.env, ...noG } });
+    const callIn = (loc, proj, env) => spawnSync(process.execPath, ['--input-type=module', '-e', `const M = await import(${JSON.stringify(pathToFileURL(mod).href)}); process.stdout.write(M.commitPrivate(${JSON.stringify(loc)}, ${JSON.stringify(proj)}, 'S (private records)') || '-');`], { cwd: proj, encoding: 'utf8', env: { ...process.env, ...noG, ...env } });
+    try {
+      // (1) GIT_DIR and GIT_INDEX_FILE exported toward the project, as inside its hook
+      const P = path.join(T, 'p'), L = path.join(P, '.anzuelo', 'local'); fs.mkdirSync(L, { recursive: true });
+      g(P, 'init', '-q', '-b', 'main'); g(P, 'config', 'user.name', 'Owner'); g(P, 'config', 'user.email', 'owner@example.invalid'); fs.writeFileSync(path.join(P, '.gitignore'), '.anzuelo/\n'); fs.writeFileSync(path.join(P, 'a.txt'), 'a\n'); g(P, 'add', '-A'); g(P, 'commit', '-q', '-m', 'A');
+      g(L, 'init', '-q', '-b', 'main'); fs.writeFileSync(path.join(L, 'secret-notes.md'), 'private\n');
+      const pHead = g(P, 'rev-parse', 'HEAD').stdout.trim();
+      const c1 = callIn(L, P, { GIT_DIR: path.join(P, '.git'), GIT_INDEX_FILE: path.join(P, '.git', 'index'), GIT_WORK_TREE: P });
+      r.envSafe = g(P, 'rev-parse', 'HEAD').stdout.trim() === pHead && !g(P, 'ls-files').stdout.includes('secret-notes') && g(L, 'ls-files').stdout.includes('secret-notes.md') && c1.stdout !== '-';
+      // (2) a linked worktree of the project, its own .anzuelo/local, a real commit through the engine's post-commit hook
+      const W = path.join(T, 'wt'); g(P, 'worktree', 'add', '-q', '-b', 'side', W); const E = path.join(W, '.anzuelo', 'engine'), WL = path.join(W, '.anzuelo', 'local');
+      for (const f of [...new Set([...importClosure(repo, ['tools/hooks/git-guard.mjs', 'tools/private-repo.mjs']), 'tools/hooks/defaults.json', 'tools/hooks/config.json', '.githooks/post-commit'])]) { if (!fs.existsSync(path.join(repo, f))) continue; fs.mkdirSync(path.dirname(path.join(E, f)), { recursive: true }); fs.copyFileSync(path.join(repo, f), path.join(E, f)); }
+      fs.chmodSync(path.join(E, '.githooks/post-commit'), 0o755); fs.mkdirSync(WL, { recursive: true }); g(WL, 'init', '-q', '-b', 'main'); g(WL, 'config', 'user.name', 'Owner'); g(WL, 'config', 'user.email', 'owner@example.invalid'); fs.writeFileSync(path.join(WL, 'notes.md'), 'n\n');
+      g(W, 'config', 'core.hooksPath', '.anzuelo/engine/.githooks'); fs.writeFileSync(path.join(W, 'b.txt'), 'b\n'); g(W, 'add', '-A'); g(W, 'commit', '-q', '-m', 'B in worktree');
+      r.worktree = g(W, 'show', '--name-only', '--format=', 'HEAD').stdout.trim() === 'b.txt' && g(WL, 'log', '-1', '--format=%s').stdout.trim() === 'B in worktree (private records)' && g(WL, 'status', '--porcelain').stdout.trim() === '';
+      // (3) a conflicted merge in the private repository: left alone, nothing committed
+      const M = path.join(T, 'm'), ML = path.join(M, '.anzuelo', 'local'); fs.mkdirSync(ML, { recursive: true }); g(M, 'init', '-q', '-b', 'main');
+      g(ML, 'init', '-q', '-b', 'main'); g(ML, 'config', 'user.name', 'Owner'); g(ML, 'config', 'user.email', 'owner@example.invalid');
+      fs.writeFileSync(path.join(ML, 'f.md'), 'base\n'); g(ML, 'add', '-A'); g(ML, 'commit', '-q', '-m', 'base'); g(ML, 'checkout', '-q', '-b', 'other'); fs.writeFileSync(path.join(ML, 'f.md'), 'other\n'); g(ML, 'commit', '-qam', 'other');
+      g(ML, 'checkout', '-q', 'main'); fs.writeFileSync(path.join(ML, 'f.md'), 'mine\n'); g(ML, 'commit', '-qam', 'mine'); g(ML, 'merge', '-q', 'other');
+      const before = g(ML, 'rev-parse', 'HEAD').stdout.trim(), c3 = callIn(ML, M, {});
+      r.mergeLeft = c3.stdout === '-' && g(ML, 'rev-parse', 'HEAD').stdout.trim() === before && fs.existsSync(path.join(ML, '.git', 'MERGE_HEAD'));
+      // (4) signing on with a signer that fails: the hook's commit is never signed, so never waits or fails on it
+      const S = path.join(T, 's'), SL = path.join(S, '.anzuelo', 'local'); fs.mkdirSync(SL, { recursive: true }); g(S, 'init', '-q', '-b', 'main');
+      g(SL, 'init', '-q', '-b', 'main'); g(SL, 'config', 'user.name', 'Owner'); g(SL, 'config', 'user.email', 'owner@example.invalid'); g(SL, 'config', 'commit.gpgsign', 'true'); g(SL, 'config', 'gpg.program', 'false');
+      fs.writeFileSync(path.join(SL, 'n.md'), 'n\n'); const c4 = callIn(SL, S, {});
+      r.noSign = c4.stdout !== '-' && g(SL, 'log', '-1', '--format=%s').stdout.trim() === 'S (private records)';
+    } catch (e) { r.error = String(e.message || e).slice(0, 200); }
+    fs.rmSync(T, { recursive: true, force: true });
+    report(Object.keys(r).length === 4 && Object.entries(r).every(([k, v]) => k !== 'error' && v === true), 'private records: never written into the project\'s repository whatever git exported to the hook, from a linked worktree too; a merge in progress there is left alone; a signing setting never blocks the commit', JSON.stringify(r)); }
   // (browser safety: Playwright's bundled Chromium and JSON that only mentions a browser pass; a script launching the
   // installed Chrome or Edge, or JSON settings that do, are flagged. Oversight, 2026-12-13)
   { const B = await import(new URL('../../browser-safety.mjs', import.meta.url).href).catch(() => null), f = (n, t) => B ? B.drivesInstalledBrowser(n, t) : null;
