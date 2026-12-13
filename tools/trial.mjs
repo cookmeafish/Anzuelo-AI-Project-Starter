@@ -33,6 +33,15 @@ const STARTER = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
     process.exit(help ? 0 : 2);
   }
 }
+// (its installs with the engine outside the project clone the starter's last commit: with uncommitted engine changes
+// the trial would test that commit, not them, and could pass without ever running them. So it refuses, naming the
+// files; the records a run writes don't count. Lesson (oversight, 2026-12-13): a pass for code that was never in the clone)
+{
+  const { isProofRecord } = await import('./hooks/selftest-cache.mjs');
+  const st = spawnSync('git', ['status', '--porcelain', '--', 'tools', 'skills', 'packs', 'library', '.githooks', 'AGENTS.md'], { cwd: STARTER, encoding: 'utf8' });
+  const dirty = st.status === 0 ? st.stdout.split('\n').filter(Boolean).map(l => l.slice(3).replace(/^"|"$/g, '')).filter(f => !isProofRecord(f) && !f.startsWith('tools/starter/reviews/')) : [];
+  if (dirty.length) { console.error(`trial: not run. The engine has uncommitted changes (${dirty.slice(0, 5).join(', ')}${dirty.length > 5 ? `, and ${dirty.length - 5} more` : ''}), and the installs here clone the last commit, so those changes would not be tested. Commit them, then run the trial.`); process.exit(2); }
+}
 // (the trial runs on the machine as a test suite: another suite's hook timing sees it and says so, or waits. Lesson (a
 // project's report): a timing taken during a release run's trial printed no "shared the machine" note)
 let unregisterTrial = registerSuite({ suite: 'trial' }); process.on('exit', () => unregisterTrial());

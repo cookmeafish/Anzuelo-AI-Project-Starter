@@ -95,8 +95,9 @@ export const RULES_BLOCK = /<!-- anzuelo:rules[^\n]*-->\r?\n[\s\S]*?<!-- \/anzue
 const RULES_IGNORE = '/AGENTS.md', IGNORE_MARK = '# The project engine and its wiring (made on each machine, never committed)'; // (wire.mjs GITIGNORE_MARK; a test pins them equal)
 // (the block's markers: 'none', 'one' (a start, then its end) or 'broken' (a start without its end, out of order, or
 // more than one). Broken: nothing is written or stripped, since the match would span the project's own text. Review, 2026-12-13)
-export const rulesMarks = t => { const s = (t.match(/<!-- anzuelo:rules/g) || []).length, e = (t.match(/<!-- \/anzuelo:rules -->/g) || []).length;
-  return !s && !e ? 'none' : s === 1 && e === 1 && t.indexOf('<!-- anzuelo:rules') < t.indexOf('<!-- /anzuelo:rules -->') ? 'one' : 'broken'; };
+// (a start line that lost its "-->" is broken too: RULES_BLOCK wouldn't match it, and sync would add a second block)
+export const rulesMarks = t => { const s = (t.match(/<!-- anzuelo:rules/g) || []).length, ok = (t.match(/<!-- anzuelo:rules[^\n]*-->/g) || []).length, e = (t.match(/<!-- \/anzuelo:rules -->/g) || []).length;
+  return !s && !e ? 'none' : s === 1 && ok === 1 && e === 1 && t.indexOf('<!-- anzuelo:rules') < t.indexOf('<!-- /anzuelo:rules -->') ? 'one' : 'broken'; };
 function syncRulesBlock() {
   try {
     const agents = config().wireAgents; if (Array.isArray(agents) && !agents.map(String).includes('codex')) return true;

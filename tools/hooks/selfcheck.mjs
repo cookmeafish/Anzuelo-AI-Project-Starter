@@ -9964,7 +9964,9 @@ if (mineB() && (!TAGS || TAGS.includes('layout-split') || TAGS.includes('engine-
     const o3 = st('override', 'docs/checks/user-requirements.md'), urL = path.join(loc, 'docs/checks/user-requirements.md'), urRow = s => `| 99 | 2026-11-14 | ${s} | rule 3 | a test |\n`;
     fs.writeFileSync(urL, fs.readFileSync(urL, 'utf8').replace(/\n*$/, '\n') + urRow('Invoices are sent only on weekdays'));
     const ag = fs.readFileSync(agL, 'utf8').split('\n'); ag[0] = '# Our own title'; fs.writeFileSync(agL, ag.join('\n'));
-    const SKIPH = /^(\.anzuelo\/engine|\.anzuelo\/local\/(\.cache|tools\/hooks\/state|based-on\.json|docs\/playbooks\/plan\.md|docs\/checks\/user-requirements\.md|AGENTS\.md|DIRECTORY\.md)|\.git|\.claude|\.codex|\.agents|CLAUDE\.local\.md)(\/|$)/;
+    // (the root AGENTS.md here holds only the engine's rules block: made on each sync from the rules in use, like
+    // CLAUDE.local.md, so it follows the project's rules change; checked apart below)
+    const SKIPH = /^(\.anzuelo\/engine|\.anzuelo\/local\/(\.cache|tools\/hooks\/state|based-on\.json|docs\/playbooks\/plan\.md|docs\/checks\/user-requirements\.md|AGENTS\.md|DIRECTORY\.md)|\.git|\.claude|\.codex|\.agents|CLAUDE\.local\.md|AGENTS\.md)(\/|$)/;
     const hashAll = () => { const out = {}; const walk = r => { for (const e of fs.readdirSync(path.join(proj, r || '.'), { withFileTypes: true })) { const p = r ? `${r}/${e.name}` : e.name; if (SKIPH.test(p)) continue; if (e.isDirectory()) walk(p); else out[p] = createHash('sha1').update(fs.readFileSync(path.join(proj, p))).digest('hex'); } }; walk(''); return out; };
     const diffs = (a, c) => [...new Set([...Object.keys(a), ...Object.keys(c)])].filter(k => a[k] !== c[k]);
     const before = hashAll(), oldHead = (g(eng, 'rev-parse', 'HEAD').stdout || '').trim();
@@ -9990,7 +9992,9 @@ if (mineB() && (!TAGS || TAGS.includes('layout-split') || TAGS.includes('engine-
       && upg.status === 0 && (g(eng, 'rev-parse', 'HEAD').stdout || '').trim() === newHead && diffs(before, after).join() === '.anzuelo/local/docs/DECISIONS.md'
       && new RegExp(`^- \\d{4}-\\d\\d-\\d\\d: engine upgraded to ${newHead.slice(0, 7)} \\(from ${oldHead.slice(0, 7)}\\)`, 'm').test(fs.readFileSync(path.join(proj, '.anzuelo/local/docs/DECISIONS.md'), 'utf8'))
       && /the project's own lesson/.test(plan) && /An invoice line the default added\./.test(plan) && /^# Our own title/.test(agents) && /AGENTS\.md \(both changed/.test(upg.stdout)
-      && fs.existsSync(path.join(loc, '.cache/merge/AGENTS.md')) && b.at === newHead && b.files?.['docs/playbooks/plan.md'] === newHead && b.files?.['AGENTS.md'] === oldHead,
+      && fs.existsSync(path.join(loc, '.cache/merge/AGENTS.md')) && b.at === newHead && b.files?.['docs/playbooks/plan.md'] === newHead && b.files?.['AGENTS.md'] === oldHead
+      // (the root AGENTS.md is still only the engine's block, now carrying the project's rules in use)
+      && (t => !t.replace(/<!-- anzuelo:rules[^\n]*-->\r?\n[\s\S]*?<!-- \/anzuelo:rules -->\r?\n?/, '').trim() && t.includes('# Our own title'))((() => { try { return fs.readFileSync(path.join(proj, 'AGENTS.md'), 'utf8'); } catch { return ''; } })()),
       'upgrade: with the engine in .anzuelo/engine an upgrade is a git pull that leaves what the project made unchanged but for its dated line in docs/DECISIONS.md; an edit inside the engine is refused (engine-readonly) and points at a local copy; a default\'s new change is merged into the project\'s copy, and a clash is left for the user while the copy stays in use',
       JSON.stringify({ ins: ins.status, guard: guard.slice(0, 200), o1: o1.stdout, upg: [upg.status, (upg.stdout || '').slice(0, 600), (upg.stderr || '').slice(0, 300)], same: diffs(before, after), b }));
     { const ur = fs.readFileSync(urL, 'utf8');

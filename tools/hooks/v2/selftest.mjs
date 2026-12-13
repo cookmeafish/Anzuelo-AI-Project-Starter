@@ -3067,10 +3067,13 @@ if (STARTER_REPO) {
     const au = hk(fc, '.anzuelo/engine/tools/audit.mjs'); br.auditNames = /missing or extra <!-- anzuelo:rules --> marker/.test(`${au.stdout}${au.stderr}`);
     const twoStarts = `${t0}\n${t0.split('\n')[0]}\nown words\n`; fs.writeFileSync(path.join(fc, 'AGENTS.md'), twoStarts); hk(fc, '.anzuelo/engine/tools/hooks/hooks.mjs', 'sync');
     br.twoStartsLeft = read(path.join(fc, 'AGENTS.md')) === twoStarts;
+    // (a start line that lost its "-->": no second block on the next sync)
+    const openStart = t0.replace(/^(<!-- anzuelo:rules[^\n]*?)\s*-->/, '$1'); fs.writeFileSync(path.join(fc, 'AGENTS.md'), openStart); hk(fc, '.anzuelo/engine/tools/hooks/hooks.mjs', 'sync');
+    br.openStartLeft = openStart !== t0 && read(path.join(fc, 'AGENTS.md')) === openStart;
     fs.writeFileSync(path.join(fc, 'AGENTS.md'), BROKEN); const un = hk(fc, '.anzuelo/engine/tools/starter.mjs', 'uninstall');
     br.uninstallLeft = un.status === 0 && read(path.join(fc, 'AGENTS.md')) === BROKEN && /kept\s+AGENTS\.md as it is/.test(un.stdout);
   }
-  report(!!fc && Object.keys(br).length === 4 && Object.values(br).every(Boolean), 'rules block: with a marker missing, out of order or doubled, sync writes nothing, the audit names it and uninstall leaves the file as it is, so the project\'s text between two markers is never taken', JSON.stringify(br));
+  report(!!fc && Object.keys(br).length === 5 && Object.values(br).every(Boolean), 'rules block: with a marker missing, out of order or doubled, sync writes nothing, the audit names it and uninstall leaves the file as it is, so the project\'s text between two markers is never taken', JSON.stringify(br));
   const { GITIGNORE_MARK } = await import((await import('node:url')).pathToFileURL(path.join(root, 'tools/hooks/wire.mjs')).href);
   rs.markPinned = read(path.join(root, 'tools/hooks/sync.mjs')).includes(`'${GITIGNORE_MARK}'`);
   report(!!fa && !!fb && Object.keys(rs).length === 6 && Object.values(rs).every(Boolean),
@@ -3090,6 +3093,13 @@ if (STARTER_REPO) { // (an upgrade copies every module an engine module imports.
   for (const f of eng.filter(x => x.endsWith('.mjs'))) for (const m of fs.readFileSync(path.join(root, f), 'utf8').matchAll(/(?:\bfrom\s*|\bimport\s*\(?\s*)['"](\.{1,2}\/[^'"]+\.mjs)['"]/g)) {
     const r = path.posix.normalize(path.posix.join(path.posix.dirname(f), m[1])); if (r.startsWith('tools/') && !r.startsWith('tools/starter/') && fs.existsSync(path.join(root, r)) && !eng.includes(r)) missing.push(r); }
   report(eng.length > 50 && eng.includes('tools/audit.mjs') && !missing.length, 'engine files: every module an engine module imports is on the engine list, so an upgrade copies it', JSON.stringify({ n: eng.length, missing: [...new Set(missing)] }));
+}
+if (STARTER_REPO) { // (the trial refuses to run over uncommitted engine changes: its installs clone the last commit, so it would pass without testing them. Oversight, 2026-12-13)
+  const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..'), d = path.join(testDir('trialdirty-'), 's');
+  const cl = spawnSync('git', ['clone', '-q', '--depth', '1', `file://${root}`, d], { encoding: 'utf8', timeout: 120000 });
+  let tr = null; if (cl.status === 0) { fs.copyFileSync(path.join(root, 'tools/trial.mjs'), path.join(d, 'tools/trial.mjs')); fs.writeFileSync(path.join(d, 'tools/hooks/new-module.mjs'), 'export const x = 1;\n');
+    tr = spawnSync(process.execPath, [path.join(d, 'tools/trial.mjs')], { cwd: d, encoding: 'utf8', timeout: 30000, env: { ...process.env, ANZUELO_SESSION_GATE: 'off' } }); }
+  report(tr?.status === 2 && /trial: not run\. The engine has uncommitted changes \([^)]*tools\/hooks\/new-module\.mjs/.test(tr.stderr), 'trial: with uncommitted engine changes it refuses to run, naming them, since its installs would test the last commit instead', JSON.stringify({ clone: cl.status, status: tr?.status, err: String(tr?.stderr || tr?.error || '').slice(0, 300) }));
 }
 { // (the proof is never written into a project's engine folder; elsewhere it is. Lesson (two projects, 2026-12-13): the leftover stopped the next update)
   const { writeProof, PROOF_FILE } = await import('../selftest-cache.mjs'), d = testDir('proofclone-'), eng = path.join(d, 'p', '.anzuelo', 'engine'), plain = path.join(d, 'starter');
