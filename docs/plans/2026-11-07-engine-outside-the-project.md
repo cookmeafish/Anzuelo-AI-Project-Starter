@@ -244,9 +244,15 @@ the first draft was wrong on config.json (--remove keeps it) and on folder-level
   `starter.mjs override` semantics into `.anzuelo/local`, its edit kept. No shipped text available (no starter .git):
   the move refuses. An edited engine code file (tools/*.mjs, tools/hooks/*, .githooks: no local-copy mechanism exists
   for code) makes the move refuse and name it; the project decides what to do with that edit first.
-- The project's own runbooks, checks and skills (in docs/playbooks, docs/checks, skills, not engine files) move into
-  `.anzuelo/local`: the new layout reads and lists them only there (paths.mjs where and listAll; a file kept in the
-  project is never listed). The dry run names each one, and the report offers `local-repo yes` so they keep a history.
+- The project's own runbooks, checks and skills (in docs/playbooks, docs/checks, skills, not engine files) stay in
+  the project, tracked as before, through `keepInProject` (a skill folder with no engine file in it kept whole), and
+  paths.mjs listAll lists kept files inside a shared folder from the project too, so the generator, DIRECTORY.md and
+  the routing see them. (Changed 2026-12-13, reviewers' option B: moved into `.anzuelo/local` they left the project's
+  clones and pushes.)
+- Edited engine data files (tools/hooks/*.json other than config and requirements, such as defaults.json) are named in
+  the dry run and the report as dropped; the backup keeps them. Files git tracks under .cache (an app's own) stay;
+  files git does not track stay out of the move commit. A merge, rebase or cherry-pick in progress, or a detached
+  HEAD, makes the move refuse. Any error after the backup, a thrown one included, rolls back.
 - Moved into `.anzuelo/local`, the stale project copies then deleted: `tools/hooks/config.json` and
   `tools/hooks/requirements.json` (--remove keeps them, and the engine would read a fresh template in
   .anzuelo/local, so the project's declared checks would stop applying: paths.mjs resolver), `tools/starter/runbooks/`
@@ -268,10 +274,17 @@ the first draft was wrong on config.json (--remove keeps it) and on folder-level
   a11y check, `.starter/original-files.txt` and the SETUP-PROMPT.md copy. pre-install.json gets fresh:false and the
   change log says "moved", not "installed". config.json is compared before and after: only the intended keys change.
 - Rules load once: the root CLAUDE.md copy goes, and AGENTS.md loses the old copy of the engine rules (compared with
-  the shipped AGENTS.md first: an edit the project made to the rules part is reported and kept, never dropped). Codex:
-  `.codex/hooks.json` is rewired to `.anzuelo/engine` (install keeps the old file but does not update it).
+  the shipped AGENTS.md first: an edit the project made to the rules part is reported and kept, never dropped). The
+  root AGENTS.md becomes a short pointer to `.anzuelo/engine/AGENTS.md` (and the local copy), so Codex and other
+  agents that read the root file still get the rules and it never goes stale. The old root DIRECTORY.md goes (the
+  engine makes it in .anzuelo/local). Codex: `.codex/hooks.json` is rewired to `.anzuelo/engine` (install keeps the
+  old file but does not update it); a failed wire or unreadable file rolls back, and the proof checks the project's
+  own Codex hooks are all still there.
 - Proof: a hash of every project file before and after, leaving out .cache, the lines --remove and install write to
   DECISIONS.md, and the expected deletions (the engine files and the moved files above); identical, or it rolls back.
+  The agents' folders are hashed too: only the engine's wiring files (.claude/settings*.json, the skill mirrors,
+  .codex/hooks.json, CLAUDE.local.md) and skills generated from the project's runbooks may change, and the report
+  names them. Every file moved into .anzuelo/local is checked byte for byte as it lands.
   Then the audit and the v2 self-test after, failures compared with before. The expected tracked deletions are
   committed in the project's git as their own commit, separate from anything else.
 - Left for the project's session, listed in the report: any AGENTS.md rules edit kept, and the move commit to review.

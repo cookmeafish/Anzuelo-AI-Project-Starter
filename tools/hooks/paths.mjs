@@ -90,15 +90,14 @@ export function resolver(r = { ENGINE, PROJECT, LOCAL }) {
     }
     return path.relative(r.PROJECT, f).split(path.sep).join('/');
   };
-  // A folder's entries from every root that may hold it, each name once (the local copy of a runbook folder and the
-  // engine's; docs/ in the project and local).
+  // A folder's entries from every root that may hold it, each name once (a runbook folder's local and engine copies, and
+  // the project's own files kept inside it: a kept runbook went unlisted, review 2026-12-13; docs/ in project and local).
   const listAll = d => {
-    const out = new Set(), k = kind(d || '.'), r0 = norm(d || '.');
-    // (the project's top folder lists the local folder's entries in place of .anzuelo/, so a walk from the top finds
-    // docs/STATUS.md under that name)
-    const top = r0 === '.' || r0 === '';
+    const out = new Set(), k = kind(d || '.'), r0 = norm(d || '.'), top = r0 === '.' || r0 === '';
+    // (the top folder lists the local folder's entries in place of .anzuelo/, so a walk from the top finds docs/STATUS.md)
     const from = top || r0 === 'docs' ? [r.PROJECT, r.LOCAL] : kept(r0) ? [r.PROJECT, ...(k === 'both' ? [r.ENGINE] : [])] : k === 'both' ? [r.LOCAL, r.ENGINE] : k === 'engine' ? [r.ENGINE] : k === 'local' ? [r.LOCAL] : [r.PROJECT];
     for (const root of new Set(from)) { try { for (const n of fs.readdirSync(at(root, d || '.'))) if (!(top && r.LOCAL !== r.PROJECT && n === '.anzuelo')) out.add(n); } catch { } }
+    if (k === 'both' && !top && !kept(r0) && r.LOCAL !== r.PROJECT) for (const n of (() => { try { return fs.readdirSync(at(r.PROJECT, r0)); } catch { return []; } })()) { const q = `${r0}/${n}`; if (kept(q) || keep.some(x => x.startsWith(q + '/'))) out.add(n); }
     return [...out];
   };
   return { where, whereWrite, relOf, listAll, kept };
