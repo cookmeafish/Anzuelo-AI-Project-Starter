@@ -3554,6 +3554,24 @@ report(madeUp.length === 2 && /9f8e7d6/.test(madeUp[0]) && /src\/missing\.js/.te
   for (const [p, t] of keep) t === null ? fs.rmSync(path.join(dir, p), { force: true }) : fs.writeFileSync(path.join(dir, p), t);
   report(prefix.own && !prefix.sub && !noInstall.length && noTry.length === 1 && !off, 'end: "npm --prefix ." is the project\'s run, a subfolder\'s is not; a missing module after a refused install is not asked again, one never installed is; a check shipped off stays off', { prefix, noInstall, noTry, off });
 }
+{ // (the checks shipped with packs and library skills run under v2: a project holding them in requirements.json, with the
+  // shipped engine-checks.json, gets every one but those shipped off. Without that file, one stderr line names the root
+  // it used, never a quiet empty list. Lesson (2026-12-13): a probe with the wrong root read 0 of 66 as "none run")
+  const shipped = JSON.parse(fs.readFileSync(new URL('../engine-checks.json', import.meta.url), 'utf8')).requirements || [];
+  const packed = shipped.filter(r => r.pack || r.skill), want = packed.filter(r => r.enabled !== false).map(r => r.tag);
+  const probe = d => spawnSync(process.execPath, ['--input-type=module', '-e', `const L = await import(${JSON.stringify(new URL('./lib.mjs', import.meta.url).href)}); console.log(JSON.stringify(L.engineChecks().map(r => r.tag)))`],
+    { cwd: d, encoding: 'utf8', env: { ...process.env, ANZUELO_ROOT: d } });
+  const ed = testDir('shipped-checks-'); fs.mkdirSync(path.join(ed, 'tools/hooks'), { recursive: true });
+  fs.writeFileSync(path.join(ed, 'tools/hooks/requirements.json'), JSON.stringify({ requirements: packed }));
+  fs.copyFileSync(new URL('../engine-checks.json', import.meta.url), path.join(ed, 'tools/hooks/engine-checks.json'));
+  const withFile = probe(ed), got = (() => { try { return JSON.parse(withFile.stdout.trim().split('\n').pop()); } catch { return []; } })();
+  fs.rmSync(path.join(ed, 'tools/hooks/engine-checks.json'));
+  const without = probe(ed); fs.rmSync(ed, { recursive: true, force: true });
+  const missing = want.filter(t => !got.includes(t)), named = without.stderr.includes(ed) && /ANZUELO_ROOT/.test(without.stderr);
+  report(packed.length >= 60 && !missing.length && !withFile.stderr.trim() && named && without.stderr.trim().split('\n').length === 1,
+    'engine checks: every pack and library check shipped on runs from a project\'s requirements.json with the shipped engine-checks.json; without that file one stderr line names the root used and ANZUELO_ROOT',
+    JSON.stringify({ packed: packed.length, missing, stderrWith: withFile.stderr.slice(0, 200), stderrWithout: without.stderr.slice(0, 300) }));
+}
 { // (REQ: upgrade-review: each item decided with its reason, "later" with its moment, an adopted pack installed; held on a
   // turn about the project once a day, never on the user's own work)
   const { upgradeGaps } = await import('./lib.mjs'), nag = path.join(dir, 'tools/hooks/state/v2-upgrade-nag.json'), was = fs.existsSync(path.join(dir, 'docs/DECISIONS.md')) ? fs.readFileSync(path.join(dir, 'docs/DECISIONS.md'), 'utf8') : null;
@@ -4435,7 +4453,8 @@ report(!printed.length && logged.length === 2 && /Runbook: open docs\/playbooks\
       ['setting', 'maxBlocksPerTurn', '2'], ['setting', 'maxBlocksPerTurn'], ['ignore-word', 'upset', 'zzgrr'], ['ignore-word', 'upset', 'zzgrr', '--remove'], ['run', 'echo cli-run-ok'],
       ['rule', 'Always run the probe before a release', '--why', 'probes catch drift early', '--check', '{"tag":"probe-first","message":"Run the probe first.","when":{"promptMatches":"release"},"require":{"toolRan":"probe"}}'],
       ['rule', 'Never name the old vendor', '--why', 'the contract ended badly', '--forbid', 'zzvendor']];
-    const norm = (s, c, h) => s.split(c).join('<ROOT>').split(h).join('<HOME>').split(os.tmpdir()).join('<TMP>').replace(/\d{4}-\d\d-\d\dT[\d:.]+Z/g, '<TIME>').replace(/\b\d{4}-\d\d-\d\d\b/g, '<DATE>').replace(/\d+(\.\d+)? ?ms\b/g, 'N ms');
+    // (the fixture has no engine-checks.json on purpose, so the missing-file line, tested on its own, is left out here)
+    const norm = (s, c, h) => s.replace(/^engine checks: no tools\/hooks\/engine-checks\.json under .*\n/m, '').split(c).join('<ROOT>').split(h).join('<HOME>').split(os.tmpdir()).join('<TMP>').replace(/\d{4}-\d\d-\d\dT[\d:.]+Z/g, '<TIME>').replace(/\b\d{4}-\d\d-\d\d\b/g, '<DATE>').replace(/\d+(\.\d+)? ?ms\b/g, 'N ms');
     const shoot = c => { const home = testDir('anzuelo-v2-cli-home-'); return Object.fromEntries(RUNS.map(a => { const r = spawnSync(process.execPath, [path.join(c, 'tools/hooks/hooks.mjs'), ...a], { cwd: c, encoding: 'utf8', input: '', timeout: 60_000, env: { ...process.env, HOME: home, USERPROFILE: home, STARTER_ENGINE: 'v2', ANZUELO_ROOT: c, CLAUDE_CODE_SESSION_ID: a[0] === 'log' ? 'clilog' : '' } });
       return [a.join(' '), r.status + ':' + createHash('sha1').update(norm((r.stdout || '') + '\n--\n' + (r.stderr || ''), c, home)).digest('hex').slice(0, 10)]; })); };
     const GOLDEN = {"why":"0:d5d2766d60","notices":"0:99b5d5d411","checks":"0:e0684fe173","contract":"0:a39c15c7ab","shown":"2:4fe9766c5b","shown k1 --session clis":"1:cc3a1ca21d","last":"0:7a265c50cb","own-checks":"0:a50d1fb206","setting":"2:e6fd9771ef","setting engine":"0:6ceeb50678","jobs":"0:99e44f0295","log":"1:55b18aa240","note":"1:0c9450e5ab","waive":"2:6406d9d8a0","ignore-word":"2:7c576deb37","rule":"2:c487eaaf7b","prove":"2:cc65562190","restore":"1:e540cc791b","self-allow":"2:bc344e7cdc","run":"1:6f317d52b4","prune":"0:b19c2d1d93","sync":"0:95e0fe8cb7","begin":"1:23d54891f7","check":"1:805264c91c","begin rename the total label in the export":"0:12180099ec","check --answer-file .cache/answer.md":"0:3024037380","note Issue: none - a test line":"0:a1f0a3f427","log add rename the total label":"0:1252489f0f","waive install-vetted nothing was installed in this turn":"0:8b7d73d35d","setting maxBlocksPerTurn 2":"0:8781bb13d6","setting maxBlocksPerTurn":"0:0f4707818f","ignore-word upset zzgrr":"0:1bda1076fe","ignore-word upset zzgrr --remove":"0:c4d2b99b31","run echo cli-run-ok":"0:b27fb5f687","rule Always run the probe before a release --why probes catch drift early --check {\"tag\":\"probe-first\",\"message\":\"Run the probe first.\",\"when\":{\"promptMatches\":\"release\"},\"require\":{\"toolRan\":\"probe\"}}":"0:4965036d76","rule Never name the old vendor --why the contract ended badly --forbid zzvendor":"0:5b85ce83ad"}; // (captured at 7b8a492, before the move, HOME pinned; "checks" retaken 2026-12-09, twice: text audit Task 3's group 1 gave three check messages shorter first sentences, and group 2 plain words, on purpose)

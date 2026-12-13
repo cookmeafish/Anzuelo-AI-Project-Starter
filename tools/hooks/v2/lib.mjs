@@ -1092,7 +1092,7 @@ const reqRe = s => String(s).startsWith('(?c)') ? new RegExp(String(s).slice(4),
 // (the built-in checks first, each replaced by a requirements.json entry with its tag, minus the "disabled" ones, as the
 // old engine merged them)
 export const engineChecks = () => {
-  const j = f => { try { return JSON.parse(fs.readFileSync(at(f), 'utf8')); } catch { return {}; } };
+  const j = f => { try { return JSON.parse(fs.readFileSync(at(f), 'utf8')); } catch { return {}; } }; if (!engineChecks.warned && !fs.existsSync(at('tools/hooks/engine-checks.json'))) { engineChecks.warned = true; process.stderr.write(`engine checks: no tools/hooks/engine-checks.json under ${ROOT} (the root comes from ANZUELO_ROOT, else the working folder), so the shipped pack and skill checks do not run here\n`); } // (said once, never a quiet empty list. Lesson (2026-12-13): a probe with the wrong root read 0 of 66 shipped checks as "none run")
   const file = j('tools/hooks/requirements.json'), tags = new Set((j('tools/hooks/engine-checks.json').requirements || []).map(r => r.tag)), off = new Set((file.disabled || []).map(d => d.tag));
   // (a project's own check that runs a validator on each changed file ("runEach") stays read from requirements.json:
   // always.md has no marker for it, so the convert leaves it there. Whether the hook runs its command itself is the

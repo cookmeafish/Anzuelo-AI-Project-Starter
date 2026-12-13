@@ -322,8 +322,10 @@ the CLI (1c).
       v2: engineChecks() keeps each requirements.json entry whose tag is in the shipped engine-checks.json, which holds
       all 66 (reproduced 2026-12-13: 65 of 66 returned, version-bump ships off; 1 of 66 without engine-checks.json).
       Left, each failing first: (a) a v2 self-test pinning that pack and skill entries run; (b) an upgrade check that
-      regenerates or warns about a missing or out-of-date engine-checks.json; (c) incident-trigger fires on the skill
-      opened, not the words alone (local AI). docs/reviews/2026-12-13-shipped-checks-mapping.md.
+      regenerates or warns about a missing or out-of-date engine-checks.json. Not done, on purpose: incident-trigger
+      on the skill opened (it requires that skill, so as a check it could never fail; the start reminder already
+      suggests incident-response from the words, as a hint, and nothing about it changes).
+      docs/reviews/2026-12-13-shipped-checks-mapping.md.
 - [ ] Audit fails on a rule with no check, or a check whose rule text says otherwise; project-rule writes two sources.
 - [ ] Run `node tools/audit.mjs`. Expected: PASS.
 

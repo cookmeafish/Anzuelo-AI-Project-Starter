@@ -29,8 +29,9 @@ reproduces it.
    `engine-checks.json`).
 2. An upgrade check: a project whose `engine-checks.json` is missing or older than its engine gets it regenerated,
    or is warned.
-3. Library incident-response `incident-trigger` fires on the request's words alone, which v2 skips on purpose. It
-   should fire on the skill being opened (`skillUsed: incident-response`), keeping its message. A task for the local
-   AI.
+3. Not done, on purpose: library incident-response `incident-trigger`. It requires that skill, so firing it on the
+   skill being opened could never fail. Its words already show the start hint "Likely fits: incident-response"
+   (`start.mjs`, a hint, never "Must follow"), and the end check skips it as words-only, as v2 intends. It stays as
+   shipped.
 
 Checks dropped: none.
