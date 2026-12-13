@@ -48,7 +48,7 @@ const ENGINE = [
   // upgrade report, 2026-11-11): upgrades never refreshed it, and once the engine body moved to hooks-main.mjs the
   // project's old copy no longer loaded)
   'tools/new-project.mjs',
-  '.githooks/commit-msg', '.githooks/pre-commit', '.githooks/pre-push',
+  '.githooks/commit-msg', '.githooks/pre-commit', '.githooks/pre-push', '.githooks/post-commit',
   'docs/checks/session-checklist.md', 'docs/checks/finish-checklist.md', 'docs/checks/runbook-standards.md',
   'docs/checks/writing-standards.md', 'docs/checks/layout-standards.md', 'docs/recommended-tools.md', 'docs/checks/better-or-worse.md',
   'docs/playbooks/_TEMPLATE.md', 'docs/playbooks/_fallback.md', 'docs/playbooks/project.md', 'docs/playbooks/plan.md', 'docs/playbooks/status-lines.md', 'docs/playbooks/trigger-words.md', 'docs/playbooks/engine.md', 'HOW-TO-USE.md', 'tools/skills.mjs', 'tools/starter.mjs', 'tools/recall.mjs', 'tools/hooks/wire.mjs', 'tools/survey.mjs', 'tools/dedupe.mjs', 'tools/fit.mjs',

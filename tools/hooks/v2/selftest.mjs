@@ -2034,7 +2034,10 @@ report(onStop({ stop_hook_active: true, transcript_path: transcript([user('add a
     } catch (e) { r.error = String(e.message || e).slice(0, 200); }
     fs.rmSync(P, { recursive: true, force: true });
     const src = f => fs.readFileSync(path.join(repo, f), 'utf8'), st = src('tools/starter.mjs');
-    r.wired = (st.match(/commitPrivate\(/g) || []).length >= 3 && /privateRepoState\(LOCAL_DIR\)/.test(src('tools/audit.mjs')) && (spawnSync('git', ['ls-files', '-s', '.githooks/post-commit'], { cwd: repo, encoding: 'utf8' }).stdout || '').startsWith('100755');
+    // (the executable bit as git records it: in the starter only, where the hook is tracked. Lesson (trial on 0ce2f768):
+    // in a project the index has no such entry, and one sample has no git)
+    r.wired = (st.match(/commitPrivate\(/g) || []).length >= 3 && /privateRepoState\(LOCAL_DIR\)/.test(src('tools/audit.mjs'))
+      && (!STARTER_REPO || (spawnSync('git', ['ls-files', '-s', '.githooks/post-commit'], { cwd: repo, encoding: 'utf8' }).stdout || '').startsWith('100755'));
     report(Object.keys(r).length === 7 && Object.entries(r).every(([k, v]) => k !== 'error' && v === true), 'private records: a project commit commits .anzuelo/local through the post-commit hook with the same subject, as the project\'s identity, leaving it clean and its churn out; nothing new, no commit; install, upgrade, the local-repo answer and the audit are wired', JSON.stringify(r)); }
   // (browser safety: Playwright's bundled Chromium and JSON that only mentions a browser pass; a script launching the
   // installed Chrome or Edge, or JSON settings that do, are flagged. Oversight, 2026-12-13)
