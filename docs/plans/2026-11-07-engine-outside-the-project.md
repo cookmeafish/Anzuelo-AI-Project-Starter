@@ -226,28 +226,47 @@ own session runs it. Scope: the two projects this Task 7 names, which are alread
 folders without git) are listed for the owner in tools/starter/STATUS.md, as counts only, and move only on the owner's
 word.
 Unparked (2026-12-13): the owner said yes to moving the 4 old-layout folders after the weekly reset (relayed by the PC
-orchestrator); the apply still waits on the owner's own sentence in the coding session's window. Design, from reading
-`new-project.mjs --remove` and `starter.mjs install` (to be reviewed before any code):
-- The move is: backup, `new-project.mjs <folder> --remove`, carry over, pre-write `.anzuelo/local/config.json`,
-  `starter.mjs install <folder>`, tidy, prove. No new removal or install logic: the script orders the two commands that
-  exist and fixes what each assumes about a folder that is neither new nor adopted.
-- Backup: a tarball of the whole folder (its .git included) outside it, plus a tag in a git repository. Rollback, printed
-  before any change: rename the folder aside, unpack the tarball into a fresh one. The script rolls back by itself on
-  any failed step or proof.
-- Carried over (the removal backs these up and deletes them; the new layout reads them from `.anzuelo/local`):
-  `tools/hooks/config.json` (the project's values kept over the template's), `tools/hooks/state/` whole, and
-  `tools/starter.local.json` if present. `stateOutside: false`, so the state stays in the folder as before (install
-  would set true, as for an adopted app).
-- Kept in the project (`keepInProject`, written before install): every path the new layout would read from
-  `.anzuelo/local` that the project already has (its STATUS, plans, glossary, reviews, menu, names and the other
-  engine notes, and its own runbooks, checks and skills folders), so no tracked file leaves git and no reader breaks.
-- Tidy after install: remove the `SETUP-PROMPT.md` install copies into `.anzuelo/local` when the project had none, and
-  drop the `adopted` date it sets (a moved project is set up already; either would restart setup or the adoption
-  review).
-- Left for the project's session, listed in the report: its AGENTS.md (it still holds the old copy of the rules, which
-  now come from the engine; trimming it is the project's call), and committing the move in the project's git.
-- Proof: a hash of every project file outside the engine set, the wiring and `.cache` before and after (identical);
-  then the audit and the v2 self-test after, with failures compared to before (a new failure rolls back).
+orchestrator); the apply still waits on the owner's own sentence in the coding session's window. Design, revised
+2026-12-13 after two reviews of 7f076be (one read the code, one ran a plain remove + install on a scratch fixture);
+the first draft was wrong on config.json (--remove keeps it) and on folder-level keeps:
+- Order: already-moved check, backup, inventory, `new-project.mjs <folder> --remove`, `starter.mjs install <folder>`,
+  carry over, tidy, prove. It reuses the two commands and corrects what each assumes about a folder that is neither new
+  nor adopted.
+- Already moved (`.anzuelo/engine` present, no `tools/hooks/hooks.mjs` at the root): says so, exits 0, changes
+  nothing. Neither command handles a second run (install exits 1 when the engine exists, --remove when it doesn't).
+- Backup: a tarball of the whole folder, .git included (restores bytes, refs and hooksPath), outside it; a git tag too.
+  Rollback, printed before any change and run by itself on any failed step or proof: the folder renamed aside, the
+  tarball unpacked into a fresh one, and what the install made outside the folder deleted (its state folder under
+  the profile, when stateOutside is on).
+- Edited engine files, found by comparing EVERY engine file (new-project.mjs ENGINE: runbooks, checks, skills with
+  their references and scripts, .githooks, tools/*.mjs) with the text the starter shipped (shippedTexts), not only a
+  "## Project lessons" heading. Each one, before --remove, becomes a local copy through one mechanism:
+  `starter.mjs override` semantics into `.anzuelo/local`, its edit kept. No shipped text available (no starter .git):
+  the move refuses.
+- Moved into `.anzuelo/local`, the stale project copies then deleted: `tools/hooks/config.json` and
+  `tools/hooks/requirements.json` (--remove keeps them, and the engine would read a fresh template in
+  .anzuelo/local, so the project's declared checks would stop applying: paths.mjs resolver), `tools/starter/runbooks/`
+  and `tools/packs-registry.json` when the project has them.
+- State and work log: `tools/hooks/state/` (from --remove's backup) and the `.cache` work log go to the path the new
+  layout reads: `.anzuelo/local`, or the outside state folder when stateOutside is on. stateOutside stays off for a
+  moved project (its state was inside before), unless the project's own config says otherwise.
+- Tracked notes and records stay in git and stay read: the records through `recordPaths` (BRIEF, CHANGELOG,
+  DECISIONS, security, foundation; paths.mjs RECORDS), the other engine notes through `keepInProject` naming exact
+  files (STATUS, glossary, menu, names, lessons and the rest the project has) plus `docs/plans` and `docs/reviews`,
+  folders that hold no engine default. Never a folder of runbooks, checks or skills: kept as a folder, a deleted
+  default (research.md) resolves into the project and its readers break.
+- Setup does not restart: everything install adds to an adopted folder is undone when the project was set up already
+  (starter.mjs install, the adopted-app block): the `adopted` date, light, records:false, appGates, the suspended
+  a11y check, `.starter/original-files.txt` and the SETUP-PROMPT.md copy. pre-install.json gets fresh:false and the
+  change log says "moved", not "installed". config.json is compared before and after: only the intended keys change.
+- Rules load once: the root CLAUDE.md copy goes, and AGENTS.md loses the old copy of the engine rules (compared with
+  the shipped AGENTS.md first: an edit the project made to the rules part is reported and kept, never dropped). Codex:
+  `.codex/hooks.json` is rewired to `.anzuelo/engine` (install keeps the old file but does not update it).
+- Proof: a hash of every project file before and after, leaving out .cache, the lines --remove and install write to
+  DECISIONS.md, and the expected deletions (the engine files and the moved files above); identical, or it rolls back.
+  Then the audit and the v2 self-test after, failures compared with before. The expected tracked deletions are
+  committed in the project's git as their own commit, separate from anything else.
+- Left for the project's session, listed in the report: any AGENTS.md rules edit kept, and the move commit to review.
 - [ ] Dry run first, by default: lists the engine files to move, each engine file the project changed (compared with
       the starter commit it was made from), and what it would keep as a local copy; writes nothing. `--apply` moves.
 - [ ] Refuses `--apply` without a backup: a git tag in a git repository, a tarball outside the project otherwise; it
@@ -258,6 +277,10 @@ orchestrator); the apply still waits on the owner's own sentence in the coding s
       before and after with counts compared; it stops and rolls back on a difference.
 - [ ] Test: a fixture project with one edited runbook and one edited hook config; after the move both edits survive
       as local copies; the same test fails on a plain move (engine files removed, nothing kept).
+- [ ] Tests, each failing first (oversight's review, 2026-12-13): an edit outside "## Project lessons" (a skill's
+      script) with no starter .git (refused) and with one (kept as a local copy); a requirements.json check still
+      applying after the move; no adopted-app default and no setup after the move; a second run exits 0 and changes
+      nothing; a failure forced mid-move rolls back to identical bytes, refs, hooksPath and no outside state folder.
 - [ ] Later, once every project the owner approved has moved: the audit's old-layout warning becomes a failure outside
       the starter (with its test).
 
