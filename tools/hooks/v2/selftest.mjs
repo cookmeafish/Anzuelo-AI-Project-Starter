@@ -3972,6 +3972,35 @@ if (STARTER_REPO) { // (the starter's upgrade) (upgrades keep what worked: a pro
   // (a standing rule saved shows as 📜, as v1 did; a lesson stays 🧠. Plan migrate-every-behavior: the rule kind ported)
   const ruled = passLine({ acts: acts([user('from now on, totals list refunds'), call('Edit', { file_path: path.join(dir, 'AGENTS.md'), old_string: 'a', new_string: 'b' }), say('Done.\nlearned (rule): totals list refunds → AGENTS.md')]), turn: {}, evidence: { written: ['AGENTS.md'] } });
   report(/📜 rule saved in AGENTS\.md/.test(ruled) && !/🧠/.test(ruled), 'visible: a rule saved this turn shows "📜 rule saved in <file>"; a lesson still shows 🧠', ruled);
+  // (as the old engine: a check enforced this turn shows "📜 requirement now enforced in <file>", a rule saved with one
+  // gets ", with a check", and a word whitelisted or taken off this turn says so. Oversight's parity review, 2026-12-13:
+  // v2 showed these as "🧠 lesson saved" or nothing)
+  const reqd = passLine({ acts: acts([user('make sure the totals always include refunds'), call('Edit', { file_path: path.join(dir, 'tools/hooks/requirements.json'), old_string: 'a', new_string: 'b' }), say('Done.\nlearned (check): totals include refunds → tools/hooks/requirements.json')]), turn: {}, evidence: { written: ['tools/hooks/requirements.json'] } });
+  const both = passLine({ acts: acts([user('from now on, totals list refunds'), say('Done.\nlearned (rule): totals list refunds → AGENTS.md\nlearned (check): refunds in totals → tools/hooks/requirements.json')]), turn: {}, evidence: { written: ['AGENTS.md', 'tools/hooks/requirements.json'] } });
+  const wcf = path.join(dir, 'tools/hooks/state/words-changed.jsonl'), wcBefore = fs.existsSync(wcf) ? fs.readFileSync(wcf, 'utf8') : null, t0 = new Date(Date.now() - 60000).toISOString();
+  fs.mkdirSync(path.dirname(wcf), { recursive: true });
+  fs.writeFileSync(wcf, [{ at: new Date(Date.now() - 3600000).toISOString(), kind: 'upset', word: 'old', mode: 'add' }, { at: new Date().toISOString(), kind: 'upset', word: 'ugh', mode: 'add' }, { at: new Date().toISOString(), kind: 'praise', word: 'nice', mode: 'remove' }].map(r => JSON.stringify(r)).join('\n') + '\n');
+  const words = passLine({ acts: acts([user('whitelist the word ugh'), say('Done.')]), turn: { at: t0 }, evidence: {} });
+  if (wcBefore === null) fs.rmSync(wcf); else fs.writeFileSync(wcf, wcBefore);
+  report(/📜 requirement now enforced in tools\/hooks\/requirements\.json/.test(reqd) && !/🧠/.test(reqd) && /📜 rule saved in AGENTS\.md, with a check/.test(both)
+    && /🧠 "ugh" won't count as upset anymore/.test(words) && /🧠 "nice" counts as praise again/.test(words) && !/"old"/.test(words),
+    'visible: a check enforced this turn shows "📜 requirement now enforced in <file>", a rule saved with one adds ", with a check", and each word whitelisted or taken off this turn is named', JSON.stringify({ reqd, both, words }));
+  // (REQ: trigger-words. The trigger log row of the turn's message gets the turn's verdict per kind, as the old engine's
+  // decideTrigger: "yes" (upset and a real issue, rule saved, praise kept) or "no" (Issue: none, N/A (rule-request),
+  // N/A (praise-captured)), so the runbook can compare the "no" rows. Oversight's parity review, 2026-12-13: v2 wrote none)
+  {
+    const L = await import('./lines.mjs'), tf = path.join(dir, 'tools/hooks/state/triggers.jsonl'), tBefore = fs.existsSync(tf) ? fs.readFileSync(tf, 'utf8') : null, at0 = Date.now() - 30000;
+    fs.mkdirSync(path.dirname(tf), { recursive: true });
+    fs.writeFileSync(tf, [{ at: new Date(at0 - 3600000).toISOString(), kinds: ['upset'], text: 'older', sid: 'vs1' }, { at: new Date(at0 + 200).toISOString(), kinds: ['upset', 'rule'], text: 'ugh, from now on x', sid: 'vs1' }, { at: new Date(at0).toISOString(), kinds: ['praise'], text: 'other session', sid: 'vs2' }].map(r => JSON.stringify(r)).join('\n') + '\n');
+    const v1 = typeof L.verdictsOf === 'function' ? L.verdictsOf({ acts: acts([user('ugh, from now on x'), say('Issue: none - the totals were right\nN/A (rule-request): a one-off ask')]), turn: { at: at0 } }) : null;
+    const v2 = typeof L.verdictsOf === 'function' ? L.verdictsOf({ acts: acts([user('it broke'), say('Issue: the export drops refunds | runbook: debug | fixed when: refunds show\nlearned (rule): exports list refunds → AGENTS.md')]), turn: { at: at0 } }) : null;
+    if (typeof L.recordVerdicts === 'function') L.recordVerdicts('vs1', at0, v1 || {});
+    const rows = fs.readFileSync(tf, 'utf8').trim().split('\n').map(l => JSON.parse(l));
+    if (tBefore === null) fs.rmSync(tf); else fs.writeFileSync(tf, tBefore);
+    report(JSON.stringify(v1) === JSON.stringify({ upset: 'no', rule: 'no' }) && JSON.stringify(v2) === JSON.stringify({ upset: 'yes', rule: 'yes', praise: 'yes' })
+      && JSON.stringify(rows[1].decided) === JSON.stringify({ upset: 'no', rule: 'no' }) && !rows[0].decided && !rows[2].decided,
+      'trigger log: the turn\'s row (same session, within 15 s of the turn\'s start) gets its yes/no verdict per kind; older rows and other sessions\' rows are left alone', JSON.stringify({ v1, v2, rows: rows.map(r => r.decided || null) }));
+  }
   // (show value, not activity: no routine "✅ passed" or "📖 followed"; a turn the end check held and the agent then fixed says what was caught. Plan quiet-screen, Task 4b)
   const caught = passLine({ acts: planActs, turn: { runbook: 'docs/playbooks/plan.md', firstItems: ['Check: Add a dated line to docs/CHANGELOG.md', 'Still open: "rename the totals"'] }, rounds: 1, evidence: { checked: true, book: 'docs/playbooks/plan.md', written: [] } }), clean = passLine({ acts: planActs, turn: {}, rounds: 0, evidence: { checked: true, book: 'docs/playbooks/plan.md', written: [] } });
   report(/^⚓ .+? caught: Add a dated line to docs\/CHANGELOG\.md \(\+1 more\)$/.test(caught) && clean === '', 'visible: a turn the end check held and the agent fixed shows "caught: <what>"; a clean pass shows nothing', JSON.stringify({ caught, clean }));
@@ -4780,6 +4809,40 @@ report(!printed.length && logged.length === 2 && /Runbook: open docs\/playbooks\
       const src = ['../hooks.mjs', '../hooks-main.mjs', '../turnlines.mjs', 'lines.mjs', 'end.mjs', 'guard.mjs', 'midturn.mjs', 'start.mjs'].map(f => fs.readFileSync(path.join(repo, 'tools/hooks/v2', f), 'utf8')).join('\n'); // (start.mjs: the once-a-day summary is the reminder's)
       const bad = Object.keys(LINE_KINDS).filter(k => { const v = V2_SHOWS[k] || ''; return !/^(v2|dropped|open): \S/.test(v) || (v.startsWith('v2:') && v.slice(3).split(',').some(fn => !new RegExp(`function ${fn.trim()}\\b`).test(src))); });
       report(!bad.length, 'parity: every kind of line the user saw under the old engine is shown by v2 (a function that exists), dropped with a reason, or open (engine-parity)', bad);
+      // (every distinct line FORM, not one entry per icon: each `${A} ...` / `${brand()} ...` template in the old engine,
+      // and each quoted variant inside it, is shown by v2 ("v2: <text in v2's files>"), by the tool-time lines both
+      // engines run ("tooltime: <text in turnlines or hooks-main>"), dropped with a date and a reason, or open. Oversight's
+      // parity review, 2026-12-13: lines sharing an icon slipped through (the whitelist-change line, "requirement now
+      // enforced", ", with a check", the "fixed" form of the upset line))
+      const oldSrc = fs.readFileSync(path.join(repo, 'tools/hooks/hooks-main.mjs'), 'utf8'), forms = new Set();
+      for (const m of oldSrc.matchAll(/`\$\{(?:A|brand\(\))\} /g)) {
+        let i = m.index + m[0].length, depth = 0, text = '', inner = '';
+        for (; i < oldSrc.length; i++) { const c = oldSrc[i]; if (!depth && c === '`') break;
+          if (oldSrc.startsWith('${', i)) { if (!depth) text += '…'; else inner += '${'; depth++; i++; continue; }
+          if (depth) { if (c === '{') depth++; else if (c === '}' && !--depth) { inner += '\n'; continue; } inner += c; continue; } text += c; }
+        const base = text.replace(/…+/g, '…').trim(); forms.add(base);
+        for (const q of inner.matchAll(/(['"`])((?:(?!\1)[^\\\n]){2,})\1/g)) { const v = q[2].replace(/\$\{[^}]*\}/g, '…').trim(); if (/\p{L}{2}/u.test(v) && (!/^[\w.]+$/.test(v) || /^(fixed|acknowledged)$/.test(v))) forms.add(`${base} {${v}}`); }
+      }
+      const v2Src = [...fs.readdirSync(path.join(repo, 'tools/hooks/v2')).filter(f => f.endsWith('.mjs') && f !== 'selftest.mjs').map(f => `tools/hooks/v2/${f}`), 'tools/hooks/userlines.mjs'].map(f => fs.readFileSync(path.join(repo, f), 'utf8').replace(/^\s*\/\/.*$/gm, '')).join('\n'); // (code only: a form named in a comment is not shown)
+      const toolSrc = ['tools/hooks/turnlines.mjs', 'tools/hooks/hooks-main.mjs'].map(f => fs.readFileSync(path.join(repo, f), 'utf8').replace(/^\s*\/\/.*$/gm, '')).join('\n'), toolRuns = /\(session\|pretool\|posttool\)\$\/\.test\(cmd\) && ENGINE === 'v2'/.test(oldSrc);
+      const D = (date, why) => `dropped: ${date} ${why}`, RUN = 'tooltime: running the', NOT_FIT = D('2026-12-08', 'the answer itself says which runbook or skill did not fit and why (V2_SHOWS not-fit)');
+      const FORMS = {
+        '…': 'v2: ⏸️ paused', '… stopped an action: …': 'tooltime: stopped an action: ',
+        '⚠️ ended with … step… not done: …': 'open: v2 shows nothing when its end check reaches its round limit (end.mjs, capped); raised with oversight 2026-12-13',
+        '⚠️ ended with … step… not done: … {(+… more: node tools/hooks/hooks.mjs why)}': 'open: with the line above',
+        '⚡ brought in the … skill…': RUN, '⚡ trajo … …': 'open: the running line has no Spanish form', '⚡ trajo … … {las skills}': 'open: the running line has no Spanish form', '⚡ trajo … … {la skill}': 'open: the running line has no Spanish form',
+        '✅ checks passed…': D('2026-12-08', 'the routine pass line read as approval of the answer; a turn held and then fixed shows "caught:" (a3c25568)'), '✅ checks passed… {after … fix round…}': D('2026-12-08', 'with the routine pass line (a3c25568)'),
+        '🌟 what worked is kept in …': D('2026-12-08', 'praise is saved as a rule or a lesson and shows as 📜 or 🧠 (V2_SHOWS praise)'), '🌱 new runbook made: …': 'v2: 🌱 new runbook made: ',
+        '💬 pregunta: se responde primero.': D('2026-11-12', 'the user sees their message and its answer (V2_SHOWS question)'), '💬 question: it gets answered first.': D('2026-11-12', 'the user sees their message and its answer (V2_SHOWS question)'),
+        '📖 abrió el runbook …': 'open: the running line has no Spanish form', '📖 abrió el runbook … {/….md}': 'open: the running line has no Spanish form', '📖 abrió el runbook … {(✅ … puntos que marcar)}': 'open: the running line has no Spanish form',
+        '📖 pulled up the … runbook…': RUN, '📖 pulled up the … runbook… {/….md}': RUN, '📖 pulled up the … runbook… {(✅ … items to check off)}': 'tooltime: to check off',
+        '📜 requirement now enforced in …': 'v2: 📜 requirement now enforced in ', '📜 rule saved in …': 'v2: 📜 rule saved in ', '📜 rule saved in … {, with a check}': 'v2: , with a check',
+        '🚨 …: …': 'tooltime: 🚨 acknowledged: ', '🚨 …: … {acknowledged}': 'tooltime: 🚨 acknowledged: ',
+        '🚨 …: … {fixed}': D('2026-11-12', 'the user\'s rule to show only what really happened: the end of a turn cannot prove a fix, so 🚨 says "acknowledged" when the Issue line is written (oversight, 2026-12-13)'),
+        '🚫 the … runbook didn\'t fit: …': NOT_FIT, '🚫 the … skill didn\'t fit: …': NOT_FIT,
+        '🧠 "…" counts as … again': 'v2: " counts as ', '🧠 "…" won\'t count as … anymore': 'v2: " won\'t count as ' };
+      const formBad = [...forms].filter(f => { const v = FORMS[f]; if (!v) return true; if (v.startsWith('v2: ')) return !v2Src.includes(v.slice(4)); if (v.startsWith('tooltime: ')) return !toolRuns || !toolSrc.includes(v.slice(10)); return !/^(dropped: \d{4}-\d\d-\d\d \S|open: \S)/.test(v); });
+      report(forms.size >= 19 && !formBad.length, 'parity: every distinct line form and variant of the old engine is shown by v2, shown by the tool-time lines both engines run, dropped with a date and reason, or open', JSON.stringify({ forms: forms.size, formBad }));
     }
     // (pictures pasted into a busy helper's chat reach it as text only: it is told the saved files, by number; a
     // message whose pictures arrived, and the main session, get nothing. Lesson (a field report): a helper asked four
@@ -5166,7 +5229,9 @@ if (STARTER_REPO) { // (the starter's install and uninstall)
   // (base: 4,660 from 2026-12-13, oversight's decision (option a, counted honestly): the rules block in the root
   // AGENTS.md for Codex with the engine outside the project (sync.mjs syncRulesBlock and rulesIgnored), which a pointer
   // file could not replace since Codex follows no import; and paths.mjs stateDirOf for the move's exact-name rollback)
-  const cap = { guard: 800, reminder: 400, end: 3200, base: 4660 }, ALL = 6000;
+  // (end: 3,208 from 2026-12-13, oversight's rule (raise only by the lines moved): the trigger log's per-turn yes/no
+  // verdict, the old engine's decideTrigger, ported to v2 (lines.mjs verdictsOf, recordVerdicts), 8 lines measured)
+  const cap = { guard: 800, reminder: 400, end: 3208, base: 4660 }, ALL = 6000;
   const got = Object.fromEntries(Object.entries(parts).map(([k, fs_]) => [k, fs_.reduce((n, f) => n + size(f), 0)]));
   const lines = got.guard + got.reminder + got.end;
   const checks = [...(/const list = \[([^\]]*)\]/.exec(fs.readFileSync(path.join(here, 'end.mjs'), 'utf8'))?.[1] || '').matchAll(/\.\.\.(?:H\()?(\w+)\(/g)].filter(m => m[1] !== 'H').length; // (H(...) marks a held source: the check inside counts, the mark does not)

@@ -4,7 +4,7 @@ import '../hidewin.mjs'; import { fitStaleGaps } from '../fitstale.mjs'; // chil
 import { withNote, correctionsOf } from '../correct.mjs';
 import fs from 'node:fs'; import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { passLine } from './lines.mjs'; import * as W from './worklog.mjs';
+import { passLine, verdictsOf, recordVerdicts } from './lines.mjs'; import * as W from './worklog.mjs';
 import { planRequired, OPEN_WORK, planOpen } from '../planreq.mjs';
 import { keyWords, closestRunbook, coreRunbook, userWords as userWordsOf } from '../near.mjs';
 import { appendHistory } from '../history.mjs';
@@ -315,6 +315,7 @@ function onStopIn(data, opts = {}) {
       prompt: String(userWordsOf(a.heard || '')).replace(/\s+/g, ' ').slice(0, 300), said: String(userWordsOf(a.heard || '')).slice(0, 8000),used: [...new Set(books.filter(b => opened(b, a)).map(b => b.name))],
       changed: changedOf(a).slice(0, 12), answer: String(a.answer || '').split(/^#{1,6}\s*\**finished\b/im)[0].replace(/\s+/g, ' ').trim().slice(0, 400) });
   } catch { }
+  if (!out && passed && !opts.shadow && !process.env.STARTER_BENCH) recordVerdicts(data.session_id, passed.turn.at, verdictsOf(passed)); // (REQ: trigger-words: the turn's yes/no on its trigger log row)
   // (a turn that passed tells the user what the engine did, where the host shows it: opts.show. REQ: prompt-visible)
   const line = !out && passed && opts.show ? passLine(passed) : ''; if (!out && passed?.rounds && passed.turn?.firstItems?.length && !process.env.V2_NO_STATE) try { fs.appendFileSync(at('tools/hooks/state/v2-tally.jsonl'), JSON.stringify({ d: new Date().toLocaleDateString('sv'), k: 'c' }) + '\n'); } catch { } // (a held-then-fixed turn is tallied for the next day's summary. Plan quiet-screen, Task 4b)
   return out || (line ? { systemMessage: line } : null);
