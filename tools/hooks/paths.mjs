@@ -71,6 +71,10 @@ export function resolver(r = { ENGINE, PROJECT, LOCAL }) {
     if (path.isAbsolute(String(p))) return path.resolve(String(p));
     if (churn(p)) return at(out, p);
     const rec = record(p); if (rec) return rec;
+    // (to read only: a note folder's file (plans, reviews and the like) the project keeps in its own tree, with no
+    // private-half copy, is read there; writes still go to the private half. Lesson (2026-12-13): a project kept its plans
+    // tracked in its tree, and every link to one was "broken")
+    if (r.LOCAL !== r.PROJECT && ENGINE_NOTES.test(norm(p)) && !exists(at(r.LOCAL, p)) && exists(at(r.PROJECT, p))) return at(r.PROJECT, p);
     const k = kind(p);
     if (kept(p) && k !== 'project') return k === 'both' && !exists(at(r.PROJECT, p)) && exists(at(r.ENGINE, p)) ? at(r.ENGINE, p) : at(r.PROJECT, p);
     if (k === 'engine') return at(r.ENGINE, p);

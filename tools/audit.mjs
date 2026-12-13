@@ -298,7 +298,7 @@ sweep('menu codes point at real runbooks', () => {
 });
 
 sweep('relative links resolve', () => {
-  const fail = [];
+  const fail = [], inTree = new Set();
   const files = walk('', p => p.endsWith('.md') && !p.startsWith('.claude/') && !p.startsWith('packs/') && !p.startsWith('tools/starter/'));
   for (const f of files) {
     const text = read(abs(f)).replace(/```[\s\S]*?```/g, '').replace(/`[^`]*`/g, '');
@@ -311,11 +311,15 @@ sweep('relative links resolve', () => {
       // is written from the project's root, as --new-note prints it, wherever the linking file sits)
       if (privateTarget(target) || privateTarget(decodeURI(link))) continue;
       if (!exists(target)) fail.push(`${f}: broken link ${m[1]}`);
+      // (a note the engine keeps in the private half, read from the project's tree because the private half has none)
+      else if (split && kind(target) === 'local' && !abs(target).startsWith(LOCAL_DIR + path.sep)) inTree.add(target);
       // (in the starter, a file projects get must not link to one they lack: it resolves here and breaks there)
       else if (isTemplate && !notShipped(f) && starterOnly(target)) fail.push(`${f}: link ${m[1]} resolves only in the starter (a new project does not get ${target})`);
     }
   }
-  return { fail, note: `${files.length} files` };
+  // (named, so a split install is not left half-moved without a word: oversight, 2026-12-13)
+  const warn = inTree.size ? [`${inTree.size} linked note(s) the engine keeps in .anzuelo/local are read from the project's own tree, which has the only copy (e.g. ${[...inTree][0]}); fine if the project tracks them there on purpose`] : [];
+  return { fail, warn, note: `${files.length} files` };
 });
 
 // Every path, command and skill a doc names is real: here, in a pack or library skill the project could add, or an

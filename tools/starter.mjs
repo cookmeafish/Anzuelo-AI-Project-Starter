@@ -56,6 +56,8 @@ import { where, whereWrite, split, kind, keepList, stateOutside, ENGINE, LOCAL, 
 import { scriptsIn } from './hooks/wire.mjs';
 import { carryRunEach } from './hooks/selfcmds.mjs';
 import { lostChecks, lostLine } from './checks-gap.mjs';
+import { splitRecovery as historyRecovery } from './engine-history.mjs';
+import { wiredAgents } from './hooks/agents.mjs';
 
 // (each path goes where paths.mjs says: in the starter, all one folder; in a project, packs and library are the engine's)
 const CONFIG = where('tools/hooks/config.json');
@@ -224,6 +226,7 @@ export function merge3(ours, base, theirs) {
     return { ok: m.status === 0, text };
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 }
+const splitRecovery = (old, up) => historyRecovery(ENGINE, old, up);
 export function splitUpgrade(dry = false) {
   if (!fs.existsSync(path.join(ENGINE, '.git'))) { console.error(`${ENGINE} is not a git clone: install the engine again (starter.mjs install)`); return 1; }
   const dirty = (engineGit('status', '--porcelain').stdout || '').trim();
@@ -239,7 +242,7 @@ export function splitUpgrade(dry = false) {
     const ff = engineGit('merge-base', '--is-ancestor', old, up).status === 0;
     const n = (engineGit('rev-list', '--count', `${old}..${up}`).stdout || '').trim();
     const log = [];
-    log.push(old === up ? `the engine is current (${up.slice(0, 7)})` : ff ? `would upgrade the engine ${old.slice(0, 7)} -> ${up.slice(0, 7)} (${n} commit(s))` : `the engine's history and its remote's have split: the real upgrade stops at the pull, to be merged by hand in ${ENGINE}`);
+    log.push(old === up ? `the engine is current (${up.slice(0, 7)})` : ff ? `would upgrade the engine ${old.slice(0, 7)} -> ${up.slice(0, 7)} (${n} commit(s))` : `${splitRecovery(old, up)} (the real upgrade stops at the pull until then)`);
     for (const [f, base] of Object.entries(b.files)) {
       // (the dry run finds the source in the engine as it is now and reads the new version at that path; the real run
       // finds it after the pull. A file that moves between the engine's root and a pack reads here as no longer
@@ -257,7 +260,10 @@ export function splitUpgrade(dry = false) {
     return 0;
   }
   const pull = resumed ? { status: 0 } : engineGit('pull', '--ff-only', '-q');
-  if (pull.status !== 0) { console.error(`git pull in ${ENGINE} failed:\n${pull.stderr}\nMerge it there by hand (an AI agent can), then run the upgrade again.`); saveBasedOn(b); return 1; }
+  if (pull.status !== 0) {
+    const up = (engineGit('rev-parse', '@{u}').stdout || '').trim(), split = up && engineGit('merge-base', old, up).status !== 0;
+    console.error(`git pull in ${ENGINE} failed:\n${pull.stderr}\n${split ? `${splitRecovery(old, up)}.` : 'Merge it there by hand (an AI agent can), then run the upgrade again.'}`); saveBasedOn(b); return 1;
+  }
   const now = engineHead();
   // (every step after the pull is the pulled code's: this process still runs the old one. Field report, 2026-11-13: a
   // fixed closing line showed the old text on the upgrade that brought the fix)
@@ -416,10 +422,11 @@ export function splitUninstall(dry) {
 // (never a remote: creating one is an outward action with its own OK); no leaves a plain folder.
 // (the project's own AGENTS.md, without the engine's rules block and with no choice recorded: Codex, which reads only
 // that file, won't see the engine rules, so install and upgrade ask once. Oversight, 2026-12-13)
+// (asked only where the project is wired for Codex: installed, or named in wireAgents (agents.mjs). The user, 2026-12-13)
 function codexAsk(root, loc) {
   let t = '', c = {}; try { t = fs.readFileSync(path.join(root, 'AGENTS.md'), 'utf8'); } catch { return ''; }
   try { c = JSON.parse(fs.readFileSync(path.join(loc, 'tools', 'hooks', 'config.json'), 'utf8')); } catch { }
-  if (!t.trim() || rulesMarks(t) !== 'none' || c.codexRules !== undefined || (Array.isArray(c.wireAgents) && !c.wireAgents.map(String).includes('codex'))) return '';
+  if (!t.trim() || rulesMarks(t) !== 'none' || c.codexRules !== undefined || !wiredAgents(c.wireAgents).includes('codex')) return '';
   return 'next: ask the user whether Codex here should see the engine rules, as a marked block added to the project\'s own AGENTS.md (its text kept): node .anzuelo/engine/tools/starter.mjs codex-rules yes|no';
 }
 function setLocalRepo(loc, yes) {

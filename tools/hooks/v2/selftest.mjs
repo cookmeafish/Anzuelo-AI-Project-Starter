@@ -1992,6 +1992,30 @@ report(onStop({ stop_hook_active: true, transcript_path: transcript([user('add a
     const sr = path.join(dir, 'tools/starter/runbooks'); fs.mkdirSync(sr, { recursive: true }); fs.writeFileSync(path.join(sr, 'improvement-loop.md'), '---\nname: improvement-loop\ntriggers: do multiple tests\n---\n# Loop\n');
     const marker = fs.existsSync(path.join(dir, '.starter-template')), inProject = marker ? null : rbs().some(b => /tools\/starter\/runbooks/.test(b.file)); fs.rmSync(path.join(dir, 'tools/starter'), { recursive: true, force: true });
     report(!filler && !rule && !verbs && !quoted && !adverbs && lines?.file === 'docs/playbooks/status-lines.md' && real?.file === 'docs/playbooks/invoices.md' && inProject !== true, 'route: filler words and common verbs never make a runbook guess, a real match still does, and a project never lists the starter\'s own runbooks', JSON.stringify({ filler, rule, verbs, quoted, adverbs, lines, real, marker, inProject })); }
+  // (an engine clone made before its remote's history was rewritten: the upgrade names the rewritten twin of its commit
+  // and prints the recovery, a backup branch first and then the reset, and runs neither. Oversight, 2026-12-13)
+  { const H = await import(new URL('../../engine-history.mjs', import.meta.url).href).catch(() => null), d = testDir('hist-split-'), up = path.join(d, 'up'), cl = path.join(d, 'clone');
+    const g = (cwd, ...a) => spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.invalid', ...a], { cwd, encoding: 'utf8', env: { ...process.env, GIT_AUTHOR_DATE: '2026-11-24T10:00:00Z', GIT_COMMITTER_DATE: '2026-11-24T10:00:00Z' } });
+    fs.mkdirSync(up); g(up, 'init', '-q', '-b', 'main'); fs.writeFileSync(path.join(up, 'a.md'), 'one\n'); g(up, 'add', '-A'); g(up, 'commit', '-q', '-m', 'Engine work A');
+    g(d, 'clone', '-q', up, cl); const old = g(cl, 'rev-parse', 'HEAD').stdout.trim();
+    g(up, 'checkout', '-q', '--orphan', 'new'); fs.writeFileSync(path.join(up, 'a.md'), 'one, rewritten\n'); g(up, 'add', '-A'); g(up, 'commit', '-q', '-m', 'Engine work A');
+    const twin = g(up, 'rev-parse', 'HEAD').stdout.trim(); fs.writeFileSync(path.join(up, 'b.md'), 'b\n'); g(up, 'add', '-A'); g(up, 'commit', '-q', '-m', 'Engine work B'); g(up, 'branch', '-q', '-M', 'new', 'main');
+    g(cl, 'fetch', '-q'); const upId = g(cl, 'rev-parse', 'origin/main').stdout.trim(), split = g(cl, 'merge-base', old, upId).status !== 0;
+    const msg = H ? H.splitRecovery(cl, old, upId, '2026-12-13') : '', headAfter = g(cl, 'rev-parse', 'HEAD').stdout.trim();
+    fs.rmSync(d, { recursive: true, force: true });
+    const back = msg.indexOf(`branch backup/engine-${old.slice(0, 7)}-2026-12-13 ${old}`), reset = msg.indexOf(`reset --hard ${twin}`);
+    report(split && msg.includes(`${old.slice(0, 7)} is ${twin.slice(0, 7)}`) && back > 0 && reset > back && headAfter === old,
+      'upgrade: an engine clone whose remote history was rewritten gets the rewritten twin of its commit named and the exact recovery printed (backup branch, then reset), and nothing run', JSON.stringify({ split, msg: msg.slice(0, 300) })); }
+  // (with the engine in .anzuelo/engine, a note folder's file (plans, reviews) the project keeps tracked in its own tree,
+  // with no private-half copy, is read there; a private copy wins; writes still go to the private half. Lesson
+  // (2026-12-13): a split project's plans lived in its tree, and its audit called every link to one broken)
+  { const { resolver } = await import('../paths.mjs'), p0 = testDir('split-notes-'), E = path.join(p0, '.anzuelo', 'engine'), L = path.join(p0, '.anzuelo', 'local');
+    const put = f => { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, 'x'); };
+    put(path.join(p0, 'docs/plans/tree-only.md')); put(path.join(p0, 'docs/plans/both.md')); put(path.join(L, 'docs/plans/both.md')); fs.mkdirSync(E, { recursive: true });
+    const R = resolver({ split: true, ENGINE: E, PROJECT: p0, LOCAL: L }), rel = a => path.relative(p0, a).split(path.sep).join('/');
+    const got = { treeOnly: rel(R.where('docs/plans/tree-only.md')), both: rel(R.where('docs/plans/both.md')), none: rel(R.where('docs/reviews/new.md')), write: rel(R.whereWrite('docs/plans/tree-only.md')) };
+    report(got.treeOnly === 'docs/plans/tree-only.md' && got.both === '.anzuelo/local/docs/plans/both.md' && got.none === '.anzuelo/local/docs/reviews/new.md' && got.write === '.anzuelo/local/docs/plans/tree-only.md',
+      'split install: a plan or review kept only in the project\'s tree is read there, a private copy wins, and writes still go to the private half', JSON.stringify(got)); }
   // (with the engine in .anzuelo/engine, a command an end-check item names runs from the engine's folder when the project
   // has no copy, and every command the engine's check texts name exists in the engine, so the rewrite has a target.
   // Field report (2026-11-15): an item's "node tools/..." pointed at nothing in an installed project)
@@ -2879,9 +2903,12 @@ if (STARTER_REPO) { // (an upgrade from the last release: new-project's children
     const out = `${up.stdout || ''}\n${up.stderr || ''}`;
     const childFails = out.split('\n').filter(l => /^skipped\s+(recording what the upgrade wrote|the fit check|the new setup questions)\b/.test(l));
     const ew = (() => { try { return JSON.parse(fs.readFileSync(path.join(proj, 'tools/hooks/state/engine-writes.json'), 'utf8')); } catch { return {}; } })();
-    report(made && up.status === 0 && !childFails.length && ew['tools/hooks/sync.mjs'] != null && /UPGRADE REVIEW:/.test(out),
+    // (the write record holds what this upgrade wrote, which differs per release: any entry, each a real file. Lesson
+    // (2026-12-13): it named sync.mjs, which a newer release left unchanged, so the record rightly lacked it)
+    const recorded = Object.keys(ew).filter(f => !f.startsWith('_')), recOk = recorded.length > 0 && recorded.every(f => fs.existsSync(path.join(proj, f)));
+    report(made && up.status === 0 && !childFails.length && recOk && /UPGRADE REVIEW:/.test(out),
       'engine-v2-only 1b: a project made by the last release upgrades to this engine, and the steps it runs in the project (the write record, the fit check, the new setup questions) load from the new modules and finish, none reported as failed',
-      JSON.stringify({ ref: relRef.slice(0, 7), made, status: up.status, childFails, recordedSync: ew['tools/hooks/sync.mjs'] != null, tail: out.slice(-600) }));
+      JSON.stringify({ ref: relRef.slice(0, 7), made, status: up.status, childFails, recorded: recorded.length, recOk, tail: out.slice(-600) }));
     // (the split layout upgrades by moving its engine clone, never through new-project --upgrade, which refuses a project
     // without tools/hooks/hooks.mjs at its root: so there the check is that a split install made by the release, its
     // engine moved to this commit, syncs, passes its audit and runs its hooks)
@@ -2903,7 +2930,7 @@ if (STARTER_REPO) {
   // (moving an old-layout project into .anzuelo/: a set-up project with a project lesson in a default runbook, its own
   // hook setting, its engine records and a tracked plan keeps all four, shows no setup, and its hooks run; a plain
   // remove then install loses some of that, which is why the move script exists. Plan engine-outside-the-project 7b)
-  const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..'), u = testDir('anzuelo-v2-move-'), envM = { ...process.env, ANZUELO_SESSION_GATE: 'off' };
+  const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..'), u = testDir('anzuelo-v2-move-'), envM = { ...process.env, ANZUELO_SESSION_GATE: 'off', ANZUELO_CODEX: '1' }; // (these test Codex wiring: Codex counts as installed; agents.mjs)
   for (const k of Object.keys(envM)) if (/^(STARTER|ANZUELO)_ENGINE$|^ANZUELO_ROOT$|^CLAUDE_PROJECT_DIR$|^CLAUDECODE$|^CLAUDE_CODE_SESSION_ID$/.test(k)) delete envM[k];
   const gitq = (cwd, ...a) => spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.invalid', ...a], { cwd, encoding: 'utf8', maxBuffer: 1 << 28 });
   // (the starter under test: a clone of this one with the working tree's changes committed, since the install clones
@@ -3073,7 +3100,11 @@ if (STARTER_REPO) {
   // (an app's own AGENTS.md, there before the install: never written unasked; install asks once; "no" keeps it as it is
   // through syncs, "yes" adds the block, keeps the app's text, and sync keeps it current. Oversight, 2026-12-13)
   { const p = path.join(u, 'rules-app'), APP = '# Rules for another tool\nKeep answers short.\n'; fs.mkdirSync(p); gitq(p, 'init', '-q'); fs.writeFileSync(path.join(p, 'AGENTS.md'), APP); gitq(p, 'add', '-A'); gitq(p, 'commit', '-q', '-m', 'app');
-    const ins = spawnSync(process.execPath, [path.join(root, 'tools/starter.mjs'), 'install', p, '--private', 'no'], { encoding: 'utf8', timeout: 600000, env: { ...envM, HOME: home } }), ca = {};
+    // (asked only where Codex is installed. The user, 2026-12-13: asked on a machine without it, "why?")
+    const p2 = path.join(u, 'rules-app-nocodex'); fs.mkdirSync(p2); gitq(p2, 'init', '-q'); fs.writeFileSync(path.join(p2, 'AGENTS.md'), APP); gitq(p2, 'add', '-A'); gitq(p2, 'commit', '-q', '-m', 'app');
+    const ins0 = spawnSync(process.execPath, [path.join(root, 'tools/starter.mjs'), 'install', p2, '--private', 'no'], { encoding: 'utf8', timeout: 600000, env: { ...envM, HOME: home, ANZUELO_CODEX: '0' } });
+    report(ins0.status === 0 && !/codex-rules/.test(ins0.stdout) && read(path.join(p2, 'AGENTS.md')) === APP, 'rules block: without Codex installed, the install never asks about the Codex rules block and leaves AGENTS.md as it is', JSON.stringify({ status: ins0.status, asked: /codex-rules/.test(ins0.stdout || '') }));
+    const ins = spawnSync(process.execPath, [path.join(root, 'tools/starter.mjs'), 'install', p, '--private', 'no'], { encoding: 'utf8', timeout: 600000, env: { ...envM, HOME: home, ANZUELO_CODEX: '1' } }), ca = {};
     if (ins.status === 0) {
       hk(p, '.anzuelo/engine/tools/hooks/hooks.mjs', 'sync');
       ca.untouched = read(path.join(p, 'AGENTS.md')) === APP; ca.asked = /codex-rules yes\|no/.test(ins.stdout);
@@ -3604,7 +3635,13 @@ report(madeUp.length === 2 && /9f8e7d6/.test(madeUp[0]) && /src\/missing\.js/.te
   // never at hook time: a missing file, a missing tag; nothing on a complete file, a check shipped off or switched off)
   const G = await import(new URL('../../checks-gap.mjs', import.meta.url).href).catch(() => null), gd = testDir('checks-gap-');
   const w = (f, o) => { fs.writeFileSync(path.join(gd, f), JSON.stringify(o)); return path.join(gd, f); };
-  const reqs = w('req.json', { requirements: [{ tag: 'p1', pack: 'app' }, { tag: 's1', skill: 'x' }, { tag: 'p2', pack: 'app', enabled: false }, { tag: 'p3', pack: 'app' }, { tag: 'own1' }], disabled: [{ tag: 'p3' }] });
+  const reqs = w('req.json', { requirements: [{ tag: 'p1', pack: 'app' }, { tag: 's1', skill: 'x' }, { tag: 'p2', pack: 'app', enabled: false }, { tag: 'p3', pack: 'app' }, { tag: 'own1' },
+    // (real-shaped, as the app pack writes a project's gates: its own commands, judged from config.json commitGate)
+    { tag: 'app-test-pass', pack: 'app', appGate: true, rule: '4', when: { filesChanged: ['src/**', '**/*.test.*'] }, require: { toolPassed: { cmd: 'npm test', pass: '', selfRun: 'npm test' } }, message: 'Code changed: run `npm test` and get it passing.' },
+    { tag: 'app-build-pass', pack: 'app', appGate: true, rule: '4', when: { filesChanged: ['src/**'] }, require: { toolPassed: { cmd: 'npm run build', pass: '', selfRun: 'npm run build' } }, message: 'Code changed: run `npm run build` and get it passing.' }], disabled: [{ tag: 'p3' }] });
+  // (an app gate, appGate, is the project's own command, set by the app pack and judged from config.json commitGate, so
+  // no engine-checks.json can list it: never named as lost. Lesson (two projects' upgrades, 2026-12-13): it was, and both
+  // removed working gates)
   const full = w('full.json', { requirements: [{ tag: 'p1' }, { tag: 's1' }] }), part = w('part.json', { requirements: [{ tag: 'p1' }] });
   const r = G ? { none: G.lostChecks(reqs, path.join(gd, 'absent.json')), part: G.lostChecks(reqs, part), full: G.lostChecks(reqs, full) } : null;
   const lines = r ? { none: G.lostLine(r.none, 'FIX'), part: G.lostLine(r.part, 'FIX'), full: G.lostLine(r.full, 'FIX') } : null;
@@ -5067,6 +5104,15 @@ if (STARTER_REPO) { // (it makes a project with the starter's new-project.mjs)
     const fixed = node('tools/hooks/wire.mjs'), afterFix = hp();
     fs.writeFileSync(sp, JSON.stringify(s, null, 2));
     const sound = node('tools/hooks/wire.mjs', '--check');
+    // (Codex: wired only where installed or named; an engine-only .codex/hooks.json is removed when it isn't, a file with
+    // the project's own Codex hook stays. The user, 2026-12-13: Codex wiring on a machine without Codex)
+    { const cx = codexEnv => spawnSync(process.execPath, ['tools/hooks/wire.mjs'], { cwd: p, encoding: 'utf8', timeout: 60000, env: { ...process.env, CLAUDE_PROJECT_DIR: p, ANZUELO_ROOT: '', ANZUELO_CODEX: codexEnv } });
+      const cf = at('.codex/hooks.json'), c = {};
+      const w1 = cx('1'); c.madeWith = fs.existsSync(cf) && /hooks\.mjs/.test(fs.readFileSync(cf, 'utf8')) && /Codex, /.test(w1.stdout);
+      const w0 = cx('0'); c.goneWithout = !fs.existsSync(cf) && !fs.existsSync(at('.codex')) && /removed  \.codex\/hooks\.json/.test(w0.stdout) && !/Codex/.test(w0.stdout.replace(/removed  \.codex\/hooks\.json \(Codex[^)]*\)/, ''));
+      cx('1'); const j = JSON.parse(fs.readFileSync(cf, 'utf8')); j.hooks.Stop.push({ hooks: [{ type: 'command', command: 'python own_codex.py' }] }); fs.writeFileSync(cf, JSON.stringify(j, null, 2));
+      cx('0'); c.ownKept = fs.existsSync(cf) && fs.readFileSync(cf, 'utf8').includes('own_codex.py'); fs.rmSync(at('.codex'), { recursive: true, force: true });
+      report(Object.keys(c).length === 3 && Object.values(c).every(Boolean), 'wiring: Codex is wired only where it is installed; without it an engine-only .codex/hooks.json is removed and nothing says Codex, a file with the project\'s own Codex hook stays', JSON.stringify(c)); }
     fs.rmSync(at('.githooks'), { recursive: true, force: true }); g('config', '--unset', 'core.hooksPath'); node('tools/hooks/wire.mjs');
     report(check.status === 1 && /\.anzuelo\/engine\/\.githooks" points at a folder that does not exist/.test(check.stdout) && /gone\.mjs, which does not exist/.test(check.stdout) && !/own_check/.test(check.stdout)
       && /WIRING BROKEN: git's hooks path/.test(session.stdout) && probed.some(e => /^wiring: git's hooks path/.test(e))

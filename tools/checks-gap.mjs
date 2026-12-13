@@ -8,7 +8,9 @@ const json = f => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch
 
 export function lostChecks(requirementsFile, engineChecksFile) {
   const req = json(requirementsFile) || {}, off = new Set((req.disabled || []).map(d => d && d.tag));
-  const own = (req.requirements || []).filter(r => r && r.tag && (r.pack || r.skill) && r.enabled !== false && !off.has(r.tag));
+  // (an app gate, appGate, runs the project's own command from config.json commitGate, so no shipped list can name it.
+  // Lesson (2026-12-13): counted as lost, and projects removed gates that ran)
+  const own = (req.requirements || []).filter(r => r && r.tag && (r.pack || r.skill) && !r.appGate && r.enabled !== false && !off.has(r.tag));
   const shipped = json(engineChecksFile), tags = new Set(((shipped || {}).requirements || []).map(r => r && r.tag));
   return { missingFile: !shipped && own.length > 0, lost: own.filter(r => !tags.has(r.tag)).map(r => r.tag) };
 }

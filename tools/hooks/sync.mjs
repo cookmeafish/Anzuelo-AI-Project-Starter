@@ -13,6 +13,7 @@ import { nameFiles } from './setupinfo.mjs';
 import { STATE, absw, rel, writeState } from './state.mjs';
 import { ROOT, read, readJSON, abs, exists, list, walkStat, esc, config, re } from './settings.mjs';
 import { BASE_REQUIREMENTS } from './base-checks.mjs';
+import { wiredAgents } from './agents.mjs';
 import { GENERATED_WRITES, flushEngineWrites } from './enginewrites.mjs';
 
 // The project's checks file (requirements.json), where the layout keeps it.
@@ -100,7 +101,7 @@ export const rulesMarks = t => { const s = (t.match(/<!-- anzuelo:rules/g) || []
   return !s && !e ? 'none' : s === 1 && ok === 1 && e === 1 && t.indexOf('<!-- anzuelo:rules') < t.indexOf('<!-- /anzuelo:rules -->') ? 'one' : 'broken'; };
 function syncRulesBlock() {
   try {
-    const agents = config().wireAgents; if (Array.isArray(agents) && !agents.map(String).includes('codex')) return true;
+    if (!wiredAgents(config().wireAgents).includes('codex')) return true; // (Codex installed or named: agents.mjs)
     const f = path.join(PROJECT, 'AGENTS.md'), had = fs.existsSync(f) ? fs.readFileSync(f, 'utf8') : null, rules = read(where('AGENTS.md'));
     if (!rules) return true;
     if (had !== null && rulesMarks(had) === 'broken') return false; // (the audit names it; the file is left as it is)

@@ -12,6 +12,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { roots, resolver } from './paths.mjs';
+import { wiredAgents, codexInstalled } from './agents.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const GITIGNORE_MARK = '# The project engine and its wiring (made on each machine, never committed)';
@@ -94,8 +95,9 @@ export function wire(dir, { dry = false } = {}) {
   }
   // Which agents to wire on this project: "wireAgents" in tools/hooks/config.json (default: all). Lesson: a Codex-only
   // user got CLAUDE.md and .claude/ back on every upgrade, with no way to say no.
-  let agents = ['claude', 'codex', 'gemini'];
-  try { const w = JSON.parse(fs.readFileSync(eng('tools', 'hooks', 'config.json'), 'utf8')).wireAgents; if (Array.isArray(w)) agents = w.map(String); } catch { }
+  // (Codex only where it is installed or the project names it: agents.mjs)
+  let agents = wiredAgents();
+  try { agents = wiredAgents(JSON.parse(fs.readFileSync(eng('tools', 'hooks', 'config.json'), 'utf8')).wireAgents); } catch { }
   const on = a => agents.includes(a);
   // CLAUDE.md: Claude Code reads only this name. It starts as a copy of AGENTS.md; the hooks keep the twins in sync.
   // (split: CLAUDE.local.md imports the rules, so nothing is copied: the project's local copy when it changed them, as
@@ -136,7 +138,14 @@ export function wire(dir, { dry = false } = {}) {
   const ev = (cmd, extra = {}) => [{ ...extra, hooks: [{ type: 'command', command: `node "${hp}" ${cmd}`, timeout: cmd === 'stop' ? 300 : 30 }] }];
   const codex = JSON.stringify({ hooks: { SessionStart: ev('session'), UserPromptSubmit: ev('prompt'), PreToolUse: ev('pretool', { matcher: 'apply_patch|Write|Edit|MultiEdit|Bash|PowerShell|Read|Agent|Task|mcp__.*' }), PostToolUse: ev('posttool', { matcher: 'apply_patch|Write|Edit|MultiEdit' }), Stop: ev('stop') } }, null, 2) + '\n';
   const cp = at('.codex', 'hooks.json');
-  if (!on('codex')) { /* not wired for Codex on this project (wireAgents) */ }
+  if (!on('codex')) {
+    // (not wired for Codex here: a file holding only the engine's own entries is the engine's leftover and goes, with the
+    // folder when that leaves it empty; one with anything of the project's stays. The user, 2026-12-13: Codex wiring on a
+    // machine without Codex)
+    let old = null; try { old = JSON.parse(fs.readFileSync(cp, 'utf8')); } catch { }
+    const onlyMine = old && Object.keys(old).every(k => k === 'hooks') && Object.values(old.hooks || {}).flat().every(g => [].concat(g?.hooks || []).length && [].concat(g.hooks).every(h => /tools[\\/]+hooks[\\/]+hooks\.mjs"?\s+\w+\s*$/.test(String(h?.command || ''))));
+    if (onlyMine) { fs.rmSync(cp); log.push('removed  .codex/hooks.json (Codex is not installed or wired here)'); try { if (!fs.readdirSync(path.dirname(cp)).length) fs.rmdirSync(path.dirname(cp)); } catch { } }
+  }
   else if (fs.existsSync(cp) && !fs.readFileSync(cp, 'utf8').includes('hooks.mjs')) log.push('kept     .codex/hooks.json (exists; add the hooks.mjs entries by hand)');
   // Codex runs project hooks only after they are trusted, and asks again whenever the file changes.
   else {
@@ -249,6 +258,6 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const dir = roots(HERE, {}).PROJECT;
   // --check: list what is broken in the wiring, change nothing (exit 1 when something is)
   if (process.argv.includes('--check')) { const p = wiringProblems(dir); console.log(p.length ? p.map(x => `broken   ${x}`).join('\n') : 'wire: the wiring is sound'); process.exit(p.length ? 1 : 0); }
-  try { const log = wire(dir); console.log(log.length ? log.join('\n') : 'wire: everything was already connected'); console.log('wire: this folder works with Claude Code, Codex, Gemini CLI and any agent that reads AGENTS.md'); }
+  try { const log = wire(dir); console.log(log.length ? log.join('\n') : 'wire: everything was already connected'); console.log(`wire: this folder works with Claude Code, ${codexInstalled() ? 'Codex, ' : ''}Gemini CLI and any agent that reads AGENTS.md`); }
   catch (e) { console.error(`wire: ${e.message}`); process.exit(1); }
 }

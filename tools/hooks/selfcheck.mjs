@@ -8469,7 +8469,8 @@ if (mineB() && fs.existsSync(path.join(ROOT, '.starter-template'))) {
       const gl = (...a) => (git(ROOT, ...a).stdout || '').split('\n').filter(Boolean);
       for (const f of new Set([...gl('diff', '--name-only', 'HEAD', '--', 'tools'), ...gl('ls-files', '--others', '--exclude-standard', '--', 'tools')]))
         if (fs.existsSync(path.join(ROOT, f)) && fs.existsSync(path.dirname(path.join(dir, f)))) fs.copyFileSync(path.join(ROOT, f), path.join(dir, f));
-      git(dir, '-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-qam', 'under test');
+      // (a new engine file too: "commit -a" left it untracked, and the clone counted as changed. 2026-12-13)
+      git(dir, 'add', '-A', '--', 'tools'); git(dir, '-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-qm', 'under test');
       git(dir, 'remote', 'set-url', 'origin', 'https://example.com/x/Some-Starter.git'); };
     const install = (dir, ...a) => spawnSync(process.execPath, [path.join(dir, 'tools/new-project.mjs'), '--self-install', ...a], { cwd: dir, encoding: 'utf8', timeout: 300000 });
     // the project is made, named after the folder, and linked to a working starter copy that points at the repository
@@ -8641,12 +8642,13 @@ if (mineS()) { // agent-neutral: a fresh clone has no agent files; wire makes CL
     for (const p of ['CLAUDE.md', '.claude', '.codex']) fs.rmSync(path.join(dir, p), { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
     // (off Windows, git skips a hook that is not executable: a copy without the bit gets it back from wire. The move to Linux, 2026-11-23)
     const gh = ['commit-msg', 'pre-commit', 'pre-push'].map(n => path.join(dir, '.githooks', n)); if (process.platform !== 'win32') for (const f of gh) fs.chmodSync(f, 0o644);
-    const r = spawnSync(process.execPath, ['tools/hooks/wire.mjs'], { cwd: dir, encoding: 'utf8' });
+    // (Codex is wired only where installed (agents.mjs): this machine counts as having it. The user, 2026-12-13)
+    const cxEnv = { ...process.env, ANZUELO_CODEX: '1' }, r = spawnSync(process.execPath, ['tools/hooks/wire.mjs'], { cwd: dir, encoding: 'utf8', env: cxEnv });
     if (process.platform !== 'win32') report(gh.every(f => fs.statSync(f).mode & 0o100), 'wire: a git hook copied without the executable bit gets it back (git skips it otherwise)', gh.map(f => (fs.statSync(f).mode & 0o777).toString(8)).join(' '));
     const has = p => fs.existsSync(path.join(dir, p));
     const same = has('CLAUDE.md') && fs.readFileSync(path.join(dir, 'CLAUDE.md'), 'utf8') === fs.readFileSync(path.join(dir, 'AGENTS.md'), 'utf8');
     const settings = has('.claude/settings.json') && /hooks\.mjs\\?" stop/.test(fs.readFileSync(path.join(dir, '.claude/settings.json'), 'utf8'));
-    const again = spawnSync(process.execPath, ['tools/hooks/wire.mjs'], { cwd: dir, encoding: 'utf8' }).stdout;
+    const again = spawnSync(process.execPath, ['tools/hooks/wire.mjs'], { cwd: dir, encoding: 'utf8', env: cxEnv }).stdout;
     report(r.status === 0 && same && settings && has('.codex/hooks.json') && has('.claude/skills/debug/SKILL.md') && /already connected/.test(again),
       'agent-neutral: wire makes every agent\'s files on a fresh clone, and a second run changes nothing', `${r.stdout}${r.stderr} | ${again}`);
   } finally { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); }
