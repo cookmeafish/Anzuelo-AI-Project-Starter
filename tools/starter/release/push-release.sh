@@ -12,6 +12,7 @@ set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 SHA="$1"; MSG="$2"
 MAIN="${3:-$(cd "$(git -C "$HERE" rev-parse --path-format=absolute --git-common-dir)/.." && pwd)}"; WORK="${4:-$(cd "$HERE/../../.." && pwd)}"; REMOTE="${5:-origin}"
+SHA=$(git -C "$MAIN" rev-parse -q --short --verify "$SHA^{commit}" 2>/dev/null || echo "$SHA") # (as frozen-chain.sh names its copy: git's short id, which may be longer than the one typed; an id main doesn't know stays as given)
 F="$HOME/.anzuelo-frozen/rel-$SHA"
 [ -d "$F" ] || { echo "no frozen copy $F"; exit 1; }
 cd "$F"

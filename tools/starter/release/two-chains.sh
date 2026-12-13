@@ -13,7 +13,9 @@ WORK=${ANZUELO_RELEASE_WORK:-$(cd "$HERE/../../.." && pwd)}
 L="$HOME/.anzuelo-frozen/logs"; mkdir -p "$L"
 case "$2" in ''|r[0-9]*) ;; *) echo "two-chains: a rerun name is r<N> (r2, r3), not '$2': the logs' prune tells runs apart by it"; exit 2;; esac
 case "$2" in r*[!0-9]*) echo "two-chains: a rerun name is r<N> (r2, r3), not '$2'"; exit 2;; esac
-SHA=$1; KEY=$1${2:+-$2}; OUT=$L/two-chains-$KEY.txt
+# (the commit as git's short id, exactly as frozen-chain.sh names its copy: a typed id one character shorter than git's
+# pointed the leak check at a copy that wasn't there. Lesson (2026-12-13): after the history rewrite git's short ids grew to 8)
+SHA=$(git -C "$REPO" rev-parse --short "$1" 2>/dev/null) || { echo "two-chains: no commit $1"; exit 2; }; KEY=$SHA${2:+-$2}; OUT=$L/two-chains-$KEY.txt
 # (the release scripts run as committed in the commit under test, copied out first, never from the working checkout: an
 # edit there during the run cannot change it. Lesson (2026-11-15): a mid-run edit to frozen-chain.sh killed a chain. A
 # commit older than these scripts runs the working ones)
@@ -65,13 +67,17 @@ echo "chain B done (fail=$fail)" >> "$OUT"
 # (both chains together against the snapshot chain A took before it began; nothing else may run beside them: a suite
 # run alongside once left its test folders and failed this check, 2026-11-14)
 A="$HOME/.anzuelo-frozen/rel-$KEY"
-node tools/starter/leaks.mjs --compare "$A/.cache/leaks-before.json" --skip-paged --record "$A/tools/hooks/engine-proof.json" beforeCleanup >> "$OUT" 2>&1 || { echo "chain B: LEAKS (both chains together)" >> "$OUT"; fail=1; }
+# (a leak step that crashed or gave no verdict says so and fails the pair, never "LEAKS": nothing was measured.
+# Lesson (2026-12-13): a missing leaks.mjs was reported as leaks)
+leakstep() { label=$1; shift; out=$(node "$@" 2>&1); rc=$?; printf '%s\n' "$out" >> "$OUT"; [ "$rc" = 0 ] && return 0
+  if printf '%s\n' "$out" | grep -q '^LEAKS:'; then echo "$label" >> "$OUT"; else echo "leak check did not run: $(printf '%s\n' "$out" | grep -m1 -E '^[A-Za-z]*Error|rror:' | cut -c1-200)" >> "$OUT"; fi; return 1; }
+leakstep "chain B: LEAKS (both chains together)" tools/starter/leaks.mjs --compare "$A/.cache/leaks-before.json" --skip-paged --record "$A/tools/hooks/engine-proof.json" beforeCleanup || fail=1
 echo "after B: $(pool)" >> "$OUT"
 keepB
 cd "$REPO" && git worktree remove --force "$HOME/.anzuelo-frozen/rel-$KEY-r2" && git worktree prune
 # (the paged pool judged after chain B's copy is gone and 60 s of settling: the copies' file cache is not a leak, and
 # growth that survives cleanup is. Chain A's copy stays for the proof commit. Oversight, 2026-11-15)
-sleep 60; node "$A/tools/starter/leaks.mjs" --compare "$A/.cache/leaks-before.json" --record "$A/tools/hooks/engine-proof.json" afterCleanup >> "$OUT" 2>&1 || { echo "LEAKS after cleanup" >> "$OUT"; fail=1; }
+sleep 60; leakstep "LEAKS after cleanup" "$A/tools/starter/leaks.mjs" --compare "$A/.cache/leaks-before.json" --record "$A/tools/hooks/engine-proof.json" afterCleanup || fail=1
 touch "$L/two-chains-$KEY.done"
 echo "TWO-CHAINS DONE" >> "$OUT"
 [ "$fail" = 0 ] && echo "BOTH PASS: push with push-release.sh $SHA" >> "$OUT"

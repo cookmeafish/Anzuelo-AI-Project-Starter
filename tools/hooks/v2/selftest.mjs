@@ -3094,6 +3094,18 @@ if (STARTER_REPO) { // (an upgrade copies every module an engine module imports.
     const r = path.posix.normalize(path.posix.join(path.posix.dirname(f), m[1])); if (r.startsWith('tools/') && !r.startsWith('tools/starter/') && fs.existsSync(path.join(root, r)) && !eng.includes(r)) missing.push(r); }
   report(eng.length > 50 && eng.includes('tools/audit.mjs') && !missing.length, 'engine files: every module an engine module imports is on the engine list, so an upgrade copies it', JSON.stringify({ n: eng.length, missing: [...new Set(missing)] }));
 }
+if (STARTER_REPO) { // (the release scripts all name a commit's frozen copy by git's short id, never the id as typed. Lesson (2026-12-13): a 7-character id with git's at 8 sent the leak check to a copy that wasn't there)
+  const rel = f => { try { return fs.readFileSync(path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'starter', 'release', f), 'utf8'); } catch { return ''; } };
+  const ids = { frozen: /^SHA=\$\(git -C "\$REPO" rev-parse --short /m.test(rel('frozen-chain.sh')), two: /^SHA=\$\(git -C "\$REPO" rev-parse --short "\$1"/m.test(rel('two-chains.sh')) && /KEY=\$SHA/.test(rel('two-chains.sh')), push: /^SHA=\$\(git -C "\$MAIN" rev-parse -q --short --verify "\$SHA\^\{commit\}"/m.test(rel('push-release.sh')) };
+  report(Object.values(ids).every(Boolean), 'release: frozen-chain, two-chains and push-release name a commit\'s frozen copy by git\'s short id, never the id as typed', JSON.stringify(ids));
+}
+if (STARTER_REPO) { // (a leak step that crashed says "leak check did not run: <error>", never "LEAKS"; a real leak verdict keeps its label. Oversight, 2026-12-13)
+  const sh = fs.readFileSync(path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'starter', 'release', 'two-chains.sh'), 'utf8'), fn = (sh.match(/^leakstep\(\) \{[\s\S]*?return 1; \}$/m) || [''])[0];
+  const d = testDir('leakstep-'), fake = path.join(d, 'leaky.mjs'); fs.writeFileSync(fake, "console.log('LEAKS:\\n- temp: 3 folders'); process.exit(1);\n");
+  const run = script => { const o = path.join(d, `out-${Math.random().toString(36).slice(2)}.txt`); spawnSync('bash', ['-c', `OUT="${o}"\n${fn}\nleakstep "LEAKS after cleanup" ${script}`], { encoding: 'utf8', timeout: 30000 }); try { return fs.readFileSync(o, 'utf8'); } catch { return ''; } };
+  const gone = fn ? run(path.join(d, 'missing', 'leaks.mjs')) : '', leaky = fn ? run(fake) : '';
+  report(!!fn && /^leak check did not run: .*Cannot find module/m.test(gone) && !/LEAKS/.test(gone) && /^LEAKS after cleanup$/m.test(leaky), 'release: a leak step that crashed says "leak check did not run" with its error, never "LEAKS"; a real leak verdict keeps its label', JSON.stringify({ found: !!fn, gone: gone.slice(-200), leaky: leaky.slice(-120) }));
+}
 if (STARTER_REPO) { // (the trial refuses to run over uncommitted engine changes: its installs clone the last commit, so it would pass without testing them. Oversight, 2026-12-13)
   const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..'), d = path.join(testDir('trialdirty-'), 's');
   const cl = spawnSync('git', ['clone', '-q', '--depth', '1', `file://${root}`, d], { encoding: 'utf8', timeout: 120000 });
