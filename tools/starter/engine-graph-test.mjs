@@ -41,6 +41,23 @@ try {
 
     const win = G.importClosure(root, ['tools\\hooks\\hooks.mjs']);
     report(Array.isArray(win) && win.every(f => !f.includes('\\')) && win.length === want.length, 'paths are posix (forward slashes), entries given either way', JSON.stringify(win));
+
+    // (review of 091eb97c, 2026-12-13: a path above the root, an entry spelled ./x and a backtick import)
+    const outside = path.join(path.dirname(root), `outside-${path.basename(root)}.mjs`);
+    fs.writeFileSync(outside, 'export const o = 1;\n');
+    try {
+      put('tools/up.mjs', `import { o } from '../../outside-${path.basename(root)}.mjs';\nexport const up = 1;\n`);
+      let up = null; try { up = G.importClosure(root, ['tools/up.mjs']); } catch (e) { up = e.message; }
+      report(Array.isArray(up) && JSON.stringify(up) === JSON.stringify(['tools/up.mjs']), 'an import that climbs above the root is never listed, even when the file exists there', JSON.stringify(up));
+    } finally { fs.rmSync(outside, { force: true }); }
+
+    let dot = null; try { dot = G.importClosure(root, ['./tools/hooks/hooks.mjs', 'tools/hooks/../hooks/hooks.mjs']); } catch (e) { dot = e.message; }
+    report(Array.isArray(dot) && JSON.stringify(dot) === JSON.stringify(want), 'entries are normalized: ./x and a/../x name the same file once', JSON.stringify(dot));
+
+    put('tools/tick.mjs', 'const t = await import(`./ticked.mjs`);\nconst v = await import(`./${t}.mjs`);\nexport const tick = t;\n');
+    put('tools/ticked.mjs', 'export const ticked = 1;\n');
+    let tick = null; try { tick = G.importClosure(root, ['tools/tick.mjs']); } catch (e) { tick = e.message; }
+    report(Array.isArray(tick) && JSON.stringify(tick) === JSON.stringify(['tools/tick.mjs', 'tools/ticked.mjs']), 'a backtick import with a plain path is followed; one with ${...} in it is not', JSON.stringify(tick));
   }
 } finally { fs.rmSync(root, { recursive: true, force: true }); }
 
