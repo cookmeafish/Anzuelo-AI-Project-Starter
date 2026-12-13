@@ -1992,6 +1992,34 @@ report(onStop({ stop_hook_active: true, transcript_path: transcript([user('add a
     const sr = path.join(dir, 'tools/starter/runbooks'); fs.mkdirSync(sr, { recursive: true }); fs.writeFileSync(path.join(sr, 'improvement-loop.md'), '---\nname: improvement-loop\ntriggers: do multiple tests\n---\n# Loop\n');
     const marker = fs.existsSync(path.join(dir, '.starter-template')), inProject = marker ? null : rbs().some(b => /tools\/starter\/runbooks/.test(b.file)); fs.rmSync(path.join(dir, 'tools/starter'), { recursive: true, force: true });
     report(!filler && !rule && !verbs && !quoted && !adverbs && lines?.file === 'docs/playbooks/status-lines.md' && real?.file === 'docs/playbooks/invoices.md' && inProject !== true, 'route: filler words and common verbs never make a runbook guess, a real match still does, and a project never lists the starter\'s own runbooks', JSON.stringify({ filler, rule, verbs, quoted, adverbs, lines, real, marker, inProject })); }
+  // (the private half's own repository follows the project's commits: a project commit, through the engine's post-commit
+  // hook, commits .anzuelo/local with the same subject, as the project's identity, leaving it clean and its churn out;
+  // install, upgrade and the local-repo answer commit it too, and the audit names one left uncommitted. Oversight,
+  // 2026-12-13: the engine made that repository and never committed to it)
+  { const { importClosure } = await import('../../engine-graph.mjs'), repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
+    const P = testDir('private-repo-'), E = path.join(P, '.anzuelo', 'engine'), L = path.join(P, '.anzuelo', 'local'), r = {};
+    const g = (cwd, ...a) => spawnSync('git', a, { cwd, encoding: 'utf8', env: { ...process.env, GIT_CONFIG_GLOBAL: path.join(P, 'no-global'), GIT_CONFIG_NOSYSTEM: '1' } });
+    try {
+      for (const f of [...new Set([...importClosure(repo, ['tools/hooks/git-guard.mjs', 'tools/private-repo.mjs']), 'tools/hooks/defaults.json', 'tools/hooks/config.json', '.githooks/post-commit'])]) { if (!fs.existsSync(path.join(repo, f))) continue; fs.mkdirSync(path.dirname(path.join(E, f)), { recursive: true }); fs.copyFileSync(path.join(repo, f), path.join(E, f)); }
+      fs.chmodSync(path.join(E, '.githooks/post-commit'), 0o755);
+      fs.mkdirSync(path.join(L, '.cache'), { recursive: true }); fs.mkdirSync(path.join(L, 'docs'), { recursive: true });
+      fs.writeFileSync(path.join(L, 'docs/DECISIONS.md'), '# Decisions\n'); fs.writeFileSync(path.join(L, '.cache/draft.md'), 'churn\n');
+      g(P, 'init', '-q', '-b', 'main'); g(P, 'config', 'user.name', 'Owner'); g(P, 'config', 'user.email', 'owner@example.invalid'); g(L, 'init', '-q', '-b', 'main');
+      fs.writeFileSync(path.join(P, '.gitignore'), '.anzuelo/\n'); g(P, 'config', 'core.hooksPath', '.anzuelo/engine/.githooks');
+      const PR = await import(new URL('../../private-repo.mjs', import.meta.url).href).catch(() => null);
+      r.before = PR ? JSON.stringify(PR.privateRepoState(L)) === JSON.stringify({ commits: false, dirty: 2 }) : false;
+      fs.writeFileSync(path.join(P, 'a.txt'), 'a\n'); g(P, 'add', '-A'); g(P, 'commit', '-q', '-m', 'Add a');
+      r.subject = g(L, 'log', '-1', '--format=%s').stdout.trim() === 'Add a (private records)';
+      r.owner = g(L, 'log', '-1', '--format=%an <%ae>').stdout.trim() === 'Owner <owner@example.invalid>';
+      r.clean = g(L, 'status', '--porcelain').stdout.trim() === '' && !g(L, 'ls-files').stdout.includes('.cache/');
+      fs.writeFileSync(path.join(P, 'b.txt'), 'b\n'); g(P, 'add', '-A'); g(P, 'commit', '-q', '-m', 'Add b');
+      r.nothingNew = g(L, 'rev-list', '--count', 'HEAD').stdout.trim() === '1';
+      r.after = PR ? JSON.stringify(PR.privateRepoState(L)) === JSON.stringify({ commits: true, dirty: 0 }) : false;
+    } catch (e) { r.error = String(e.message || e).slice(0, 200); }
+    fs.rmSync(P, { recursive: true, force: true });
+    const src = f => fs.readFileSync(path.join(repo, f), 'utf8'), st = src('tools/starter.mjs');
+    r.wired = (st.match(/commitPrivate\(/g) || []).length >= 3 && /privateRepoState\(LOCAL_DIR\)/.test(src('tools/audit.mjs')) && (spawnSync('git', ['ls-files', '-s', '.githooks/post-commit'], { cwd: repo, encoding: 'utf8' }).stdout || '').startsWith('100755');
+    report(Object.keys(r).length === 7 && Object.entries(r).every(([k, v]) => k !== 'error' && v === true), 'private records: a project commit commits .anzuelo/local through the post-commit hook with the same subject, as the project\'s identity, leaving it clean and its churn out; nothing new, no commit; install, upgrade, the local-repo answer and the audit are wired', JSON.stringify(r)); }
   // (browser safety: Playwright's bundled Chromium and JSON that only mentions a browser pass; a script launching the
   // installed Chrome or Edge, or JSON settings that do, are flagged. Oversight, 2026-12-13)
   { const B = await import(new URL('../../browser-safety.mjs', import.meta.url).href).catch(() => null), f = (n, t) => B ? B.drivesInstalledBrowser(n, t) : null;

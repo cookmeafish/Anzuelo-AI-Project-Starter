@@ -9948,6 +9948,9 @@ if (mineB() && (!TAGS || TAGS.includes('layout-split') || TAGS.includes('engine-
   // copy of a default gets the default's new change merged in, and one whose lines meet the default's is left for the
   // user and still used. Plan: engine outside the project, Task 5.
   const tmp = testDir('starter-test-upgrade-');
+  // (this checks the root AGENTS.md rules block, which is Codex's: Codex counts as installed here (agents.mjs), restored
+  // after. The user, 2026-12-13: Codex is wired only where installed)
+  const codexWas = process.env.ANZUELO_CODEX; process.env.ANZUELO_CODEX = '1';
   try {
     const g = (cwd, ...a) => spawnSync('git', ['-c', 'user.email=t@example.com', '-c', 'user.name=t', ...a], { cwd, encoding: 'utf8' });
     const up = path.join(tmp, 'up'), proj = path.join(tmp, 'p'), eng = path.join(proj, '.anzuelo', 'engine'), loc = path.join(proj, '.anzuelo', 'local');
@@ -10023,7 +10026,7 @@ if (mineB() && (!TAGS || TAGS.includes('layout-split') || TAGS.includes('engine-
   // (a step that throws fails this test, never the whole suite. Lesson (2026-11-09): an install from a commit missing a
   // new engine file left no local copy, and the throw ended the suite with no total)
   } catch (e) { report(false, 'upgrade: with the engine in .anzuelo/engine an upgrade is a git pull that leaves what the project made unchanged but for its dated line in docs/DECISIONS.md; an edit inside the engine is refused (engine-readonly) and points at a local copy; a default\'s new change is merged into the project\'s copy, and a clash is left for the user while the copy stays in use', `threw: ${String(e?.message || e).slice(0, 300)}`);
-  } finally { fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); }
+  } finally { fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); if (codexWas === undefined) delete process.env.ANZUELO_CODEX; else process.env.ANZUELO_CODEX = codexWas; }
 }
 if (mineB() && (!TAGS || TAGS.includes('upset-learned'))) { // the user sees "acknowledged" as soon as the agent writes its
   // Issue line, once (Lesson (the user): it should show as soon as the agent decides it is a real issue to fix)

@@ -58,6 +58,7 @@ import { carryRunEach } from './hooks/selfcmds.mjs';
 import { lostChecks, lostLine } from './checks-gap.mjs';
 import { splitRecovery as historyRecovery } from './engine-history.mjs';
 import { wiredAgents } from './hooks/agents.mjs';
+import { commitPrivate } from './private-repo.mjs';
 
 // (each path goes where paths.mjs says: in the starter, all one folder; in a project, packs and library are the engine's)
 const CONFIG = where('tools/hooks/config.json');
@@ -302,6 +303,8 @@ export function splitUpgrade(dry = false) {
   // the plain upgrade does. Plan real-turn suite, Task 4)
   const rtRun = path.join(ENGINE, 'tools', 'starter', 'real-turns', 'run.mjs'), rt = fs.existsSync(rtRun) ? spawnSync(process.execPath, [rtRun, '--project', PROJECT], { cwd: PROJECT, encoding: 'utf8', timeout: 300000 }) : null;
   { const ask = codexAsk(PROJECT, LOCAL); if (ask) console.log(ask); }
+  // (the private half's repository records what the upgrade wrote there: tools/private-repo.mjs)
+  { const c = commitPrivate(LOCAL, PROJECT, `Engine upgrade to ${now.slice(0, 7)} (private records)`); if (c) console.log(`committed the private records in .anzuelo/local: ${c}`); }
   { const l = lostLine(lostChecks(path.join(own, 'tools/hooks/requirements.json'), path.join(ENGINE, 'tools/hooks/engine-checks.json')), 'the engine no longer ships them: remove them from the project\'s requirements.json, or keep them knowing they do not run'); if (l) console.log(l); }
   if (rt && rt.status !== 0) console.log(`\nREAL TURNS BROKEN HERE:${String(rt.stdout || '').split('\n').filter(l => /^BROKE here:/.test(l)).map(l => l.slice(12)).join('; ') || String(rt.stderr || '').slice(-200)}`);
   return w.status === 0 ? 0 : 1;
@@ -433,6 +436,8 @@ function setLocalRepo(loc, yes) {
   const f = path.join(loc, 'config.json'); let c = {}; try { c = JSON.parse(fs.readFileSync(f, 'utf8')); } catch { }
   fs.mkdirSync(loc, { recursive: true }); fs.writeFileSync(f, JSON.stringify({ ...c, privateRepo: yes }, null, 2) + '\n');
   if (yes && !fs.existsSync(path.join(loc, '.git'))) spawnSync('git', ['init', '-q'], { cwd: loc });
+  // (with the project's identity, and its first commit at once: tools/private-repo.mjs)
+  if (yes) commitPrivate(loc, path.dirname(path.dirname(loc)), 'Private records');
   return yes ? `${loc} is a private git repository of its own (history and backup, never in the project's pushes; no remote was made)`
     : `${loc} is a plain folder: it has no history or backup of its own`;
 }
@@ -659,6 +664,7 @@ if (cmd === 'link') {
   noteEngineChange(dest, `${moved ? 'moved' : 'installed'} into .anzuelo/engine at ${(g(['rev-parse', '--short', 'HEAD'], eng).stdout || '').trim()}`);
   if (!priv) console.log('next: setup asks the user whether .anzuelo/local gets a private git repository of its own (starter.mjs local-repo yes|no)');
   { const ask = codexAsk(dest, loc); if (ask) console.log(ask); }
+  { const c = commitPrivate(loc, dest, `Engine ${moved ? 'move' : 'install'} (private records)`); if (c) console.log(`committed the private records in .anzuelo/local: ${c}`); }
   { const so = stateOutside(loc, dest); if (so) console.log(`The engine's state and scratch are kept outside the project, in ${so} (an adopted project; "stateOutside" in .anzuelo/local/config.json).`); }
   console.log('Claude Code may ask once to allow the CLAUDE.local.md import of .anzuelo/engine/AGENTS.md.');
 } else if (cmd === 'codex-rules') {

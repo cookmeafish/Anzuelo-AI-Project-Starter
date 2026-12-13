@@ -28,6 +28,7 @@ import { rulesMarks } from './hooks/sync.mjs';
 import { lostChecks, lostLine } from './checks-gap.mjs';
 import { starterOnly, notShipped } from './template-files.mjs';
 import { drivesInstalledBrowser } from './browser-safety.mjs';
+import { privateRepoState } from './private-repo.mjs';
 // The v2 parity ratchet (see "every REQ tag is enforced and tested"): requirement tags no v2 test names yet, and the day
 // it began. Each port lowers the number in the same commit.
 // (the number is a record, tools/starter/reviews/v2-untested.txt, that this audit lowers itself when fewer tags lack a
@@ -614,6 +615,9 @@ sweep('git hygiene', () => {
     const dirty = (git('status', '--porcelain').stdout || '').split(/\r?\n/).filter(Boolean);
     if (dirty.length > 30) warn.push(`${dirty.length} uncommitted changes: checkpoint-commit on the work branch`);
   }
+  // (the private half's own repository: its history follows the project's commits through the post-commit hook; one with
+  // no commit, or with changes left over, is named. Oversight, 2026-12-13)
+  if (split) { const s = privateRepoState(LOCAL_DIR); if (s && (!s.commits || s.dirty)) warn.push(`.anzuelo/local's private repository ${!s.commits ? 'has no commit yet' : `has ${s.dirty} uncommitted change(s)`}: commit them there (git -C .anzuelo/local add -A && git -C .anzuelo/local commit -m "Private records"); later project commits do it on their own`); }
   for (const f of ['CLAUDE.md']) { const kb = Buffer.byteLength(read(abs(f))) / 1024; if (kb > cfg.instructionBudgetKB) warn.push(`${f} is ${Math.round(kb)} KB (budget ${cfg.instructionBudgetKB} KB): move detail into docs/ and link it`); }
   return { fail, warn };
 });

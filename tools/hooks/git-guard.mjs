@@ -13,8 +13,21 @@ import { fileURLToPath } from 'node:url';
 import { aiAttributedCommits, gitignoreProblems } from './repo.mjs';
 import { proofCovers, PROOF_FILE } from './selftest-cache.mjs';
 
-const cfg = config();
 const [mode, file] = process.argv.slice(2);
+// (post-commit: the private half's own repository, when there is one, commits what changed with the project commit's
+// subject, so its history follows the project's with no step of its own. Never fails the commit, says nothing.
+// Oversight, 2026-12-13)
+if (mode === 'post-commit') {
+  try {
+    const { PROJECT, LOCAL } = await import('./paths.mjs'), { commitPrivate } = await import('../private-repo.mjs'), { spawnSync } = await import('node:child_process');
+    if (LOCAL !== PROJECT) {
+      const subject = (spawnSync('git', ['log', '-1', '--format=%s'], { cwd: PROJECT, encoding: 'utf8' }).stdout || '').trim();
+      if (subject) commitPrivate(LOCAL, PROJECT, `${subject} (private records)`);
+    }
+  } catch { }
+  process.exit(0);
+}
+const cfg = config();
 const attribution = new RegExp(cfg.aiAttribution, 'i');
 // REQ: forbidden-terms, for commits too: a name the user asked to keep out of the project never enters git history,
 // by message or by staged lines, whoever commits. The rejection never repeats the name. Lesson (a trial): the edit

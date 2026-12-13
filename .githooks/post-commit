@@ -1,0 +1,4 @@
+#!/bin/sh
+# The private half's own repository (.anzuelo/local) commits what changed with the project commit's subject. Quiet,
+# never fails the commit. See tools/private-repo.mjs.
+exec node "$(dirname "$0")/../tools/hooks/git-guard.mjs" post-commit
