@@ -93,6 +93,10 @@ never get this file.
   ask (2026-11-15: a relayed question about a feature the user had already demanded twice made them upset).
 - A test that fails only in one project usually traces to what that project lacks (a skill the upgrade never
   installed, a list that only fits the starter): compare the project with the starter before blaming the code.
+- Before sending any session a next item, check it against the user's standing decisions and pauses (the shared
+  decisions page, if one exists) and the project's open questions to the user. An item in a paused area, or one still
+  waiting on the user's answer, is never sent, not even its harmless-looking first step; send other unblocked work
+  instead (2026-12-13: an item inside paused work was sent, and the session caught it).
 
 ## Related
 - [field-report](field-report.md), [improvement-loop](improvement-loop.md), [engine](../../../docs/playbooks/engine.md)
