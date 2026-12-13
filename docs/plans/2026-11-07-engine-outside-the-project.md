@@ -225,7 +225,29 @@ own session runs it. Scope: the two projects this Task 7 names, which are alread
 2026-12-08), so nothing is approved to move today. The other folders still on the old layout (2 git repositories, 2
 folders without git) are listed for the owner in tools/starter/STATUS.md, as counts only, and move only on the owner's
 word.
-**Files:** `tools/starter/move-to-anzuelo.mjs` (new), a fixture test in `tools/hooks/v2/selftest.mjs`
+Unparked (2026-12-13): the owner said yes to moving the 4 old-layout folders after the weekly reset (relayed by the PC
+orchestrator); the apply still waits on the owner's own sentence in the coding session's window. Design, from reading
+`new-project.mjs --remove` and `starter.mjs install` (to be reviewed before any code):
+- The move is: backup, `new-project.mjs <folder> --remove`, carry over, pre-write `.anzuelo/local/config.json`,
+  `starter.mjs install <folder>`, tidy, prove. No new removal or install logic: the script orders the two commands that
+  exist and fixes what each assumes about a folder that is neither new nor adopted.
+- Backup: a tarball of the whole folder (its .git included) outside it, plus a tag in a git repository. Rollback, printed
+  before any change: rename the folder aside, unpack the tarball into a fresh one. The script rolls back by itself on
+  any failed step or proof.
+- Carried over (the removal backs these up and deletes them; the new layout reads them from `.anzuelo/local`):
+  `tools/hooks/config.json` (the project's values kept over the template's), `tools/hooks/state/` whole, and
+  `tools/starter.local.json` if present. `stateOutside: false`, so the state stays in the folder as before (install
+  would set true, as for an adopted app).
+- Kept in the project (`keepInProject`, written before install): every path the new layout would read from
+  `.anzuelo/local` that the project already has (its STATUS, plans, glossary, reviews, menu, names and the other
+  engine notes, and its own runbooks, checks and skills folders), so no tracked file leaves git and no reader breaks.
+- Tidy after install: remove the `SETUP-PROMPT.md` install copies into `.anzuelo/local` when the project had none, and
+  drop the `adopted` date it sets (a moved project is set up already; either would restart setup or the adoption
+  review).
+- Left for the project's session, listed in the report: its AGENTS.md (it still holds the old copy of the rules, which
+  now come from the engine; trimming it is the project's call), and committing the move in the project's git.
+- Proof: a hash of every project file outside the engine set, the wiring and `.cache` before and after (identical);
+  then the audit and the v2 self-test after, with failures compared to before (a new failure rolls back).
 - [ ] Dry run first, by default: lists the engine files to move, each engine file the project changed (compared with
       the starter commit it was made from), and what it would keep as a local copy; writes nothing. `--apply` moves.
 - [ ] Refuses `--apply` without a backup: a git tag in a git repository, a tarball outside the project otherwise; it
