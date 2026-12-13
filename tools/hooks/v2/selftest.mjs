@@ -2921,6 +2921,17 @@ if (STARTER_REPO) {
   // (2) a second run: says so, exits 0, changes nothing
   const s1 = pm ? snap(pm) : null, again = pm ? move(pm, '--apply') : null, s2 = pm ? snap(pm) : null;
   const idem = again?.status === 0 && /already moved/.test(again.stdout) && JSON.stringify(s1) === JSON.stringify(s2) && !gitq(pm, 'status', '--porcelain', '--untracked-files=no').stdout.trim();
+  // (an engine-outside project whose root has a .cache of its own, as an adopted app may, and no .anzuelo/local/.cache:
+  // the audit's git-hygiene sweep stats each root entry where it is, never through the layout's resolver. Lesson
+  // (2026-12-13, building the move): it stat'ed .anzuelo/local/.cache and the sweep crashed)
+  let hygiene = 'not run';
+  if (km.engine) { fs.rmSync(path.join(pm, '.anzuelo/local/.cache'), { recursive: true, force: true }); fs.mkdirSync(path.join(pm, '.cache/app'), { recursive: true });
+    // (the install clones the starter's last commit: the working tree's uncommitted tools are laid over it, as the remove test does)
+    const gw = (...a) => (spawnSync('git', a, { cwd: root, encoding: 'utf8' }).stdout || '').split('\n').filter(Boolean);
+    for (const f of new Set([...gw('diff', '--name-only', 'HEAD', '--', 'tools'), ...gw('ls-files', '--others', '--exclude-standard', '--', 'tools')])) if (fs.existsSync(path.join(root, f))) { const to = path.join(pm, '.anzuelo/engine', f); fs.mkdirSync(path.dirname(to), { recursive: true }); fs.copyFileSync(path.join(root, f), to); }
+    const a = spawnSync(process.execPath, ['.anzuelo/engine/tools/audit.mjs'], { cwd: pm, encoding: 'utf8', timeout: 600000, env: envM });
+    hygiene = (`${a.stdout}`.split('\n').find(l => /git hygiene/.test(l)) || 'missing').trim(); fs.rmSync(path.join(pm, '.cache'), { recursive: true, force: true }); }
+  report(/^PASS|^WARN/.test(hygiene), 'audit: the git-hygiene sweep runs in an engine-outside project whose root has its own .cache and .anzuelo/local has none (no crash)', hygiene);
   // (contrast: the two existing commands alone lose some of it)
   const pp = make('plain');
   if (pp) { spawnSync(process.execPath, [path.join(root, 'tools/new-project.mjs'), pp, '--remove'], { encoding: 'utf8', timeout: 300000, env: envM }); spawnSync(process.execPath, [path.join(root, 'tools/starter.mjs'), 'install', pp, '--private', 'no'], { encoding: 'utf8', timeout: 600000, env: envM }); }

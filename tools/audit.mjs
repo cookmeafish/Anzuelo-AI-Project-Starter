@@ -587,7 +587,9 @@ sweep('git hygiene', () => {
   const fail = [], warn = [];
   const stray = walk('', p => /(^|\/)(nul|con|aux|prn|com\d|lpt\d)(\.[a-z0-9]+)?$/i.test(p), [], /^(\.git|node_modules)$/);
   for (const s of stray) fail.push(`${s}: a Windows reserved-name file (usually from "> nul" in Bash); delete it`);
-  for (const n of fs.readdirSync(ROOT)) { const s = fs.statSync(abs(n)); if (s.isFile() && s.size === 0 && /^\d+$|^[^.]+$/.test(n) && n !== '.starter-template') warn.push(`${n}: an empty stray file in the root`); }
+  // (each entry stat'ed where it was listed, in the root: through abs(), an engine name such as .cache resolves to
+  // .anzuelo/local, which may not have it, and the sweep crashed. Lesson (2026-12-13))
+  for (const n of fs.readdirSync(ROOT)) { const s = fs.statSync(path.join(ROOT, n)); if (s.isFile() && s.size === 0 && /^\d+$|^[^.]+$/.test(n) && n !== '.starter-template') warn.push(`${n}: an empty stray file in the root`); }
   if (isRepo) {
     const bad = aiAttributedCommits(cfg);
     if (bad.length) fail.push(`unpushed commits credit an AI agent: ${bad.join(', ')}`);

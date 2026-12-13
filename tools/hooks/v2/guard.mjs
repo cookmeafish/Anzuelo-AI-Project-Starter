@@ -507,7 +507,16 @@ export function pretoolHits(data, cfg) {
       }
     }
     // REQ: setup-gate. SETUP-PROMPT.md is deleted only when the project is really set up and verified.
-    if (/(^|[\s;&|(])(rm|del|erase|Remove-Item|ri|unlink|mv|move|Move-Item|Rename-Item|ren|git\s+rm)\b[^;&|]*SETUP-PROMPT\.md/i.test(cmd)) {
+    // (only this project's own root file: a path naming another folder's SETUP-PROMPT.md, a scratch or test project, is
+    // not it. Each path is resolved with the variables this command sets, the environment and a leading cd; one that
+    // still holds an unknown variable is not this project's. Lesson (2026-12-13): rm of a scratch project's copy was
+    // refused as the starter's own)
+    const setupVars = Object.fromEntries([...cmd.matchAll(/(?:^|[\s;&(])(?:export\s+)?([A-Za-z_]\w*)=(?:"([^"\n]*)"|'([^'\n]*)'|([^\s;&|]*))/g)].map(m => [m[1], m[2] ?? m[3] ?? m[4]]));
+    const setupCd = (/(?:^|[;&|(]\s*)cd\s+("[^"]+"|'[^']+'|[^\s;&|]+)/.exec(cmd)?.[1] || '').replace(/^["']|["']$/g, '');
+    const ownSetup = t => { const p = t.replace(/^["']|["']$/g, '').replace(/\$\{?([A-Za-z_]\w*)\}?/g, (all, v) => setupVars[v] ?? process.env[v] ?? all);
+      if (/\$/.test(p)) return false; const base = setupCd ? path.resolve(ROOT, setupCd) : ROOT; return path.resolve(base, p.replace(/^~(?=[\\/])/, os.homedir())).toLowerCase() === path.join(ROOT, 'SETUP-PROMPT.md').toLowerCase(); };
+    const setupTargets = cmd.match(/"[^"\n]*SETUP-PROMPT\.md"|'[^'\n]*SETUP-PROMPT\.md'|[^\s;&|'"]*SETUP-PROMPT\.md/gi) || [];
+    if (/(^|[\s;&|(])(rm|del|erase|Remove-Item|ri|unlink|mv|move|Move-Item|Rename-Item|ren|git\s+rm)\b[^;&|]*SETUP-PROMPT\.md/i.test(cmd) && setupTargets.some(ownSetup)) {
       if (exists('.starter-template')) add(`REQ: setup-gate. This is the ${names().STARTER_NAME || 'project'} starter itself: SETUP-PROMPT.md stays here (new projects get a copy).`);
       else {
         const probs = setupProblems ? setupProblems(cfg) : ['the setup check could not be loaded (tools/hooks/setup.mjs): run node tools/audit.mjs --setup'];

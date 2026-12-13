@@ -1449,6 +1449,10 @@ const PRETOOL = [
   { name: 'write-only-via file edited directly: denied', tool: 'Write', input: { file_path: 'data/v.json' }, edit: { 'tools/hooks/config.json': s => JSON.stringify({ ...JSON.parse(s), writeOnlyVia: [{ glob: 'data/**/*.json', tool: 'tools/save.mjs' }] }) }, deny: true, tag: 'write-only-via' },
   // setup gate
   { name: 'deleting SETUP-PROMPT.md in the starter template: denied', tool: 'Bash', input: { command: 'rm SETUP-PROMPT.md' }, deny: true, tag: 'setup-gate' },
+  // (only this project's own root file counts: another folder's copy, named through a path or a variable the command
+  // sets, is a scratch or test project. Lesson (2026-12-13): rm of a scratch project's copy was refused as the starter's)
+  { name: 'deleting a scratch project\'s SETUP-PROMPT.md, by path or a variable: allowed', tool: 'Bash', input: { command: 'P=/tmp/scratch-move/p1; rm -f $P/SETUP-PROMPT.md && rm -f "/tmp/other/SETUP-PROMPT.md"' }, deny: false },
+  { name: 'deleting this project\'s SETUP-PROMPT.md through ./, a cd or a variable the command sets: denied', tool: 'Bash', input: { command: 'cd docs && D=.. && rm ./../SETUP-PROMPT.md "$D/SETUP-PROMPT.md"' }, deny: true, tag: 'setup-gate' },
   { name: 'deleting SETUP-PROMPT.md before setup is done: denied', tool: 'Bash', input: { command: 'rm SETUP-PROMPT.md' }, removeMarker: true, deny: true, tag: 'setup-gate' },
   { name: 'setup: installing a pack before the user answered the questions: denied', tool: 'Bash', input: { command: 'node tools/packs.mjs install app' }, removeMarker: true, deny: true, tag: 'setup-interview' },
   // (a command that records the answers and then installs: the answers it writes count. Lesson, trial rounds 10 and 11:
