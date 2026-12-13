@@ -9,7 +9,7 @@
 // it might catch things that aren't issues" (no learning).
 export const WORD_KINDS = ['upset', 'praise', 'rule'];
 const esc = s => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-const wordsRe = (list, flags = 'iu') => list.length ? new RegExp(list.map(w => `(?<![\\p{L}\\p{N}])${esc(w)}(?![\\p{L}\\p{N}])`).join('|'), flags) : null;
+export const wordsRe = (list, flags = 'iu') => list.length ? new RegExp(list.map(w => `(?<![\\p{L}\\p{N}])${esc(w)}(?![\\p{L}\\p{N}])`).join('|'), flags) : null;
 export const ignoredWords = (kind, cfg = {}) => [].concat(cfg.ignoreWords?.[kind] || []).map(String).filter(Boolean);
 export function withoutIgnored(text, kind, cfg = {}) { const r = wordsRe(ignoredWords(kind, cfg), 'giu'); return r ? String(text).replace(r, ' ') : String(text); }
 // Praise is a statement. The same words in a question ("is it doing a good job?", "¿lo está haciendo bien?") or after

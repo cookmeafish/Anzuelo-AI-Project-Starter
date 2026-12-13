@@ -39,7 +39,7 @@ export { runText, gitPush, outwardCommand, sedInPlaceFiles } from './shell.mjs';
 import { STATE, absw, rel, rulesText, envOf, SID, DRY_STATE, NO_TRANSCRIPT, setSession, transcriptState, PER_SESSION, stateName, stateFile, writeState, STATE_KEEP_DAYS, pruneState, globRe, match, textOf, SNAPSHOT, HASH_MAX, engineOf } from './state.mjs';
 export { absw, rel, rulesText, envOf, transcriptState, stateFile, writeState, STATE_KEEP_DAYS, pruneState, globRe, match, textOf, SNAPSHOT, HASH_MAX, engineOf } from './state.mjs';
 import { FORBID_EXEMPT, countRe, settingUp, ROOT, bulkDir, today, localDate, usageOf, read, readJSON, abs, exists, list, walkStat, esc, DEFAULTS, config, re, secretRes, secretHit, homeDir, privateTermsPath, privateTermsListFile, forbiddenTerms, forbiddenRe } from './settings.mjs';
-import { WORD_KINDS, ignoredWords as ignoredWordsOf, withoutIgnored as withoutIgnoredOf, isPraise as isPraiseOf } from './praise.mjs';
+import { WORD_KINDS, wordsRe, ignoredWords as ignoredWordsOf, withoutIgnored as withoutIgnoredOf, isPraise as isPraiseOf } from './praise.mjs';
 // (the user lines a turn shows as it goes, moved whole: plan engine-v2-only step 1b; re-exported for the old suite)
 import { NOTES_FILE, brand, turnNotes, sessionUserLine, ACKED, lastIssue, issueCount, issueParts, RUNNING, runningLine, acknowledgedLine } from './turnlines.mjs';
 export { turnNotes, sessionUserLine, lastIssue, issueCount, issueParts, runningLine, acknowledgedLine };

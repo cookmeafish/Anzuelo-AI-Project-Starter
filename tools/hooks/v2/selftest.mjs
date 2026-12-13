@@ -3614,6 +3614,20 @@ const { noteGaps } = await import('./lib.mjs');
     const bad = [...lifted, ...moved.filter(n => !(n in C) || HM[n] !== C[n])], src = fs.readFileSync(fileURLToPath(new URL('../hooks-main.mjs', import.meta.url)), 'utf8');
     const defined = moved.filter(n => new RegExp(`^export (const|function|async function) ${n}\\b`, 'm').test(src));
     report(!bad.length && !defined.length, 'cli: each name moved from hooks-main.mjs is one object, defined only in cli.mjs and re-exported by hooks-main', JSON.stringify({ bad, defined })); }
+  // (ignore-word with the word already in the trigger log: it counts the logged triggers that held it. Lesson
+  // (2026-12-13): the counter's word matcher lived in praise.mjs and was never imported, so the command wrote the
+  // whitelist and then crashed whenever the log held a trigger of that kind; only an empty log hid it)
+  { const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..'), c = testDir('anzuelo-v2-ignoreword-'), { importClosure } = await import('../../engine-graph.mjs');
+    try {
+      fs.cpSync(path.join(repo, 'tools/hooks'), path.join(c, 'tools/hooks'), { recursive: true, filter: s => !/[\\/]state([\\/]|$)/.test(path.relative(repo, s)) });
+      for (const f of importClosure(repo, ['tools/hooks/hooks.mjs'])) if (!fs.existsSync(path.join(c, f)) && fs.existsSync(path.join(repo, f))) { fs.mkdirSync(path.dirname(path.join(c, f)), { recursive: true }); fs.copyFileSync(path.join(repo, f), path.join(c, f)); }
+      fs.writeFileSync(path.join(c, 'tools/hooks/config.json'), '{}\n'); fs.mkdirSync(path.join(c, 'tools/hooks/state'), { recursive: true });
+      fs.writeFileSync(path.join(c, 'tools/hooks/state/triggers.jsonl'), JSON.stringify({ at: new Date().toISOString(), kinds: ['upset'], text: 'that was sick work' }) + '\n');
+      const r = spawnSync(process.execPath, [path.join(c, 'tools/hooks/hooks.mjs'), 'ignore-word', 'upset', 'sick'], { cwd: c, encoding: 'utf8', env: { ...process.env, ANZUELO_NO_COMPILE_CACHE: '1', CLAUDE_CODE_SESSION_ID: '' } });
+      const cfg = JSON.parse(fs.readFileSync(path.join(c, 'tools/hooks/config.json'), 'utf8'));
+      report(r.status === 0 && /whitelisted: "sick".*it was in 1 logged trigger\b/.test(r.stdout) && cfg.ignoreWords?.upset?.includes('sick'),
+        'ignore-word: with the word in the trigger log, the whitelist is written and the logged triggers that held it are counted (no crash)', JSON.stringify({ status: r.status, out: (r.stdout || '').slice(0, 200), err: (r.stderr || '').slice(0, 200) }));
+    } finally { fs.rmSync(c, { recursive: true, force: true }); } }
   // (the Codex Stop block's user line goes through the one filter: with user lines off it is gone, and the agent's own
   // reason is the same either way, so hiding never hides the work. Phase B step 1b, 2026-12-09: it was sent unfiltered)
   { const { stopOutput } = await import('../hooks-main.mjs'), d = { steps: ['Run the tests.'], tags: [], reason: 'Not done yet:\n- Run the tests.' }, base = { maxBlocksPerTurn: 3, stopStyle: 'auto' };
