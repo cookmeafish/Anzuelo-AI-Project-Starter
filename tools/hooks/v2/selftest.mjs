@@ -4360,6 +4360,19 @@ report(!printed.length && logged.length === 2 && /Runbook: open docs\/playbooks\
     && !/upset/.test(reminder('this report layout is annoying to read').text) && /upset/.test(reminder('ugh, you forgot the totals row').text)
     && /learn-from-upset/.test(both.text) && /Runbook: open docs\/playbooks\/export\.md/.test(both.text) && both.book?.name === 'export',
     'start: a mentioned or whitelisted word is no complaint; an upset message that fits a runbook names both', both.text);
+  // (the whitelist, as the old engine: the word patterns read the message without the user's whitelisted words, with
+  // letter bounds that know accents, while capitals still count with them in. The user (REQ trigger-words): "if the
+  // whitelisted word comes up and the user does all caps then it should trigger regardless". Oversight review, 2026-12-13:
+  // v2 matched the whitelist with ASCII bounds, so an accented word was never taken out, it took the words out before
+  // the capitals test, and it never applied the rule whitelist at all)
+  const { route: rt } = await import('./lib.mjs'), pjb = [{ file: 'docs/playbooks/project.md', name: 'project', triggers: ['from now on'], menu: [] }];
+  const isRule = t => rt(t, pjb)?.name === 'project';
+  const ruleBefore = isRule('always run the linter before every commit');
+  put('tools/hooks/config.json', JSON.stringify({ ...(before ? JSON.parse(before) : {}), ignoreWords: { upset: ['olvidó', 'wrong'], rule: ['always'] } }));
+  const wl = { accented: /upset/.test(reminder('se olvidó el archivo de ventas, ¿lo buscas?').text), capsKept: /upset/.test(reminder('THAT IS THE WRONG FILE').text),
+    ruleBefore, ruleWhitelisted: isRule('always run the linter before every commit'), ruleCaps: isRule('ALWAYS RUN THE LINTER BEFORE EVERY COMMIT') };
+  report(!wl.accented && wl.capsKept && wl.ruleBefore && !wl.ruleWhitelisted && wl.ruleCaps,
+    'start: the upset and rule whitelists take out accented words too, a whitelisted rule word routes nothing by itself, and capitals still count with a whitelisted word in them', JSON.stringify(wl));
   if (before === null) fs.rmSync(cf); else fs.writeFileSync(cf, before);
 }
 

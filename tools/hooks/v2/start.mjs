@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { tail, route, skillBooks, saveTurn, loadTurn, isSpanish, ROOT, at, quoteCheckOn, projectConfig, checkOff, snapshotLater, notesMark, runbooks, routeEnglish, engineChecks, doneWhen, ALWAYS, SMALL_SKIP, scopeLine } from './lib.mjs';
 import { closestRunbook, coreRunbook, isTaskRequest, userWords, AUTONOMY_WORDS, ownEnds, EXAMPLE_CLASS, multiPart } from '../near.mjs';
-import { isPraise } from '../praise.mjs';
+import { isPraise, withoutIgnored } from '../praise.mjs';
 import { NUMBERS_ASK } from '../trace.mjs';
 import { openPlansOf } from '../planreq.mjs';
 import { expandMenuOf, menuLines } from '../menu.mjs';
@@ -83,13 +83,14 @@ const has = f => fs.existsSync(at(f));
 // (a word only mentioned ("the word ugh", a word in quotes) or on the user's ignore list, config "ignoreWords": {"upset":
 // [...]}, is no complaint. Lesson (end-to-end run): a request to whitelist a word was itself read as upset)
 const ignored = () => { try { return [].concat(JSON.parse(fs.readFileSync(at('tools/hooks/config.json'), 'utf8')).ignoreWords?.upset || []).map(String).filter(Boolean); } catch { return []; } };
-const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 export const upsetIn = p => {
   // (a long message: only its start and end are the user's words, the rest is pasted material, as the old engine.
   // Lesson (the old suite under v2): complaint words in the middle of a pasted log read as an upset user)
-  let s = ownEnds(p).replace(/(["'`“‘])[^"'`”’\n]{1,40}["'`”’]/g, ' ').replace(/\b(?:the |that |this )?words?\s+\S+/gi, ' ');
-  for (const w of ignored()) s = s.replace(new RegExp(`\\b${esc(w)}\\b`, 'gi'), ' ');
-  return upset(s);
+  const own = ownEnds(p).replace(/(["'`“‘])[^"'`”’\n]{1,40}["'`”’]/g, ' ').replace(/\b(?:the |that |this )?words?\s+\S+/gi, ' ');
+  // (whitelisted words come out with letter bounds that know accents (praise.mjs), and capitals count with them in, as
+  // the old engine: the user, "if the whitelisted word comes up and the user does all caps then it should trigger
+  // regardless". Oversight review, 2026-12-13: ASCII \b never took out an accented word, and the capitals lost theirs)
+  return capsUpset(own) || upset(withoutIgnored(own, 'upset', { ignoreWords: { upset: ignored() } }));
 };
 // The project's own standing rules (AGENTS.md, "The user's standing preferences") that share a word with the request,
 // at most two. Lesson (trials v30, v37): agents built against a rule the project already had for the area they touched
