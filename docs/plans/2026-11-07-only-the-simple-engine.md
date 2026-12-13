@@ -33,9 +33,10 @@ the "Done when" lists, and asked for the three reported gaps fixed.
       item, or a test in the project's suite, never a new Stop check. The engine runbook's upgrade section has each
       project convert the checks it wrote (`hooks.mjs own-checks`: 13 in real sessions' projects), with the count
       before and after.
-- [x] 3b. (2026-12-13: merged into engine-v2-only Task 2, which retires requirements.json for the project's rules; the
-      shipped checks need the same marker, so one plan carries both. Oversight's call. Still true then: v2 does not read
-      them.) The checks the starter ships (82: 16 core, 30 in the app and knowledge packs, 36 in library skills; most of
+- [x] 3b. (2026-12-13: done before this box was ticked: v2 runs the shipped checks through engine-checks.json, which
+      sync generates with every pack and library check and every project gets; reproduced, 65 of 66 run, version-bump
+      ships off. The follow-ups (a test pinning it, an upgrade check, incident-trigger) are in engine-v2-only Task 2.)
+      The checks the starter ships (82: 16 core, 30 in the app and knowledge packs, 36 in library skills; most of
       the 94 found in real sessions' projects) don't run under v2 either. Each becomes a marker on the "Done when" item of
       the runbook or skill it guards, in the starter, so every project gets it by upgrade.
 - [x] 3c. A false demand now costs up to 3 blocks: in the starter, the project runbook's `(file: docs/CHANGELOG.md)`
