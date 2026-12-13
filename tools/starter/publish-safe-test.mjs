@@ -830,6 +830,10 @@ try {
     put(proj, 'tools/hooks/sync.mjs', SHIP + ADD); git(proj, 'add', '-A');
     const one = check({ root: proj }), oneS = check({ root: proj, staged: true });
     e.addedOnly = at(one, 'tools/hooks/sync.mjs').map(h => h.line).join() === '4' && at(oneS, 'tools/hooks/sync.mjs').map(h => h.line).join() === '4' && !at(one, 'tools/hooks/sync.mjs').some(h => h.engineFull);
+    // (a record naming a project file, pointed at a blob of its own text, hides nothing: only engine code qualifies)
+    const NOTE = `# Notes\n\nabout the ${ITEMS[0]}\n`; put(proj, 'docs/notes.md', NOTE); git(proj, 'add', '-A');
+    put(proj, 'tools/hooks/state/engine-shipped.json', JSON.stringify({ files: { 'docs/notes.md': hashW(NOTE) } }));
+    e.recordedDocChecked = at(check({ root: proj }), 'docs/notes.md', 3).length > 0;
     put(proj, 'tools/hooks/state/engine-shipped.json', JSON.stringify({ files: { 'tools/hooks/sync.mjs': 'f'.repeat(40) } }));
     const gone = check({ root: proj });
     e.blobGoneFull = at(gone, 'tools/hooks/sync.mjs').map(h => h.line).sort().join() === '2,4' && at(gone, 'tools/hooks/sync.mjs').every(h => h.engineFull);

@@ -3042,6 +3042,35 @@ if (STARTER_REPO) {
     rs.uninstallKeepsOwn = un.status === 0 && read(path.join(fa, 'AGENTS.md')) === OWN;
   }
   if (fb) { const un = hk(fb, '.anzuelo/engine/tools/starter.mjs', 'uninstall'); rs.uninstallBlockOnly = un.status === 0 && !fs.existsSync(path.join(fb, 'AGENTS.md')) && ignoreLines(fb) === 0; }
+  // (an app's own AGENTS.md, there before the install: never written unasked; install asks once; "no" keeps it as it is
+  // through syncs, "yes" adds the block, keeps the app's text, and sync keeps it current. Oversight, 2026-12-13)
+  { const p = path.join(u, 'rules-app'), APP = '# Rules for another tool\nKeep answers short.\n'; fs.mkdirSync(p); gitq(p, 'init', '-q'); fs.writeFileSync(path.join(p, 'AGENTS.md'), APP); gitq(p, 'add', '-A'); gitq(p, 'commit', '-q', '-m', 'app');
+    const ins = spawnSync(process.execPath, [path.join(root, 'tools/starter.mjs'), 'install', p, '--private', 'no'], { encoding: 'utf8', timeout: 600000, env: { ...envM, HOME: home } }), ca = {};
+    if (ins.status === 0) {
+      hk(p, '.anzuelo/engine/tools/hooks/hooks.mjs', 'sync');
+      ca.untouched = read(path.join(p, 'AGENTS.md')) === APP; ca.asked = /codex-rules yes\|no/.test(ins.stdout);
+      const no = hk(p, '.anzuelo/engine/tools/starter.mjs', 'codex-rules', 'no'); hk(p, '.anzuelo/engine/tools/hooks/hooks.mjs', 'sync');
+      ca.noKeeps = no.status === 0 && read(path.join(p, 'AGENTS.md')) === APP;
+      const yes = hk(p, '.anzuelo/engine/tools/starter.mjs', 'codex-rules', 'yes'), t1 = read(path.join(p, 'AGENTS.md'));
+      ca.yesAdds = yes.status === 0 && t1.startsWith(APP) && blocks(t1) === 1 && JSON.parse(read(path.join(p, '.anzuelo/local/tools/hooks/config.json'))).codexRules === true;
+      fs.writeFileSync(path.join(p, '.anzuelo/local/AGENTS.md'), `${read(path.join(p, '.anzuelo/engine/AGENTS.md'))}\n- zzapp: a rule this app added\n`); hk(p, '.anzuelo/engine/tools/hooks/hooks.mjs', 'sync');
+      const t2 = read(path.join(p, 'AGENTS.md')); ca.yesKept = t2.startsWith(APP) && blocks(t2) === 1 && t2.includes('zzapp');
+    }
+    report(ins.status === 0 && Object.keys(ca).length === 5 && Object.values(ca).every(Boolean), 'rules block: an app\'s own AGENTS.md is never written unasked; the install asks once (codex-rules yes|no); "no" keeps it as it is, "yes" adds the block after the app\'s text and sync keeps it current', JSON.stringify({ status: ins.status, ...ca })); }
+  // (a block whose end marker was deleted: sync writes nothing (twice, so no second block can pair with the orphan start
+  // and span the project's text), the audit names it, uninstall leaves the file alone. Review, 2026-12-13)
+  const fc = fresh('rules-broken'), br = {};
+  if (fc) {
+    const t0 = read(path.join(fc, 'AGENTS.md')), BROKEN = `${OWN}\n${t0.replace(/<!-- \/anzuelo:rules -->\r?\n?/, '')}\nMore of the project's own text.\n`;
+    fs.writeFileSync(path.join(fc, 'AGENTS.md'), BROKEN); hk(fc, '.anzuelo/engine/tools/hooks/hooks.mjs', 'sync'); hk(fc, '.anzuelo/engine/tools/hooks/hooks.mjs', 'sync');
+    br.syncLeft = read(path.join(fc, 'AGENTS.md')) === BROKEN;
+    const au = hk(fc, '.anzuelo/engine/tools/audit.mjs'); br.auditNames = /missing or extra <!-- anzuelo:rules --> marker/.test(`${au.stdout}${au.stderr}`);
+    const twoStarts = `${t0}\n${t0.split('\n')[0]}\nown words\n`; fs.writeFileSync(path.join(fc, 'AGENTS.md'), twoStarts); hk(fc, '.anzuelo/engine/tools/hooks/hooks.mjs', 'sync');
+    br.twoStartsLeft = read(path.join(fc, 'AGENTS.md')) === twoStarts;
+    fs.writeFileSync(path.join(fc, 'AGENTS.md'), BROKEN); const un = hk(fc, '.anzuelo/engine/tools/starter.mjs', 'uninstall');
+    br.uninstallLeft = un.status === 0 && read(path.join(fc, 'AGENTS.md')) === BROKEN && /kept\s+AGENTS\.md as it is/.test(un.stdout);
+  }
+  report(!!fc && Object.keys(br).length === 4 && Object.values(br).every(Boolean), 'rules block: with a marker missing, out of order or doubled, sync writes nothing, the audit names it and uninstall leaves the file as it is, so the project\'s text between two markers is never taken', JSON.stringify(br));
   const { GITIGNORE_MARK } = await import((await import('node:url')).pathToFileURL(path.join(root, 'tools/hooks/wire.mjs')).href);
   rs.markPinned = read(path.join(root, 'tools/hooks/sync.mjs')).includes(`'${GITIGNORE_MARK}'`);
   report(!!fa && !!fb && Object.keys(rs).length === 6 && Object.values(rs).every(Boolean),

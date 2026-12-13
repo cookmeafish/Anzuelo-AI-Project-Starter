@@ -93,11 +93,21 @@ export const menu = () => menuOf(ROOT);
 // depended on the model choosing to open it.
 export const RULES_BLOCK = /<!-- anzuelo:rules[^\n]*-->\r?\n[\s\S]*?<!-- \/anzuelo:rules -->\r?\n?/;
 const RULES_IGNORE = '/AGENTS.md', IGNORE_MARK = '# The project engine and its wiring (made on each machine, never committed)'; // (wire.mjs GITIGNORE_MARK; a test pins them equal)
+// (the block's markers: 'none', 'one' (a start, then its end) or 'broken' (a start without its end, out of order, or
+// more than one). Broken: nothing is written or stripped, since the match would span the project's own text. Review, 2026-12-13)
+export const rulesMarks = t => { const s = (t.match(/<!-- anzuelo:rules/g) || []).length, e = (t.match(/<!-- \/anzuelo:rules -->/g) || []).length;
+  return !s && !e ? 'none' : s === 1 && e === 1 && t.indexOf('<!-- anzuelo:rules') < t.indexOf('<!-- /anzuelo:rules -->') ? 'one' : 'broken'; };
 function syncRulesBlock() {
   try {
     const agents = config().wireAgents; if (Array.isArray(agents) && !agents.map(String).includes('codex')) return true;
     const f = path.join(PROJECT, 'AGENTS.md'), had = fs.existsSync(f) ? fs.readFileSync(f, 'utf8') : null, rules = read(where('AGENTS.md'));
     if (!rules) return true;
+    if (had !== null && rulesMarks(had) === 'broken') return false; // (the audit names it; the file is left as it is)
+    // (the project's own AGENTS.md, without the block, gets it only on the project's yes (codexRules, asked at install or
+    // upgrade); a no leaves the file alone. Oversight, 2026-12-13: an adopted project's tracked rules files are never
+    // changed unasked)
+    const choice = config().codexRules;
+    if (choice === false || (had !== null && had.trim() && rulesMarks(had) === 'none' && choice !== true)) return true;
     const block = `<!-- anzuelo:rules: made by the engine from its rules on each sync; write outside this block -->\n${rules.replace(/\s*$/, '\n')}<!-- /anzuelo:rules -->\n`;
     const next = had === null ? block : RULES_BLOCK.test(had) ? had.replace(RULES_BLOCK, () => block) : `${had.replace(/\s*$/, '\n\n')}${block}`;
     if (next !== had) fs.writeFileSync(f, next);

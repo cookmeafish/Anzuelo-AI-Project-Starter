@@ -24,6 +24,7 @@ import { listAll, split, ENGINE as ENGINE_DIR, PROJECT as PROJECT_DIR, LOCAL as 
 import { pending as alwaysPendingIn } from './always.mjs';
 import { clauseRowProblem, tagsInText, contractProblems, unknownHooks } from './hooks/reqrows.mjs';
 import { keepsHooksPath } from './hooks/wire.mjs';
+import { rulesMarks } from './hooks/sync.mjs';
 // The v2 parity ratchet (see "every REQ tag is enforced and tested"): requirement tags no v2 test names yet, and the day
 // it began. Each port lowers the number in the same commit.
 // (the number is a record, tools/starter/reviews/v2-untested.txt, that this audit lowers itself when fewer tags lack a
@@ -171,7 +172,7 @@ sweep('nothing of the engine outside .anzuelo/ but the wiring', () => {
   const stray = (g.stdout || '').split('\n').filter(f => f && !f.startsWith('.anzuelo/') && kind(f) === 'local' && !mapped.has(f) && !keep.some(k => f === k || f.startsWith(`${k}/`)));
   return stray.length ? { fail: [`${stray.length} engine record(s) or note(s) in the project's own folders, for example ${stray.slice(0, 3).join(', ')}: they belong in .anzuelo/local (or name the project's own file in recordPaths)`] } : {};
 });
-sweep('AGENTS.md and CLAUDE.md are identical twins', () => split ? (/^@\.anzuelo\/(engine|local)\/AGENTS\.md$/m.test(read(abs('CLAUDE.local.md'))) ? {} : { warn: ['CLAUDE.local.md is made on each machine: run node .anzuelo/engine/tools/hooks/wire.mjs'] }) : !exists('CLAUDE.md') ?{ warn: ['CLAUDE.md is made on each machine: run node tools/hooks/wire.mjs'] } :
+sweep('AGENTS.md and CLAUDE.md are identical twins', () => split ? (rulesMarks((() => { try { return fs.readFileSync(path.join(PROJECT_DIR, 'AGENTS.md'), 'utf8'); } catch { return ''; } })()) === 'broken' ? { fail: ['AGENTS.md: the engine\'s rules block has a missing or extra <!-- anzuelo:rules --> marker, so sync leaves it alone: fix or remove the block by hand'] } : /^@\.anzuelo\/(engine|local)\/AGENTS\.md$/m.test(read(abs('CLAUDE.local.md'))) ? {} : { warn: ['CLAUDE.local.md is made on each machine: run node .anzuelo/engine/tools/hooks/wire.mjs'] }) : !exists('CLAUDE.md') ?{ warn: ['CLAUDE.md is made on each machine: run node tools/hooks/wire.mjs'] } :
   read(abs('CLAUDE.md')) && read(abs('CLAUDE.md')) === read(abs('AGENTS.md')) ? {} : { fail: ['AGENTS.md and CLAUDE.md differ or one is missing. Run node tools/hooks/hooks.mjs sync (both must say they "are twins").'] });
 
 sweep('hooks wired for every agent', () => {

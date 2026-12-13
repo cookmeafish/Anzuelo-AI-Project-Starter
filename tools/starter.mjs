@@ -47,7 +47,7 @@ import os from 'node:os';
 import { spawnSync } from 'node:child_process';
 import { ROOT, usageOf } from './hooks/settings.mjs';
 import { STARTER_LINK, starterLink, starterSources } from './hooks/fit.mjs';
-import { syncAll, RULES_BLOCK, rulesIgnored } from './hooks/sync.mjs';
+import { syncAll, RULES_BLOCK, rulesIgnored, rulesMarks } from './hooks/sync.mjs';
 import { setupCompleteness } from './hooks/setupinfo.mjs';
 import { noteEngineChange } from './hooks/upgrade.mjs';
 import { registry } from './packs.mjs';
@@ -294,7 +294,8 @@ export function splitUpgrade(dry = false) {
   // (the recorded real turns replay here, through this project's own hooks; a break names what the user would lose, as
   // the plain upgrade does. Plan real-turn suite, Task 4)
   const rtRun = path.join(ENGINE, 'tools', 'starter', 'real-turns', 'run.mjs'), rt = fs.existsSync(rtRun) ? spawnSync(process.execPath, [rtRun, '--project', PROJECT], { cwd: PROJECT, encoding: 'utf8', timeout: 300000 }) : null;
-  if (rt && rt.status !== 0) console.log(`\nREAL TURNS BROKEN HERE: ${String(rt.stdout || '').split('\n').filter(l => /^BROKE here:/.test(l)).map(l => l.slice(12)).join('; ') || String(rt.stderr || '').slice(-200)}`);
+  { const ask = codexAsk(PROJECT, LOCAL); if (ask) console.log(ask); }
+  if (rt && rt.status !== 0) console.log(`\nREAL TURNS BROKEN HERE:${String(rt.stdout || '').split('\n').filter(l => /^BROKE here:/.test(l)).map(l => l.slice(12)).join('; ') || String(rt.stderr || '').slice(-200)}`);
   return w.status === 0 ? 0 : 1;
 }
 // Leaving the engine with it in .anzuelo/: the project's own hooks, skills, scripts and records stay or come back to
@@ -325,7 +326,9 @@ export function splitUninstall(dry) {
   }
   // (the rules block in the root AGENTS.md comes out, the project's own text kept; a file holding only the block goes,
   // with its ignore line. Review of the move, 2026-12-13)
-  if (fs.existsSync(at('AGENTS.md')) && RULES_BLOCK.test(fs.readFileSync(at('AGENTS.md'), 'utf8'))) {
+  const marks = fs.existsSync(at('AGENTS.md')) ? rulesMarks(fs.readFileSync(at('AGENTS.md'), 'utf8')) : 'none';
+  if (marks === 'broken') log.push('kept     AGENTS.md as it is: its engine rules block has a missing or extra marker, so taking it out could take your own text too. Remove the block by hand');
+  else if (marks === 'one' && RULES_BLOCK.test(fs.readFileSync(at('AGENTS.md'), 'utf8'))) {
     const rest = fs.readFileSync(at('AGENTS.md'), 'utf8').replace(RULES_BLOCK, '').replace(/\s*$/, '');
     save('AGENTS.md'); if (!dry) { rest ? fs.writeFileSync(at('AGENTS.md'), rest + '\n') : fs.rmSync(at('AGENTS.md')); rulesIgnored(false, PROJECT); }
     log.push(`unwired  AGENTS.md (the engine's rules block${rest ? '; your own text kept' : '; nothing else was in it, so it went'})`);
@@ -409,6 +412,14 @@ export function splitUninstall(dry) {
 
 // The answer to "a private git repository for .anzuelo/local?", recorded in its config.json. Yes makes the repository
 // (never a remote: creating one is an outward action with its own OK); no leaves a plain folder.
+// (the project's own AGENTS.md, without the engine's rules block and with no choice recorded: Codex, which reads only
+// that file, won't see the engine rules, so install and upgrade ask once. Oversight, 2026-12-13)
+function codexAsk(root, loc) {
+  let t = '', c = {}; try { t = fs.readFileSync(path.join(root, 'AGENTS.md'), 'utf8'); } catch { return ''; }
+  try { c = JSON.parse(fs.readFileSync(path.join(loc, 'tools', 'hooks', 'config.json'), 'utf8')); } catch { }
+  if (!t.trim() || rulesMarks(t) !== 'none' || c.codexRules !== undefined || (Array.isArray(c.wireAgents) && !c.wireAgents.map(String).includes('codex'))) return '';
+  return 'next: ask the user whether Codex here should see the engine rules, as a marked block added to the project\'s own AGENTS.md (its text kept): node .anzuelo/engine/tools/starter.mjs codex-rules yes|no';
+}
 function setLocalRepo(loc, yes) {
   const f = path.join(loc, 'config.json'); let c = {}; try { c = JSON.parse(fs.readFileSync(f, 'utf8')); } catch { }
   fs.mkdirSync(loc, { recursive: true }); fs.writeFileSync(f, JSON.stringify({ ...c, privateRepo: yes }, null, 2) + '\n');
@@ -638,8 +649,17 @@ if (cmd === 'link') {
   process.stdout.write(w.stdout || ''); if (w.status !== 0) { process.stderr.write(w.stderr || ''); process.exit(1); }
   noteEngineChange(dest, `${moved ? 'moved' : 'installed'} into .anzuelo/engine at ${(g(['rev-parse', '--short', 'HEAD'], eng).stdout || '').trim()}`);
   if (!priv) console.log('next: setup asks the user whether .anzuelo/local gets a private git repository of its own (starter.mjs local-repo yes|no)');
+  { const ask = codexAsk(dest, loc); if (ask) console.log(ask); }
   { const so = stateOutside(loc, dest); if (so) console.log(`The engine's state and scratch are kept outside the project, in ${so} (an adopted project; "stateOutside" in .anzuelo/local/config.json).`); }
   console.log('Claude Code may ask once to allow the CLAUDE.local.md import of .anzuelo/engine/AGENTS.md.');
+} else if (cmd === 'codex-rules') {
+  if (!split) { console.error('codex-rules is for a project with the engine in .anzuelo/engine'); process.exit(1); }
+  if (!/^(yes|no)$/.test(arg || '')) { console.error('usage: node .anzuelo/engine/tools/starter.mjs codex-rules yes|no'); process.exit(2); }
+  const cf = path.join(LOCAL, 'tools', 'hooks', 'config.json'); let c = {}; try { c = JSON.parse(fs.readFileSync(cf, 'utf8')); } catch { }
+  fs.mkdirSync(path.dirname(cf), { recursive: true }); fs.writeFileSync(cf, JSON.stringify({ ...c, codexRules: arg === 'yes' }, null, 2) + '\n');
+  const s = spawnSync(process.execPath, [path.join(ENGINE, 'tools', 'hooks', 'hooks.mjs'), 'sync'], { cwd: PROJECT, encoding: 'utf8' });
+  console.log(arg === 'yes' ? 'Codex gets the engine rules: a marked block in AGENTS.md that each sync rewrites; your own text there is kept' : 'AGENTS.md stays as it is: Codex here does not see the engine rules');
+  process.exit(s.status === 0 ? 0 : 1);
 } else if (cmd === 'local-repo') {
   if (!split) { console.error('local-repo is for a project with the engine in .anzuelo/engine'); process.exit(1); }
   if (!/^(yes|no)$/.test(arg || '')) { console.error('usage: node .anzuelo/engine/tools/starter.mjs local-repo yes|no'); process.exit(2); }

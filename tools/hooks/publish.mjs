@@ -507,7 +507,8 @@ function shippedLines(root) {
   let rec = {}; try { rec = JSON.parse(fs.readFileSync(path.join(root, 'tools/hooks/state/engine-shipped.json'), 'utf8')).files || {}; } catch { }
   const seen = new Map();
   return f => {
-    if (!rec[f] && !/^(tools\/hooks\/.+\.mjs|\.githooks\/[^/]+)$/.test(f)) return undefined;
+    // (only engine code qualifies, whatever the record names: a record naming a project file never hides it. Review, 2026-12-13)
+    if (!/^(tools\/hooks\/.+\.mjs|\.githooks\/[^/]+)$/.test(f)) return undefined;
     if (!seen.has(f)) { const r = /^[0-9a-f]{40,64}$/.test(rec[f] || '') ? git(root, ['cat-file', 'blob', rec[f]], { encoding: 'utf8' }) : null; seen.set(f, r?.status === 0 ? new Set(r.stdout.split(/\r?\n/)) : null); }
     return seen.get(f);
   };
