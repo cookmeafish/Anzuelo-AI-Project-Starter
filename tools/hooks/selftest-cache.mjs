@@ -8,6 +8,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
+import { importClosure } from '../engine-graph.mjs';
 
 // --- engine-result cache -------------------------------------------------------------------------------------------
 // The engine's scenarios run in the fixtures-only base (selfcheck.mjs base()), so their result is a function of that
@@ -89,12 +90,20 @@ export const PROOF_FILE = 'tools/hooks/engine-proof.json';
 // (every engine module the hooks import is in it: a changed base-checks.mjs with the old proof would reuse a pass the
 // new code never had)
 export const PROOF_PATHS = /^(tools\/hooks\/(hooks|hooks-main|cli|hidewin|testtmp|fitstale|fit|state|shell|runs|transcript|setupinfo|setup|selfcheck|selftest-cache|trigger-cases|git-guard|wire|paths|settings|repo|people|labels|base-checks|wakeups|injection|claims|grant|count|datadirs|names|rootfiles|menu|history|writing|excuse|extstop|decide|worth|tally|gui|correct|praise|planreq|near|skilllearn|hooktests|donewhen|gates|launchers|trace|proof|knowledge|jsonl|selfcmds|pause|userlines|turnlines|enginewrites|sync|notes|upgrade|publish|caps|relay|statusline)\.mjs|tools\/hooks\/v2\/[^/]+\.mjs|tools\/hooks\/engine-checks\.json|tools\/(audit|packs|writing-check|integrity-check|skills|starter|recall|survey|dedupe|fit|checks-gap|template-files)\.mjs|\.githooks\/[^/]+|docs\/checks\/(session-checklist|finish-checklist|runbook-standards|writing-standards|layout-standards|better-or-worse)\.md|docs\/playbooks\/(_TEMPLATE|_fallback|project|plan)\.md|packs\/.+|library\/.+)$/;
+// (what the proof covers in a folder: the paths above, and every module their code imports, followed through the import
+// graph, so a new module is covered without anyone editing the list. Lesson (2026-12-13): checks-gap.mjs and
+// template-files.mjs, imported by the audit, were missing here, and a change to them would have reused an old pass)
+export function proofFiles(baseDir, files = manifest(baseDir).map(([r]) => r)) {
+  const code = new Set(importClosure(baseDir, files.filter(r => r.endsWith('.mjs') && PROOF_PATHS.test(r)), { keep: r => !r.startsWith('tools/starter/') }));
+  return r => PROOF_PATHS.test(r) || code.has(r);
+}
 export function proofHash(baseDir, coreSkills = []) {
+  const man = manifest(baseDir), covers = proofFiles(baseDir, man.map(([r]) => r));
   const h = createHash('sha256');
   const core = new RegExp(`^skills\\/(${coreSkills.map(s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|') || '(?!)'})\\/`);
   // (text is compared with its line endings made the same, so a checkout with CRLF proves the same engine)
   const text = p => { const b = fs.readFileSync(p); return /\.(mjs|js|json|md|txt|html?|css|ya?ml|py|sh)$|^[^.]+$/i.test(path.basename(p)) ? Buffer.from(b.toString('utf8').replace(/\r\n/g, '\n')) : b; };
-  for (const [r] of manifest(baseDir)) if (PROOF_PATHS.test(r) || core.test(r)) { h.update(`${r}\0`); try { h.update(text(path.join(baseDir, r))); } catch { } h.update('\n'); }
+  for (const [r] of man) if (covers(r) || core.test(r)) { h.update(`${r}\0`); try { h.update(text(path.join(baseDir, r))); } catch { } h.update('\n'); }
   let cfg = {}; try { cfg = JSON.parse(fs.readFileSync(path.join(baseDir, 'tools/hooks/config.json'), 'utf8')); } catch { }
   for (const k of ['packs', 'externalHooks', 'hookContract', '_comment']) delete cfg[k];
   const canon = v => Array.isArray(v) ? v.map(canon) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map(k => [k, canon(v[k])])) : v;

@@ -4,6 +4,7 @@ import { blockingStdio } from '../hidewin.mjs'; // child processes start hidden 
 blockingStdio(); // (stdout and stderr blocking: process.exit() never cuts long output; see hidewin.mjs)
 import { testDir, TEST_ROOT, cleanOld, cleanDead, stopIfAsked, watchStop } from '../testtmp.mjs'; // fixtures under one temp root, removed at exit
 cleanDead(); watchStop(); // (what a killed run left first: its process is gone; a STOP file ends this run)
+import { importClosure } from '../../engine-graph.mjs'; // (one file list, followed through imports: HOOK_FILES)
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -16,6 +17,13 @@ const ENGINE_CFG = ['workToolCalls', 'maxBlocksPerTurn', 'promoteAfterUses', 'no
 const fixtureCopy = (repo, f, to) => { if (f !== 'config.json') return fs.copyFileSync(path.join(repo, 'tools/hooks', f), to);
   let c = {}; try { c = JSON.parse(fs.readFileSync(path.join(repo, 'tools/hooks/config.json'), 'utf8')); } catch { }
   fs.writeFileSync(to, JSON.stringify(Object.fromEntries(Object.entries(c).filter(([k]) => ENGINE_CFG.includes(k) || (STARTER_REPO && ['packs', 'recommendedSkills'].includes(k)))), null, 2)); };
+// (the engine files a test copy of the hooks needs, relative to tools/hooks: every module hooks.mjs reaches through the
+// import graph (one outside tools/hooks as ../<name>), plus the two run or loaded by name and the data files no import
+// reaches. Lesson (2026-12-13): twelve hand lists here missed a moved module, and 24 tests failed on it)
+const HOOK_FILES = (() => { const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
+  // (v2's own files are followed, since they import old-folder modules, but not listed: the tests copy the v2 folder whole)
+  const code = importClosure(repo, ['tools/hooks/hooks.mjs'], { keep: r => !r.startsWith('tools/starter/') }).filter(r => !r.startsWith('tools/hooks/v2/')).map(r => path.posix.relative('tools/hooks', r));
+  return [...new Set([...code, 'publish.mjs', 'datadirs.mjs', 'defaults.json', 'config.json'])]; })();
 const readOr = p => { try { return fs.readFileSync(p, 'utf8'); } catch { return ''; } }; // (a project may lack AGENTS.md)
 // (an engine in .anzuelo/engine is a starter clone with the same tools, but it runs in a project: not the starter's repo)
 const STARTER_REPO = fs.existsSync(path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'starter.mjs')) && fs.existsSync(path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'starter'))
@@ -577,7 +585,7 @@ report(/learn-from-upset/.test(reminder('WHY DID YOU BREAK THE EXPORT AGAIN').te
   const c = testDir('anzuelo-v2-push-');
   fs.mkdirSync(path.join(c, 'tools/hooks/state'), { recursive: true }); fs.mkdirSync(path.join(c, '.cache'), { recursive: true });
   fs.cpSync(path.join(repo, 'tools/hooks/v2'), path.join(c, 'tools/hooks/v2'), { recursive: true });
-  for (const f of ['hooks.mjs', 'hooks-main.mjs', 'cli.mjs', 'hidewin.mjs', 'testtmp.mjs', 'fitstale.mjs', 'fit.mjs', 'state.mjs', 'turnlines.mjs', 'shell.mjs', 'runs.mjs', 'transcript.mjs', 'setupinfo.mjs', 'setup.mjs', 'paths.mjs', 'settings.mjs', 'repo.mjs', 'people.mjs', 'labels.mjs', 'base-checks.mjs', 'wakeups.mjs', 'injection.mjs', 'jsonl.mjs', 'selfcmds.mjs', 'pause.mjs', 'userlines.mjs', 'enginewrites.mjs', 'sync.mjs', 'notes.mjs', 'upgrade.mjs', 'publish.mjs', 'caps.mjs', 'relay.mjs', 'claims.mjs', 'grant.mjs', 'count.mjs', 'datadirs.mjs', 'names.mjs', 'rootfiles.mjs', 'menu.mjs', 'history.mjs', 'writing.mjs', 'excuse.mjs', 'extstop.mjs', 'decide.mjs', 'worth.mjs', 'tally.mjs', 'gui.mjs', 'correct.mjs', 'praise.mjs', 'planreq.mjs', 'near.mjs', 'skilllearn.mjs', 'hooktests.mjs', 'donewhen.mjs', 'gates.mjs', 'launchers.mjs', 'trace.mjs', 'proof.mjs', 'knowledge.mjs', 'defaults.json', 'config.json']) fixtureCopy(repo, f, path.join(c, 'tools/hooks', f));
+  for (const f of HOOK_FILES) fixtureCopy(repo, f, path.join(c, 'tools/hooks', f));
   const pre = rows => { const t = path.join(c, `t${++id}.jsonl`); fs.writeFileSync(t, rows.flat().map(r => JSON.stringify(r)).join('\n') + '\n');
     return spawnSync(process.execPath, [path.join(c, 'tools/hooks/hooks.mjs'), 'pretool'], { cwd: c, encoding: 'utf8',
       input: JSON.stringify({ session_id: 'pushok', transcript_path: t, tool_name: 'Bash', tool_input: { command: 'git push origin HEAD:main' } }),
@@ -1630,9 +1638,17 @@ report(wrote.length === 0, 'end: with none routed, a runbook the turn wrote and 
         const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
         const src = ['tools/hooks/hooks-main.mjs', ...fs.readdirSync(path.join(repo, 'tools/hooks/v2')).filter(f => f.endsWith('.mjs') && f !== 'selftest.mjs').map(f => `tools/hooks/v2/${f}`)].map(f => fs.readFileSync(path.join(repo, f), 'utf8')).join('\n');
         const mods = [...new Set([...src.matchAll(/from '\.{1,2}\/([\w-]+\.mjs)'/g)].map(m => `tools/hooks/${m[1]}`))].filter(m => fs.existsSync(path.join(repo, m)));
-        const { PROOF_PATHS } = await import('../selftest-cache.mjs'), np = fs.readFileSync(path.join(repo, 'tools/new-project.mjs'), 'utf8');
-        const unhashed = mods.filter(m => !PROOF_PATHS.test(m)), uncopied = mods.filter(m => !np.includes(`'${m}'`));
+        const { proofFiles, proofHash } = await import('../selftest-cache.mjs'), covers = proofFiles(repo);
+        const shipped = (() => { try { return JSON.parse(spawnSync(process.execPath, [path.join(repo, 'tools/new-project.mjs'), '--engine-files'], { encoding: 'utf8' }).stdout); } catch { return []; } })();
+        const unhashed = mods.filter(m => !covers(m)), uncopied = mods.filter(m => !shipped.includes(m));
         report(mods.length >= 8 && !unhashed.length && !uncopied.length, 'engine modules: each module the hooks import is in the engine proof\'s hash and in the files a new project gets', JSON.stringify({ mods: mods.length, unhashed, uncopied }));
+        // (a module only the audit imports changes the proof, with no list edited; one nothing imports does not. Lesson
+        // (2026-12-13): two modules the audit imports were missing from the proof's hand list)
+        const pb = testDir('proof-graph-'), pput = (f, s) => { fs.mkdirSync(path.dirname(path.join(pb, f)), { recursive: true }); fs.writeFileSync(path.join(pb, f), s); };
+        pput('tools/audit.mjs', "import { z } from './newmod-zz.mjs';\n"); pput('tools/newmod-zz.mjs', 'export const z = 1;\n'); pput('tools/loose-zz.mjs', 'export const y = 1;\n');
+        const h0 = proofHash(pb); pput('tools/newmod-zz.mjs', 'export const z = 2;\n'); const h1 = proofHash(pb); pput('tools/loose-zz.mjs', 'export const y = 2;\n'); const h2 = proofHash(pb);
+        fs.rmSync(pb, { recursive: true, force: true });
+        report(h0 !== h1 && h1 === h2, 'proof: a module only the audit imports is in the proof\'s hash with no list edited, and a module nothing imports is not', JSON.stringify({ importedChanges: h0 !== h1, looseSame: h1 === h2 }));
         // (v2 stands alone: none of its files imports the old engine's body, and its hooks take no function passed in
         // from it. Oversight, 2026-11-12: the fit checklist was first ported by passing old-engine functions in)
         const v2dir = path.join(path.dirname(fileURLToPath(import.meta.url)));
@@ -4460,7 +4476,7 @@ report(!printed.length && logged.length === 2 && /Runbook: open docs\/playbooks\
     const c = testDir('anzuelo-v2-resume-');
     fs.mkdirSync(path.join(c, 'tools/hooks/state'), { recursive: true });
     fs.cpSync(path.join(repo, 'tools/hooks/v2'), path.join(c, 'tools/hooks/v2'), { recursive: true });
-    for (const f of ['hooks.mjs', 'hooks-main.mjs', 'cli.mjs', 'hidewin.mjs', 'testtmp.mjs', 'fitstale.mjs', 'fit.mjs', 'state.mjs', 'turnlines.mjs', 'shell.mjs', 'runs.mjs', 'transcript.mjs', 'setupinfo.mjs', 'setup.mjs', 'paths.mjs', 'settings.mjs', 'repo.mjs', 'people.mjs', 'labels.mjs', 'base-checks.mjs', 'wakeups.mjs', 'injection.mjs', 'jsonl.mjs', 'selfcmds.mjs', 'pause.mjs', 'userlines.mjs', 'enginewrites.mjs', 'sync.mjs', 'notes.mjs', 'upgrade.mjs', 'publish.mjs', 'caps.mjs', 'relay.mjs', 'claims.mjs', 'grant.mjs', 'count.mjs', 'datadirs.mjs', 'names.mjs', 'rootfiles.mjs', 'menu.mjs', 'history.mjs', 'writing.mjs', 'excuse.mjs', 'extstop.mjs', 'decide.mjs', 'worth.mjs', 'tally.mjs', 'gui.mjs', 'correct.mjs', 'praise.mjs', 'planreq.mjs', 'near.mjs', 'skilllearn.mjs', 'hooktests.mjs', 'donewhen.mjs', 'gates.mjs', 'launchers.mjs', 'trace.mjs', 'proof.mjs', 'knowledge.mjs', 'defaults.json', 'config.json']) fixtureCopy(repo, f, path.join(c, 'tools/hooks', f));
+    for (const f of HOOK_FILES) fixtureCopy(repo, f, path.join(c, 'tools/hooks', f));
     fs.copyFileSync(path.join(repo, 'tools/integrity-check.mjs'), path.join(c, 'tools/integrity-check.mjs')); // (a check that cannot run proves nothing)
     const resume = ended => { const sid = ended ? 'resumedone' : 'resumeopen';
       fs.writeFileSync(path.join(c, `tools/hooks/state/v2-turn.${sid}.json`), JSON.stringify({ at: new Date().toISOString(), runbook: null, ...(ended ? { ended: true } : {}) }));
@@ -4508,7 +4524,7 @@ report(!printed.length && logged.length === 2 && /Runbook: open docs\/playbooks\
     const c = testDir('anzuelo-v2-quiet-');
     fs.mkdirSync(path.join(c, 'tools/hooks/state'), { recursive: true });
     fs.cpSync(path.join(repo, 'tools/hooks/v2'), path.join(c, 'tools/hooks/v2'), { recursive: true });
-    for (const f of ['hooks.mjs', 'hooks-main.mjs', 'cli.mjs', 'hidewin.mjs', 'testtmp.mjs', 'fitstale.mjs', 'fit.mjs', 'state.mjs', 'turnlines.mjs', 'shell.mjs', 'runs.mjs', 'transcript.mjs', 'setupinfo.mjs', 'setup.mjs', 'paths.mjs', 'settings.mjs', 'repo.mjs', 'people.mjs', 'labels.mjs', 'base-checks.mjs', 'wakeups.mjs', 'injection.mjs', 'jsonl.mjs', 'selfcmds.mjs', 'pause.mjs', 'userlines.mjs', 'enginewrites.mjs', 'sync.mjs', 'notes.mjs', 'upgrade.mjs', 'publish.mjs', 'caps.mjs', 'relay.mjs', 'claims.mjs', 'grant.mjs', 'count.mjs', 'datadirs.mjs', 'names.mjs', 'rootfiles.mjs', 'menu.mjs', 'history.mjs', 'writing.mjs', 'excuse.mjs', 'extstop.mjs', 'decide.mjs', 'worth.mjs', 'tally.mjs', 'gui.mjs', 'correct.mjs', 'praise.mjs', 'planreq.mjs', 'near.mjs', 'skilllearn.mjs', 'hooktests.mjs', 'donewhen.mjs', 'gates.mjs', 'launchers.mjs', 'trace.mjs', 'proof.mjs', 'knowledge.mjs', 'defaults.json', 'config.json']) fixtureCopy(repo, f, path.join(c, 'tools/hooks', f));
+    for (const f of HOOK_FILES) fixtureCopy(repo, f, path.join(c, 'tools/hooks', f));
     const tp = path.join(c, 'transcript.jsonl'), at = new Date().toISOString();
     fs.writeFileSync(tp, [
       { type: 'user', timestamp: at, message: { role: 'user', content: 'run the tests and fix the export' } },
@@ -4533,7 +4549,7 @@ report(!printed.length && logged.length === 2 && /Runbook: open docs\/playbooks\
     const c = testDir('anzuelo-v2-mark-');
     fs.mkdirSync(path.join(c, 'tools/hooks/state'), { recursive: true }); fs.mkdirSync(path.join(c, 'docs/playbooks'), { recursive: true });
     fs.cpSync(path.join(repo, 'tools/hooks/v2'), path.join(c, 'tools/hooks/v2'), { recursive: true });
-    for (const f of ['hooks.mjs', 'hooks-main.mjs', 'cli.mjs', 'hidewin.mjs', 'testtmp.mjs', 'fitstale.mjs', 'fit.mjs', 'state.mjs', 'turnlines.mjs', 'shell.mjs', 'runs.mjs', 'transcript.mjs', 'setupinfo.mjs', 'setup.mjs', 'paths.mjs', 'settings.mjs', 'repo.mjs', 'people.mjs', 'labels.mjs', 'base-checks.mjs', 'wakeups.mjs', 'injection.mjs', 'jsonl.mjs', 'selfcmds.mjs', 'pause.mjs', 'userlines.mjs', 'enginewrites.mjs', 'sync.mjs', 'notes.mjs', 'upgrade.mjs', 'publish.mjs', 'caps.mjs', 'relay.mjs', 'claims.mjs', 'grant.mjs', 'count.mjs', 'datadirs.mjs', 'names.mjs', 'rootfiles.mjs', 'menu.mjs', 'history.mjs', 'writing.mjs', 'excuse.mjs', 'extstop.mjs', 'decide.mjs', 'worth.mjs', 'tally.mjs', 'gui.mjs', 'correct.mjs', 'praise.mjs', 'planreq.mjs', 'near.mjs', 'skilllearn.mjs', 'hooktests.mjs', 'donewhen.mjs', 'gates.mjs', 'launchers.mjs', 'trace.mjs', 'proof.mjs', 'knowledge.mjs', 'defaults.json', 'config.json']) fixtureCopy(repo, f, path.join(c, 'tools/hooks', f));
+    for (const f of HOOK_FILES) fixtureCopy(repo, f, path.join(c, 'tools/hooks', f));
     fs.writeFileSync(path.join(c, 'docs/playbooks/export.md'), '---\nname: export\ntriggers: csv export\n---\n## Done when\n1. The answer says how it was checked (answer: How it was checked)\n');
     const tp = path.join(c, 't.jsonl'), at = new Date(Date.now() + 1000).toISOString();
     const base = { ...process.env, STARTER_ENGINE: 'v2', ANZUELO_ROOT: c }; delete base.CLAUDE_PROJECT_DIR;
@@ -4582,7 +4598,7 @@ report(!printed.length && logged.length === 2 && /Runbook: open docs\/playbooks\
     const c = testDir('anzuelo-v2-ack-');
     fs.mkdirSync(path.join(c, 'tools/hooks/state'), { recursive: true }); fs.mkdirSync(path.join(c, '.cache'), { recursive: true }); fs.mkdirSync(path.join(c, 'skills/learn-from-upset'), { recursive: true });
     fs.cpSync(path.join(repo, 'tools/hooks/v2'), path.join(c, 'tools/hooks/v2'), { recursive: true });
-    for (const f of ['hooks.mjs', 'hooks-main.mjs', 'cli.mjs', 'hidewin.mjs', 'testtmp.mjs', 'fitstale.mjs', 'fit.mjs', 'state.mjs', 'turnlines.mjs', 'shell.mjs', 'runs.mjs', 'transcript.mjs', 'setupinfo.mjs', 'setup.mjs', 'paths.mjs', 'settings.mjs', 'repo.mjs', 'people.mjs', 'labels.mjs', 'base-checks.mjs', 'wakeups.mjs', 'injection.mjs', 'jsonl.mjs', 'selfcmds.mjs', 'pause.mjs', 'userlines.mjs', 'enginewrites.mjs', 'sync.mjs', 'notes.mjs', 'upgrade.mjs', 'publish.mjs', 'caps.mjs', 'relay.mjs', 'claims.mjs', 'grant.mjs', 'count.mjs', 'datadirs.mjs', 'names.mjs', 'rootfiles.mjs', 'menu.mjs', 'history.mjs', 'writing.mjs', 'excuse.mjs', 'extstop.mjs', 'decide.mjs', 'worth.mjs', 'tally.mjs', 'gui.mjs', 'correct.mjs', 'praise.mjs', 'planreq.mjs', 'near.mjs', 'skilllearn.mjs', 'hooktests.mjs', 'donewhen.mjs', 'gates.mjs', 'launchers.mjs', 'trace.mjs', 'proof.mjs', 'knowledge.mjs', 'defaults.json', 'config.json']) fixtureCopy(repo, f, path.join(c, 'tools/hooks', f));
+    for (const f of HOOK_FILES) fixtureCopy(repo, f, path.join(c, 'tools/hooks', f));
     fs.copyFileSync(path.join(repo, 'skills/learn-from-upset/SKILL.md'), path.join(c, 'skills/learn-from-upset/SKILL.md'));
     const notes = path.join(c, '.cache/turn-notes.md'), old = new Date(Date.now() - 3600_000);
     fs.writeFileSync(notes, 'Issue: the export dropped rows with commas | runbook: learn-from-upset | fixed when: every row is in the export\n'); fs.utimesSync(notes, old, old);
@@ -4630,7 +4646,7 @@ report(!printed.length && logged.length === 2 && /Runbook: open docs\/playbooks\
     const c = testDir('anzuelo-v2-hyg-');
     fs.mkdirSync(path.join(c, 'tools/hooks/state'), { recursive: true }); fs.mkdirSync(path.join(c, '.cache/tp'), { recursive: true });
     fs.cpSync(path.join(repo, 'tools/hooks/v2'), path.join(c, 'tools/hooks/v2'), { recursive: true });
-    for (const f of ['hooks.mjs', 'hooks-main.mjs', 'cli.mjs', 'hidewin.mjs', 'testtmp.mjs', 'fitstale.mjs', 'fit.mjs', 'state.mjs', 'turnlines.mjs', 'shell.mjs', 'runs.mjs', 'transcript.mjs', 'setupinfo.mjs', 'setup.mjs', 'paths.mjs', 'settings.mjs', 'repo.mjs', 'people.mjs', 'labels.mjs', 'base-checks.mjs', 'wakeups.mjs', 'injection.mjs', 'jsonl.mjs', 'selfcmds.mjs', 'pause.mjs', 'userlines.mjs', 'enginewrites.mjs', 'sync.mjs', 'notes.mjs', 'upgrade.mjs', 'publish.mjs', 'caps.mjs', 'relay.mjs', 'claims.mjs', 'grant.mjs', 'count.mjs', 'datadirs.mjs', 'names.mjs', 'rootfiles.mjs', 'menu.mjs', 'history.mjs', 'writing.mjs', 'excuse.mjs', 'extstop.mjs', 'decide.mjs', 'worth.mjs', 'tally.mjs', 'gui.mjs', 'correct.mjs', 'praise.mjs', 'planreq.mjs', 'near.mjs', 'skilllearn.mjs', 'hooktests.mjs', 'donewhen.mjs', 'gates.mjs', 'launchers.mjs', 'trace.mjs', 'proof.mjs', 'knowledge.mjs', 'defaults.json', 'config.json']) fixtureCopy(repo, f, path.join(c, 'tools/hooks', f));
+    for (const f of HOOK_FILES) fixtureCopy(repo, f, path.join(c, 'tools/hooks', f));
     const env = { ...process.env, STARTER_ENGINE: 'v2', ANZUELO_ROOT: c, CLAUDE_PROJECT_DIR: c };
     const tp = n => path.join(c, '.cache/tp', n);
     fs.writeFileSync(tp('empty.jsonl'), ''); fs.writeFileSync(tp('blank.jsonl'), '\n  \n');
@@ -4693,7 +4709,7 @@ report(!printed.length && logged.length === 2 && /Runbook: open docs\/playbooks\
     const { spawnSync } = await import('node:child_process'), c = testDir('anzuelo-v2-brief-');
     fs.mkdirSync(path.join(c, 'tools/hooks/state'), { recursive: true }); fs.mkdirSync(path.join(c, '.cache'), { recursive: true }); fs.mkdirSync(path.join(c, 'docs/playbooks'), { recursive: true });
     fs.cpSync(path.join(repo, 'tools/hooks/v2'), path.join(c, 'tools/hooks/v2'), { recursive: true });
-    for (const f of ['hooks.mjs', 'hooks-main.mjs', 'cli.mjs', 'hidewin.mjs', 'testtmp.mjs', 'fitstale.mjs', 'fit.mjs', 'state.mjs', 'turnlines.mjs', 'shell.mjs', 'runs.mjs', 'transcript.mjs', 'setupinfo.mjs', 'setup.mjs', 'paths.mjs', 'settings.mjs', 'repo.mjs', 'people.mjs', 'labels.mjs', 'base-checks.mjs', 'wakeups.mjs', 'injection.mjs', 'jsonl.mjs', 'selfcmds.mjs', 'pause.mjs', 'userlines.mjs', 'enginewrites.mjs', 'sync.mjs', 'notes.mjs', 'upgrade.mjs', 'publish.mjs', 'caps.mjs', 'relay.mjs', 'claims.mjs', 'grant.mjs', 'count.mjs', 'datadirs.mjs', 'names.mjs', 'rootfiles.mjs', 'menu.mjs', 'history.mjs', 'writing.mjs', 'excuse.mjs', 'extstop.mjs', 'decide.mjs', 'worth.mjs', 'tally.mjs', 'gui.mjs', 'correct.mjs', 'praise.mjs', 'planreq.mjs', 'near.mjs', 'skilllearn.mjs', 'hooktests.mjs', 'donewhen.mjs', 'gates.mjs', 'launchers.mjs', 'trace.mjs', 'proof.mjs', 'knowledge.mjs', 'defaults.json', 'config.json']) fixtureCopy(repo, f, path.join(c, 'tools/hooks', f));
+    for (const f of HOOK_FILES) fixtureCopy(repo, f, path.join(c, 'tools/hooks', f));
     fs.writeFileSync(path.join(c, 'docs/playbooks/export.md'), '---\nname: export\n---\n# Export\n## Done when\n- [ ] The tests pass (ran: npm test)\n');
     const brief = engine => {
       const at = new Date(Date.now() - 2000).toISOString();
@@ -4724,7 +4740,7 @@ report(!printed.length && logged.length === 2 && /Runbook: open docs\/playbooks\
     const { spawnSync } = await import('node:child_process');
     const c = testDir('anzuelo-v2-crash-');
     fs.mkdirSync(path.join(c, 'tools/hooks'), { recursive: true });
-    for (const f of ['hooks.mjs', 'hooks-main.mjs', 'cli.mjs', 'hidewin.mjs', 'testtmp.mjs', 'fitstale.mjs', 'fit.mjs', 'state.mjs', 'turnlines.mjs', 'shell.mjs', 'runs.mjs', 'transcript.mjs', 'setupinfo.mjs', 'setup.mjs', 'paths.mjs', 'settings.mjs', 'repo.mjs', 'people.mjs', 'labels.mjs', 'base-checks.mjs', 'wakeups.mjs', 'injection.mjs', 'jsonl.mjs', 'selfcmds.mjs', 'pause.mjs', 'userlines.mjs', 'enginewrites.mjs', 'sync.mjs', 'notes.mjs', 'upgrade.mjs', 'publish.mjs', 'caps.mjs', 'relay.mjs', 'claims.mjs', 'grant.mjs', 'count.mjs', 'datadirs.mjs', 'names.mjs', 'rootfiles.mjs', 'menu.mjs', 'history.mjs', 'writing.mjs', 'excuse.mjs', 'extstop.mjs', 'decide.mjs', 'worth.mjs', 'tally.mjs', 'gui.mjs', 'correct.mjs', 'praise.mjs', 'planreq.mjs', 'near.mjs', 'skilllearn.mjs', 'hooktests.mjs', 'donewhen.mjs', 'gates.mjs', 'launchers.mjs', 'trace.mjs', 'proof.mjs', 'knowledge.mjs', 'defaults.json', 'config.json']) fixtureCopy(repo, f, path.join(c, 'tools/hooks', f));
+    for (const f of HOOK_FILES) fixtureCopy(repo, f, path.join(c, 'tools/hooks', f));
     const hook = (cmd, extra = {}) => (spawnSync(process.execPath, [path.join(c, 'tools/hooks/hooks.mjs'), cmd], { cwd: c, encoding: 'utf8',
       input: JSON.stringify({ session_id: 'crashonce', prompt: 'add a recipe card', ...extra }), env: { ...process.env, STARTER_ENGINE: 'v2' } }).stdout || '').trim();
     const p1 = hook('prompt'), s1 = hook('stop'), s2 = hook('stop', { session_id: 'crashother', stop_hook_active: true });
@@ -4733,7 +4749,7 @@ report(!printed.length && logged.length === 2 && /Runbook: open docs\/playbooks\
       'crash: a v2 hook that cannot load tells the agent once per session; a Stop already held lets the session end', [p1.slice(0, 120), s1.slice(0, 80), s2.slice(0, 80)]);
     const c2 = testDir('anzuelo-v2-crash-');
     fs.mkdirSync(path.join(c2, 'tools/hooks'), { recursive: true });
-    for (const f of ['hooks.mjs', 'hooks-main.mjs', 'cli.mjs', 'hidewin.mjs', 'testtmp.mjs', 'fitstale.mjs', 'fit.mjs', 'state.mjs', 'turnlines.mjs', 'shell.mjs', 'runs.mjs', 'transcript.mjs', 'setupinfo.mjs', 'setup.mjs', 'paths.mjs', 'settings.mjs', 'repo.mjs', 'people.mjs', 'labels.mjs', 'base-checks.mjs', 'wakeups.mjs', 'injection.mjs', 'jsonl.mjs', 'selfcmds.mjs', 'pause.mjs', 'userlines.mjs', 'enginewrites.mjs', 'sync.mjs', 'notes.mjs', 'upgrade.mjs', 'publish.mjs', 'caps.mjs', 'relay.mjs', 'claims.mjs', 'grant.mjs', 'count.mjs', 'datadirs.mjs', 'names.mjs', 'rootfiles.mjs', 'menu.mjs', 'history.mjs', 'writing.mjs', 'excuse.mjs', 'extstop.mjs', 'decide.mjs', 'worth.mjs', 'tally.mjs', 'gui.mjs', 'correct.mjs', 'praise.mjs', 'planreq.mjs', 'near.mjs', 'skilllearn.mjs', 'hooktests.mjs', 'donewhen.mjs', 'gates.mjs', 'launchers.mjs', 'trace.mjs', 'proof.mjs', 'knowledge.mjs', 'defaults.json', 'config.json']) fixtureCopy(repo, f, path.join(c2, 'tools/hooks', f));
+    for (const f of HOOK_FILES) fixtureCopy(repo, f, path.join(c2, 'tools/hooks', f));
     const st = (spawnSync(process.execPath, [path.join(c2, 'tools/hooks/hooks.mjs'), 'stop'], { cwd: c2, encoding: 'utf8', input: JSON.stringify({ session_id: 'crashstop' }), env: { ...process.env, STARTER_ENGINE: 'v2' } }).stdout || '');
     fs.rmSync(c2, { recursive: true, force: true });
     report(/"decision":"block"/.test(st) && /CRASHED/.test(st), 'crash: a v2 Stop hook that cannot load blocks once with the error', st.slice(0, 160));
@@ -4857,7 +4873,7 @@ report(!printed.length && logged.length === 2 && /Runbook: open docs\/playbooks\
     const { probeEngine } = await import('../hooks-main.mjs');
     const c3 = testDir('anzuelo-v2-probe-');
     fs.mkdirSync(path.join(c3, 'tools/hooks'), { recursive: true });
-    for (const f of ['hooks.mjs', 'hooks-main.mjs', 'cli.mjs', 'hidewin.mjs', 'testtmp.mjs', 'fitstale.mjs', 'fit.mjs', 'state.mjs', 'turnlines.mjs', 'shell.mjs', 'runs.mjs', 'transcript.mjs', 'setupinfo.mjs', 'setup.mjs', 'paths.mjs', 'settings.mjs', 'repo.mjs', 'people.mjs', 'labels.mjs', 'base-checks.mjs', 'wakeups.mjs', 'injection.mjs', 'jsonl.mjs', 'selfcmds.mjs', 'pause.mjs', 'userlines.mjs', 'enginewrites.mjs', 'sync.mjs', 'notes.mjs', 'upgrade.mjs', 'publish.mjs', 'caps.mjs', 'relay.mjs', 'claims.mjs', 'grant.mjs', 'count.mjs', 'datadirs.mjs', 'names.mjs', 'rootfiles.mjs', 'menu.mjs', 'history.mjs', 'writing.mjs', 'excuse.mjs', 'extstop.mjs', 'decide.mjs', 'worth.mjs', 'tally.mjs', 'gui.mjs', 'correct.mjs', 'praise.mjs', 'planreq.mjs', 'near.mjs', 'skilllearn.mjs', 'hooktests.mjs', 'donewhen.mjs', 'gates.mjs', 'launchers.mjs', 'trace.mjs', 'proof.mjs', 'knowledge.mjs', 'defaults.json', 'config.json']) fixtureCopy(repo, f, path.join(c3, 'tools/hooks', f));
+    for (const f of HOOK_FILES) fixtureCopy(repo, f, path.join(c3, 'tools/hooks', f));
     const broken = probeEngine(c3);
     fs.cpSync(path.join(repo, 'tools/hooks/v2'), path.join(c3, 'tools/hooks/v2'), { recursive: true });
     fs.rmSync(path.join(c3, 'tools/hooks/state'), { recursive: true, force: true });
@@ -4868,7 +4884,7 @@ report(!printed.length && logged.length === 2 && /Runbook: open docs\/playbooks\
     {
       const g = testDir('anzuelo-v2-prove-');
       fs.mkdirSync(path.join(g, 'tools/hooks'), { recursive: true });
-      for (const f of ['hooks.mjs', 'hooks-main.mjs', 'cli.mjs', 'hidewin.mjs', 'testtmp.mjs', 'fitstale.mjs', 'fit.mjs', 'state.mjs', 'turnlines.mjs', 'shell.mjs', 'runs.mjs', 'transcript.mjs', 'setupinfo.mjs', 'setup.mjs', 'paths.mjs', 'settings.mjs', 'repo.mjs', 'people.mjs', 'labels.mjs', 'base-checks.mjs', 'wakeups.mjs', 'injection.mjs', 'jsonl.mjs', 'selfcmds.mjs', 'pause.mjs', 'userlines.mjs', 'enginewrites.mjs', 'sync.mjs', 'notes.mjs', 'upgrade.mjs', 'publish.mjs', 'caps.mjs', 'relay.mjs', 'claims.mjs', 'grant.mjs', 'count.mjs', 'datadirs.mjs', 'names.mjs', 'rootfiles.mjs', 'menu.mjs', 'history.mjs', 'writing.mjs', 'excuse.mjs', 'extstop.mjs', 'decide.mjs', 'worth.mjs', 'tally.mjs', 'gui.mjs', 'correct.mjs', 'praise.mjs', 'planreq.mjs', 'near.mjs', 'skilllearn.mjs', 'hooktests.mjs', 'donewhen.mjs', 'gates.mjs', 'launchers.mjs', 'trace.mjs', 'proof.mjs', 'knowledge.mjs', 'defaults.json', 'config.json']) fixtureCopy(repo, f, path.join(g, 'tools/hooks', f));
+      for (const f of HOOK_FILES) fixtureCopy(repo, f, path.join(g, 'tools/hooks', f));
       const gg = (...a) => spawnSync('git', a, { cwd: g, encoding: 'utf8' });
       gg('init', '-q'); fs.writeFileSync(path.join(g, 'menu.js'), 'broken\n'); gg('add', '-A'); gg('-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', 'x');
       fs.writeFileSync(path.join(g, 'menu.js'), 'fixed\n');
@@ -5320,7 +5336,7 @@ if (STARTER_REPO) { // (the starter's install and uninstall)
   const proj = testDir('anzuelo-split-'), eng = path.join(proj, '.anzuelo', 'engine'), loc = path.join(proj, '.anzuelo', 'local');
   fs.mkdirSync(path.join(eng, 'tools', 'hooks'), { recursive: true });
   fs.cpSync(path.join(repo, 'tools/hooks/v2'), path.join(eng, 'tools/hooks/v2'), { recursive: true });
-  for (const f of ['hooks.mjs', 'hooks-main.mjs', 'cli.mjs', 'hidewin.mjs', 'testtmp.mjs', 'fitstale.mjs', 'fit.mjs', 'state.mjs', 'turnlines.mjs', 'shell.mjs', 'runs.mjs', 'transcript.mjs', 'setupinfo.mjs', 'setup.mjs', 'paths.mjs', 'settings.mjs', 'repo.mjs', 'people.mjs', 'labels.mjs', 'base-checks.mjs', 'wakeups.mjs', 'injection.mjs', 'jsonl.mjs', 'selfcmds.mjs', 'pause.mjs', 'userlines.mjs', 'enginewrites.mjs', 'sync.mjs', 'notes.mjs', 'upgrade.mjs', 'publish.mjs', 'caps.mjs', 'relay.mjs', 'claims.mjs', 'grant.mjs', 'count.mjs', 'datadirs.mjs', 'names.mjs', 'rootfiles.mjs', 'menu.mjs', 'history.mjs', 'writing.mjs', 'excuse.mjs', 'extstop.mjs', 'decide.mjs', 'worth.mjs', 'tally.mjs', 'gui.mjs', 'correct.mjs', 'praise.mjs', 'planreq.mjs', 'near.mjs', 'skilllearn.mjs', 'hooktests.mjs', 'donewhen.mjs', 'gates.mjs', 'launchers.mjs', 'trace.mjs', 'proof.mjs', 'knowledge.mjs', 'defaults.json', 'config.json']) fixtureCopy(repo, f, path.join(eng, 'tools/hooks', f));
+  for (const f of HOOK_FILES) fixtureCopy(repo, f, path.join(eng, 'tools/hooks', f));
   const book = (root, name, trig) => { fs.mkdirSync(path.join(root, 'docs/playbooks'), { recursive: true }); fs.writeFileSync(path.join(root, 'docs/playbooks', `${name}.md`), `---\nname: ${name}\nsummary: s\ntriggers: ${trig}\n---\n# ${name}\n\n## Done when\n- [ ] ${name} item one\n`); };
   book(eng, 'invoice', 'send the invoice'); book(loc, 'harvest', 'plan the harvest');
   // (each with the host's transcript named after its session, not written yet: a hand run with no transcript keeps no state)

@@ -39,7 +39,7 @@ if (process.argv.some(a => a === '--help' || a === '-h')) {
     process.exit(2);
   }
 }
-import { reusedCapture, engineStamp, findPass, recordPass, localDay, SMOKE_EVERY, lockState, takeLock, releaseLock, otherSuites, machineBusy, registerSuite, markWaiting, timingLock, shardCount, failureCause, proofHash, readProof, writeProof, SPEED_RECORD,PROOF_FILE, PROOF_PATHS, mainCheckout } from './selftest-cache.mjs';
+import { reusedCapture, engineStamp, findPass, recordPass, localDay, SMOKE_EVERY, lockState, takeLock, releaseLock, otherSuites, machineBusy, registerSuite, markWaiting, timingLock, shardCount, failureCause, proofHash, readProof, writeProof, SPEED_RECORD,PROOF_FILE, proofFiles, mainCheckout } from './selftest-cache.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 // (a state file a test inspects may not exist, e.g. under another engine: that test fails, the rest of its share runs.
@@ -335,6 +335,7 @@ function fixturesOnly(at, src) {
     // the engine files this project changed (the starter's own tools whose text here differs): the one way the project
     // can still make an engine test fail, named when one does (failureCause)
     const norm = p => { try { return fs.readFileSync(p, 'utf8').replace(/\r\n/g, '\n'); } catch { return null; } };
+    const covers = proofFiles(src); // (the proof's own coverage, import graph included: one rule)
     const walkDiff = rel => { for (const n of ls(at(rel))) { const r = `${rel}/${n}`; let s; try { s = fs.statSync(at(r)); } catch { continue; }
       if (s.isDirectory()) { if (r !== 'tools/hooks/state') walkDiff(r); continue; }
       // (the project's own settings and checks are meant to differ, and the base resets them anyway)
@@ -342,7 +343,7 @@ function fixturesOnly(at, src) {
       // (only what the proof covers: a starter tool an upgrade never refreshes here, such as tools/new-project.mjs, is
       // not the engine. Lesson: every upgraded project counted its old new-project.mjs as a changed engine file, so the
       // starter's proof never applied and its first self-test run after the upgrade took over 10 minutes)
-      if (!PROOF_PATHS.test(r) && !r.startsWith('.githooks/')) continue;
+      if (!covers(r) && !r.startsWith('.githooks/')) continue;
       const theirs = norm(path.join(src, r)); if (theirs !== null && theirs !== norm(at(r))) ENGINE_CHANGED.push(r); } };
     walkDiff('tools'); walkDiff('.githooks');
   }

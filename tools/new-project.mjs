@@ -29,6 +29,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { CORE_SKILLS, isEngineCheck, shippedChecks, checkKey, ENGINE_CHECKS_HISTORY } from './hooks/sync.mjs';
 import { lostChecks, lostLine } from './checks-gap.mjs';
 import { starterOnly } from './template-files.mjs';
+import { importClosure } from './engine-graph.mjs';
 import { today as localToday, usageOf } from './hooks/settings.mjs';
 import { changelogSince, breakingItems, upgradeReport, withReviewBlock, fastestBench, probeEngine, noteEngineChange } from './hooks/upgrade.mjs';
 import { wire } from './hooks/wire.mjs';
@@ -85,9 +86,7 @@ for (const s of CORE_SKILLS) (function walk(d) {
 // (every module an engine module imports is engine too, followed through, so a new one can't be left off the list
 // above; the starter's own tools (tools/starter/) are not. Lesson (a project, 2026-12-13): a new module the audit
 // imports was missing from the hand list, upgrades never copied it, and the project's audit crashed on its import)
-for (let i = 0; i < ENGINE.length; i++) { const f = ENGINE[i]; if (!f.endsWith('.mjs')) continue; let t = ''; try { t = fs.readFileSync(path.join(STARTER, f), 'utf8'); } catch { continue; }
-  for (const m of t.matchAll(/(?:\bfrom\s*|\bimport\s*\(?\s*)['"](\.{1,2}\/[^'"]+\.mjs)['"]/g)) { const r = path.posix.normalize(path.posix.join(path.posix.dirname(f), m[1]));
-    if (r.startsWith('tools/') && !r.startsWith('tools/starter/') && !ENGINE.includes(r) && fs.existsSync(path.join(STARTER, r))) ENGINE.push(r); } }
+for (const r of importClosure(STARTER, ENGINE.filter(f => f.endsWith('.mjs')), { keep: r => ENGINE.includes(r) || (r.startsWith('tools/') && !r.startsWith('tools/starter/')) })) if (!ENGINE.includes(r)) ENGINE.push(r);
 // (--engine-files: the list above as JSON, for the audit's "engine outside .anzuelo/" sweep: one list, kept here)
 if (process.argv.includes('--engine-files')) { console.log(JSON.stringify(ENGINE)); process.exit(0); }
 // Never copied into a project: the starter's own files, personal or machine state, and generated output.
