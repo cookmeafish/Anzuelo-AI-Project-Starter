@@ -14,6 +14,7 @@ import { whereWrite } from './paths.mjs';
 import { RUN_LOG } from './runs.mjs';
 import { CHECK_FILE, TEST_FILE, wordsOf } from './proof.mjs';
 import { WORD_KINDS } from './praise.mjs';
+import { cmdCost } from './cost.mjs';
 
 // (moved from hooks-main.mjs, which imports and re-exports them: plan engine-v2-only, Phase B step 1b, 2026-12-09)
 export const STOP_LOG = 'stop-log.jsonl'; // (the writer, with its limits, stays in hooks-main.mjs)
@@ -225,7 +226,7 @@ export async function cli(cmd, H) {
   if ((cmd === 'begin' || cmd === 'check') && engineOf() === 'v2' && !envOf('BENCH')) process.exit(await H.v2Cli(cmd));
   if (cmd === 'begin') { H.cmdBegin(); process.exit(0); }
   if (cmd === 'check') H.cmdCheck();
-  if (cmd === 'cost') H.cmdCost();
+  if (cmd === 'cost') cmdCost();
   if (cmd === 'restore') {
     const item = process.argv[3] || '', own = readJSON(CONFIG(), {});
     if (!(own.suspended || []).some(s => s.item === item)) { console.log(`not suspended: ${item || '(none given)'}. Suspended: ${(own.suspended || []).map(s => s.item).join(', ') || 'nothing'}`); process.exit(1); }
