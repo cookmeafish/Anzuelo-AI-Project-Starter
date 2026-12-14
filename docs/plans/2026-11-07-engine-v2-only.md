@@ -149,7 +149,8 @@ Measured 2026-11-07 on HEAD (corrections to the draft are marked):
         speed gate passes. (2026-12-14, Linux, two throwaway clones, three alternating rounds, load about 2: prompt
         74-76 to 69-70 ms, stop 91-93 to 86-91 ms, pretool 42-44 to 43-45 ms (unchanged); v2's speed gate passed.
         The gain is smaller than the 4,400 lines suggested, as the compile cache already saved most of the compile time.)
-  - [ ] 1c-5 (later, one at a time) cmdSession, cmdPretool, cmdPosttool and cmdSubagentstop out of hooks-main
+  - [ ] 1c-5 (paused 2026-12-14: 1c-4 measured about 5 ms per event, the compile cache took the gain; resume when
+        pretool's timing or a module split needs it) (later, one at a time) cmdSession, cmdPretool, cmdPosttool and cmdSubagentstop out of hooks-main
         (guard.mjs's use(SELF) last).
   - [x] 1c-CLI (oversight, 2026-12-09; done 2026-12-09 in 42cc9a7 (the golden test), c0e75fc, bb90db3, 9e3fcba and
         72e92fc: all 24 commands in tools/hooks/cli.mjs, 277 lines; hooks-main.mjs 5,316 to 5,059. Left for 1d: the
