@@ -145,8 +145,10 @@ Measured 2026-11-07 on HEAD (corrections to the draft are marked):
         and hooks-main.mjs otherwise. The compile-cache test runs hooks.mjs with no event, so its stub needs no change.
         Check: tools/starter/entry-test.mjs (each event's output equals the old path's, runs once, prompt and stop never
         load hooks-main.mjs, pretool does), proved passable against a reference version on 2026-12-14.
-  - [ ] 1c-4 `hooks.mjs bench` before and after: prompt and stop faster, the rest unchanged; the release-relative
-        speed gate passes.
+  - [x] 1c-4 `hooks.mjs bench` before and after: prompt and stop faster, the rest unchanged; the release-relative
+        speed gate passes. (2026-12-14, Linux, two throwaway clones, three alternating rounds, load about 2: prompt
+        74-76 to 69-70 ms, stop 91-93 to 86-91 ms, pretool 42-44 to 43-45 ms (unchanged); v2's speed gate passed.
+        The gain is smaller than the 4,400 lines suggested, as the compile cache already saved most of the compile time.)
   - [ ] 1c-5 (later, one at a time) cmdSession, cmdPretool, cmdPosttool and cmdSubagentstop out of hooks-main
         (guard.mjs's use(SELF) last).
   - [x] 1c-CLI (oversight, 2026-12-09; done 2026-12-09 in 42cc9a7 (the golden test), c0e75fc, bb90db3, 9e3fcba and
