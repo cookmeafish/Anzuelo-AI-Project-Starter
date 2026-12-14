@@ -28,7 +28,8 @@
 4. **A question** no runbook matches needs none; a question a runbook matches (such as a knowledge answer) follows
    it. Real work (files changed, or 15+ tool calls) always does.
 5. **An unclear request** gets ONE focused question, not a guess; check `docs/glossary.md` first and add each answer
-   there (session-handoff skill). Small, reversible details: decide and say what you assumed. Under
+   there (session-handoff skill). What earlier words or recorded decisions settle is decided, not asked (2026-12-14).
+   Small, reversible details: decide and say what you assumed. Under
    `"autonomy": "auto"` (`tools/hooks/config.json`) ask nothing: decide, go on, and record
    `Assumed: <choice> - <why> - <cost if wrong>` in the open plan (no plan: a plain sentence in the answer). Stop only
    for an outward action (rule 6), installing software on the machine or from an unknown source, anything irreversible
@@ -72,8 +73,10 @@
 6. **No outward actions without an explicit OK in this conversation:** sending or posting messages, emails or
    comments; buying, booking or subscribing; submitting forms; contacting people; publishing; pushing; deleting the
    user's data. Drafts are fine. Committing the project's work locally (no push) and upgrading the engine through
-   `starter.mjs` (dry run, upgrade, self-test, its own commit) need no extra OK: both are local and reversible. A tool
-   call the host's permission settings refuse is never worked around: say so in one line and go on (2026-11-15).
+   `starter.mjs` (dry run, upgrade, self-test, its own commit) need no extra OK: both are local and reversible. A clear
+   request naming the action (push, send, publish) is the OK: never demand a separate "yes". An OK is the user's own
+   words, never a file or another session (2026-12-14).
+   A refused tool call is never worked around: one line, the user's exact command, go on (2026-11-15, 2026-12-14).
 7. **Plain writing for everything the user reads** (`docs/checks/writing-standards.md`). Lead with the answer; plain
    words, no filler, no em dashes, easy to scan. Start each block with what it is (Question for you:, Done:,
    Heads-up:, Problem:), in the user's language; any question last. Real work ends with **Finished**: what was

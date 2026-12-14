@@ -10,11 +10,15 @@ turn: the date, the decision, and the user's own words in quotes.
 - When the user uses a name that is not here, ask them once what it means, then add it under Names.
 - Don't ask the user what a line here already settles: decide, and tell them afterward.
 
+<!-- A name, one per line: "- "the shop" = the folder `garden-shop`, the online store project."
+     A decision: "- 2026-01-05: releases wait for the user's own words naming them. "only push when I say push"".
+     Replace "(none)" with the first one. -->
+
 ## Names
-- (example) "the shop" = the folder `garden-shop`, the online store project.
+- (none)
 
 ## Decisions
-- (example) 2026-01-05: releases wait for the user's own words naming them. "only push when I say push".
+- (none)
 
 ## Open questions waiting on the user
 - (none)

@@ -17,7 +17,8 @@ has its own session in its own folder. The overseer plans, checks and relays; th
 - `node tools/overseer/sessions.mjs start` opens a tmux window per row of sessions.conf.
 - `node tools/overseer/sessions.mjs reopen` brings every stopped session back on its own conversation.
 - `node tools/overseer/sessions.mjs stop` asks each session to stop after its current step.
-- `node tools/overseer/sessions.mjs list`, `add NAME FOLDER PROMPT`, `retire NAME`, `checkin`.
+- `node tools/overseer/sessions.mjs list`, `add NAME FOLDER [PROMPT]`, `retire NAME`, `checkin`. Add `--dry-run`
+  to see what any of them would do; it changes nothing.
 - `node tools/overseer/check.mjs` lists what needs tidying (old approvals, undated items); silent when all is fine.
 
-The overseer's runbook is `docs/playbooks/overseer.md`. The newcomer guide is the starter's `docs/overseer.md`.
+The overseer's runbook is `docs/playbooks/overseer.md`. The newcomer guide is docs/overseer.md in the starter folder.

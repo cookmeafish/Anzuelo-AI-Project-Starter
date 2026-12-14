@@ -1,4 +1,6 @@
-Hourly check-in: run node tools/overseer/check.mjs; read QUEUE.md and the approvals folder; check each session
-(working, idle with open work, stuck, or asking the user something). Tell the user only what changed since the last
-check-in: what waits on them, then problems, then "Working on" in priority order. If nothing changed, say one line:
-"Check-in: nothing new." Update QUEUE.md before you finish.
+Hourly check-in: run node tools/overseer/check.mjs; read QUEUE.md and the approvals folder; check each session with
+node tools/overseer/sessions.mjs list and peek (working, idle with open work, stuck, or waiting on the user). Tell the
+user only what changed since the last check-in: what waits on them, then problems. Show "Working on" only when its
+order changed. If nothing changed, say one line: "Check-in: nothing new." Update QUEUE.md before you finish. When
+every session has been idle for 2 check-ins in a row, stop this loop and check in every 3 hours instead; go back to
+hourly as soon as a session is working again.

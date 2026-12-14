@@ -26,4 +26,6 @@ only for you; they never stop the AI.
 - **Short codes are optional.** Say "show me the menu" to see them.
 - **Not sure where things stand?** Ask "where are we?"
 - **Want it to check itself?** Say "run the sweeps".
+- **Several projects at once?** An overseer session can coordinate one session per project: the starter's guide,
+  docs/overseer.md in the starter folder, sets it up.
 - **It keeps itself lean.** It asks before removing skills you no longer use.

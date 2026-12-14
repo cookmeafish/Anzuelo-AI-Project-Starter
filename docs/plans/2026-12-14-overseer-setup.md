@@ -24,7 +24,7 @@ Pushed only after both release pairs and a privacy review pass.
 without tmux or Claude Code in the test run (the scripts' --dry-run prints the commands, with the machine's state
 given through environment variables).
 
-**Reviews:** 2026-12-14, two independent reviewers (via oversight) chose option A, cut down; their six blockers and
+**Reviews:** 2026-12-14, two independent reviewers chose option A, cut down; their six blockers and
 should-fix items are folded in below.
 
 **Supersedes:** docs/plans/2026-11-12-orchestrator.md Task 0 (pause, reopen) and Task 2 (agent and start command).
@@ -53,10 +53,11 @@ their own plan; they touch every project, not the overseer.
 "hook: N/A" means the principle is a rule in prose; no check can judge it.
 1. An implied yes is the OK: once the user's message shows what they want, never ask for a literal "yes". Rule text in
    AGENTS.md rule 6; enforced by the end check "asks whether to do what the user already asked for" (exists).
-   A relayed OK is OFF by default (overseer config `relayedOk: false`). When the user turns it on, an OK counts only
-   when it arrives through the user's own input route (their keystroke in the session, such as an approvals "send my
-   OK" button), never from a file, a queue line or another session's text. Enforced: the pack's check flags any file
-   that claims an OK; a test plants one and expects it refused.
+   A relayed OK is not shipped: no setting turns it on, so an OK counts only as the user's own words in their own
+   session, never from a file, a queue line or another session's text (decided while building, 2026-12-14: a switch
+   that loosens approvals has no place in a starter others install; a user who wants one writes their own rule).
+   Enforced: the pack's check flags any file that claims an OK, a test plants one and expects it flagged, and the pack
+   test fails if a relayed-OK switch appears in the pack while rule 6 says an OK never comes from another session.
 2. Don't ask what earlier words or the shared facts settle; decide, then tell. Ask only when truly unclear, once, as a
    yes/no with a recommendation. AGENTS.md Step 0 item 5 (extend). hook: N/A (judgment).
 3. One shared-facts page every session reads first; it beats memory; decisions recorded the same turn, dated and
@@ -177,7 +178,7 @@ entry in pack.json.
 **Files:** STARTER-CHANGELOG.md, tools/starter/STATUS.md.
 **Uses / provides:** none.
 - [ ] Run `bash tools/starter/release/two-chains.sh COMMIT`, then again as r2. Expected: both pairs clean.
-- [ ] The commit and the push-release.sh command go to the orchestrator, which pushes under the user's OK.
+- [ ] The commit and the push-release.sh command are handed to the user, who pushes.
 
 ## User journey
 Merged from three fresh angles (first-time user, returning user with saved data, what can go wrong); none had seen the
@@ -205,7 +206,7 @@ code.
 - Reboot or crash: reopen resumes by id; each session names its unfinished step before doing anything else.
 - Two sessions on one folder: refused before anything starts.
 - Stale queue or approvals: dated with an owner; the check lists old ones; an OK for a stale question is refused.
-- A forged "the user said yes": relayed OKs are off by default and never come from a file or another session.
+- A forged "the user said yes": relayed OKs are not shipped; an OK never comes from a file or another session.
 - Usage running out: sessions write their next step to disk; the check-in pauses; nothing is marked done unreviewed.
 - A session ignoring the overseer: after two misses the user is told plainly.
 - No tmux, Windows: detected first; the exact command or the WSL route; never half-installed.

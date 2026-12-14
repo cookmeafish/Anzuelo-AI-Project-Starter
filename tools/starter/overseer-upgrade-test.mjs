@@ -20,6 +20,10 @@ const DATA = ['SHARED-FACTS.md', 'QUEUE.md', 'approvals/README.md', 'approvals/g
 const eng = JSON.parse(spawnSync(process.execPath, [path.join(root, 'tools/new-project.mjs'), '--engine-files'], { encoding: 'utf8' }).stdout || '[]');
 const onList = DATA.filter(f => eng.includes(f) || eng.some(e => e.endsWith('/**') && f.startsWith(e.slice(0, -2))));
 check(eng.length > 50 && !onList.length, 'path 1: no coordination file is on the engine list an upgrade replaces', onList.join(', '));
+// the newcomer guide stays the starter's: it names pack files a project has only once the pack is installed, so shipped
+// it failed the references check in projects (an upgrade from the last release rolled back on it)
+const { starterOnly } = await import(pathToFileURL(path.join(root, 'tools/template-files.mjs')).href);
+check(starterOnly('docs/overseer.md') && !eng.includes('docs/overseer.md'), 'docs/overseer.md is the starter\'s only: not copied to projects, not on the engine list');
 
 // path 2: in the .anzuelo layout every coordination file is written to and read from the project, never the engine
 const { resolver } = await import(pathToFileURL(path.join(root, 'tools/hooks/paths.mjs')).href);

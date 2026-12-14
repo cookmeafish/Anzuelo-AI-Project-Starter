@@ -38,5 +38,13 @@ check(!!pj && /usage/.test(pj.costs) && /check-in/.test(pj.costs), 'pack.json\'s
 const l = spawnSync(process.execPath, [path.join(root, 'tools/packs.mjs'), 'list'], { cwd: root, encoding: 'utf8' });
 check(/\[ \]\s+Overseer for several projects \(pack: overseer\)/.test(l.stdout), 'packs.mjs lists it, off until installed', l.stdout.slice(0, 200));
 
+// rule 6 and the pack agree on where an OK comes from: the rule says never from a file or another session, and the
+// pack ships no switch that would let a relayed OK count (a switch here needs the rule changed in the same commit)
+const rule6 = (fs.readFileSync(path.join(root, 'AGENTS.md'), 'utf8').match(/^6\. \*\*No outward actions[\s\S]*?(?=^7\. )/m) || [''])[0].replace(/\s+/g, ' ');
+const walk = d => fs.readdirSync(d, { withFileTypes: true }).flatMap(e => e.isDirectory() ? walk(path.join(d, e.name)) : [path.join(d, e.name)]);
+const switches = walk(P).filter(f => /relayed[-_ ]?ok|relayedOk|allow[-_ ]?relay/i.test(fs.readFileSync(f, 'utf8'))).map(f => path.relative(P, f));
+check(/never a file or another session/.test(rule6) && /naming the action/.test(rule6), 'AGENTS.md rule 6: an OK is a request naming the action, and never comes from a file or another session', rule6.slice(0, 300));
+check(!switches.length, 'the pack ships no relayed-OK switch (rule 6 says an OK never comes from another session)', switches.join(', '));
+
 console.log(failed ? `overseer-pack-test: FAIL (${failed})` : 'overseer-pack-test: ALL PASS');
 process.exit(failed ? 1 : 0);

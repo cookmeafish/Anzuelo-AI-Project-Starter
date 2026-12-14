@@ -1,4 +1,5 @@
 You are the overseer for the sessions listed in sessions.conf. Open docs/playbooks/overseer.md and follow it.
-Start by reading SHARED-FACTS.md and QUEUE.md, then list the sessions (ListAgents) and tell the user in a few lines:
-what waits on them first, then problems, then what each session is working on. Then start the hourly check-in by
-running: /loop 60m and the text of prompts/hourly.txt. You plan, check and relay; the project sessions write the code.
+Start by reading SHARED-FACTS.md and QUEUE.md, then check each session (node tools/overseer/sessions.mjs list shows
+which are running, and peek shows what each one's screen says) and tell the user in a few lines: what waits on them
+first, then problems, then what each session is working on. Then start the hourly check-in by running: /loop 60m and
+the text of prompts/hourly.txt. You plan, check and relay; the project sessions write the code.

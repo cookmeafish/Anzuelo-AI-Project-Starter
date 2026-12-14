@@ -105,7 +105,7 @@ Measured 2026-11-07 on HEAD (corrections to the draft are marked):
       argument); hooks-main.mjs and cli.mjs import and re-export them. Left for slice 2: passLine and decidedLines,
       which need the trigger-word readers (isUpset, isPraise, isRuleRequest), the ledger and learnedLines.)
       (2026-12-14, CLI slices: cost.mjs merged; bench.mjs, v2cli.mjs (v2's begin/check) and triggers.mjs (trigger log,
-      whitelist) queued as local tasks. The old cmdBegin/cmdCheck are not moved: 1e deletes them. notices needs a split
+      whitelist) queued as delegated tasks. The old cmdBegin/cmdCheck are not moved: 1e deletes them. notices needs a split
       first (11 helpers in hooks-main). gitClaimContradicted, decided with 2 option reviews: the formula once, as
       pathKeyOf(rel) in claims.mjs (which stays free of engine imports); state.mjs exports pathKey = pathKeyOf(rel)
       beside rel; makeProof keeps its injected rel (v2/lib.mjs passes its own root), using pathKeyOf(io.rel); cli.mjs
@@ -127,13 +127,13 @@ Measured 2026-11-07 on HEAD (corrections to the draft are marked):
       MIDTURN, WIRING, pretoolDecision). Traps: hooks-main's isMain block would run a second time once entry.mjs loads
       it; the .anzuelo/engine stdout rewrite in hooks.mjs runs before entry.mjs; the compile-cache test stubs
       hooks-main.mjs and must stub entry.mjs too; a crash in entry.mjs itself needs its own visible handling.
-  - [ ] 1c-1 (local) hookHost, syncIfStale, v2StopForm (its default host becomes 'other': every caller passes one)
+  - [ ] 1c-1 (delegated) hookHost, syncIfStale, v2StopForm (its default host becomes 'other': every caller passes one)
         and shortStop to tools/hooks/stopform.mjs; hooks-main keeps `let HOST`, imports and re-exports them. Check:
         tools/starter/stopform-module-test.mjs, including a fresh-process probe that loading stopform.mjs never loads
         hooks-main.mjs. Queued after the notices step (both edit hooks-main).
-  - [ ] 1c-2 (Claude) hooks-main's event dispatch becomes `export async function runEvent(cmd, data)`; its isMain
+  - [ ] 1c-2 hooks-main's event dispatch becomes `export async function runEvent(cmd, data)`; its isMain
         block runs only when hooks-main itself is the entry. Check: the old suite's hook runs and v2 unchanged.
-  - [ ] 1c-3 (local, exact spec) tools/hooks/entry.mjs, and hooks.mjs sends the six events to it, the rest to
+  - [ ] 1c-3 (delegated, exact spec) tools/hooks/entry.mjs, and hooks.mjs sends the six events to it, the rest to
         hooks-main as now; the compile-cache test's stub set gains entry.mjs. Check: a test pipes all six events as
         claude-code and checks agent output and user line, and that prompt and stop never load hooks-main.mjs.
   - [ ] 1c-4 `hooks.mjs bench` before and after: prompt and stop faster, the rest unchanged; the release-relative

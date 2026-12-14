@@ -123,6 +123,7 @@ The link and the copy are both ignored by git.
 | Add a pack or library skill later | In the project: `node tools/packs.mjs install <name>` or `node tools/skills.mjs enable <name>` |
 | Update a project to the newest release | In the project: `node tools/starter.mjs update`. It gets the newest starter from its git origin (into the linked copy), then upgrades the project the safe way below. `node tools/starter.mjs status` says whether a newer release exists |
 | Upgrade a project's engine | In the project: `node tools/starter.mjs upgrade` (or from here: `node tools/new-project.mjs "<folder>" --upgrade`). Rolls back if a passing check breaks; lists what is new and fits, to weigh with you |
+| Run several projects at once | One overseer session coordinates a session per project: [docs/overseer.md](docs/overseer.md) |
 | Preview any of these | add `--dry-run` (for `update`, the linked starter is still pulled; only the project's upgrade is previewed) |
 
 ## How it works
