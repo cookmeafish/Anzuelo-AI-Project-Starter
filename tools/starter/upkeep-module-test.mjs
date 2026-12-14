@@ -42,8 +42,8 @@ const H = await imp('tools/hooks/hooks-main.mjs');
 const diff = NAMES.filter(n => !M || H[n] !== M[n]);
 check(!diff.length, 'hooks-main.mjs re-exports the same objects', diff.join(', '));
 
-// 4. what stays behind: fitLaterNotice and notices still in hooks-main, and notices still runs
-check(/^export function fitLaterNotice\b/m.test(main) && /^export function notices\b/m.test(main), 'fitLaterNotice and notices stay in hooks-main.mjs (the next step)');
+// 4. their user: notices (moved on to tools/hooks/notices.mjs) imports them from upkeep.mjs, and still runs
+check(/from '\.\/upkeep\.mjs'/.test(src('tools/hooks/notices.mjs')) && /^export function notices\b/m.test(src('tools/hooks/notices.mjs')), 'notices.mjs defines notices and imports the upkeep helpers from upkeep.mjs');
 let n = null; try { n = H.notices((await imp('tools/hooks/settings.mjs')).config()); } catch (e) { n = String(e?.message || e); }
 check(Array.isArray(n), 'notices() still runs and returns its list', typeof n === 'string' ? n.slice(0, 160) : '');
 

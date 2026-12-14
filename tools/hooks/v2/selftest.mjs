@@ -5150,8 +5150,9 @@ report(!printed.length && logged.length === 2 && /Runbook: open docs\/playbooks\
   // (a project's agent learns of keepInProject from the engine runbook before a move, not from the changelog)
   report(/keepInProject[\s\S]{0,400}before the install/.test(fs.readFileSync(path.join(repo, 'docs/playbooks/engine.md'), 'utf8')),
     'install: the engine runbook tells a project moving into .anzuelo/ to list the paths its own code reads in keepInProject first');
-  // (a file hooks.mjs reads next to itself goes to every project with it: a missing one stops every hook)
-  const besides = [...['hooks.mjs', 'hooks-main.mjs'].map(n => fs.readFileSync(path.join(repo, 'tools/hooks', n), 'utf8')).join('\n').matchAll(/new URL\('\.\/([\w.-]+)', import\.meta\.url\)/g)].map(m => `tools/hooks/${m[1]}`);
+  // (a file hooks.mjs reads next to itself goes to every project with it: a missing one stops every hook. Every hook
+  // module is scanned, since such reads move out of hooks-main with the code that makes them (plan engine-v2-only 1b))
+  const besides = [...fs.readdirSync(path.join(repo, 'tools/hooks')).filter(n => n.endsWith('.mjs')).map(n => fs.readFileSync(path.join(repo, 'tools/hooks', n), 'utf8')).join('\n').matchAll(/new URL\('\.\/([\w.-]+)', import\.meta\.url\)/g)].map(m => `tools/hooks/${m[1]}`);
   report(besides.length && besides.every(f => np.includes(`'${f}'`)), 'upgrade: every file hooks.mjs reads next to itself is in the engine list new projects and upgrades copy', besides);
   report(/selfcheck\.mjs'\)\][^\n]*STARTER_NO_TIMING_WAIT: '1'/.test(np) && /selfcheck\.mjs'\), \.\.\.args\][^\n]*STARTER_NO_TIMING_WAIT: '1'/.test(au) && /STARTER_NO_TIMING_WAIT \? 0 : 600_000/.test(sc) && /STARTER_ENGINE: 'v2'[\s\S]{0,1200}stop-budget: engine v2/.test(sc.slice(sc.indexOf('const v2ms'))),
     'simple: an upgrade\'s or setup audit\'s self-test does not wait for other runs to time Stop, and the full self-test times v2\'s Stop');
