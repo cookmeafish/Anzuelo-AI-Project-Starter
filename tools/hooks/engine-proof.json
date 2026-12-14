@@ -2,8 +2,58 @@
   "_comment": "Written by tools/hooks/selfcheck.mjs in the starter when every test passes: the hash of the engine those tests ran on, and the commit they tested when the files were exactly that commit. A project whose engine hashes the same reuses that result (tools/hooks/selftest-cache.mjs); the starter is pushed only for that commit (git-guard.mjs pre-push). Do not edit.",
   "engine": "a8463c7bf2466d7685754ca2",
   "tests": 1752,
+  "commit": "ab1de8c03a20f0458c479aa4e39cc0f5622b7539",
   "speed": {
     "stop": true,
-    "v2": false
+    "v2": true,
+    "times": {
+      "machine": "9f65500e4856",
+      "prompt": 80,
+      "pretool": 61
+    }
+  },
+  "leaks": {
+    "chainA": {
+      "pagedMB": [
+        723,
+        724
+      ],
+      "nonpagedMB": [
+        null,
+        null
+      ],
+      "machineTemp": [
+        6486,
+        6486
+      ]
+    },
+    "beforeCleanup": {
+      "pagedMB": [
+        723,
+        725
+      ],
+      "nonpagedMB": [
+        null,
+        null
+      ],
+      "machineTemp": [
+        6486,
+        6486
+      ]
+    },
+    "afterCleanup": {
+      "pagedMB": [
+        723,
+        725
+      ],
+      "nonpagedMB": [
+        null,
+        null
+      ],
+      "machineTemp": [
+        6486,
+        6486
+      ]
+    }
   }
 }
