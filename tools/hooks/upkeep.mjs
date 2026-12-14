@@ -72,7 +72,7 @@ export function upgradeProblems(cfg = config()) {
   const own = readJSON(CONFIG(), {}), claude = rulesText();
   for (const { kind, item, decision } of r.items) {
     const at = `"- ${kind}: ${item}"`;
-    if (kind === 'self-tests' && /^\?|^$/.test(decision)) { probs.push(`${at}: run node tools/hooks/selfcheck.mjs until it passes, then write "passed"`); continue; }
+    if (kind === 'self-tests' && /^\?|^$/.test(decision)) { probs.push(`${at}: run node tools/hooks/v2/selftest.mjs until it passes (never the whole selfcheck.mjs in a project: the release ran it), then write "passed"`); continue; }
     // the new candidates are decided in the fit checklist, by the AI, with the reasons there (REQ: fit-checklist)
     if (kind === 'fit') {
       // the prompt hook asks on every prompt: the full check (a survey and two git runs) is reused while the checklist,
@@ -91,7 +91,7 @@ export function upgradeProblems(cfg = config()) {
     // the run record is machine state (not in git): a fresh clone or copy has none, and the decided line, written when
     // the tests passed, stands. A record here that says they fail since then still counts.
     // Lesson: a clone's first work turn was held until someone re-ran self-tests that had passed at the upgrade.
-    if (kind === 'self-tests') { const st = readJSON(path.join(STATE, 'selftest.json'), null); if (st && (!st.passed || (st.at || '') < r.date) && !/^passed\b/i.test(decision)) probs.push(`${at}: run node tools/hooks/selfcheck.mjs until it passes`); else if (st && !st.passed && (st.at || '') >= r.date) probs.push(`${at}: the self-tests fail here now: run node tools/hooks/selfcheck.mjs and fix them`); continue; }
+    if (kind === 'self-tests') { const st = readJSON(path.join(STATE, 'selftest.json'), null); if (st && (!st.passed || (st.at || '') < r.date) && !/^passed\b/i.test(decision)) probs.push(`${at}: run node tools/hooks/v2/selftest.mjs until it passes`); else if (st && !st.passed && (st.at || '') >= r.date) probs.push(`${at}: the self-tests fail here now: run node tools/hooks/v2/selftest.mjs and fix them`); continue; }
     if (/^declined\b/i.test(decision)) { if (decision.replace(/^declined\W*/i, '').length < 8) probs.push(`${at}: say why it was declined`); continue; }
     if (/^fixed\b/i.test(decision)) { if (decision.replace(/^fixed\W*/i, '').length < 8) probs.push(`${at}: say how it was fixed`); continue; }
     // "later - when: <condition>" defers an item to a named moment, as fit rows may (Lesson: a project's "later - when:

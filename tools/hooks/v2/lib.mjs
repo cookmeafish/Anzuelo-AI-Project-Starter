@@ -1453,7 +1453,7 @@ export function upgradeGaps(turn, acts) {
   const cfg = projectConfig(), rules = read('AGENTS.md') || read('CLAUDE.md'), probs = [];
   for (const [, kind, item0, d0] of m[2].matchAll(/^- ([a-z-]+): (.+?): (.*)$/gm)) {
     const item = item0.trim(), d = d0.trim(), it = `"- ${kind}: ${item}"`, open = /^\?|^$/.test(d);
-    if (open) { probs.push(kind === 'self-tests' ? `${it}: run node tools/hooks/selfcheck.mjs until it passes, then write "passed"` : kind === 'fit' ? `${it}: decide the new rows in the fit checklist until node tools/fit.mjs check passes, then write "decided"` : `${it}: decide it ("adopted - Worth it: <gain> / <cost>", "fixed - <how>" or "declined - <why>")`); continue; }
+    if (open) { probs.push(kind === 'self-tests' ? `${it}: run node tools/hooks/v2/selftest.mjs until it passes (never the whole selfcheck.mjs in a project), then write "passed"` : kind === 'fit' ? `${it}: decide the new rows in the fit checklist until node tools/fit.mjs check passes, then write "decided"` : `${it}: decide it ("adopted - Worth it: <gain> / <cost>", "fixed - <how>" or "declined - <why>")`); continue; }
     if (kind === 'self-tests' || kind === 'fit') continue;
     if (/^declined\b/i.test(d)) { if (d.replace(/^declined\W*/i, '').length < 8) probs.push(`${it}: say why it was declined`); continue; }
     if (/^fixed\b/i.test(d)) { if (d.replace(/^fixed\W*/i, '').length < 8) probs.push(`${it}: say how it was fixed`); continue; }

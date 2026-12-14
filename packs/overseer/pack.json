@@ -7,6 +7,7 @@
   "title": "Overseer",
   "for": "A folder made only to coordinate several project sessions (tmux on Linux, Mac or WSL).",
   "notFor": "A project folder itself: coordination lives in its own folder, never inside one of the projects.",
+  "role": true,
   "menu": [],
   "precedence": [],
   "layout": [

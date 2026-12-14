@@ -2079,14 +2079,32 @@ report(onStop({ stop_hook_active: true, transcript_path: transcript([user('add a
   // installed Chrome or Edge, or JSON settings that do, are flagged. Oversight, 2026-12-13)
   { const B = await import(new URL('../../browser-safety.mjs', import.meta.url).href).catch(() => null), f = (n, t) => B ? B.drivesInstalledBrowser(n, t) : null;
     const pass = { bundled: f('drive.mjs', "const b = await chromium.launch({ headless: true });"), bundledWin: f('x.mjs', "const p = 'ms-playwright/chromium-1140/chrome-win/chrome.exe';"),
-      text: f('bank.json', '{"q": "2 explorer.exe started chrome.exe, then msedge.exe", "a": "Edge with --no-sandbox is unsafe"}') };
+      text: f('bank.json', '{"q": "2 explorer.exe started chrome.exe, then msedge.exe", "a": "Edge with --no-sandbox is unsafe"}'),
+      // (a test's list of browser paths a checker must refuse is data: nothing in it starts a process. Lesson (2026-12-14))
+      refusedList: f('tests/linux.test.mjs', "for (const bad of ['/usr/bin/google-chrome-stable', '/usr/bin/chromium', 'C:/Program Files/Google/Chrome/Application/chrome.exe'])\n  assert.match(checkJob(job(bad)).join(), /web browser/, bad);") };
     const flag = { installed: f('drive.mjs', "const b = await chromium.launch({ executablePath: CHROME, args: ['--no-sandbox'] });"), channel: f('d.ts', "chromium.launch({ channel: 'msedge' })"),
-      winPath: f('d.py', "p = 'C:\\\\Program Files\\\\Google\\\\Chrome\\\\Application\\\\chrome.exe'"), linuxPath: f('d.sh', 'exec /usr/bin/google-chrome --headless'),
+      winPath: f('d.py', "p = 'C:\\\\Program Files\\\\Google\\\\Chrome\\\\Application\\\\chrome.exe'\nsubprocess.Popen([p, '--headless'])"), linuxPath: f('d.sh', 'exec /usr/bin/google-chrome --headless'),
+      jsSpawn: f('run.mjs', "const B = '/usr/bin/google-chrome-stable';\nspawn(B, ['--headless']);"), batPath: f('go.bat', '"C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe" --kiosk'),
       profile: f('d.mjs', "userDataDir: process.env.LOCALAPPDATA + '/Google/Chrome/User Data'"), sandbox: f('d.mjs', "chromium.launch({ args: ['--no-sandbox'] })"),
       jsonKey: f('cfg.json', '{"use": {"channel": "chrome"}}'), jsonPath: f('cfg.json', '{"executablePath": "/usr/bin/chromium"}') };
     const wired = /drivesInstalledBrowser\(f, read\(abs\(f\)\)\)/.test(fs.readFileSync(new URL('../../audit.mjs', import.meta.url), 'utf8'));
     report(!!B && Object.values(pass).every(v => v === false) && Object.values(flag).every(v => v === true) && wired,
-      'browser safety: Playwright\'s bundled Chromium and JSON text that mentions a browser pass; launching the installed Chrome or Edge (path, channel, profile, --no-sandbox) is flagged, in code and in JSON settings', JSON.stringify({ pass, flag, wired })); }
+      'browser safety: Playwright\'s bundled Chromium, JSON text that mentions a browser and a test\'s list of paths to refuse pass; launching the installed Chrome or Edge (path, channel, profile, --no-sandbox) is flagged, in code and in JSON settings', JSON.stringify({ pass, flag, wired })); }
+  // (a pip install folder (packages installed with --target, *.dist-info beside them) is third-party code, skipped by every
+  // walk like a virtual environment; a project folder of its own is not. Lesson (2026-12-14, an upgrade round): a
+  // library in a dependency cache failed the browser-safety sweep)
+  { const { bulkDir } = await import(new URL('../settings.mjs', import.meta.url).href), T = testDir('bulkdir-');
+    const put = (f, t) => { fs.mkdirSync(path.dirname(path.join(T, f)), { recursive: true }); fs.writeFileSync(path.join(T, f), t); };
+    put('.cache/pydeps/somelib-1.0.dist-info/METADATA', 'Name: somelib\n'); put('.cache/pydeps/somelib/cookies.py', "import subprocess\nP = '/usr/bin/google-chrome'\n");
+    put('pyold/oldlib-2.0.egg-info/PKG-INFO', 'Name: oldlib\n'); put('scripts/run.py', 'print(1)\n');
+    const r = { pip: bulkDir(path.join(T, '.cache'), 'pydeps', 'deps'), egg: bulkDir(T, 'pyold', 'deps'), own: bulkDir(T, 'scripts', 'deps') };
+    fs.rmSync(T, { recursive: true, force: true });
+    report(r.pip === true && r.egg === true && r.own === false, 'folders: a pip install folder (*.dist-info or *.egg-info inside) is skipped like a virtual environment; a project folder is walked', JSON.stringify(r)); }
+  // (the upgrade review's self-tests line names the v2 self-test: a project never runs the whole selfcheck.mjs, which the
+  // release chain ran. Lesson (2026-12-14, an upgrade round): the review line said the opposite of the engine runbook)
+  { const said = ['../upkeep.mjs', './lib.mjs'].map(f => fs.readFileSync(new URL(f, import.meta.url), 'utf8')).join('\n');
+    const bad = [...said.matchAll(/run node tools\/hooks\/selfcheck\.mjs (until it passes|and fix them)/g)].map(m => m[0]);
+    report(!bad.length && /run node tools\/hooks\/v2\/selftest\.mjs until it passes/.test(said), 'upgrade review: the self-tests line asks for the v2 self-test, never the whole selfcheck.mjs', bad.join(' | ')); }
   // (an engine clone made before its remote's history was rewritten: the upgrade names the rewritten twin of its commit
   // and prints the recovery, a backup branch first and then the reset, and runs neither. Oversight, 2026-12-13)
   { const H = await import(new URL('../../engine-history.mjs', import.meta.url).href).catch(() => null), d = testDir('hist-split-'), up = path.join(d, 'up'), cl = path.join(d, 'clone');

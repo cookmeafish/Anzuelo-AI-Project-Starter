@@ -36,9 +36,14 @@ const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'overseer-upgrade-test-')), c 
 try {
   const np = spawnSync(process.execPath, [path.join(root, 'tools/new-project.mjs'), c, '--auto', '--name', 'Coord', '--desc', 'coordinates projects'], { encoding: 'utf8' });
   fs.rmSync(path.join(c, 'SETUP-PROMPT.md'), { force: true }); // (setup finished: the interview's answers are the agent's part)
-  const pi = spawnSync(process.execPath, [path.join(c, 'tools/packs.mjs'), 'install', 'overseer'], { cwd: c, encoding: 'utf8' });
+  // a role pack is never a fit row in an ordinary project; once installed (a coordinator folder) its row is there
+  const fitRows = () => spawnSync(process.execPath, ['--input-type=module', '-e', "const m = await import('./tools/hooks/fit.mjs'); console.log(m.fitCandidates().candidates.filter(x => x.kind === 'pack').map(x => x.item).join(','))"], { cwd: c, encoding: 'utf8' });
+  const before = fitRows();
+  const pi =spawnSync(process.execPath, [path.join(c, 'tools/packs.mjs'), 'install', 'overseer'], { cwd: c, encoding: 'utf8' });
   const have = ['OVERSEER.md', 'SHARED-FACTS.md', 'QUEUE.md', 'approvals/README.md', 'sessions.conf', 'prompts/hourly.txt', 'tools/overseer/sessions.mjs', 'tools/overseer/check.mjs'].filter(f => !fs.existsSync(path.join(c, f)));
   check(np.status === 0 && pi.status === 0 && !have.length, 'init: new-project --auto, then packs.mjs install overseer, gives the coordinator folder', `${np.status} ${pi.status} missing: ${have.join(', ')} ${pi.stderr.slice(0, 200)}`);
+  const after = fitRows(), b = before.stdout.trim().split(','), a = after.stdout.trim().split(',');
+  check(before.status === 0 && b.includes('knowledge') && !b.includes('overseer') && a.includes('overseer'), 'fit list: the overseer pack (a role pack) is no row in an ordinary project, and is one where it is installed', `${before.stdout.trim()} | ${after.stdout.trim()} ${before.stderr.slice(0, 200)}`);
   const ck = spawnSync(process.execPath, [path.join(c, 'tools/overseer/check.mjs'), '--dir', c], { encoding: 'utf8' });
   check(ck.status === 0 && !ck.stdout.trim(), 'init: the fresh coordinator folder passes its own check', ck.stdout);
 } finally {

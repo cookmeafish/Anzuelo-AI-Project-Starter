@@ -23,8 +23,8 @@ export const list = d => listAll(d);
 // in packages/*/node_modules pointing back into the repo made the prompt hook loop past its timeout.
 export const walkStat = p => { const s = fs.lstatSync(abs(p)); if (s.isSymbolicLink()) throw new Error('link'); return s; };
 export const esc = s => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-// Folders that are never the project's own work: installed dependencies, virtual environments (any name: they hold a
-// pyvenv.cfg), tool caches (CACHEDIR.TAG), and, for kind "all", build output. "target", "vendor", "out", "bin" and "obj"
+// Folders that are never the project's own work: installed dependencies (a pip install folder: *.dist-info beside its
+// packages), virtual environments (pyvenv.cfg), tool caches (CACHEDIR.TAG), and, for kind "all", build output. "target", "vendor", "out", "bin" and "obj"
 // count only next to the build file that makes them, since a project may name a folder of its own that way.
 // Lesson: two setup audits walked a Python project's .venv for 19 minutes, and the session-start check reported merge
 // markers inside it.
@@ -33,7 +33,7 @@ const BUILD_FILES = /^(Cargo\.toml|pom\.xml|build\.gradle(\.kts)?|settings\.grad
 export function bulkDir(parentAbs, name, kind = 'all') {
   if (DEP_DIRS.test(name)) return true;
   const at = path.join(parentAbs, name);
-  if (fs.existsSync(path.join(at, 'pyvenv.cfg')) || fs.existsSync(path.join(at, 'CACHEDIR.TAG'))) return true;
+  if (fs.existsSync(path.join(at, 'pyvenv.cfg')) || fs.existsSync(path.join(at, 'CACHEDIR.TAG')) || (() => { try { return fs.readdirSync(at).some(n => /\.(dist|egg)-info$/.test(n)); } catch { return false; } })()) return true;
   if (/^vendor$/.test(name) && (fs.existsSync(path.join(at, 'modules.txt')) || fs.existsSync(path.join(at, 'autoload.php')))) return true;
   if (kind !== 'all') return false;
   if (/^(dist|build)$/.test(name)) return true;

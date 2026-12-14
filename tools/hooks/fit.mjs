@@ -197,6 +197,9 @@ export function fitCandidates(cfg = config()) {
   for (const s of starterSources()) { let ns = []; try { ns = fs.readdirSync(path.join(s.dir, 'packs')); } catch { } for (const n of ns) if (fs.existsSync(path.join(s.dir, 'packs', n, 'pack.json'))) { packNames.add(n); known.pack = true; } }
   for (const n of [...packNames].sort()) {
     const p = findPack(n), j = p ? readJSON(path.join(p.dir, 'pack.json'), {}) : {};
+    // (a role pack ("role": true, the overseer's) is picked for its role, never a fit row unless installed. Lesson
+    // (2026-12-14, an upgrade round): every project's fit checklist gained an overseer row its session had to decide)
+    if (j.role === true && !(own.packs || []).includes(n)) continue;
     out.push({ kind: 'pack', item: n, what: [j.does, j.good && `Good when: ${j.good}`, j.costs && `Costs: ${j.costs}`].filter(Boolean).join(' '), present: () => (own.packs || []).includes(n), how: `node tools/packs.mjs install ${n}` });
   }
   const lib = findLibrary();
