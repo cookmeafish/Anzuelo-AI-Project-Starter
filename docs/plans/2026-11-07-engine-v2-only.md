@@ -127,15 +127,22 @@ Measured 2026-11-07 on HEAD (corrections to the draft are marked):
       MIDTURN, WIRING, pretoolDecision). Traps: hooks-main's isMain block would run a second time once entry.mjs loads
       it; the .anzuelo/engine stdout rewrite in hooks.mjs runs before entry.mjs; the compile-cache test stubs
       hooks-main.mjs and must stub entry.mjs too; a crash in entry.mjs itself needs its own visible handling.
-  - [ ] 1c-1 (delegated) hookHost, syncIfStale, v2StopForm (its default host becomes 'other': every caller passes one)
+  - [x] 1c-1 (done 2026-12-14 in 931db0cd4) hookHost, syncIfStale, v2StopForm (its default host becomes 'other': every caller passes one)
         and shortStop to tools/hooks/stopform.mjs; hooks-main keeps `let HOST`, imports and re-exports them. Check:
         tools/starter/stopform-module-test.mjs, including a fresh-process probe that loading stopform.mjs never loads
         hooks-main.mjs. Queued after the notices step (both edit hooks-main).
-  - [ ] 1c-2 hooks-main's event dispatch becomes `export async function runEvent(cmd, data)`; its isMain
-        block runs only when hooks-main itself is the entry. Check: the old suite's hook runs and v2 unchanged.
-  - [ ] 1c-3 (delegated, exact spec) tools/hooks/entry.mjs, and hooks.mjs sends the six events to it, the rest to
-        hooks-main as now; the compile-cache test's stub set gains entry.mjs. Check: a test pipes all six events as
-        claude-code and checks agent output and user line, and that prompt and stop never load hooks-main.mjs.
+  - [x] 1c-2 (done 2026-12-14) hooks-main's event dispatch becomes `export async function runEvent(cmd, data)`; its
+        isMain block runs only when hooks-main itself is the entry and `globalThis.ANZUELO_DISPATCH` is not set. The
+        event start (session, host, prune) and the v2 prompt/stop path moved to tools/hooks/events.mjs (startEvent,
+        isV2Event, v2Event), which runEvent uses, so the entry shares the code instead of copying it. Check: the old
+        suite and v2 unchanged.
+  - [ ] 1c-3 (delegated, exact spec) tools/hooks/entry.mjs reads stdin; under v2, prompt and stop run
+        `v2Event(cmd, data, startEvent(cmd, data))` from events.mjs; every other event sets
+        `globalThis.ANZUELO_DISPATCH = true`, imports hooks-main.mjs and awaits `runEvent(cmd, data)`; a crash in the
+        entry itself goes to stderr and blocks a stop once; it exits 0. hooks.mjs imports entry.mjs for the six events
+        and hooks-main.mjs otherwise. The compile-cache test runs hooks.mjs with no event, so its stub needs no change.
+        Check: tools/starter/entry-test.mjs (each event's output equals the old path's, runs once, prompt and stop never
+        load hooks-main.mjs, pretool does), proved passable against a reference version on 2026-12-14.
   - [ ] 1c-4 `hooks.mjs bench` before and after: prompt and stop faster, the rest unchanged; the release-relative
         speed gate passes.
   - [ ] 1c-5 (later, one at a time) cmdSession, cmdPretool, cmdPosttool and cmdSubagentstop out of hooks-main

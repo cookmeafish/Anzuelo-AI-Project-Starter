@@ -108,6 +108,7 @@ export { usage, CORE_RUNBOOKS, curateDue, hardenDue, staleKnowledge, upgradeRevi
 import { notices, fitLaterNotice, dueRoutines, ENGINE_CHANGE, ENGINE_SEEN, lastEngineChange, setWiring } from './notices.mjs';
 export { notices, fitLaterNotice, dueRoutines, ENGINE_CHANGE };
 import { hookHost, syncIfStale, v2StopForm, shortStop } from './stopform.mjs';
+import { startEvent, isV2Event, v2Event } from './events.mjs';
 export { hookHost, syncIfStale, v2StopForm, shortStop };
 const TRACE = makeTrace({ read: (...a) => read(...a), abs: (...a) => abs(...a), exists: (...a) => exists(...a), rel: (...a) => rel(...a), esc: (...a) => esc(...a),
   today: (...a) => today(...a), knowledgeRe: (...a) => knowledgeRe(...a), textOf: (...a) => textOf(...a), noteDirs: (...a) => noteDirs(...a) });
@@ -4283,70 +4284,14 @@ export function cmdCheck() {
 }
 
 // ---------- main ----------
-// run as a command: through the entry (hooks.mjs, which turns on the compile cache) or this file itself
-const ENTRY = path.join(path.dirname(fileURLToPath(import.meta.url)), 'hooks.mjs');
-const isMain = process.argv[1] && [fileURLToPath(import.meta.url), ENTRY].includes(path.resolve(process.argv[1]));
-if (isMain) {
-  const cmd = process.argv[2] || '';
-  // (the commands moved to cli.mjs (plan engine-v2-only, 1c-CLI))
-  if (!/^(session|prompt|pretool|posttool|stop|subagentstop)$/.test(cmd)) { const C = await import('./cli.mjs'); if (C.COMMANDS.has(cmd)) await C.cli(cmd, SELF); } // (never on a hook event: speed)
-  if (!['session', 'prompt', 'pretool', 'posttool', 'stop', 'subagentstop'].includes(cmd)) {
-    console.log('usage: node tools/hooks/hooks.mjs begin "<the user\'s request>" | check --answer-file <file> | run "<command>" | why | checks | sync | bench | restore <item>\n' +
-      '       node tools/hooks/hooks.mjs last [N] [--json] | prune [--dry] | contract [--json] | shown <key> --session <id> | jobs <transcript>\n' +
-      '       node tools/hooks/hooks.mjs session | prompt | pretool | posttool | stop | subagentstop   (hook events: JSON on stdin, run by the agent)');
-    process.exit(1);
-  }
-  let data = {};
-  try { data = JSON.parse(fs.readFileSync(0, 'utf8') || '{}'); } catch {}
-  HOST = hookHost(data);
-  setSession({ sid: String(data.session_id || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 64) });
-  // (see NO_TRANSCRIPT: at session start a path whose file is not written yet still counts as a transcript)
-  // (the host's own transcript, named after the session, counts while it is still missing or empty: a headless run's
-  // first prompt comes before it is written. Lesson: such a turn kept no turn record or snapshot, so Stop compared with an
-  // older snapshot and held a project question to the project's sweeps for runbooks an earlier turn had changed)
-  const hostNamed = !!SID && path.basename(String(data.transcript_path || '')).toLowerCase() === `${SID}.jsonl`.toLowerCase();
-  if (SID) { const ts = transcriptState(data.transcript_path); setSession({ noTranscript: ts !== 'ok' && !(cmd === 'session' && ts === 'missing') && !(hostNamed && (ts === 'missing' || ts === 'empty')) }); }
-  // old sessions' state files go after 7 days (pruneState), the unsuffixed ones too: what agents without hooks and older
-  // releases left. Lesson: an 80 KB snapshot.json from before per-session files stayed for good.
-  if (cmd === 'session' && !envOf('BENCH')) pruneState();
-  // Engine v2 (docs/plans/2026-11-05-engine-v2.md): with "engine": "v2" in config.json, the start reminder and the end
-  // check come from tools/hooks/v2/; the tool hooks stay v1's, which refuse only for safety.
-  // (the engine is v2 unless config.json says "v1"; STARTER_ENGINE overrides both, so the old engine's own tests pin v1.
-  // The user, 2026-11-05: the whole project lets the agent work freely, reminded before and verified after)
+// One hook event (session, prompt, pretool, posttool, stop, subagentstop) with its stdin JSON already read. It sets this
+// module's own state (HOST, the session, V2_PRETOOL, V2_TURN, MIDTURN, the wiring, pretoolDecision), so an entry that
+// imports this file calls it instead of re-running the block below (plan engine-v2-only, 1c-2). The caller exits after.
+export async function runEvent(cmd, data) {
+  // (the session, the host, and under v2 the reminder and the end check: tools/hooks/events.mjs, shared with the entry)
+  HOST = startEvent(cmd, data);
   const ENGINE = engineOf();
-  if ((cmd === 'prompt' || cmd === 'stop') && ENGINE === 'v2') {
-    try {
-      process.env.ANZUELO_ROOT ||= ROOT;
-      // (a made-up session with no readable transcript (a hand run) keeps no session state under v2 either: no turn
-      // record, snapshot or Stop log line. Lesson (the old suite under v2): each hand run left a turn record behind)
-      if (NO_TRANSCRIPT) process.env.V2_NO_STATE = '1';
-      // (REQ: engine-parity: what the user saw under the old engine is shown, dropped with a reason, or open: v2/lines.mjs)
-      // (REQ: twin-sync: AGENTS.md and CLAUDE.md, when both carry the twin note, are synced before the end check, the newer
-      // winning, as the old engine's Stop did; an edit made by a command reaches no post-tool hook. Lesson (the old suite
-      // under v2): an AGENTS.md edit left CLAUDE.md behind)
-      if (cmd === 'stop') syncTwin();
-      // (and the generated files, a runbook's skill, mirror and DIRECTORY.md row, when a runbook, skill or check file is
-      // newer than the last sync, as the old engine's Stop synced: a file a script, an agent without hooks or a test wrote
-      // reaches no post-tool hook. Only then, to keep the Stop fast. Lesson (the old suite under v2): a new runbook got no
-      // skill or DIRECTORY row)
-      if (cmd === 'stop') try { syncIfStale(config(), Date.parse((await import('./v2/lib.mjs')).loadTurn(data.session_id).at || '') || 0); } catch { }
-      const v2 = cmd === 'prompt' ? (await import('./v2/start.mjs')).onPrompt(data) : (await import('./v2/end.mjs')).onStop(data, { show: HOST === 'claude-code' });
-      if (cmd === 'stop' && !v2) try { fs.rmSync(path.join(STATE, detailsFile(data.session_id)), { force: true }); } catch { }
-      if (v2) process.stdout.write(JSON.stringify(cmd === 'stop' ? v2StopForm(v2, config(), HOST, STATE, data.session_id) : v2));
-    } catch (e) {
-      process.stderr.write(`[hooks v2 ${cmd}] error: ${e && e.stack || e}\n`);
-      // REQ: crash-visible, for v2 too: the agent sees the error once per session (prompt: as context; Stop: one
-      // block), so a broken engine is never taken for a quiet one. Lesson (two projects): v2 could not load after an
-      // upgrade, and for days no reminder or end check ran while everyone believed it was checking.
-      const seen = path.join(STATE, `v2-crash.${String(SID || 'x').replace(/[^\w-]/g, '').slice(0, 64)}.json`);
-      const what = `tools/hooks/v2 ${cmd} CRASHED (${String(e && e.message || e).split('\n')[0].slice(0, 200)}): the engine's ${cmd === 'prompt' ? 'reminder' : 'end check'} did not run. Tell the user, fix the engine (node tools/starter.mjs upgrade, or the starter session), then run node tools/hooks/selfcheck.mjs.`;
-      if (!fs.existsSync(seen) && !(cmd === 'stop' && data.stop_hook_active)) {
-        try { fs.mkdirSync(path.dirname(seen), { recursive: true }); fs.writeFileSync(seen, JSON.stringify({ at: new Date().toISOString(), cmd })); } catch { }
-        process.stdout.write(JSON.stringify(cmd === 'stop' ? { decision: 'block', reason: what } : { hookSpecificOutput: { hookEventName: 'UserPromptSubmit', additionalContext: what } }));
-      }
-    }
-    process.exit(0);
-  }
+  if (isV2Event(cmd)) { await v2Event(cmd, data, HOST); return; }
   // (and in shadow beside v1: v2 logs what it would have done, prints nothing, and never fails the turn)
   // (only for a real session: a hand run with a made-up id writes no state, the shadow log included)
   if ((cmd === 'prompt' || cmd === 'stop') && config().v2shadow !== false && !envOf('BENCH') && SID && !NO_TRANSCRIPT) {
@@ -4362,7 +4307,7 @@ if (isMain) {
       try { fs.mkdirSync(path.dirname(seen), { recursive: true }); fs.writeFileSync(seen, JSON.stringify({ at: new Date().toISOString() })); } catch { }
       process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: 'PreToolUse', additionalContext: `tools/hooks/v2/guard.mjs CRASHED (${String(e && e.message || e).split('\n')[0].slice(0, 200)}): no safety guard runs. Tell the user, fix the engine (node tools/starter.mjs upgrade, or the starter session), then run node tools/hooks/selfcheck.mjs.` } }));
     }
-    process.exit(0);
+    return;
   }
   if (/^(session|pretool|posttool)$/.test(cmd) && ENGINE === 'v2') try { V2_TURN = (await import('./v2/lib.mjs')).loadTurn; } catch { }
   if (cmd === 'pretool') try { MIDTURN = await import('./v2/midturn.mjs'); } catch { }
@@ -4377,5 +4322,25 @@ if (isMain) {
     if (cmd === 'stop' && !data.stop_hook_active)
       process.stdout.write(JSON.stringify({ decision: 'block', reason: `tools/hooks/hooks.mjs stop CRASHED (${e && e.message}): no rule was checked. Fix the hook, run node tools/hooks/selfcheck.mjs, then finish.` }));
   }
+}
+
+// run as a command: through the entry (hooks.mjs, which turns on the compile cache) or this file itself. Never when an
+// entry that dispatches the events itself loaded this file (it sets globalThis.ANZUELO_DISPATCH and calls runEvent):
+// the command line still names hooks.mjs, so this block would run the event a second time
+const ENTRY = path.join(path.dirname(fileURLToPath(import.meta.url)), 'hooks.mjs');
+const isMain = !globalThis.ANZUELO_DISPATCH && process.argv[1] && [fileURLToPath(import.meta.url), ENTRY].includes(path.resolve(process.argv[1]));
+if (isMain) {
+  const cmd = process.argv[2] || '';
+  // (the commands moved to cli.mjs (plan engine-v2-only, 1c-CLI))
+  if (!/^(session|prompt|pretool|posttool|stop|subagentstop)$/.test(cmd)) { const C = await import('./cli.mjs'); if (C.COMMANDS.has(cmd)) await C.cli(cmd, SELF); } // (never on a hook event: speed)
+  if (!['session', 'prompt', 'pretool', 'posttool', 'stop', 'subagentstop'].includes(cmd)) {
+    console.log('usage: node tools/hooks/hooks.mjs begin "<the user\'s request>" | check --answer-file <file> | run "<command>" | why | checks | sync | bench | restore <item>\n' +
+      '       node tools/hooks/hooks.mjs last [N] [--json] | prune [--dry] | contract [--json] | shown <key> --session <id> | jobs <transcript>\n' +
+      '       node tools/hooks/hooks.mjs session | prompt | pretool | posttool | stop | subagentstop   (hook events: JSON on stdin, run by the agent)');
+    process.exit(1);
+  }
+  let data = {};
+  try { data = JSON.parse(fs.readFileSync(0, 'utf8') || '{}'); } catch {}
+  await runEvent(cmd, data);
   process.exit(0);
 }
