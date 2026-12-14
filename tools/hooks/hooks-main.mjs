@@ -39,7 +39,7 @@ export { runText, gitPush, outwardCommand, sedInPlaceFiles } from './shell.mjs';
 import { STATE, absw, rel, rulesText, envOf, SID, DRY_STATE, NO_TRANSCRIPT, setSession, transcriptState, PER_SESSION, stateName, stateFile, writeState, STATE_KEEP_DAYS, pruneState, globRe, match, textOf, SNAPSHOT, HASH_MAX, engineOf } from './state.mjs';
 export { absw, rel, rulesText, envOf, transcriptState, stateFile, writeState, STATE_KEEP_DAYS, pruneState, globRe, match, textOf, SNAPSHOT, HASH_MAX, engineOf } from './state.mjs';
 import { FORBID_EXEMPT, countRe, settingUp, ROOT, bulkDir, today, localDate, usageOf, read, readJSON, abs, exists, list, walkStat, esc, DEFAULTS, config, re, secretRes, secretHit, homeDir, privateTermsPath, privateTermsListFile, forbiddenTerms, forbiddenRe } from './settings.mjs';
-import { WORD_KINDS, wordsRe, ignoredWords as ignoredWordsOf, withoutIgnored as withoutIgnoredOf, isPraise as isPraiseOf } from './praise.mjs';
+import { WORD_KINDS, ignoredWords as ignoredWordsOf, withoutIgnored as withoutIgnoredOf, isPraise as isPraiseOf } from './praise.mjs';
 // (the user lines a turn shows as it goes, moved whole: plan engine-v2-only step 1b; re-exported for the old suite)
 import { NOTES_FILE, brand, turnNotes, sessionUserLine, ACKED, lastIssue, issueCount, issueParts, RUNNING, runningLine, acknowledgedLine } from './turnlines.mjs';
 export { turnNotes, sessionUserLine, lastIssue, issueCount, issueParts, runningLine, acknowledgedLine };
@@ -99,13 +99,19 @@ const HOOKTESTS = makeHookTests({ read: f => read(abs(f)), exists: (...a) => exi
   engineNote: (...a) => engineNote(...a), refusedOutright: (...a) => refusedOutright(...a), saysNotRun: (...a) => saysNotRun(...a), cantRunStep: (...a) => cantRunStep(...a) });
 export const { touchedChecks } = HOOKTESTS;
 import { makeTrace, researchVerified } from './trace.mjs';
+import { logTrigger, upsetBefore, decideTrigger, ignoreWord, wordChangesSince } from './triggers.mjs';
+export { logTrigger, upsetBefore, decideTrigger, ignoreWord, wordChangesSince };
 import { correctionsOf } from './correct.mjs';
 import { guiReview, guiRound } from './gui.mjs';
 const TRACE = makeTrace({ read: (...a) => read(...a), abs: (...a) => abs(...a), exists: (...a) => exists(...a), rel: (...a) => rel(...a), esc: (...a) => esc(...a),
   today: (...a) => today(...a), knowledgeRe: (...a) => knowledgeRe(...a), textOf: (...a) => textOf(...a), noteDirs: (...a) => noteDirs(...a) });
 export const { citedFile, citedClaimGaps, openedText } = TRACE;
 import { makeLaunchers } from './launchers.mjs';
+import { v2Cli, previewOf } from './v2cli.mjs';
+export { v2Cli, previewOf };
 import { makeGates } from './gates.mjs';
+import { bench } from './bench.mjs';
+export { bench };
 const GATES = makeGates({ get ROOT() { return ROOT; }, rel: (...a) => rel(...a), re: (...a) => re(...a), esc: (...a) => esc(...a), shellParts: (...a) => shellParts(...a), cmdHead: (...a) => cmdHead(...a),
   neverRan: (...a) => neverRan(...a), refusedOutright: (...a) => refusedOutright(...a), get MISSING_TOOL() { return MISSING_TOOL; }, envOf: (...a) => envOf(...a) });
 // (the gate judgment, shared with engine v2: tools/hooks/gates.mjs)
@@ -1242,16 +1248,6 @@ function exampleNameHits(x, cfg) {
   return [...new Set(hits)];
 }
 
-// The draft check's text from the end check's reason: the health line (not run in a preview) left out, and real = an
-// item is still missing (a first or a repeat block). Lessons (live): the health line read as a miss; with only that line
-// a repeat's heading stood empty; and a repeat's real items exited 0
-export function previewOf(reason) {
-  const text = String(reason || '').replace(/^- \(the health check would run here\)\n/m, '').replace(/^(Not done yet|Still not done[^\n]*):\n(?=This is the last|Check that|Fix what)/, '')
-    .replace(/(^|\n)Fix what isn't done\.[\s\S]*$/, '$1Fix these, then send the answer once.');
-  if (!reason || text.replace(/^This is the last check[^\n]*\n/m, '').trim() === 'Fix these, then send the answer once.') return { text: '', real: false };
-  return { text, real: /^(Not done yet|Still not done)/.test(text) };
-}
-
 // (plain writing: letterLines, writingProblems in tools/hooks/writing.mjs, shared with engine v2)
 
 // The folder for rule notes (REQ: rule-memory). "memoryDir" in config.json wins (absolute, ~/..., or relative to the
@@ -1450,58 +1446,6 @@ export function isUpset(prompt, cfg = config()) {
 export { WORD_KINDS };
 export const ignoredWords = (kind, cfg = config()) => ignoredWordsOf(kind, cfg);
 export const withoutIgnored = (text, kind, cfg = config()) => withoutIgnoredOf(text, kind, cfg);
-// The trigger log (tools/hooks/state/triggers.jsonl, which git ignores): each message a word hook fired on, and what the
-// agent decided at the end of the turn ("yes": upset and fixed, rule saved, praise kept; "no": nothing wrong, didn't
-// hold, not lasting). A word that keeps showing up in "no" rows is one to whitelist or trim. Lesson (the user): "analyze
-// solely the messages that trigger it and then compare the other ones that triggered it. like a log of those triggers".
-const TRIGGERS = 'triggers.jsonl', TRIGGERS_MAX = 500;
-const triggerRows = () => read(path.join(STATE, TRIGGERS)).split('\n').filter(Boolean).map(l => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean);
-export function logTrigger(kinds, prompt) {
-  if (!kinds.length || envOf('BENCH') || DRY_STATE) return;
-  const rows = triggerRows();
-  rows.push({ at: new Date().toISOString(), kinds, text: userText(prompt).replace(/\s+/g, ' ').slice(0, 500), ...(SID ? { sid: SID } : {}) });
-  try { fs.mkdirSync(STATE, { recursive: true }); fs.writeFileSync(path.join(STATE, TRIGGERS), rows.slice(-TRIGGERS_MAX).map(e => JSON.stringify(e)).join('\n') + '\n'); } catch { }
-}
-// An earlier upset message in this session (or, without a session id, in the last two hours), before this turn: the
-// user is upset again, so patching one complaint at a time has failed.
-export const upsetBefore = since => triggerRows().some(e => (e.kinds || []).includes('upset') && Date.parse(e.at) < since - 15000
-  && (SID ? e.sid === SID : Date.parse(e.at) > since - 2 * 3600_000));
-export function decideTrigger(x, decisions) {
-  if (!x.since || !Object.keys(decisions).length || envOf('BENCH') || DRY_STATE) return;
-  const rows = triggerRows(), r = [...rows].reverse().find(e => Math.abs(Date.parse(e.at) - x.since) < 15000);
-  if (!r) return;
-  r.decided = { ...(r.decided || {}), ...decisions };
-  try { fs.writeFileSync(path.join(STATE, TRIGGERS), rows.map(e => JSON.stringify(e)).join('\n') + '\n'); } catch { }
-}
-// Whitelist a word for one kind ('add'), or take it off ('remove'). Returns { ok, msg }.
-export function ignoreWord(kind, word, mode = 'add') {
-  word = String(word || '').trim().toLowerCase().replace(/\s+/g, ' ');
-  if (!WORD_KINDS.includes(kind)) return { ok: false, msg: `kind must be one of ${WORD_KINDS.join(', ')}` };
-  if (!word) return { ok: false, msg: 'no word given' };
-  const file = abs('tools/hooks/config.json'), raw = readJSON(file, {}), list = [].concat((raw.ignoreWords ||= {})[kind] || []).map(String);
-  const there = list.some(w => w.toLowerCase() === word);
-  if (mode === 'remove') {
-    if (!there) return { ok: false, msg: `"${word}" is not on the ${kind} whitelist` };
-    raw.ignoreWords[kind] = list.filter(w => w.toLowerCase() !== word);
-  } else {
-    if (there) return { ok: false, msg: `"${word}" is already on the ${kind} whitelist` };
-    raw.ignoreWords[kind] = [...list, word];
-  }
-  fs.writeFileSync(file, JSON.stringify(raw, null, 2) + '\n');
-  logWordChange(kind, word, mode);
-  if (mode === 'remove') return { ok: true, msg: `removed: "${word}" counts as ${kind} again` };
-  const fired = triggerRows().filter(e => (e.kinds || []).includes(kind) && wordsRe([word]).test(e.text)).length;
-  return { ok: true, msg: `whitelisted: "${word}" no longer counts as ${kind} by itself (capitals and other words still do)${fired ? `; it was in ${fired} logged trigger${fired > 1 ? 's' : ''}` : ''}` };
-}
-// (each change shows the user a line at the end of the turn: decidedLines)
-function logWordChange(kind, word, mode) {
-  if (DRY_STATE) return;
-  const f = path.join(STATE, 'words-changed.jsonl'), lines = read(f).split('\n').filter(Boolean);
-  lines.push(JSON.stringify({ at: new Date().toISOString(), kind, word, mode }));
-  try { fs.mkdirSync(STATE, { recursive: true }); fs.writeFileSync(f, lines.slice(-200).join('\n') + '\n'); } catch { }
-}
-export const wordChangesSince = since => read(path.join(STATE, 'words-changed.jsonl')).split('\n').filter(Boolean)
-  .map(l => { try { return JSON.parse(l); } catch { return null; } }).filter(e => e && Date.parse(e.at) >= (since || 0) - 1000);
 // Capitals used for weight inside an otherwise normal message: a run of 3 or more words in capitals ("DO NOT PUSH IT")
 // or an upset word in capitals ("AGAIN", "WHY") is shouting; a rule word in capitals ("NEVER", "ALWAYS", "MUST") marks a
 // standing rule the user means. Acronyms (API, JSON, README) are not emphasis. Lesson, the user: "ALL CAPS tend to
@@ -1550,22 +1494,6 @@ export function scoreFriction(prompt, cfg = config()) {
 }
 
 // ---------- hook speed: every hook runs on every turn, so each one must stay fast ----------
-// node tools/hooks/hooks.mjs bench   times each hook event (median of 3 runs, without writing any hook state).
-export function bench(runs = 3) {
-  // a one-turn transcript, as every real host sends: without one the Stop hook re-runs validators itself (the path for
-  // agents without hooks), and the bench timed that instead. Lesson: a project with every skill read 780 ms at Stop.
-  const tp = path.join(os.tmpdir(), `starter-bench-${process.pid}.jsonl`);
-  fs.writeFileSync(tp, JSON.stringify({ type: 'user', timestamp: new Date().toISOString(), message: { role: 'user', content: 'what does the brief say' } }) + '\n');
-  const sample = JSON.stringify({ prompt: 'what does the brief say', tool_name: 'Read', tool_input: { file_path: 'README.md' }, transcript_path: tp, last_assistant_message: 'It says what the project is for.' });
-  const out = {};
-  for (const ev of ['prompt', 'pretool', 'stop']) {
-    const ms = [];
-    for (let i = 0; i < runs; i++) { const t = Date.now(); spawnSync(process.execPath, [path.join(path.dirname(fileURLToPath(import.meta.url)), 'hooks.mjs'), ev], { cwd: ROOT, input: sample, stdio: ['pipe', 'ignore', 'ignore'], timeout: 30000, env: { ...process.env, STARTER_BENCH: '1' } }); ms.push(Date.now() - t); }
-    out[ev] = ms.sort((a, b) => a - b)[Math.floor(runs / 2)];
-  }
-  try { fs.unlinkSync(tp); } catch { }
-  return out;
-}
 
 // ---------- SessionStart ----------
 // ---------- routines: recurring work in docs/routines.md (routines library skill) ----------
@@ -4603,67 +4531,6 @@ function cmdStop(data) {
 // ---------- manual mode, for agents without hooks ----------
 // node tools/hooks/hooks.mjs begin "<the user's request>"    at the start of every request: records it, prints the rules + hints
 // node tools/hooks/hooks.mjs check [--answer-file <file>] [--session <id>]   before finishing: runs every Stop check; exit 1 + the list if anything is missing
-// Engine v2's begin and check for agents without hooks. The session is the Claude Code one when the command runs inside
-// it, else one fixed id per project. Check reads the session's transcript when there is one; with none, the routed
-// runbook's whole "Done when" list is for the agent to verify.
-export async function v2Cli(cmd) {
-  process.env.ANZUELO_ROOT ||= ROOT; if (cmd === 'begin') writeState('last-session.json', { at: new Date().toISOString(), source: 'begin' }); // (begin runs the hooks as a session would: a project installed mid-session, or set up in a helper, had no session start and its setup check never passed, 2026-11-25)
-  const lib = await import('./v2/lib.mjs');
-  // (the session: --session <id>, else the host's session id, else for "check" the newest turn the prompt hook recorded
-  // in the last day, as the old engine (hookedSession). Lesson (the old suite under v2): in a hook-wired session whose
-  // shell did not carry the session id, the self-check the reminder advertises said "no request recorded")
-  const si = process.argv.indexOf('--session'), clean = s => String(s || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 64);
-  const newest = () => { const dirS = path.join(ROOT, 'tools/hooks/state'); let best = null;
-    try { for (const f of fs.readdirSync(dirS)) { const m = /^v2-turn\.([\w-]+)\.json$/.exec(f); if (!m) continue; const t = fs.statSync(path.join(dirS, f)).mtimeMs; if (Date.now() - t < 24 * 3600_000 && (!best || t > best.t)) best = { sid: m[1], t }; } } catch { }
-    return best?.sid || ''; };
-  const envSid = clean(process.env.CLAUDE_CODE_SESSION_ID);
-  const sid = clean(si > 0 ? process.argv[si + 1] : '') || (cmd === 'begin' ? envSid : (envSid && lib.loadTurn(envSid).at ? envSid : newest() || envSid)) || 'manual';
-  let tp = '';
-  try { const root = path.join(os.homedir(), '.claude', 'projects'); for (const d of fs.readdirSync(root)) { const f = path.join(root, d, `${sid}.jsonl`); if (fs.existsSync(f)) { tp = f; break; } } } catch { }
-  if (!tp) { const rec = lib.loadTurn(sid).transcript; if (rec && fs.existsSync(rec)) tp = rec; }
-  if (cmd === 'begin') {
-    const req = process.argv.slice(3).join(' ').trim();
-    if (!req) { console.log('usage: node tools/hooks/hooks.mjs begin "<the user\'s request>"'); return 1; }
-    // (a begin in a session whose prompt hook already recorded an open request keeps that start, so the work done since
-    // still counts, and only shows the routing, as the old engine did. Lesson, trial round 19: a mid-turn begin made a
-    // report already written look old, and the end check held it three times)
-    const before = lib.loadTurn(sid), open = !!before.at && !before.ended && sid !== 'manual';
-    // (with no session (an agent with no hooks), each begin is a new request: the one before it is over, so a question
-    // is never read as typed mid-turn. Lesson (the release chain, 2026-11-10): the manual-path test failed whenever the
-    // run had no session id, as the second begin joined the turn the first had left open)
-    if (sid === 'manual' && before.at && !before.ended) lib.saveTurn(sid, { ...before, ended: true });
-    // (an open turn: the routing for this text alone, with no session, so it neither joins the turn (which keeps the
-    // turn's own runbook) nor saves anything. Lesson (the v2 sweep): the second begin in a session showed the first
-    // request's runbook)
-    const r = (await import('./v2/start.mjs')).onPrompt({ prompt: req, session_id: open ? '' : sid });
-    if (open) lib.saveTurn(sid, before);
-    // (kept for a check with no transcript, which judges the turn from this request, v2/manual.mjs)
-    if (!tp && !open) { const t = lib.loadTurn(sid); if (t.at) lib.saveTurn(sid, { ...t, request: req.slice(0, 4000) }); }
-    if (open) console.log(`BEGIN: this session's prompt hook recorded the request at ${String(before.at).slice(11, 19)}; the turn keeps that start, so the work done since still counts. Routing for this text:`);
-    console.log(r?.hookSpecificOutput?.additionalContext || 'BEGIN: recorded. No runbook named for this request.');
-    return 0;
-  }
-  const turn = lib.loadTurn(sid);
-  if (!turn.at) { console.log('CHECK: no request recorded. Run: node tools/hooks/hooks.mjs begin "<the user\'s request>" first.'); return 1; }
-  // (a helper's check judges the helper's own transcript, as its own turn, and leaves the session's turn alone)
-  // (a preview before the answer: the draft in --answer-file is judged as the final answer, and nothing is recorded, so
-  // the real end check still comes fresh. Lesson (the user, 2026-11-07): send the answer once, when it is ready, not
-  // again after each block)
-  const af = process.argv.indexOf('--answer-file'), draft = af > 0 ? (() => { try { return fs.readFileSync(path.resolve(ROOT, process.argv[af + 1] || ''), 'utf8'); } catch { return ''; } })() : '';
-  if (tp) { const who = lib.callerTranscript(tp, sid); const d = (await import('./v2/end.mjs')).onStop({ transcript_path: who.file, session_id: who.id ? `${sid}-${who.id}` : sid, ...(draft ? { last_assistant_message: draft } : {}) }, { shadow: true });
-    const { text, real } = previewOf(d?.reason); console.log(text ? `CHECK: ${text}` : 'CHECK: PASS'); return real ? 1 : 0; }
-  // (no transcript: the turn as the run log and the changed files show it, judged by the same end check)
-  try {
-    const mt = (await import('./v2/manual.mjs')).manualTranscript(turn), unread = (await import('./v2/lib.mjs')).filesMatching.unread || [];
-    // (a folder that could not be read leaves the check incomplete: say so, never PASS. A release chain, 2026-11-15)
-    if (unread.length) { console.log(`CHECK: could not read ${unread.slice(0, 5).join(', ')}, so files changed there were not judged. Run the check again.`); return 1; }
-    if (mt) { const d = (await import('./v2/end.mjs')).onStop({ transcript_path: mt, session_id: sid, ...(draft ? { last_assistant_message: draft } : {}) }, { shadow: true });
-      const { text, real } = previewOf(d?.reason); if (text) { console.log(`CHECK: ${text}`); return real ? 1 : 0; } }
-  } catch (e) { console.log(`CHECK: the no-transcript check failed (${String(e?.message || e).slice(0, 160)}); judge the work against the runbook yourself.`); }
-  const book = turn.runbook && lib.runbooks().find(b => b.file === turn.runbook);
-  console.log(book?.items.length ? `CHECK: verify that each item of ${book.file} is really done (skip any that don't fit this work), fix what isn't, then answer:\n${book.items.map(it => `${it.n}. ${it.text}`).join('\n')}` : 'CHECK: PASS');
-  return 0;
-}
 export function cmdBegin() {
   const req = process.argv.slice(3).join(' ').trim();
   if (!req) { console.log('usage: node tools/hooks/hooks.mjs begin "<the user\'s request>"'); process.exit(1); }

@@ -3608,7 +3608,7 @@ const { noteGaps } = await import('./lib.mjs');
   // a copy left in both would keep its own state and write its own files. Phase B step 1b, CLI moves, 2026-12-09)
   { const HM = await import('../hooks-main.mjs'), C = await import('../cli.mjs');
     const moved = ['NOTES_FILE', 'checkRe', 'stopLogLine', 'detailsFile', 'CONTRACT', 'logRun', 'stopLog', 'STOP_LOG', 'setting', 'projectChecks', 'syncRetiredTags', 'RETIRED_TAGS'];
-    // (ignoreWord stays in hooks-main for now: it needs the old engine's trigger log (triggerRows, logWordChange))
+    // (ignoreWord and the trigger log moved to triggers.mjs, 2026-12-14: tools/starter/triggers-module-test.mjs)
     // (and the three lifted out of makeProof's body to proof.mjs's top level: the factory returns the same objects)
     const P = await import('../proof.mjs'), lifted = ['CHECK_FILE', 'TEST_FILE', 'wordsOf'].filter(n => !(n in P) || HM[n] !== P[n]);
     const bad = [...lifted, ...moved.filter(n => !(n in C) || HM[n] !== C[n])], src = fs.readFileSync(fileURLToPath(new URL('../hooks-main.mjs', import.meta.url)), 'utf8');

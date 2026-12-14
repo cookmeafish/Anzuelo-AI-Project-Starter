@@ -9,9 +9,12 @@ import { ROOT, DEFAULTS, abs, today, config, read, readJSON, CONFIG, exists, lis
 import { STATE, setSession, stateName, writeState, pruneState, STATE_KEEP_DAYS, engineOf, envOf, absw, rel } from './state.mjs';
 import { syncAll, loadRequirements, syncTwin, isEngineCheck, writeIfChanged } from './sync.mjs';
 import { flushEngineWrites } from './enginewrites.mjs';
+import { v2Cli } from './v2cli.mjs';
 import { codexRows, backgroundRunning } from './transcript.mjs';
+import { ignoreWord } from './triggers.mjs';
 import { whereWrite } from './paths.mjs';
 import { RUN_LOG } from './runs.mjs';
+import { bench } from './bench.mjs';
 import { CHECK_FILE, TEST_FILE, wordsOf } from './proof.mjs';
 import { WORD_KINDS } from './praise.mjs';
 import { cmdCost } from './cost.mjs';
@@ -142,7 +145,7 @@ export async function cli(cmd, H) {
   if (cmd === 'ignore-word') {
     const a = process.argv.slice(3), remove = a.includes('--remove'), [kind, ...w] = a.filter(s => s !== '--remove');
     if (!kind || !w.length) { console.log(`usage: node tools/hooks/hooks.mjs ignore-word <${WORD_KINDS.join('|')}> "<word or phrase>" [--remove]`); process.exit(2); }
-    const r = H.ignoreWord(kind, w.join(' '), remove ? 'remove' : 'add'); console.log(r.msg); process.exit(r.ok ? 0 : 2);
+    const r = ignoreWord(kind, w.join(' '), remove ? 'remove' : 'add'); console.log(r.msg); process.exit(r.ok ? 0 : 2);
   }
   // the checks the project wrote itself, for an upgrade to turn into "Done when" lines (docs/playbooks/engine.md §3)
   if (cmd === 'own-checks') {
@@ -223,7 +226,7 @@ export async function cli(cmd, H) {
     process.exit(0);
   }
   // (engine v2, for agents without hooks: begin prints the same reminder, check runs the same one end check)
-  if ((cmd === 'begin' || cmd === 'check') && engineOf() === 'v2' && !envOf('BENCH')) process.exit(await H.v2Cli(cmd));
+  if ((cmd === 'begin' || cmd === 'check') && engineOf() === 'v2' && !envOf('BENCH')) process.exit(await v2Cli(cmd));
   if (cmd === 'begin') { H.cmdBegin(); process.exit(0); }
   if (cmd === 'check') H.cmdCheck();
   if (cmd === 'cost') cmdCost();
@@ -236,7 +239,7 @@ export async function cli(cmd, H) {
     const hist = readJSON(path.join(STATE, 'friction.json'), {}); delete hist[item]; writeState('friction.json', hist);
     console.log(`restored ${item}: it routes and checks again, with a fresh friction count.`); process.exit(0);
   }
-  if (cmd === 'bench') { const b = H.bench(), budget = config().hookBudgetMs, slow = Object.entries(b).filter(([, v]) => v > budget); console.log(Object.entries(b).map(([k, v]) => `${k} ${v} ms`).join(', ') + ` (budget ${budget} ms)` + (slow.length ? `: TOO SLOW ${slow.map(([k]) => k).join(', ')}` : '')); process.exit(slow.length ? 1 : 0); }
+  if (cmd === 'bench') { const b = bench(), budget = config().hookBudgetMs, slow = Object.entries(b).filter(([, v]) => v > budget); console.log(Object.entries(b).map(([k, v]) => `${k} ${v} ms`).join(', ') + ` (budget ${budget} ms)` + (slow.length ? `: TOO SLOW ${slow.map(([k]) => k).join(', ')}` : '')); process.exit(slow.length ? 1 : 0); }
   // the full text of the steps the Stop hook asked for (its message to the user stays short)
   // for a project's own hooks: how many background helpers or commands of this session are still running, so they can
   // hold their own work checks the same way. Prints {"running": N, "ids": [...]}; exit 0.
