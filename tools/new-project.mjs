@@ -36,6 +36,7 @@ import { wire } from './hooks/wire.mjs';
 import { dataLikeDirs } from './hooks/datadirs.mjs';
 import { carryRunEach, carryLine } from './hooks/selfcmds.mjs';
 import { startTempHint } from './hooks/testtmp.mjs';
+import { parseAudit, newFindings, unfinished } from './upgrade-compare.mjs';
 
 const STARTER = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const starterHead = () => (spawnSync('git', ['rev-parse', '--short', 'HEAD'], { cwd: STARTER, encoding: 'utf8' }).stdout || '').trim() || 'the newest starter';
@@ -272,10 +273,9 @@ function fingerprint(root) {
 // (on stdout: a rolled-back run's errors lead with ROLLED BACK)
 const phase = what => { if (!dry) process.stdout.write(`upgrade: ${what} (a few minutes; longer while other test runs share the machine)\n`); };
 function probe(when) {
-  if (dry) return { failed: [], swept: [], speed: {} };
+  if (dry) return { failed: [], swept: [], speed: {}, finished: true };
   phase(`${when} the upgrade: the audit and the hook timing`);
   const a = spawnSync(process.execPath, [path.join(dest, 'tools', 'audit.mjs')], { cwd: dest, encoding: 'utf8', timeout: 600000 });
-  const rows = [...(a.stdout || '').matchAll(/^(PASS|WARN|FAIL)\s+\d+\.\s+(.+?)(?:\s{2}\(.*)?$/gm)];
   // (timed after one untimed run: right after an upgrade writes its files, the first runs read them cold. Lesson, a
   // field report: the upgrade said the prompt hook took 620 ms; the same hook timed by hand afterwards took 277 to 322)
   const benchOnce = () => spawnSync(process.execPath, [path.join(dest, 'tools', 'hooks', 'hooks.mjs'), 'bench'], { cwd: dest, encoding: 'utf8', timeout: 120000, stdio: ['ignore', 'pipe', 'pipe'] });
@@ -284,11 +284,9 @@ function probe(when) {
   // fast again at the next upgrade)
   benchOnce();
   const runs = [benchOnce(), benchOnce(), benchOnce()].map(r => r.stdout || '');
-  // each failing sweep's own lines, so a rollback can say exactly what broke
-  const details = {}; let cur = null;
-  for (const l of (a.stdout || '').split(/\r?\n/)) { const m = /^(PASS|WARN|FAIL)\s+\d+\.\s+(.+?)(?:\s{2}\(.*)?$/.exec(l); if (m) cur = m[1] === 'FAIL' ? m[2].trim() : null; else if (cur && /^\s+- /.test(l)) (details[cur] ||= []).push(l.trim()); }
-  return { failed: rows.filter(r => r[1] === 'FAIL').map(r => r[2].trim()), swept: rows.map(r => r[2].trim()), details,
-    speed: fastestBench(runs) };
+  // each failing sweep's own lines, so a rollback can say exactly what broke; and whether the audit finished at all
+  // (tools/upgrade-compare.mjs)
+  return { ...parseAudit(a), speed: fastestBench(runs) };
 }
 // A dry run prints a summary: how many files it would create or update per folder, every file that collides with one
 // already there, and the other steps. --verbose prints every line. Lesson: a dry run printed hundreds of file lines and
@@ -918,7 +916,14 @@ if (flag('--upgrade') || (auto && madeFromStarter)) {
   // by running the audit itself.
   const newFails = after.failed.filter(s => !before.failed.includes(s) && !broke.includes(s));
   for (const s of newFails.filter(s => !onlyNew(s))) items.push(`audit: "${s.replace(/: /g, ' - ')}" fails after the upgrade (a new or changed check; node tools/audit.mjs shows what it wants)`);
-  const summary = decisions => `\nUpgrade ${rev}: ${plural(broke.length, 'regression')}, ${plural(decisions, 'decision')} needed${newFails.length ? `, newly failing: ${newFails.join('; ')}` : ''}${autoSkipped ? `, ${plural(autoSkipped.split(', ').length, 'new fit row')} skipped automatically` : ''}.`;
+  // (a sweep that failed before can fail on more after: each new finding is named, never hidden behind "failed before
+  // too". And an audit that did not finish compared nothing: said so, never read as no regressions. Lesson
+  // (2026-12-14, an upgrade round): an upgrade reported success while a changed sweep failed on a new file)
+  const grown = newFindings(before, after, onlyNew);
+  for (const [s, n] of grown) items.push(`audit: "${s.replace(/: /g, ' - ')}" failed before and has ${n.length} new finding(s) after the upgrade: ${n.slice(0, 3).join('; ').replace(/: /g, ' - ').slice(0, 300)}`);
+  const unproven = unfinished(before, after);
+  for (const [when, p] of unproven) items.push(`audit: the audit ${when} the upgrade did not finish (${p.why}), so the checks were not compared: run node tools/audit.mjs and fix what fails`);
+  const summary = decisions => `\nUpgrade ${rev}: ${unproven.length ? 'regressions NOT CHECKED (the audit did not finish)' : plural(broke.length, 'regression')}, ${plural(decisions, 'decision')} needed${newFails.length ? `, newly failing: ${newFails.join('; ')}` : ''}${grown.length ? `, new findings in: ${grown.map(([s]) => s).join('; ')}` : ''}${autoSkipped ? `, ${plural(autoSkipped.split(', ').length, 'new fit row')} skipped automatically` : ''}.`;
   if (!items.length && !log.some(l => /^(updated|created|removed|renamed)\b/.test(l))) { console.log('\nUPGRADE REVIEW: nothing changed, so there is nothing new to decide.'); console.log(summary(0)); process.exit(0); }
   // changes that can break a project's own hooks or scripts that read the engine's output, flagged in the changelog with
   // "Breaking for project hooks:", each its own item. Lesson: a new Stop output shape broke a project script that read
@@ -991,7 +996,8 @@ if (flag('--upgrade') || (auto && madeFromStarter)) {
   // each failing sweep by name, and whether it is only new candidates to decide (expected) or a real regression
   // (Lesson: "0 failing before, 1 after" left a project guessing which check and whether to worry)
   const named = after.failed.map(s => `${s}${onlyNew(s) ? ' (expected: new candidates to decide in the review)' : before.failed.includes(s) ? ' (failed before too)' : ''}`);
-  console.log(`\nChecks: ${before.failed.length} failing before, ${after.failed.length} after${named.length ? `: ${named.join('; ')}` : ''}. Hooks: ${Object.entries(after.speed).map(([k, v]) => `${k} ${before.speed[k] ?? '?'} → ${v} ms`).join(', ') || 'not timed'}.`);
+  const grownNote = grown.length ? ` New findings in sweeps that failed before: ${grown.map(([s, n]) => `${s} (${n.length})`).join('; ')}.` : '';
+  console.log(`\nChecks: ${unproven.length ? `NOT COMPARED: the audit ${unproven.map(([w, p]) => `${w} the upgrade did not finish (${p.why})`).join(' and ')}; run node tools/audit.mjs. Counted so far: ` : ''}${before.failed.length} failing before, ${after.failed.length} after${named.length ? `: ${named.join('; ')}` : ''}.${grownNote} Hooks: ${Object.entries(after.speed).map(([k, v]) => `${k} ${before.speed[k] ?? '?'} → ${v} ms`).join(', ') || 'not timed'}.`);
   // (a pack or library-skill check the new engine-checks.json does not list still will not run: the engine no longer
   // ships it. Said here, after the copy, so the upgrade's re-check is the audit's same comparison)
   { const l = lostLine(lostChecks(path.join(dest, 'tools/hooks/requirements.json'), path.join(dest, 'tools/hooks/engine-checks.json')), 'the engine no longer ships them: remove them from tools/hooks/requirements.json, or keep them knowing they do not run'); if (l) console.log(l); }
