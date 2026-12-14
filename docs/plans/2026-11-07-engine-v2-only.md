@@ -104,6 +104,13 @@ Measured 2026-11-07 on HEAD (corrections to the draft are marked):
       tools/hooks/turnlines.mjs, which imports neither v2 nor the old engine (v2's turn loader comes in as an
       argument); hooks-main.mjs and cli.mjs import and re-export them. Left for slice 2: passLine and decidedLines,
       which need the trigger-word readers (isUpset, isPraise, isRuleRequest), the ledger and learnedLines.)
+      (2026-12-14, CLI slices: cost.mjs merged; bench.mjs, v2cli.mjs (v2's begin/check) and triggers.mjs (trigger log,
+      whitelist) queued as local tasks. The old cmdBegin/cmdCheck are not moved: 1e deletes them. notices needs a split
+      first (11 helpers in hooks-main). gitClaimContradicted, decided with 2 option reviews: the formula once, as
+      pathKeyOf(rel) in claims.mjs (which stays free of engine imports); state.mjs exports pathKey = pathKeyOf(rel)
+      beside rel; makeProof keeps its injected rel (v2/lib.mjs passes its own root), using pathKeyOf(io.rel); cli.mjs
+      calls claims.mjs's gitClaimContradicted with { root: ROOT, exists, pathKey }. Not pathKey at proof.mjs's top
+      level: v2's proof object would silently switch roots. Done after the queued tasks, which edit cli.mjs too.)
 - [ ] 1c One entry: hook settings and the no-hooks CLI call one v2 entry for session, prompt, pretool, posttool and
       stop. A test pipes every event through it as the claude-code host and checks the agent output and user line.
   - [x] 1c-CLI (oversight, 2026-12-09; done 2026-12-09 in 42cc9a7 (the golden test), c0e75fc, bb90db3, 9e3fcba and
