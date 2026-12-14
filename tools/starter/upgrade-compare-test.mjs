@@ -21,6 +21,9 @@ if (!C.err) {
   const b = C.parseAudit(full), g = C.parseAudit(grew), t = C.parseAudit(cut), k = C.parseAudit(crashed);
   check(b.finished && g.finished && b.failed.length === 1 && b.details['browser safety (never the installed Chrome/Edge)']?.length === 1, 'parseAudit: a finished audit, its failed sweeps and their finding lines');
   check(t.finished === false && /time limit/.test(t.why) && k.finished === false && /without its result/.test(k.why), 'parseAudit: an audit stopped at its time limit or one that crashed is not finished, and says why', JSON.stringify({ t: t.why, k: k.why }));
+  // (an older engine's audit prints its rows but no result line: it finished when it exited 0, or 1 with a FAIL row)
+  const oldPass = C.parseAudit({ status: 0, stdout: 'PASS  1. tools compile\n' }), oldFail = C.parseAudit({ status: 1, stdout: 'FAIL  1. tools compile\n' });
+  check(oldPass.finished && oldFail.finished && oldFail.failed.length === 1, 'parseAudit: an older audit with no result line finished when it exited by itself (0, or 1 with a FAIL row)', JSON.stringify({ oldPass, oldFail }));
   const nf = C.newFindings(b, g);
   check(nf.length === 1 && nf[0][1].length === 1 && /cookies\.py/.test(nf[0][1][0]), 'newFindings: a sweep that failed before names the finding it gained after', JSON.stringify(nf));
   check(!C.newFindings(b, C.parseAudit(full)).length && !C.newFindings(b, g, s => /browser/.test(s)).length, 'newFindings: the same findings, or a sweep that is only new candidates, name nothing');

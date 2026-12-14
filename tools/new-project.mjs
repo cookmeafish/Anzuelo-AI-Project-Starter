@@ -275,7 +275,8 @@ const phase = what => { if (!dry) process.stdout.write(`upgrade: ${what} (a few 
 function probe(when) {
   if (dry) return { failed: [], swept: [], speed: {}, finished: true };
   phase(`${when} the upgrade: the audit and the hook timing`);
-  const a = spawnSync(process.execPath, [path.join(dest, 'tools', 'audit.mjs')], { cwd: dest, encoding: 'utf8', timeout: 600000 });
+  const t0 = Date.now(), a = spawnSync(process.execPath, [path.join(dest, 'tools', 'audit.mjs')], { cwd: dest, encoding: 'utf8', timeout: 600000 });
+  a.ms = Date.now() - t0;
   // (timed after one untimed run: right after an upgrade writes its files, the first runs read them cold. Lesson, a
   // field report: the upgrade said the prompt hook took 620 ms; the same hook timed by hand afterwards took 277 to 322)
   const benchOnce = () => spawnSync(process.execPath, [path.join(dest, 'tools', 'hooks', 'hooks.mjs'), 'bench'], { cwd: dest, encoding: 'utf8', timeout: 120000, stdio: ['ignore', 'pipe', 'pipe'] });
@@ -923,7 +924,7 @@ if (flag('--upgrade') || (auto && madeFromStarter)) {
   for (const [s, n] of grown) items.push(`audit: "${s.replace(/: /g, ' - ')}" failed before and has ${n.length} new finding(s) after the upgrade: ${n.slice(0, 3).join('; ').replace(/: /g, ' - ').slice(0, 300)}`);
   const unproven = unfinished(before, after);
   for (const [when, p] of unproven) items.push(`audit: the audit ${when} the upgrade did not finish (${p.why}), so the checks were not compared: run node tools/audit.mjs and fix what fails`);
-  const summary = decisions => `\nUpgrade ${rev}: ${unproven.length ? 'regressions NOT CHECKED (the audit did not finish)' : plural(broke.length, 'regression')}, ${plural(decisions, 'decision')} needed${newFails.length ? `, newly failing: ${newFails.join('; ')}` : ''}${grown.length ? `, new findings in: ${grown.map(([s]) => s).join('; ')}` : ''}${autoSkipped ? `, ${plural(autoSkipped.split(', ').length, 'new fit row')} skipped automatically` : ''}.`;
+  const summary = decisions => `\nUpgrade ${rev}: ${unproven.length ? `regressions NOT CHECKED (the audit ${unproven.map(([w, p]) => `${w} the upgrade: ${p.why}`).join('; ')})` : plural(broke.length, 'regression')}, ${plural(decisions, 'decision')} needed${newFails.length ? `, newly failing: ${newFails.join('; ')}` : ''}${grown.length ? `, new findings in: ${grown.map(([s]) => s).join('; ')}` : ''}${autoSkipped ? `, ${plural(autoSkipped.split(', ').length, 'new fit row')} skipped automatically` : ''}.`;
   if (!items.length && !log.some(l => /^(updated|created|removed|renamed)\b/.test(l))) { console.log('\nUPGRADE REVIEW: nothing changed, so there is nothing new to decide.'); console.log(summary(0)); process.exit(0); }
   // changes that can break a project's own hooks or scripts that read the engine's output, flagged in the changelog with
   // "Breaking for project hooks:", each its own item. Lesson: a new Stop output shape broke a project script that read

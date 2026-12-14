@@ -13,8 +13,11 @@ export function parseAudit(a) {
     if (m) { rows.push([m[1], m[2].trim()]); cur = m[1] === 'FAIL' ? m[2].trim() : null; }
     else if (cur && /^\s+- /.test(l)) (details[cur] ||= []).push(l.trim());
   }
-  const finished = !a?.error && !a?.signal && [0, 1].includes(a?.status) && /^audit: (PASS|FAIL)\b/m.test(out);
-  const why = finished ? '' : a?.error?.code === 'ETIMEDOUT' || a?.signal ? 'it was stopped at its time limit' : `it ended without its result (exit ${a?.status})`;
+  // (ended by itself: exit 0, or exit 1 with its result line or a FAIL row. An older engine's audit may print no result
+  // line; a crash exits 1 with neither)
+  const finished = !a?.error && !a?.signal && (a?.status === 0 || (a?.status === 1 && (/^audit: (PASS|FAIL)\b/m.test(out) || rows.some(r => r[0] === 'FAIL'))));
+  const how = [a?.status != null && `exit ${a.status}`, a?.signal, a?.error?.code, a?.ms != null && `after ${Math.round(a.ms / 1000)} s`].filter(Boolean).join(', ');
+  const why = finished ? '' : `${a?.error?.code === 'ETIMEDOUT' ? 'it was stopped at its time limit' : 'it ended without its result'} (${how})`;
   return { failed: rows.filter(r => r[0] === 'FAIL').map(r => r[1]), swept: rows.map(r => r[1]), details, finished, why };
 }
 
