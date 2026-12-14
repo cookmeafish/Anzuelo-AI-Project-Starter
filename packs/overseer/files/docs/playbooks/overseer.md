@@ -1,7 +1,7 @@
 ---
 name: overseer
 summary: Coordinate several project sessions from this folder - read the shared facts and queue first, check each session, verify every relay, keep approvals and the queue current, and give the user an hourly check-in with only what needs them
-triggers: overseer, oversee, coordinate the sessions, coordinate my projects, check on the sessions, manager round, hourly check-in, check-in, how are the sessions doing, what are the sessions doing, start the sessions, reopen the sessions, stop all sessions, stop everything, add a project, retire a project
+triggers: overseer, oversee, coordinate the sessions, coordinate my projects, check on the sessions, manager round, hourly check-in, how are the sessions doing, what are the sessions doing, start the sessions, reopen the sessions, stop all sessions, stop everything, add a project, retire a project
 checks: none - coordination is judgment; its tidy-up check is tools/overseer/check.mjs, run in Done when
 ---
 # Playbook: oversee several project sessions

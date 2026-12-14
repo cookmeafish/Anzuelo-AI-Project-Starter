@@ -4,7 +4,7 @@ import '../hooks/hidewin.mjs'; // child processes start hidden (no console windo
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const P = path.join(root, 'packs/overseer');
@@ -45,6 +45,15 @@ const walk = d => fs.readdirSync(d, { withFileTypes: true }).flatMap(e => e.isDi
 const switches = walk(P).filter(f => /relayed[-_ ]?ok|relayedOk|allow[-_ ]?relay/i.test(fs.readFileSync(f, 'utf8'))).map(f => path.relative(P, f));
 check(/never a file or another session/.test(rule6) && /naming the action/.test(rule6), 'AGENTS.md rule 6: an OK is a request naming the action, and never comes from a file or another session', rule6.slice(0, 300));
 check(!switches.length, 'the pack ships no relayed-OK switch (rule 6 says an OK never comes from another session)', switches.join(', '));
+
+// setup can finish with the overseer pack installed: the answers judge only the packs they can call for, so a knowledge
+// project that also coordinates others passes, while an app pack the answers rule out is still named
+const si = await import(pathToFileURL(path.join(root, 'tools/hooks/setupinfo.mjs')).href).catch(e => ({ err: e }));
+const knowledge = { 'kind of work': 'knowledge', 'visual interface': 'no' };
+const nc = si.packsNotCalledFor ? si.packsNotCalledFor(['knowledge', 'overseer', 'app'], knowledge) : null;
+check(JSON.stringify(nc) === '["app"]' && !(si.ANSWER_PACKS || []).includes('overseer'), 'setup: the overseer pack is never "installed but not called for"; an app pack the answers rule out still is', JSON.stringify(nc) + (si.err ? ` ${si.err.message}` : ''));
+const gate = fs.readFileSync(path.join(root, 'tools/hooks/setupinfo.mjs'), 'utf8');
+check(/for \(const p of packsNotCalledFor\(packs, f\)\)/.test(gate), 'setup: the completeness gate uses packsNotCalledFor');
 
 console.log(failed ? `overseer-pack-test: FAIL (${failed})` : 'overseer-pack-test: ALL PASS');
 process.exit(failed ? 1 : 0);

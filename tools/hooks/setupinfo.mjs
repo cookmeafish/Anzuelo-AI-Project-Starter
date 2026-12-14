@@ -70,6 +70,12 @@ export function packsFor(f) {
   if (/^yes\b/i.test(f['visual interface'] || '')) want.push('gui');
   return want;
 }
+// The installed packs the answers rule out. Only the packs packsFor can name are judged by the answers; a pack the user
+// picks for a role (the overseer pack, which turns a folder into a coordinator of other projects) is theirs to keep.
+// Lesson (2026-12-14): with the overseer pack installed, setup could never finish ("installed but the answers don't call
+// for it"), and the release chain's setup-complete test failed on it.
+export const ANSWER_PACKS = ['knowledge', 'app', 'gui'];
+export const packsNotCalledFor = (installed, f) => { const want = packsFor(f); return installed.filter(p => ANSWER_PACKS.includes(p) && !want.includes(p)); };
 export const setupPrompts = () => readJSON(path.join(STATE, 'setup.json'), {}).prompts || 0;
 // The "People" answer: 'one', 'several' (data kept apart, a profile each) or null. The leading word decides; roles and
 // app accounts are not separate people; a plain list of names is several. Lesson: any comma read as "several people".
@@ -119,7 +125,7 @@ export function setupCompleteness(cfg = config(), { final = false, beforeStarter
   const workOn = !f['branches (assumed)'] &&/(?<!\b(never|don'?t|do not|not|no)\s+)\b(work|commit|push)(s|ing)?\s+(directly\s+)?(on|to)\s+(main|master)\b(?![^.;]*\b(never|don'?t|not)\b)/i.exec(f.branches || '');
   if (workOn && (cfg.protectedBranches || []).includes(workOn[6].toLowerCase())) probs.push(`Setup interview "Branches" says the work goes on ${workOn[6]}, but tools/hooks/config.json still protects it: set "protectedBranches" to the branches never to push to (or [])`);
   for (const p of want.filter(p => !packs.includes(p))) probs.push(`the answers call for the ${p} pack and it is not installed: node tools/packs.mjs install ${p}`);
-  for (const p of packs.filter(p => !want.includes(p))) probs.push(`the ${p} pack is installed but the answers don't call for it: fix the "Kind of work" / "Visual interface" answer or remove the pack`);
+  for (const p of packsNotCalledFor(packs, f)) probs.push(`the ${p} pack is installed but the answers don't call for it: fix the "Kind of work" / "Visual interface" answer or remove the pack`);
   // every file each installed pack owns is really here (nothing dropped on the way)
   const reg = readJSON(abs('tools/packs-registry.json'), { packs: {} }).packs;
   for (const p of packs) { const gone = (reg[p]?.files || []).filter(x => !exists(x)); if (gone.length) probs.push(`the ${p} pack is incomplete, missing: ${gone.slice(0, 5).join(', ')}${gone.length > 5 ? ', ...' : ''} (node tools/packs.mjs install ${p})`); }
