@@ -6134,6 +6134,20 @@ if (STARTER_REPO) { // (the starter's install and uninstall)
   // messages; public-copy refuses with file:line. The suite's synthetic fixtures (tools/starter/publish-safe-test.mjs)
   { const ps = spawnSync(process.execPath, [path.join(path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'starter'), 'publish-safe-test.mjs')], { encoding: 'utf8' });
     report(ps.status === 0 && /publish-safe: ALL PASS/.test(ps.stdout), 'publish-safe: private items, quotes of the user and pasted text are caught at commit time and by public-copy, with no friction on clean files (the synthetic suite passes)', (ps.stdout + ps.stderr).split('\n').filter(l => /^FAIL/.test(l)).join(' | ').slice(0, 400)); }
+  // The starter's own tests (tools/starter/*-test.mjs: module moves, the overseer pack) run here, so v2 and the release
+  // chain run them, not only a hand run. Lesson (2026-12-14): six module tests had run only by hand. The runner is proven
+  // first on a scratch folder holding a passing and a failing test: a broken test must fail v2.
+  if (STARTER_REPO) {
+    const starterTests = dir => fs.readdirSync(dir).filter(f => /-test\.mjs$/.test(f) && f !== 'publish-safe-test.mjs').sort()
+      .map(f => { const r = spawnSync(process.execPath, [path.join(dir, f)], { encoding: 'utf8', timeout: 120000 }); return { f, ok: r.status === 0, out: `${r.stdout || ''}${r.stderr || ''}` }; });
+    const probe = testDir('starter-tests-');
+    fs.writeFileSync(path.join(probe, 'good-test.mjs'), 'process.exit(0);\n'); fs.writeFileSync(path.join(probe, 'bad-test.mjs'), "console.log('FAIL  broken on purpose'); process.exit(1);\n");
+    const pr = starterTests(probe);
+    report(pr.length === 2 && pr.find(x => x.f === 'good-test.mjs')?.ok === true && pr.find(x => x.f === 'bad-test.mjs')?.ok === false, 'starter tests: the runner passes a passing test and fails a failing one', JSON.stringify(pr.map(x => [x.f, x.ok])));
+    fs.rmSync(probe, { recursive: true, force: true });
+    const res = starterTests(path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'starter'));
+    for (const t of res) report(t.ok, `starter test ${t.f} passes`, t.out.split('\n').filter(l => /^FAIL|Error/.test(l)).join(' | ').slice(0, 300));
+  }
   // (the snapshot counts the starter's worktrees, judged past +1 (a chain keeps its own copy), and each listed project's
   // .cache/ files, reported only: other sessions write there during an hour-long chain. Plan no-leaks, Task 6)
   { const { snapshot: snap } = await import('../../starter/leaks.mjs'), pd = testDir('leakproj-'), keepEnv = process.env.ANZUELO_LEAK_PROJECTS;
