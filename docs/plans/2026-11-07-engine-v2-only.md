@@ -118,6 +118,28 @@ Measured 2026-11-07 on HEAD (corrections to the draft are marked):
       behind a setWiring setter). Each module imports nothing from hooks-main (cycle).)
 - [ ] 1c One entry: hook settings and the no-hooks CLI call one v2 entry for session, prompt, pretool, posttool and
       stop. A test pipes every event through it as the claude-code host and checks the agent output and user line.
+      Design (2026-12-14, two option reviews, both the same pick): a thin entry now, the old handlers moved after.
+      Hook settings stay `hooks.mjs <event>` (wire.mjs finds the engine's own hooks by that name; rewriting every
+      project's settings buys nothing). tools/hooks/entry.mjs takes the event dispatch: stdin, host, session, prune,
+      and under v2 prompt and stop straight to v2/start.mjs and v2/end.mjs with their crash-visible handling, never
+      loading hooks-main.mjs; every other event, and all of v1 (the old suite sets STARTER_ENGINE=v1), goes to an
+      exported runEvent(cmd, data) in hooks-main, which sets its own module state (HOST, V2_PRETOOL, V2_TURN,
+      MIDTURN, WIRING, pretoolDecision). Traps: hooks-main's isMain block would run a second time once entry.mjs loads
+      it; the .anzuelo/engine stdout rewrite in hooks.mjs runs before entry.mjs; the compile-cache test stubs
+      hooks-main.mjs and must stub entry.mjs too; a crash in entry.mjs itself needs its own visible handling.
+  - [ ] 1c-1 (local) hookHost, syncIfStale, v2StopForm (its default host becomes 'other': every caller passes one)
+        and shortStop to tools/hooks/stopform.mjs; hooks-main keeps `let HOST`, imports and re-exports them. Check:
+        tools/starter/stopform-module-test.mjs, including a fresh-process probe that loading stopform.mjs never loads
+        hooks-main.mjs. Queued after the notices step (both edit hooks-main).
+  - [ ] 1c-2 (Claude) hooks-main's event dispatch becomes `export async function runEvent(cmd, data)`; its isMain
+        block runs only when hooks-main itself is the entry. Check: the old suite's hook runs and v2 unchanged.
+  - [ ] 1c-3 (local, exact spec) tools/hooks/entry.mjs, and hooks.mjs sends the six events to it, the rest to
+        hooks-main as now; the compile-cache test's stub set gains entry.mjs. Check: a test pipes all six events as
+        claude-code and checks agent output and user line, and that prompt and stop never load hooks-main.mjs.
+  - [ ] 1c-4 `hooks.mjs bench` before and after: prompt and stop faster, the rest unchanged; the release-relative
+        speed gate passes.
+  - [ ] 1c-5 (later, one at a time) cmdSession, cmdPretool, cmdPosttool and cmdSubagentstop out of hooks-main
+        (guard.mjs's use(SELF) last).
   - [x] 1c-CLI (oversight, 2026-12-09; done 2026-12-09 in 42cc9a7 (the golden test), c0e75fc, bb90db3, 9e3fcba and
         72e92fc: all 24 commands in tools/hooks/cli.mjs, 277 lines; hooks-main.mjs 5,316 to 5,059. Left for 1d: the
         bodies of cmdBegin, cmdCheck, cmdCost and v2Cli, and the names cli.mjs still takes through H).
