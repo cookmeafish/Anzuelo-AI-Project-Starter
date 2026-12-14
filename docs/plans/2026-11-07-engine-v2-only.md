@@ -111,6 +111,11 @@ Measured 2026-11-07 on HEAD (corrections to the draft are marked):
       beside rel; makeProof keeps its injected rel (v2/lib.mjs passes its own root), using pathKeyOf(io.rel); cli.mjs
       calls claims.mjs's gitClaimContradicted with { root: ROOT, exists, pathKey }. Not pathKey at proof.mjs's top
       level: v2's proof object would silently switch roots. Done after the queued tasks, which edit cli.mjs too.)
+      (2026-12-14: pathKey done (49184a742). notices split, decided with 2 option reviews: two modules by consumer.
+      upkeep.mjs first (usage, CORE_RUNBOOKS exported, curateDue, hardenDue, staleKnowledge, upgradeReview,
+      upgradeProblems, openPlans: what audit.mjs also uses), then notices.mjs (notices, fitLaterNotice, DAYS,
+      dueRoutines, ENGINE_CHANGE, ENGINE_SEEN, lastEngineChange, and WIRING, a let the dispatcher reassigns, so it moves
+      behind a setWiring setter). Each module imports nothing from hooks-main (cycle).)
 - [ ] 1c One entry: hook settings and the no-hooks CLI call one v2 entry for session, prompt, pretool, posttool and
       stop. A test pipes every event through it as the claude-code host and checks the agent output and user line.
   - [x] 1c-CLI (oversight, 2026-12-09; done 2026-12-09 in 42cc9a7 (the golden test), c0e75fc, bb90db3, 9e3fcba and
