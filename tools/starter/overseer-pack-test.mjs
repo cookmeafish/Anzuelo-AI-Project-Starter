@@ -1,5 +1,6 @@
 // Test for plan 2026-12-14-overseer-setup, Task 1: the overseer pack's templates exist, hold their sections, carry no
 // permission bypass, and the pack is offered off by default. Built-ins only. Run: node tools/starter/overseer-pack-test.mjs
+import '../hooks/hidewin.mjs'; // child processes start hidden (no console windows)
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';

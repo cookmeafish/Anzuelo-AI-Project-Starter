@@ -1,5 +1,6 @@
 // Test for plan 2026-12-14-overseer-setup, Task 3: the overseer pack's tools/overseer/check.mjs lists what needs tidying
 // in a coordinator folder and prints nothing when all is fine. Built-ins only. Run: node tools/starter/overseer-check-test.mjs
+import '../hooks/hidewin.mjs'; // child processes start hidden (no console windows)
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';

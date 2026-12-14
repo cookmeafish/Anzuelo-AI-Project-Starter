@@ -36,7 +36,7 @@ const UNSAFE = /--dangerously-skip-permissions|--permission-mode[\s=]+bypassPerm
 
 const say = s => console.log(s);
 const q = s => /^[\w./:=@%+-]+$/.test(s) ? s : `'${String(s).replace(/'/g, `'\\''`)}'`;
-const tmux = (args, opts = {}) => spawnSync('tmux', ['-L', SOCK, ...args], { encoding: 'utf8', ...opts });
+const tmux = (args, opts = {}) => spawnSync('tmux', ['-L', SOCK, ...args], { encoding: 'utf8', windowsHide: true, ...opts });
 const run = (args, capture = false) => {
   if (DRY) { say(`RUN tmux -L ${SOCK} ${args.map(q).join(' ')}`); return capture ? `%dry-${args[args.indexOf('-n') + 1] || 'x'}` : ''; }
   const r = tmux(args, capture ? {} : { stdio: 'inherit' });
@@ -87,9 +87,9 @@ function updateIds(change) {
 
 function preflight(rows, extra) {
   if ((process.env.OVERSEER_PLATFORM || process.platform) === 'win32') { say('This needs a Linux shell. On Windows: install WSL (run "wsl --install" in an admin PowerShell), open Ubuntu, and run this command there. Nothing was started.'); process.exit(2); }
-  const claude = process.env.OVERSEER_CLAUDE || (() => { const r = spawnSync('claude', ['--help'], { encoding: 'utf8' }); return r.status === null || r.error ? 'missing' : /--remote-control/.test(r.stdout || '') ? 'rc' : 'plain'; })();
+  const claude = process.env.OVERSEER_CLAUDE || (() => { const r = spawnSync('claude', ['--help'], { encoding: 'utf8', windowsHide: true }); return r.status === null || r.error ? 'missing' : /--remote-control/.test(r.stdout || '') ? 'rc' : 'plain'; })();
   if (claude === 'missing') { say('Claude Code is not installed (or not on PATH), so no session was started. Install it (https://docs.claude.com/en/docs/claude-code), run "claude" once to log in, then run this again.'); process.exit(2); }
-  const tm = process.env.OVERSEER_TMUX || (spawnSync('tmux', ['-V']).status === 0 ? 'present' : 'missing');
+  const tm = process.env.OVERSEER_TMUX || (spawnSync('tmux', ['-V'], { windowsHide: true }).status === 0 ? 'present' : 'missing');
   if (tm !== 'present') { say('tmux is not installed, so no session was started. Install it, then run this again:\n  sudo apt install tmux    (Debian, Ubuntu, WSL)\n  sudo dnf install tmux    (Fedora)\n  brew install tmux        (Mac)'); process.exit(2); }
   if (UNSAFE.test(extra.join(' '))) { say('sessions.conf asks to turn permission prompts off (claude-args). The overseer keeps them on; remove that option. Nothing was started.'); process.exit(2); }
   const seen = new Map(), clash = [];

@@ -1,6 +1,7 @@
 // Test for plan 2026-12-14-overseer-setup, Tasks 2 and 4: the overseer pack's tools/overseer/sessions.mjs. Every case
 // runs --dry-run (prints the tmux commands, starts nothing) with the machine's state given through environment
 // variables. Built-ins only. Run: node tools/starter/overseer-sessions-test.mjs
+import '../hooks/hidewin.mjs'; // child processes start hidden (no console windows)
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
