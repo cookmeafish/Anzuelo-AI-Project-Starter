@@ -88,6 +88,11 @@ their own plan; they touch every project, not the overseer.
 - Upgrades overwriting the user's coordination data: tested on both upgrade paths.
 - The paused engine work (plan engine-v2-only 1c) edits tools/hooks files; this plan touches none of them.
 
+## Constraints for every task
+- Invented examples only; publish-safe and the private-terms scan after each task.
+- A failing test first for every script; 2 independent reviewers on each merge verdict of work not written by Claude.
+- Nothing launches tmux or Claude Code in a test; nothing is left in the temp folder.
+
 ## Checks for this project
 - `node tools/hooks/v2/selftest.mjs`, `node tools/audit.mjs`, `node tools/starter/publish-safe-test.mjs`, the
   private-terms scan, and each task's own test.
