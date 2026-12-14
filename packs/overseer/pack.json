@@ -1,0 +1,30 @@
+{
+  "good": "The user runs several projects at once and wants one session to coordinate them.",
+  "costs": "Every extra session uses the same usage plan, and the hourly check-in uses some even when nothing changed.",
+  "plain": "Overseer for several projects",
+  "does": "Adds a coordinator folder: shared facts, a to-do queue, approval questions, scripts that start and reopen each project's session, an hourly check-in, and the overseer's runbook.",
+  "outcome": "Several projects keep moving, and the user sees only what needs them.",
+  "title": "Overseer",
+  "for": "A folder made only to coordinate several project sessions (tmux on Linux, Mac or WSL).",
+  "notFor": "A project folder itself: coordination lives in its own folder, never inside one of the projects.",
+  "menu": [],
+  "precedence": [],
+  "layout": [
+    [
+      "`SHARED-FACTS.md`, `QUEUE.md`, `approvals/`",
+      "The user's decisions, the to-do queue, open yes/no questions",
+      "The user's own data: upgrades never touch them"
+    ],
+    [
+      "`tools/overseer/sessions.mjs`",
+      "Starts, reopens, lists and stops the sessions in sessions.conf",
+      "Acts only on the tmux panes it started"
+    ],
+    [
+      "`tools/overseer/check.mjs`",
+      "Lists old approvals, undated items and a missing Working on",
+      "Silent when all is fine"
+    ]
+  ],
+  "requirements": []
+}

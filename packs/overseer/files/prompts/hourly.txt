@@ -1,0 +1,4 @@
+Hourly check-in: run node tools/overseer/check.mjs; read QUEUE.md and the approvals folder; check each session
+(working, idle with open work, stuck, or asking the user something). Tell the user only what changed since the last
+check-in: what waits on them, then problems, then "Working on" in priority order. If nothing changed, say one line:
+"Check-in: nothing new." Update QUEUE.md before you finish.

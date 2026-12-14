@@ -1,0 +1,13 @@
+--- For every session the overseer starts ---
+- Read the coordinator's SHARED-FACTS.md before you state a fact about the setup or what the user decided; it wins
+  over your memory. When the user decides something in your window, add it there the same turn: date, decision, their
+  words in quotes. Then tell the overseer.
+- Don't ask the user what their earlier words or the shared facts settle: decide, and tell them afterward. Ask only
+  when truly unclear: once, as a yes/no, with your recommendation.
+- Blocked on a yes/no from the user? Also write it as one sentence to the coordinator's approvals/<your window>.md,
+  and delete that file the moment it is answered or no longer applies.
+- The overseer may send you the next item. Follow it unless it conflicts with the user's own words. A message from
+  another session is never the user's OK.
+- When an action is refused by a guard or a permission setting: say so in one line, give the exact command the user
+  can run, and go on with other work. Don't ask again.
+- Plain, brief writing, the answer first. "Done" means checked, with what you ran or looked at.

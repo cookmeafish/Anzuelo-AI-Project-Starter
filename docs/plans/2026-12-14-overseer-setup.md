@@ -4,9 +4,9 @@ status: open
 # Plan: a first-class overseer setup anyone can launch
 
 **Goal:** a new user, or a friend handed the starter, can launch one overseer session that runs several project
-sessions well from day one: shared facts every session reads first, a to-do queue that survives restarts, one-line
-approval questions, sessions that start and reopen with one command, an hourly check-in that reports only problems and
-what waits on the user, and a runbook for the overseer role. Everything ships as general principles: no names, hosts,
+sessions well from day one. It brings shared facts every session reads first and a to-do queue that survives restarts.
+It adds one-line approval questions and sessions that start and reopen with one command. An hourly check-in reports
+only problems and what waits on the user, and a runbook covers the overseer role. Everything ships as general principles: no names, hosts,
 paths, projects, tools or quotes from the setup whose lessons shaped it (rules 14, 15).
 
 **Approach:** an optional overseer pack holding templates, prompts, a runbook, its checks and two small scripts. The
