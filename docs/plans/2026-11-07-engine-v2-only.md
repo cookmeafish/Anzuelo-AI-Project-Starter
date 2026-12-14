@@ -136,7 +136,9 @@ Measured 2026-11-07 on HEAD (corrections to the draft are marked):
         event start (session, host, prune) and the v2 prompt/stop path moved to tools/hooks/events.mjs (startEvent,
         isV2Event, v2Event), which runEvent uses, so the entry shares the code instead of copying it. Check: the old
         suite and v2 unchanged.
-  - [ ] 1c-3 (delegated, exact spec) tools/hooks/entry.mjs reads stdin; under v2, prompt and stop run
+  - [x] 1c-3 (done 2026-12-14: local ticket T1214-113706-4c1c, first attempt, then three fixes in review: hooks.mjs
+        imports each file by a literal path so the engine list finds entry.mjs; a crash in the entry exits 1 as an
+        unhandled one did before; the audit's command check follows the script's imports) tools/hooks/entry.mjs reads stdin; under v2, prompt and stop run
         `v2Event(cmd, data, startEvent(cmd, data))` from events.mjs; every other event sets
         `globalThis.ANZUELO_DISPATCH = true`, imports hooks-main.mjs and awaits `runEvent(cmd, data)`; a crash in the
         entry itself goes to stderr and blocks a stop once; it exits 0. hooks.mjs imports entry.mjs for the six events

@@ -30,6 +30,7 @@ import { starterOnly, notShipped } from './template-files.mjs';
 import { drivesInstalledBrowser } from './browser-safety.mjs';
 import { privateRepoState } from './private-repo.mjs';
 import { differingCopies, copiesLine } from './skill-copies.mjs';
+import { importClosure } from './engine-graph.mjs';
 // The v2 parity ratchet (see "every REQ tag is enforced and tested"): requirement tags no v2 test names yet, and the day
 // it began. Each port lowers the number in the same commit.
 // (the number is a record, tools/starter/reviews/v2-untested.txt, that this audit lowers itself when fewer tags lack a
@@ -354,6 +355,9 @@ sweep('references point at real files, commands and skills', () => {
   // folders that work fills in, files tools create at runtime, and the starter folder's own files (tools/starter/)
   const RUNTIME = /^(outputs|inbox|sources|profiles|logs|src|app|lib|server|packages|data|site|\.cache|\.codex|\.claude|\.starter|tools\/hooks\/state|tools\/starter|docs\/(knowledge|plans|specs|releases|reviews|retired|incidents|feedback-inbox))(\/|$)|^tools\/(starter\.local|packs-registry)\.json$|^docs\/(codebase-map|tech-debt|glossary|legal-positions|brand-voice|fit-checklist|routines|starter-feedback|lessons)\.md$/;
   const real = p => { p = p.replace(/\/$/, ''); return exists(p) || provided.has(p) || RUNTIME.test(p); };
+  const texts = new Map(), textOf = script => { if (!texts.has(script)) { const file = abs(script), dir = path.dirname(file);
+    texts.set(script, importClosure(dir, [path.basename(file)]).map(r => read(path.join(dir, r))).join('\n')); } return texts.get(script); };
+  const commandIn = (script, word) => textOf(script).includes(`'${word}'`) || textOf(script).includes(`"${word}"`);
   // (every skill folder the project can use: with the engine in .anzuelo/engine, its skills are there and in
   // .anzuelo/local, not in the project's own skills folder. Lesson (a field report, 2026-11-10): in that layout the
   // engine's own skills were "does not exist" and the audit failed)
@@ -372,7 +376,9 @@ sweep('references point at real files, commands and skills', () => {
       if (cm && !real(cm[1])) fail.push(`${f}: \`${t}\`: ${cm[1]} does not exist`);
       // the word after the script is a subcommand only when the script dispatches on one and the word is no path here
       // (Lesson: `node .../continuity.mjs chapters outline.md` failed: "chapters" is a folder, the script has no commands)
-      else if (cm && cm[2] && exists(cm[1]) && !exists(cm[2])) { const src = read(abs(cm[1])); if (/argv\[2\]|\b(cmd|command|sub|mode)\s*===?\s*['"]/.test(src) && !src.includes(`'${cm[2]}'`) && !src.includes(`"${cm[2]}"`)) fail.push(`${f}: \`${t}\`: ${cm[1]} has no "${cm[2]}" command`); }
+      // (the command may live in a module the script loads, as hooks.mjs hands its commands to hooks-main.mjs and
+      // cli.mjs: the script and the modules it imports, followed through, are searched)
+      else if (cm && cm[2] && exists(cm[1]) && !exists(cm[2])) { const src = read(abs(cm[1])); if (/argv\[2\]|\b(cmd|command|sub|mode)\s*===?\s*['"]/.test(src) && !commandIn(cm[1], cm[2])) fail.push(`${f}: \`${t}\`: ${cm[1]} has no "${cm[2]}" command`); }
     }
     for (const m of text.matchAll(/\*\*([a-z][a-z0-9-]+)\*\* skill|\bthe ([a-z][a-z0-9]+(?:-[a-z0-9]+)+) skill\b/g))
       if (!skillNames.has(m[1] || m[2])) fail.push(`${f}: names the skill "${m[1] || m[2]}", which does not exist`);

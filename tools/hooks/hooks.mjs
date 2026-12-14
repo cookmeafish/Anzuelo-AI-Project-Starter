@@ -24,4 +24,7 @@ if (/[\\/]\.anzuelo[\\/]engine[\\/]tools[\\/]hooks[\\/]hooks\.mjs$/.test(here)) 
   const SCRATCH = /(?<![\w./-])\.cache\/(turn-notes\.md|answer[\w.-]*\.md)/g, put = process.stdout.write.bind(process.stdout);
   process.stdout.write = (chunk, ...rest) => put(typeof chunk === 'string' ? chunk.replace(SCRATCH, `${shown}/$1`) : chunk, ...rest);
 }
-await import('./hooks-main.mjs');
+// (the six hook events go to the light entry; every other command to the body. Two literal imports, so the engine's
+// import follower (engine-graph.mjs) lists entry.mjs and every upgrade copies it)
+if (['session', 'prompt', 'pretool', 'posttool', 'stop', 'subagentstop'].includes(process.argv[2])) await import('./entry.mjs');
+else await import('./hooks-main.mjs');
