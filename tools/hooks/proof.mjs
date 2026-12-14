@@ -6,7 +6,7 @@ import './hidewin.mjs'; // child processes start hidden (no console windows)
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { claimSentences } from './claims.mjs';
+import { claimSentences, pathKeyOf } from './claims.mjs';
 import { esc } from './settings.mjs';
 
 // io: { ROOT, read(abs), abs(rel), exists(rel), rel(p), match(p, globs), bornThisTurn(file, since), loadRequirements(),
@@ -94,7 +94,7 @@ export function makeProof(io) {
   }
   // The copies a command saves: { dest, srcs, git } for each cp / copy / Copy-Item part, and for each "git show
   // <rev>:<file> > <dest>" (git: the copy came from git, so it holds an earlier version whenever it was made).
-  const pathKey = s => rel(String(s || '').replace(/\\/g, '/')).replace(/\/+$/, '');
+  const pathKey = pathKeyOf(rel); // (the rel this factory was given: v2 passes its own root)
   function savedCopies(cmd) {
     const out = [];
     for (const part of shellParts(cmdHead(cmd)).parts) {

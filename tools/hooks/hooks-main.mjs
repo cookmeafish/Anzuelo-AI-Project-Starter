@@ -125,7 +125,9 @@ const PROOF = makeProof({ get ROOT() { return ROOT; }, read: (...a) => read(...a
   get LEARNED_NONE() { return LEARNED_NONE; }, get NOT_A_SOURCE() { return NOT_A_SOURCE; }, get NOTES_FILE() { return NOTES_FILE; } });
 // (the proof machinery, shared with engine v2: tools/hooks/proof.mjs)
 export const { ENFORCED, enforcedClaim, autoScopes, noteDirs, enforcementGaps, newProjectChecks, savedCopies, governedFiles, checkProof, COMPLAINT_DOESNT_HOLD, complaintDisproved, cmdHead, neverRan, shellParts } = PROOF;
-export const { NEVER_AGAIN, CHECK_FILE, TEST_FILE, requirementScripts, wordsOf, pathKey } = PROOF;
+export const { NEVER_AGAIN, CHECK_FILE, TEST_FILE, requirementScripts, wordsOf } = PROOF;
+import { pathKey } from './state.mjs'; // (the same formula as the factory's, from claims.mjs pathKeyOf)
+export { pathKey };
 import { WAKE_STATE, WAKE_KNOWN, isWakeTool, WAKE_ASK, WAKE_SAID, wakeFamily, wakeupsPending, watchersArmed, watcherLeft } from './wakeups.mjs';
 import { INJ_PLANTED, INJ_AIMED, INJ_WARNED } from './injection.mjs';
 export { isWakeTool, WAKE_ASK, wakeupsPending };
@@ -652,7 +654,7 @@ export function actionAttempts(entries) {
 // (IMPROVE_CLAIM, a claim that a change only makes projects better, and REPORTED, a claim that a lesson reached the
 // starter: in claims.mjs, shared with engine v2)
 // (the git-claim check, REQ: claim-checked (git): in claims.mjs, shared with engine v2)
-const GIT_IO = { root: ROOT, exists, pathKey: s => pathKey(s) };
+const GIT_IO = { root: ROOT, exists, pathKey };
 export { NOT_IN_GIT };
 export const gitHolds = (paths = []) => sharedGitHolds(paths, GIT_IO);
 const namedPaths = s => sharedNamedPaths(s, GIT_IO);

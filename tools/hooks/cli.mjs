@@ -6,7 +6,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { ROOT, DEFAULTS, abs, today, config, read, readJSON, CONFIG, exists, list, privateTermsPath, forbiddenTerms, esc, localDate } from './settings.mjs';
-import { STATE, setSession, stateName, writeState, pruneState, STATE_KEEP_DAYS, engineOf, envOf, absw, rel } from './state.mjs';
+import { STATE, setSession, stateName, writeState, pruneState, STATE_KEEP_DAYS, engineOf, envOf, absw, rel, pathKey } from './state.mjs';
+import { gitClaimContradicted } from './claims.mjs';
 import { syncAll, loadRequirements, syncTwin, isEngineCheck, writeIfChanged } from './sync.mjs';
 import { flushEngineWrites } from './enginewrites.mjs';
 import { v2Cli } from './v2cli.mjs';
@@ -134,7 +135,7 @@ export async function cli(cmd, H) {
   if (cmd === 'waive') { const [tag, ...why] = process.argv.slice(3); if (!tag || why.join(' ').trim().split(/\s+/).length < 3) { console.log('usage: node tools/hooks/hooks.mjs waive <name> "<the specific reason, a few words>"'); process.exit(2); }
     // A reason that says git has no earlier version is checked against git. Lesson: check-proven was waived with "the
     // template was never committed, so git holds no earlier version", while the last commit had the template.
-    const gitClaim = H.gitClaimContradicted(why.join(' '));
+    const gitClaim = gitClaimContradicted(why.join(' '), { root: ROOT, exists, pathKey });
     if (gitClaim) { console.log(`not waived: the reason says git has no earlier version, but git has commits (last: ${gitClaim.head})${gitClaim.had.length ? `, including ${gitClaim.had.join(', ')}` : ''}. Check with git log -- <file> and git show HEAD:<file>, then give the true reason (or name the file git never had).`); process.exit(2); }
     // (a guard that denies a tool call is not a Stop step: a waiver can't lift it, so say so instead of "waived". Lesson
     // (a field report): "waive no-overwrite" printed "waived", and the same rm was denied again, then retried)

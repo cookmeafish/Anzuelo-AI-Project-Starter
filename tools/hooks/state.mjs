@@ -4,10 +4,12 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { where, whereWrite, relOf } from './paths.mjs';
 import { read, abs, esc, config } from './settings.mjs';
+import { pathKeyOf } from './claims.mjs';
 
 export const STATE = where('tools/hooks/state');
 export const absw = p => whereWrite(p); // (where a write goes: an engine file changed for this project is its local copy)
 export const rel = p => relOf(p);
+export const pathKey = pathKeyOf(rel); // (the key a path is compared by: claims.mjs pathKeyOf)
 export const rulesText = () => read(abs('AGENTS.md')) || read(abs('CLAUDE.md')); // (CLAUDE.md: AGENTS.md's local twin)
 // (STARTER_ switches; the old KS_ names still read. Lesson: names from the starter's old name outlived the rename)
 export const envOf = n => process.env[`STARTER_${n}`] ?? process.env[`KS_${n}`];
