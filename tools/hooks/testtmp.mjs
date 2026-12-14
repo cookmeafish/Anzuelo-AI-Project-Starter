@@ -33,16 +33,16 @@ export function testDir(prefix = 'tmp-', { keep = false } = {}) {
   if (!keep) { MADE.add(d); hook(); }
   return d;
 }
-// A failed run's folder kept for a look, in <root>/failed/ (neither cleanup touches it), the newest `cap` kept. Lesson
-// (2026-11-12): a failing trial's sample was gone before it could be read.
+// A failed run's folder kept for a look, in <root>/failed/ (neither cleanup touches it), the newest `cap` of its label and 30 of the rest
+// kept. Lessons: a failing trial's sample was gone before it could be read; runs at once pruned each other's (2026-12-14).
 export const FAILED_ROOT = path.join(TEST_ROOT, 'failed');
 export function keepFailed(dir, label, cap = 3) {
   fs.mkdirSync(FAILED_ROOT, { recursive: true });
   const to = path.join(FAILED_ROOT, `${String(label).replace(/[^\w-]/g, '-')}-${new Date().toISOString().replace(/[:.]/g, '-')}`);
   try { fs.renameSync(dir, to); } catch { try { fs.cpSync(dir, to, { recursive: true }); rm(dir); } catch { return dir; } }
   MADE.delete(dir);
-  const all = fs.readdirSync(FAILED_ROOT).map(n => path.join(FAILED_ROOT, n)).sort((a, b) => { try { return fs.statSync(b).mtimeMs - fs.statSync(a).mtimeMs; } catch { return 0; } });
-  for (const old of all.slice(cap)) rm(old);
+  const all = fs.readdirSync(FAILED_ROOT).map(n => path.join(FAILED_ROOT, n)).sort((a, b) => { try { return fs.statSync(b).mtimeMs - fs.statSync(a).mtimeMs; } catch { return 0; } }), mine = p => path.basename(p).startsWith(path.basename(to).slice(0, -24));
+  for (const old of [...all.filter(mine).slice(cap), ...all.filter(p => !mine(p)).slice(cap * 10)]) rm(old);
   return to;
 }
 // Leftovers older than maxAgeMs (1 hour) under the root and each projects/<name>/ (not failed/). Returns how many were removed.

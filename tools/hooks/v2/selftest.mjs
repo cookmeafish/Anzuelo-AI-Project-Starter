@@ -4435,7 +4435,10 @@ report(!printed.length && logged.length === 2 && /Runbook: open docs\/playbooks\
     // push took four rounds)
     const u = s => ({ type: 'user', message: { role: 'user', content: s } }), a = s => ({ type: 'assistant', message: { content: [{ type: 'text', text: s }] } });
     const tp = rows => { const f = path.join(dir, `push-${Math.random().toString(36).slice(2)}.jsonl`); fs.writeFileSync(f, rows.map(r => JSON.stringify(r)).join('\n') + '\n'); return f; };
-    const push = (rows, prompt) => guard({ session_id: '', tool_name: 'Bash', tool_input: { command: 'gi' + 't push origin HEAD:main' }, transcript_path: tp(rows), prompt }, { ...config(), engine: 'v2' }) || '';
+    // (the OK logic is tested with the project's own forbidden commands left out: a project that refuses every push
+    // (forbiddenCommands) refuses it whatever the OK, its own case below. Lesson (2026-12-14, an upgrade round): in such a
+    // project this test failed on the refusal the project asked for)
+    const push = (rows, prompt, extra = {}) => guard({ session_id: '', tool_name: 'Bash', tool_input: { command: 'gi' + 't push origin HEAD:main' }, transcript_path: tp(rows), prompt }, { ...config(), engine: 'v2', forbiddenCommands: [], ...extra }) || '';
     const ok = {
       yes: push([u('ship the release'), a('Question for you: should I push the release to main now?'), u('yes')]),
       standing: push([u('yes, you have permission to git push whenever you can'), a('Done.'), u('carry on with the fixes')]),
@@ -4443,9 +4446,10 @@ report(!printed.length && logged.length === 2 && /Runbook: open docs\/playbooks\
       otherYes: push([a('Should I delete the old notes?'), u('yes')]),
       // (a standing OK given before 70 MB of later session still holds: the whole transcript is read, line by line)
       early: push([u('yes, you have permission to git push whenever you can'), ...Array.from({ length: 70 }, () => a('x'.repeat(1 << 20))), u('carry on')]),
+      localOnly: push([u('ship the release'), a('Question for you: should I push the release to main now?'), u('yes')], undefined, { forbiddenCommands: [{ pattern: '\\bgit\\s+push\\b', reason: 'This project is local only.' }] }),
     };
-    report(!ok.yes && !ok.standing && !ok.early && /REQ: (git-safety|outward-gate)/.test(ok.none) && /REQ: (git-safety|outward-gate)/.test(ok.otherYes),
-      'pretool: a push goes after a "yes" to the agent\'s own push question or a standing OK earlier in the session, however long the session; with neither, or a "yes" to another question, it is refused', JSON.stringify(Object.fromEntries(Object.entries(ok).map(([k, v]) => [k, v.slice(0, 60)]))));
+    report(!ok.yes && !ok.standing && !ok.early && /REQ: (git-safety|outward-gate)/.test(ok.none) && /REQ: (git-safety|outward-gate)/.test(ok.otherYes) && /REQ: forbidden-command/.test(ok.localOnly),
+      'pretool: a push goes after a "yes" to the agent\'s own push question or a standing OK earlier in the session, however long the session; with neither, or a "yes" to another question, it is refused; a project that forbids pushing refuses it even after a "yes"', JSON.stringify(Object.fromEntries(Object.entries(ok).map(([k, v]) => [k, v.slice(0, 60)]))));
   }
   const R = ROOT.replace(/\\/g, '/') + '/', g = 'gi' + 't ', base = { ...config(), engine: 'v2' };
   // (a protected file this test makes itself, so it exists in any project; removed at exit)
@@ -6071,12 +6075,18 @@ if (STARTER_REPO) { // (the starter's install and uninstall)
 // Lesson (2026-11-12): a failing trial's sample, said to be kept, was gone before it could be read)
 { const tt = new URL('../testtmp.mjs', import.meta.url).href;
   const child = code => spawnSync(process.execPath, ['--input-type=module', '-e', `import * as t from ${JSON.stringify(tt)}; ${code}`], { encoding: 'utf8' }).stdout.trim();
-  const kept = child(`const d = t.testDir('kf-'); (await import('node:fs')).writeFileSync(d + '/x.txt', 'x'); console.log(t.keepFailed(d, 'kftest'));`);
+  // (the cap is per label, so test runs at once never prune each other's folders: this run's label is its own.
+  // Lesson (2026-12-14, an upgrade round): six projects ran this test at once and one run's cap removed another's folder)
+  const L = `kftest${process.pid}`, other = `kfother${process.pid}`;
+  const kept = child(`const d = t.testDir('kf-'); (await import('node:fs')).writeFileSync(d + '/x.txt', 'x'); console.log(t.keepFailed(d, '${L}'));`);
   child('t.cleanDead(0);'); child('t.cleanDead(0);');
   const survived = !!kept && fs.existsSync(path.join(kept, 'x.txt'));
-  for (let i = 0; i < 4; i++) child(`const d = t.testDir('kf-'); console.log(t.keepFailed(d, 'kfcap'));`);
-  const left = fs.readdirSync(path.join(TEST_ROOT, 'failed'));
-  report(survived && left.length <= 3 && !fs.existsSync(kept), 'testtmp: a failed run\'s folder kept for a look survives its exit and later cleanups; only the newest 3 stay', { kept, survived, left }); }
+  const others = []; for (let i = 0; i < 4; i++) others.push(child(`const d = t.testDir('kf-'); console.log(t.keepFailed(d, '${other}'));`));
+  const keptAfterOthers = fs.existsSync(kept);
+  for (let i = 0; i < 3; i++) child(`const d = t.testDir('kf-'); console.log(t.keepFailed(d, '${L}'));`);
+  const mine = fs.readdirSync(path.join(TEST_ROOT, 'failed')).filter(n => n.startsWith(`${L}-`)), theirs = fs.readdirSync(path.join(TEST_ROOT, 'failed')).filter(n => n.startsWith(`${other}-`));
+  for (const n of [...mine, ...theirs]) fs.rmSync(path.join(TEST_ROOT, 'failed', n), { recursive: true, force: true });
+  report(survived && keptAfterOthers && mine.length === 3 && theirs.length === 3 && !fs.existsSync(kept), 'testtmp: a failed run\'s folder kept for a look survives its exit, later cleanups and other labels\' keeps; only the newest 3 of a label stay', JSON.stringify({ kept, survived, keptAfterOthers, mine: mine.length, theirs: theirs.length })); }
 // (a turn that only edited a scratch notes file outside the project and sent messages shows no ✅: nothing was checked.
 // Oversight, 2026-11-12: the released engine showed "checks passed" for it)
 { const scratch = path.join(os.tmpdir(), `notes-${process.pid}.md`);
