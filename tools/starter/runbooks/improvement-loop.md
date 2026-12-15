@@ -49,8 +49,8 @@ updatedInput) is fixed in place.
    hook settings are not in git): each cost a failed run. A new worktree has no `.cache/`: create it before sending
    any output there (2026-11-06: every step's redirect failed and the chain did not run). **While the chain runs, start
    the next task in the same turn:** every long suite runs on a frozen copy, never in the main folder, so editing there
-   is always safe: `node tools/starter/v2-sweep.mjs` freezes the folder as it is (uncommitted and new files included)
-   by default; never wait to edit because a run reads the main folder (2026-11-09: sweeps run there kept the next fix
+   is always safe: run a combined suite in a throwaway clone (`git clone` to a scratch folder, `git -C` there);
+   never wait to edit because a run reads the main folder (2026-11-09: sweeps run there kept the next fix
    waiting). Only the chain's timed steps (the v2 self-test and the selfcheck, which judge time limits) need a quiet
    machine: during them, read and edit but run no tests; watch the chain's step log (Monitor, until the selfcheck's
    PASS or a FAIL line) and resume test runs the moment they report. Never end the turn to wait for the chain

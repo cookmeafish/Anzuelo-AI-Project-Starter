@@ -17,7 +17,7 @@ F="$HOME/.anzuelo-frozen/rel-$SHA"
 [ -d "$F" ] || { echo "no frozen copy $F"; exit 1; }
 cd "$F"
 if [ -n "$(git status --porcelain -- tools/hooks/engine-proof.json)" ]; then
-  git add tools/hooks/engine-proof.json tools/starter/reviews/v2-failing.txt tools/starter/reviews/v2-untested.txt tools/starter/reviews/v2-retired.txt
+  git add tools/hooks/engine-proof.json tools/starter/reviews/v2-untested.txt tools/starter/reviews/v2-retired.txt
   git commit -q -m "$MSG"
 fi
 if git log -1 --format=%B | grep -qiE 'co-authored|generated with|claude'; then echo "AI credit in the proof commit: stopped"; exit 1; fi

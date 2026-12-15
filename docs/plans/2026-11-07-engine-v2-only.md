@@ -177,13 +177,19 @@ Measured 2026-11-07 on HEAD (corrections to the draft are marked):
         v2-retired.txt are skipped by name (a report() of a retired name counts as neither pass nor fail and is
         counted as retired; the scenarios still run until 1e deletes them). Check: `node tools/hooks/selfcheck.mjs`
         ALL PASS with 68 retired; the v2 suite unchanged.
-  - [ ] 1d-2 (chain steps dropped 2026-12-15; open: a release pair proves it, then v2-sweep.mjs, v2-failing.txt and
-        their tests retire) The release chain drops its v2-sweep step (frozen-chain.sh, two-chains.sh), since the old suite is that
+  - [x] 1d-2 (done 2026-12-15: the pair on 64d77d9b3 passed with one old-suite run less; v2-sweep.mjs, v2-failing.txt,
+        their tests and every reference retired; the push gate's "reads only the pushed proof" assertion kept as its own
+        test; the engine-cache capture test keeps its v2 case, a label only) The release chain drops its v2-sweep step (frozen-chain.sh, two-chains.sh), since the old suite is that
         sweep now; v2-sweep.mjs, v2-failing.txt and the v2 tests of them (selftest.mjs about lines 1550-1614, the
         engine-cache capture's v2 case at 124-135, the log-pruning names at 6212-6222) are retired or adjusted together.
         Check: a release pair passes and takes one old-suite run less.
   - [ ] 1d-3 Every user-requirements row keeps a v2 test: the audit check (tools/starter/reviews/v2-untested.txt is the
         start). Check: the audit fails on a row with no test.
+        (2026-12-15: the audit check exists, a ratchet, 95 tags left. Batches agreed with oversight: A, 6 guard rows
+        in the v2 guard table; B1 to B3, 40 engine check rows in tools/hooks/v2/rows-test.mjs, each test taking the row
+        as shipped so it fails when the row is taken out (rows-batch-check); C, 27 old-engine tags: 1 retired
+        (unresolved-carryover, user-requirements row 42), requirements-valid ported, the rest tested in D; D, 22 module
+        tags plus C's in 2 batches, each with a bite proof. Local AI tickets, Claude spot-checks samples.)
   - [ ] 1d-4 The old suite under 5 minutes (measure first: which scenarios cost the most).
 - [ ] 1e Delete hooks.mjs, the shadow, the switch, v1 docs and trial paths; update the 29 docs' paths. The upgrade
       removes files the starter no longer ships, after a backup.

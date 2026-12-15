@@ -465,7 +465,7 @@ sweep('every REQ tag is enforced and tested', () => {
   // (the real-turn contract, in the starter: each behavior names its fixture or why it waits. Plan real-turn suite, Task 3)
   if (exists('tools/starter/user-contract.md')) { const fxDir = abs('tools/starter/real-turns/fixtures'), fx = fs.existsSync(fxDir) ? fs.readdirSync(fxDir).filter(f => f.endsWith('.json')).map(f => f.slice(0, -5)) : []; fail.push(...contractProblems(read(abs('tools/starter/user-contract.md')), fx)); }
   if (isTemplate && exists('tools/hooks/v2/selftest.mjs')) {
-    const v2tests = read(abs('tools/hooks/v2/selftest.mjs')), untested = [...docTags].filter(t => !v2tests.includes(t));
+    const v2tests = read(abs('tools/hooks/v2/selftest.mjs')) + read(abs('tools/hooks/v2/rows-test.mjs')), untested = [...docTags].filter(t => !v2tests.includes(t));
     if (untested.length > V2_UNTESTED) fail.push(`${untested.length} requirement tags have no v2 test, more than the ${V2_UNTESTED} allowed (${V2_UNTESTED_FILE}): add the v2 test for the new one`);
     if (untested.length < V2_UNTESTED) { try { fs.writeFileSync(path.join(ROOT, V2_UNTESTED_FILE), `${untested.length}\n`); lowered.push(`${untested.length} requirement tags lack a v2 test now (was ${V2_UNTESTED}): ${V2_UNTESTED_FILE} lowered; commit it`); }
       catch { fail.push(`only ${untested.length} requirement tags lack a v2 test now: write ${untested.length} to ${V2_UNTESTED_FILE}`); } }

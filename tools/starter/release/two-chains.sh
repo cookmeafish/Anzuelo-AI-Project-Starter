@@ -41,7 +41,7 @@ pool() { if ! command -v powershell.exe > /dev/null 2>&1; then echo "$(date +%H:
 # (no leaks: chain B's copy goes on any exit, passed, failed or stopped; only the newest 3 frozen copies stay)
 # (chain B's full sweep output, last self-check log and any capture files go to the logs before its copy is removed, on
 # any exit, a stopped one too: removing the copy took them, and a chain B regression could not be explained. 2026-12-09)
-keepB() { B="$HOME/.anzuelo-frozen/rel-$KEY-r2/.cache"; [ -d "$B" ] && mkdir -p "$L/chainB-$KEY-cache" && cp -p "$B"/v2-sweep.txt "$B"/engine-cache-reused.*.txt "$B"/selfcheck-last.txt "$L/chainB-$KEY-cache/" 2>/dev/null; return 0; }
+keepB() { B="$HOME/.anzuelo-frozen/rel-$KEY-r2/.cache"; [ -d "$B" ] && mkdir -p "$L/chainB-$KEY-cache" && cp -p "$B"/engine-cache-reused.*.txt "$B"/selfcheck-last.txt "$L/chainB-$KEY-cache/" 2>/dev/null; return 0; }
 trap 'keepB; git -C "$REPO" worktree remove --force "$HOME/.anzuelo-frozen/rel-$KEY-r2" 2>/dev/null; git -C "$REPO" worktree prune; rm -rf "$TT"' EXIT
 for old in $(ls -dt "$HOME"/.anzuelo-frozen/rel-* 2>/dev/null | tail -n +4); do git -C "$REPO" worktree remove --force "$old" 2>/dev/null || rm -rf "$old"; done; git -C "$REPO" worktree prune
 # (the logs too: the newest 3 runs, an older failed one for 14 days. Plan no-leaks, Task 5)

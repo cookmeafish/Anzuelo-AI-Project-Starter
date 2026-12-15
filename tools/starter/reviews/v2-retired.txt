@@ -1,4 +1,4 @@
-# Listed old-suite tests (v2-failing.txt) that are not open work: retired by a dated user decision, or proven another way by a
+# Old-suite tests engine v2 does not run (tools/hooks/selfcheck.mjs skips them by name), not open work: retired by a dated user decision, or proven another way by a
 # named v2 self-test. One per line: name <TAB> kind and the triage row (tools/starter/reviews/2026-11-08-v2-triage.md).
 # Open = listed - these. Only names on the list belong here; a name that leaves the list leaves this file too.
 pretool: runbook-ledger: a helper launched after a runbook checklist was handed over gets it, with one evidence line per item	retired: 2026-11-05 docs/checks/user-requirements.md row 40 (done/skip record lines, quiet work); triage row 115

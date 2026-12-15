@@ -9532,13 +9532,8 @@ if (mineB() && (!TAGS || TAGS.includes('starter-tested'))) { // starter-tested: 
     // (a plan note after the tested commit is a record, not engine code: still covered)
     proof(c); commit('proof again'); fs.mkdirSync(path.join(dir, 'docs/plans'), { recursive: true }); fs.writeFileSync(path.join(dir, 'docs/plans/2026-01-01-x.md'), '# x\n');
     const pl = commit('a plan note'), planOk = guard(pl);
-    // (the list of tests v2 may fail: shrunk after the tested commit is a record; grown is not)
-    const lf = path.join(dir, 'tools/starter/reviews/v2-failing.txt'); fs.mkdirSync(path.dirname(lf), { recursive: true });
-    fs.writeFileSync(lf, 'test one\ntest two\n'); const l0 = commit('a list'); proof(l0); commit('proof of the list');
-    fs.writeFileSync(lf, 'test one\n'); const shrunk = guard(commit('the list shrank'));
-    fs.writeFileSync(lf, 'test one\ntest two\ntest three\n'); const grown = guard(commit('the list grew'));
     // (the count of tags with no v2 test, which the audit lowers itself: lowered is a record; raised is not)
-    fs.writeFileSync(lf, 'test one\ntest two\n'); const cf = path.join(dir, 'tools/starter/reviews/v2-untested.txt'); fs.writeFileSync(cf, '20\n');
+    const cf = path.join(dir, 'tools/starter/reviews/v2-untested.txt'); fs.mkdirSync(path.dirname(cf), { recursive: true }); fs.writeFileSync(cf, '20\n');
     const k0 = commit('a count'); proof(k0); commit('proof of the count');
     fs.writeFileSync(cf, '19\n'); const lowered = guard(commit('the count went down'));
     fs.writeFileSync(cf, '21\n'); const raised = guard(commit('the count went up'));
@@ -9548,10 +9543,10 @@ if (mineB() && (!TAGS || TAGS.includes('starter-tested'))) { // starter-tested: 
     fs.writeFileSync(rf, 'old one\tretired\n'); const retShrunk = guard(commit('the retired list shrank'));
     fs.writeFileSync(rf, 'old one\tretired\nold two\tretired\nold three\tretired\n'); const retGrown = guard(commit('the retired list grew'));
     report(/starter-tested/.test(none) && cleanA && dirty === null && recordsOnly && !/starter-tested/.test(proved) && /starter-tested[^\n]*changed 1 file/.test(changed) && !/starter-tested/.test(afterFail) && !/starter-tested/.test(del)
-      && /starter-tested[^\n]*never had its time limits judged[^\n]*\(v2:/.test(notedV2) && /starter-tested[^\n]*never had its time limits judged[^\n]*\(stop, v2:/.test(noSpeed) && !/starter-tested/.test(planOk) && !/starter-tested/.test(shrunk) && /starter-tested[^\n]*v2-failing\.txt/.test(grown)
+      && /starter-tested[^\n]*never had its time limits judged[^\n]*\(v2:/.test(notedV2) && /starter-tested[^\n]*never had its time limits judged[^\n]*\(stop, v2:/.test(noSpeed) && !/starter-tested/.test(planOk)
       && !/starter-tested/.test(lowered) && /starter-tested[^\n]*v2-untested\.txt/.test(raised) && !/starter-tested/.test(retShrunk) && /starter-tested[^\n]*v2-retired\.txt/.test(retGrown),
       'starter-tested: a push goes only for the commit the proof inside it names (or one differing only in the records), with its time limits judged; no proof, an engine change since, or time limits only noted beside other runs is refused; a failed run recorded later changes nothing',
-      JSON.stringify({ none: none.slice(0, 90), cleanA, dirty, recordsOnly, proved: proved.slice(0, 90), changed: changed.slice(0, 120), afterFail: afterFail.slice(0, 90), notedV2: notedV2.slice(0, 160), noSpeed: noSpeed.slice(0, 160), planOk: planOk.slice(0, 160), shrunk: shrunk.slice(0, 160), grown: grown.slice(0, 160), lowered: lowered.slice(0, 160), raised: raised.slice(0, 160) }));
+      JSON.stringify({ none: none.slice(0, 90), cleanA, dirty, recordsOnly, proved: proved.slice(0, 90), changed: changed.slice(0, 120), afterFail: afterFail.slice(0, 90), notedV2: notedV2.slice(0, 160), noSpeed: noSpeed.slice(0, 160), planOk: planOk.slice(0, 160),lowered: lowered.slice(0, 160), raised: raised.slice(0, 160) }));
   } finally { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); }
 }
 if (mineB() && (!TAGS || TAGS.includes('question-no-file'))) { // classifiers on real prompt shapes (field reports):

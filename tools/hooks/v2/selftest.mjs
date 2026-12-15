@@ -1196,6 +1196,8 @@ report(wrote.length === 0, 'end: with none routed, a runbook the turn wrote and 
     try { put('tools/hooks/requirements.json', '{ "requirements": [ { "tag": "x", '); broken = gaps(); put('tools/hooks/requirements.json', '{ "requirements": [] }'); valid = gaps(); fs.rmSync(rqf); none = gaps(); }
     finally { if (was === null) fs.rmSync(rqf, { force: true }); else fs.writeFileSync(rqf, was); }
     report(broken === 1 && valid === 0 && none === 0, 'requirements-valid: a requirements.json that does not parse is named at the end check, never read as no checks; a valid one or none is not', JSON.stringify({ broken, valid, none })); }
+  // (the engine's check rows, one test per tag, in their own module so each can be written and read alone)
+  await (await import('./rows-test.mjs')).rowTests({ report, acts, user, call, say, dir, put, BASE_OFF });
   // (the engine's own checks in requirements.json, one evaluator: the security review's report, a Spanish answer read
   // with English labels, a plain "does not apply: <reason>" line, and a headless waiver in the turn notes. Lesson (the
   // old suite under v2): v2 read one engine check, and the rest were never enforced)
@@ -1554,80 +1556,13 @@ report(wrote.length === 0, 'end: with none routed, a runbook the turn wrote and 
         const { globRx } = await import('./lib.mjs');
         const spec = JSON.parse(fs.readFileSync(new URL('../requirements.json', import.meta.url), 'utf8')).requirements.find(r => r.tag === 'security-code').when.changedContentMatches;
         const cov = p => spec.files.some(g => globRx(g).test(p)) && !(spec.ignore || []).some(g => globRx(g).test(p));
-        const tooling = ['tools/starter/v2-sweep.mjs', 'tools/starter/v2-replay.mjs', 'tools/always.mjs', 'tools/hooks/v2/lib.mjs', 'tools/trial.mjs'].filter(cov);
+        const tooling = ['tools/starter/v2-replay.mjs', 'tools/always.mjs', 'tools/hooks/v2/lib.mjs', 'tools/trial.mjs'].filter(cov);
         report(!tooling.length && cov('src/auth.js') && cov('tools/report.mjs'), 'security: the starter\'s own release and test tooling sets off no security review; a project\'s code, and its own tools, still do', JSON.stringify({ tooling }));
       }
-      // (the release chain's v2 sweep: a test failing under v2 that is not on the list fails it, a listed test that passes
-      // fails it, and the list is rewritten only to shrink)
-      // (the starter's own tool: a project has no tools/starter/, so the test runs only where it is. Lesson (a project,
-      // 2026-11-13): the v2 self-test, first run in a project, crashed here)
-      if (fs.existsSync(path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'starter', 'v2-sweep.mjs'))) {
-        const sw = testDir('v2sweep-'), list = path.join(sw, 'list.txt');
-        fs.writeFileSync(path.join(sw, 'r1.txt'), 'FAIL  stop: a  -> one\nPASS  stop: b\nFAIL  stop: c  -> x\nselfcheck: FAIL (1 passed, 2 failed)\n');
-        fs.writeFileSync(path.join(sw, 'r2.txt'), 'PASS  stop: a\nPASS  stop: b\nFAIL  stop: c  -> y\nFAIL  stop: d  -> z\nselfcheck: FAIL (2 passed, 2 failed)\n');
-        const { spawnSync } = await import('node:child_process');
-        const tool = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'starter', 'v2-sweep.mjs');
-        const run = (...a) => spawnSync(process.execPath, [tool, ...a], { encoding: 'utf8', env: { ...process.env, V2_SWEEP_LIST: list } });
-        const wrote = run('--from', path.join(sw, 'r1.txt'), '--write').status, same = run('--from', path.join(sw, 'r1.txt')), worse = run('--from', path.join(sw, 'r2.txt')), grow = run('--from', path.join(sw, 'r2.txt'), '--write');
-        // (a run where a listed test passes and nothing new fails passes, and takes that test off the list. Oversight,
-        // 2026-11-09: chains failed only because ports made listed tests pass)
-        fs.writeFileSync(path.join(sw, 'r3.txt'), 'PASS  stop: a\nPASS  stop: b\nFAIL  stop: c  -> y\nselfcheck: FAIL (2 passed, 1 failed)\n');
-        // (and the retired file beside the list follows it: a name off the list leaves it, and the summary counts open and
-        // retired. Oversight, 2026-11-10)
-        // (a name retired twice counts once and keeps its first line. Lesson (2026-12-09): two repeated names made the
-        // summary say "-1 open")
-        fs.writeFileSync(path.join(sw, 'v2-retired.txt'), '# retired\nstop: a\tretired: a dated decision\nstop: c\tretired: another\nstop: c\tretired: the same again\n');
-        const shrink = run('--from', path.join(sw, 'r3.txt')), shrunk = fs.readFileSync(list, 'utf8').split('\n').filter(l => l && !l.startsWith('#'));
-        const retiredLeft = fs.readFileSync(path.join(sw, 'v2-retired.txt'), 'utf8').split('\n').filter(l => l && !l.startsWith('#')).map(l => l.split('\t')[0]);
-        report(shrink.status === 0 && JSON.stringify(shrunk) === '["stop: c"]' && /taken off the list \(2 -> 1\)/.test(shrink.stdout) && worse.status === 1
-          && JSON.stringify(retiredLeft) === '["stop: c"]' && /1 on the list: 0 open, 1 retired/.test(shrink.stdout),
-          'chain: a sweep where a listed test passes and nothing new fails passes and takes that test off the list (and off the retired file, counting open and retired); a new failure still fails it and leaves the list as it was', JSON.stringify({ shrink: shrink.status, shrunk, retiredLeft, out: shrink.stdout.slice(0, 300) }));
-        // (the totals come from the suite's own last summary line, never from a nested run's summary quoted inside a FAIL
-        // line's detail; with no own summary line the run did not finish. Lesson (2026-12-09): sweeps reported "231
-        // passed" for a full run of 1,679, read from the engine-cache test's failure detail)
-        fs.writeFileSync(path.join(sw, 'r4.txt'), 'PASS  stop: a\nFAIL  stop: c  -> nested: selfcheck: FAIL (231 passed, 2 failed)\nselfcheck: FAIL (1 passed, 1 failed)\n');
-        fs.writeFileSync(path.join(sw, 'r5.txt'), 'PASS  stop: a\nFAIL  stop: c  -> nested: selfcheck: FAIL (231 passed, 2 failed)\n');
-        const own = run('--from', path.join(sw, 'r4.txt')), cut = run('--from', path.join(sw, 'r5.txt'));
-        report(own.status === 0 && /PASS \(1 passed, 1 failed;/.test(own.stdout) && cut.status === 2 && /printed no total line/.test(cut.stderr),
-          'chain: the sweep\'s totals come from the suite\'s own summary line, not a nested summary quoted in a failure; with none, the run did not finish', JSON.stringify({ own: [own.status, own.stdout.slice(-200)], cut: [cut.status, (cut.stderr || '').slice(0, 200)] }));
-        // (the sweep runs on a frozen copy of the folder as it is now, uncommitted and new files included, so the main folder
-        // stays free to edit; inside a frozen copy it runs in place)
-        const repo = path.join(sw, 'repo'), frozenBase = path.join(sw, 'frozen'), g = (a, cwd = repo) => spawnSync('git', a, { cwd, encoding: 'utf8' });
-        fs.mkdirSync(path.join(repo, 'tools/starter'), { recursive: true }); fs.copyFileSync(tool, path.join(repo, 'tools/starter/v2-sweep.mjs'));
-        fs.mkdirSync(path.join(repo, 'tools/hooks'), { recursive: true }); fs.copyFileSync(path.join(path.dirname(tool), '..', 'hooks', 'hidewin.mjs'), path.join(repo, 'tools/hooks/hidewin.mjs')); // (the sweep starts its runs hidden)
-        fs.writeFileSync(path.join(repo, 'engine.mjs'), 'v1\n');
-        g(['init', '-q']); g(['add', '-A']); g(['-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '-m', 'base']);
-        fs.writeFileSync(path.join(repo, 'engine.mjs'), 'v2 uncommitted\n'); fs.writeFileSync(path.join(repo, 'new-file.mjs'), 'new\n');
-        const fz = (cwd) => spawnSync(process.execPath, ['tools/starter/v2-sweep.mjs', '--freeze-only'], { cwd, encoding: 'utf8', env: { ...process.env, V2_SWEEP_FROZEN: frozenBase } }).stdout.trim();
-        const fdir = fz(repo), rd = f => { try { return fs.readFileSync(path.join(fdir, f), 'utf8').replace(/\r\n/g, '\n'); } catch { return null; } }; // (git may check out with Windows line endings)
-        const froze = { engine: rd('engine.mjs'), added: rd('new-file.mjs'), inPlace: fdir && fs.existsSync(fdir) ? fz(fdir) : null };
-        fs.writeFileSync(path.join(repo, 'engine.mjs'), 'edited during the run\n');
-        froze.after = rd('engine.mjs');
-        froze.branch = g(['rev-parse', '--abbrev-ref', 'HEAD'], fdir).stdout.trim(); // (on a branch: a clone of a detached copy cannot pull)
-        g(['worktree', 'remove', '--force', fdir]);
-        // (a finished run leaves no copy behind; a failed one keeps its copy until the next failed run replaces it)
-        fs.writeFileSync(path.join(repo, 'suite.mjs'), "console.log(require('fs').existsSync('fail.flag') ? 'FAIL  stop: new\\nselfcheck: FAIL (0 passed, 1 failed)' : 'PASS  stop: x\\nselfcheck: ALL PASS (1 passed, 0 failed)')\n");
-        fs.renameSync(path.join(repo, 'suite.mjs'), path.join(repo, 'suite.cjs'));
-        const sweepRun = () => spawnSync(process.execPath, ['tools/starter/v2-sweep.mjs'], { cwd: repo, encoding: 'utf8', env: { ...process.env, V2_SWEEP_FROZEN: frozenBase, V2_SWEEP_SUITE: 'suite.cjs', V2_SWEEP_LIST: path.join(sw, 'empty-list.txt') } });
-        const copies = () => fs.readdirSync(frozenBase).filter(n => n.startsWith('sweep-'));
-        // (a killed run's copy, older than any live run, goes at the next start)
-        const stale = path.join(frozenBase, 'sweep-killed'); fs.mkdirSync(stale, { recursive: true }); const old = (Date.now() - 4 * 3600_000) / 1000; fs.utimesSync(stale, old, old);
-        const passRun = sweepRun(); froze.afterPass = copies().length; froze.passStatus = passRun.status;
-        fs.writeFileSync(path.join(repo, 'fail.flag'), '1');
-        sweepRun(); const first = copies(); sweepRun(); const second = copies();
-        froze.afterFail = first.length; froze.afterTwoFails = second.length; froze.replaced = second[0] !== first[0];
-        for (const n of second) g(['worktree', 'remove', '--force', path.join(frozenBase, n)]);
-        fs.rmSync(sw, { recursive: true, force: true });
-        report(froze.engine === 'v2 uncommitted\n' && froze.added === 'new\n' && froze.inPlace === 'in place' && froze.after === 'v2 uncommitted\n' && froze.branch === 'v2-sweep'
-          && froze.passStatus === 0 && froze.afterPass === 0 && froze.afterFail === 1 && froze.afterTwoFails === 1 && froze.replaced,
-          'chain: the v2 sweep runs on a frozen copy holding the uncommitted and new files, which edits in the main folder do not reach; inside a frozen copy it runs in place; a passing run leaves no copy, and only the last failed run\'s copy is kept', JSON.stringify({ ...froze, fdir }));
-        // (the sweep's run under v2 fails by design, so the push gate reads no record a run on this machine writes: only
-        // the proof inside the pushed commit, whatever the engine)
-        const gg = fs.readFileSync(path.resolve(path.dirname(tool), '..', 'hooks', 'git-guard.mjs'), 'utf8');
-        const gated = !/selftest\.json|STARTER_ENGINE/.test(gg) && /proofCovers\(/.test(gg);
-        report(gated && wrote === 0 && same.status === 0 && worse.status === 1 && /not on the list[\s\S]*- stop: d/.test(worse.stdout) && /^detail: FAIL {2}stop: d {2}-> z$/m.test(worse.stdout) && !/^detail: FAIL {2}stop: c/m.test(worse.stdout) && /pass now[\s\S]*- stop: a/.test(worse.stdout) && grow.status === 1,
-          'chain: the v2 sweep fails on a new v2 failure, printing its detail line, and on a listed test that passes now; its list only shrinks; the push gate reads only the pushed commit\'s proof, no record a run writes', JSON.stringify({ wrote, same: same.status, worse: worse.status, grow: grow.status }));
-      }
+      // (the push gate reads no record a run on this machine writes: only the proof inside the pushed commit, whatever
+      // the engine. Kept from the retired v2 sweep's test, plan engine-v2-only 1d-2)
+      if (STARTER_REPO) { const gg = fs.readFileSync(path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'git-guard.mjs'), 'utf8');
+        report(!/selftest\.json|STARTER_ENGINE/.test(gg) && /proofCovers\(/.test(gg), 'chain: the push gate reads only the pushed commit\'s proof, no record a run on this machine writes, whatever the engine', ''); }
       // (replays read transcripts line by line in chunks, so no session is skipped for its size: the reader gives the
       // same lines at any chunk size, a character split across chunks included, and no replay tool reads a transcript
       // into one string. Lesson: an 833 MB session went past Node's largest string and a replay left it out)
@@ -5395,7 +5330,8 @@ if (STARTER_REPO) { // (the starter's install and uninstall)
     for (const m of t.matchAll(/from '(\.\.?)\/([\w-]+)\.mjs'/g)) { const inV2 = f.startsWith(here + path.sep) && m[1] === '.'; if (inV2 || m[2] === 'hooks' || m[2] === 'selftest') continue; baseNames.add(m[2]); follow(base(m[2])); } };
   for (const f of fs.readdirSync(here).filter(f => f.endsWith('.mjs') && f !== 'selftest.mjs')) follow(v2(f));
   const parts = { guard: [v2('guard.mjs'), v2('midturn.mjs')], reminder: [v2('start.mjs')], base: [...baseNames].filter(n => fs.existsSync(base(n))).sort().map(base) };
-  parts.end = fs.readdirSync(here).filter(f => f.endsWith('.mjs') && f !== 'selftest.mjs' && !Object.values(parts).flat().includes(v2(f))).map(v2);
+  // (test modules beside selftest.mjs, such as rows-test.mjs, are tests, not engine: never counted)
+  parts.end = fs.readdirSync(here).filter(f => f.endsWith('.mjs') && f !== 'selftest.mjs' && !f.endsWith('-test.mjs') && !Object.values(parts).flat().includes(v2(f))).map(v2);
   // (base: 3,500 from 2026-11-10, set once for the whole move of the old engine's rules into shared modules, which takes
   // the same lines out of hooks.mjs; oversight's decision, no raise asked during the move, a ratchet at step 1e. ALL
   // counts v2's own files only, guard, reminder and end, and stays 6,000. It had been 2,600 and counted base in ALL)
@@ -6219,8 +6155,8 @@ if (STARTER_REPO) { // (the starter's install and uninstall)
   // (a pruned run takes chain B's step logs and kept evidence with it, chainB-<key>-<step>.txt and chainB-<key>-cache/,
   // never those of a run whose key goes on from it (<key>-r2). Review, 2026-12-09: they were never pruned)
   { const lm = await import('../../starter/leaks.mjs'), ld = testDir('chainev-'), day = 864e5, now = Date.now();
-    const mk = (k, text, age, done = true) => { const t = (now - age) / 1000; for (const f of [`two-chains-${k}.txt`, `chain-${k}.log`, `chainB-${k}-v2-sweep.mjs.txt`]) { fs.writeFileSync(path.join(ld, f), f.endsWith('.txt') && f.startsWith('two') ? text : 'x'); fs.utimesSync(path.join(ld, f), t, t); }
-      if (done) fs.writeFileSync(path.join(ld, `two-chains-${k}.done`), ''); fs.mkdirSync(path.join(ld, `chainB-${k}-cache`)); fs.writeFileSync(path.join(ld, `chainB-${k}-cache`, 'v2-sweep.txt'), 'x'); };
+    const mk = (k, text, age, done = true) => { const t = (now - age) / 1000; for (const f of [`two-chains-${k}.txt`, `chain-${k}.log`, `chainB-${k}-trial.mjs.txt`]) { fs.writeFileSync(path.join(ld, f), f.endsWith('.txt') && f.startsWith('two') ? text : 'x'); fs.utimesSync(path.join(ld, f), t, t); }
+      if (done) fs.writeFileSync(path.join(ld, `two-chains-${k}.done`), ''); fs.mkdirSync(path.join(ld, `chainB-${k}-cache`)); fs.writeFileSync(path.join(ld, `chainB-${k}-cache`, 'selfcheck-last.txt'), 'x'); };
     for (const [k, a] of [['p1', 0.1], ['p2', 0.2], ['p3', 0.3]]) mk(k, 'TWO-CHAINS DONE\nBOTH PASS', a * day);
     mk('old', 'TWO-CHAINS DONE\nBOTH PASS', 9 * day); mk('old-r2', 'before A', 0.05 * day, false);
     lm.pruneChainLogs(ld, now); const left = fs.readdirSync(ld);
@@ -6229,7 +6165,7 @@ if (STARTER_REPO) { // (the starter's install and uninstall)
     // with the first run's, and the test used a name the script never wrote)
     const tc = fileURLToPath(new URL('../../starter/release/two-chains.sh', import.meta.url)), sh = fs.readFileSync(tc, 'utf8'), names = [...sh.matchAll(/chainB-\$(\w+)-/g)].map(m => m[1]);
     const free = spawnSync('bash', [tc, 'abc', 'retry'], { encoding: 'utf8', env: { ...process.env, HOME: testDir('chainhome-') } });
-    report(!left.some(f => f.startsWith('chainB-old-') && !f.startsWith('chainB-old-r2-')) && left.includes('chainB-old-r2-cache') && left.includes('chainB-old-r2-v2-sweep.mjs.txt') && left.includes('chainB-p1-cache') && names.length >= 2 && names.every(n => n === 'KEY') && /chainB-\$KEY-\$\(basename \$step\)\.txt/.test(sh) && (free.status === 2 || free.error?.code === 'ENOENT'), // (no bash on the PATH (Windows without Git Bash): that one check is skipped, the names are still read)
+    report(!left.some(f => f.startsWith('chainB-old-') && !f.startsWith('chainB-old-r2-')) && left.includes('chainB-old-r2-cache') && left.includes('chainB-old-r2-trial.mjs.txt') && left.includes('chainB-p1-cache') && names.length >= 2 && names.every(n => n === 'KEY') && /chainB-\$KEY-\$\(basename \$step\)\.txt/.test(sh) && (free.status === 2 || free.error?.code === 'ENOENT'), // (no bash on the PATH (Windows without Git Bash): that one check is skipped, the names are still read)
       'leaks: a pruned run takes chain B\'s step logs (named by the run\'s key, as two-chains.sh writes them) and kept evidence folder with it, never a rerun\'s (r<N>, the only rerun name allowed)', JSON.stringify({ left: left.filter(f => /old/.test(f)), names, free: free.status })); }
   // (every script a release chain runs as a step, and each long-output entry script, makes its stdout and stderr
   // blocking first, so process.exit() never cuts its tail; and that works: a child whose reader waits cannot exit before
