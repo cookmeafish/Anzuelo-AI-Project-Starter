@@ -166,6 +166,25 @@ Measured 2026-11-07 on HEAD (corrections to the draft are marked):
         pair at the end. The event dispatch is 1c's second half.
 - [ ] 1d Tests: port each scenario for behavior v2 keeps, unpinned; delete v1-only ones. Every user-requirements row
       keeps a v2 test (audit check). The `engine` key and STARTER_ENGINE are gone; the suite runs under 5 minutes.
+      Notes (2026-12-14): the release chain's v2-sweep already runs the old suite under v2: 1682 pass, 68 fail, and all
+      68 already have a recorded decision in tools/starter/reviews/v2-retired.txt (48 retired by a dated user decision,
+      20 proven by a named v2 test). So nothing is left to port, and the delete calls are made. No project sets
+      "engine": "v1". Deleting the 68 by hand in a 10,600-line file is fiddly (a bracket-matching reference script broke
+      it; tools/starter/1d check idea: deleted names gone, 1,362 other names kept, file loads), so the deletion waits
+      for 1e, which removes the old engine's code anyway.
+  - [x] 1d-1 (done 2026-12-15: 1683 passed, 68 retired; STARTER_ENGINE=v1 still 1752; a whole run fails when a name
+        on the retired list is no test that ran, which replaces v2-sweep's "only shrinks" check) The old suite runs under v2 by default (selfcheck.mjs: `STARTER_ENGINE ||= 'v2'`); the names in
+        v2-retired.txt are skipped by name (a report() of a retired name counts as neither pass nor fail and is
+        counted as retired; the scenarios still run until 1e deletes them). Check: `node tools/hooks/selfcheck.mjs`
+        ALL PASS with 68 retired; the v2 suite unchanged.
+  - [ ] 1d-2 (chain steps dropped 2026-12-15; open: a release pair proves it, then v2-sweep.mjs, v2-failing.txt and
+        their tests retire) The release chain drops its v2-sweep step (frozen-chain.sh, two-chains.sh), since the old suite is that
+        sweep now; v2-sweep.mjs, v2-failing.txt and the v2 tests of them (selftest.mjs about lines 1550-1614, the
+        engine-cache capture's v2 case at 124-135, the log-pruning names at 6212-6222) are retired or adjusted together.
+        Check: a release pair passes and takes one old-suite run less.
+  - [ ] 1d-3 Every user-requirements row keeps a v2 test: the audit check (tools/starter/reviews/v2-untested.txt is the
+        start). Check: the audit fails on a row with no test.
+  - [ ] 1d-4 The old suite under 5 minutes (measure first: which scenarios cost the most).
 - [ ] 1e Delete hooks.mjs, the shadow, the switch, v1 docs and trial paths; update the 29 docs' paths. The upgrade
       removes files the starter no longer ships, after a backup.
 - [ ] Run `node tools/hooks/v2/selftest.mjs` and the full chain. Expected: 0 failed, and the grep in "Done when" empty.

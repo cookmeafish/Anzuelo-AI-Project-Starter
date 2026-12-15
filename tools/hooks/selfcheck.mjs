@@ -10,8 +10,14 @@
 //   node tools/hooks/selfcheck.mjs --explain "<scenario name>"  every check that fires for that scenario, with what satisfies it
 //   node tools/hooks/selfcheck.mjs --contract   the project's own hooks ("externalHooks") still read what the engine prints
 // Add a scenario for every new REQ tag (project-rule skill): one where the rule is skipped, one where it is followed.
-// These scenarios test the old engine (v1), so they pin it; tools/hooks/v2/selftest.mjs tests v2, the default.
-process.env.STARTER_ENGINE ||= 'v1';
+// These scenarios run under engine v2, the only one projects use (plan engine-v2-only, 1d-1); STARTER_ENGINE=v1 still
+// runs them under the old engine until 1e removes it. The tests v2 retired (tools/starter/reviews/v2-retired.txt) are
+// skipped by name under v2.
+process.env.STARTER_ENGINE ||= 'v2';
+// (each scenario is its own project: a project root or v2 state switch inherited from the caller would point the v2 hooks
+// at another folder, as real-turns, trial and upgrade already guard. Lesson (1d-1): run from the v2 self-test, which sets
+// ANZUELO_ROOT for itself, 13 stop scenarios checked the wrong project)
+for (const k of ['ANZUELO_ROOT', 'V2_NO_SNAPSHOT', 'V2_NO_STATE']) delete process.env[k];
 import { blockingStdio } from './hidewin.mjs'; // child processes start hidden (no console windows)
 blockingStdio(); // (stdout and stderr blocking: process.exit() never cuts long output; see hidewin.mjs)
 import { testDir, TEST_ROOT, cleanOld, cleanDead, stopIfAsked, watchStop } from './testtmp.mjs'; // fixtures under one temp root, removed at exit
@@ -3010,7 +3016,11 @@ const VERBOSE = process.argv.includes('--verbose') || process.argv.includes('--s
 // (self-tests this run starts, in fixtures, print every line: the tests read their PASS lines)
 process.env.SELFCHECK_VERBOSE = '1';
 const LOG_LINES = [];
-const report = (ok, name, why = '') => { stopIfAsked(); if (ok) PASSED.push(name); else { FAILED.push(name); FAIL_LINES.push(`FAIL  ${name}  -> ${why}`); } ok ? pass++ : fail++; const line = `${ok ? 'PASS' : 'FAIL'}  ${name}${ok ? '' : '  -> ' + why}`; LOG_LINES.push(line); if (!ok || VERBOSE) console.log(line); };
+// (under v2, a test v2 retired (tools/starter/reviews/v2-retired.txt, each with its dated decision or the v2 test that
+// proves it) is neither passed nor failed: it is listed as retired. Plan engine-v2-only 1d-1; 1e deletes them)
+const RETIRED_V2 = process.env.STARTER_ENGINE === 'v2' ? (() => { try { return new Set(fs.readFileSync(path.join(ROOT, 'tools/starter/reviews/v2-retired.txt'), 'utf8').split(/\r?\n/).filter(l => l && !l.startsWith('#')).map(l => l.split('\t')[0].trim())); } catch { return new Set(); } })() : new Set();
+const RETIRED_SEEN = [];
+const report = (ok, name, why = '') => { stopIfAsked(); if (RETIRED_V2.has(name)) { RETIRED_SEEN.push(name); return; } if (ok) PASSED.push(name); else { FAILED.push(name); FAIL_LINES.push(`FAIL  ${name}  -> ${why}`); } ok ? pass++ : fail++; const line = `${ok ? 'PASS' : 'FAIL'}  ${name}${ok ? '' : '  -> ' + why}`; LOG_LINES.push(line); if (!ok || VERBOSE) console.log(line); };
 function applyEdits(dir, edits, when = Date.now() - 3600_000) { for (const [p, fn] of Object.entries(edits || {})) { const f = path.join(dir, p); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, fn(fs.existsSync(f) ? fs.readFileSync(f, 'utf8') : '')); fs.utimesSync(f, when / 1000, when / 1000); } }
 // The fit checklist filled the way setup fills it: what is in the project is "add", the rest "skip", each with its own
 // reason that answers the survey's signals (node tools/fit.mjs --json). Extra decisions override single rows.
@@ -10410,10 +10420,10 @@ if (mineB() && (!TAGS || TAGS.includes('answer-traced'))) { // cited claims: an 
     JSON.stringify({ caught, fair, answer, commit }));
 }
 // the helpers' results, as if this process had run them (their lines, their passes for the COVERS check below)
-if (HELPER) { console.log(`SHARD ${pass} ${fail} ${skipped}`); process.exit(0); } // a helper's share is done
+if (HELPER) { for (const n of RETIRED_SEEN) console.log(`RETIRED  ${n}`); console.log(`SHARD ${pass} ${fail} ${skipped}`); process.exit(0); } // a helper's share is done (its retired names too)
 for (const [k, { out, code }] of (await Promise.all(helpers)).entries()) {
   const lines = out.split(/\r?\n/), done = lines.map(l => /^SHARD (\d+) (\d+) (\d+)$/.exec(l)).find(Boolean);
-  for (const l of lines) { const m = /^(PASS|FAIL)  (.*?)(?:  -> .*)?$/.exec(l); if (!m) continue; LOG_LINES.push(l); if (m[1] === 'FAIL' || VERBOSE) console.log(l); if (m[1] === 'PASS') { pass++; PASSED.push(m[2]); } else { fail++; FAILED.push(m[2]); FAIL_LINES.push(l); } }
+  for (const l of lines) { if (l.startsWith('RETIRED  ')) { RETIRED_SEEN.push(l.slice(9)); continue; } const m = /^(PASS|FAIL)  (.*?)(?:  -> .*)?$/.exec(l); if (!m) continue; LOG_LINES.push(l); if (m[1] === 'FAIL' || VERBOSE) console.log(l); if (m[1] === 'PASS') { pass++; PASSED.push(m[2]); } else { fail++; FAILED.push(m[2]); FAIL_LINES.push(l); } }
   if (done) skipped += Number(done[3]); else report(false, `self-test helper ${k + 1} finished its share`, `exit ${code}: ${out.trim().split(/\r?\n/).slice(-5).join(' | ').slice(0, 500)}`);
 }
 // bench writes the hooks' caches (they hold no session state), so each timed run after an upgrade or in a fresh copy
@@ -10612,7 +10622,10 @@ if (REUSE) modeNote = `; ${reusedCount} engine scenarios and the engine's other 
 if (REUSE && !SMOKE_DONE && STAMP && WHOLE_RUN && !engineFailed.length) recordPass(`smoke:${STAMP}`, { passed: enginePassed, smoke: true });
 else if (STAMP && PLAIN_RUN) modeNote = engineFailed.length ? '; full run, engine tests failed, so nothing was recorded for reuse'
   : recordPass(STAMP, { passed: enginePassed, node: process.versions.node, platform: process.platform, day: localDay() }) ? `; full run, its ${enginePassed} engine passes recorded: the next run with this engine reuses them` : '; full run (the reuse cache could not be written)';
-const summary = `selfcheck: ${fail ? 'FAIL' : 'ALL PASS'}${TAGS ? ` for ${TAGS.join(', ')}` : ''} (${pass} passed, ${fail} failed${skipped ? `, ${skipped} skipped: packs not installed here` : ''}${modeNote})`;
+// (in a whole run, every retired name must still be a test that ran: a renamed or deleted one leaves the list, so the
+// list never covers a test it does not name. It replaces v2-sweep's "only shrinks" check, plan engine-v2-only 1d-1)
+if (!TAGS && RETIRED_V2.size) { const unseen = [...RETIRED_V2].filter(n => !RETIRED_SEEN.includes(n)); report(!unseen.length, 'retired-for-v2: every name in tools/starter/reviews/v2-retired.txt is a test that ran (take a renamed or deleted one off the list)', `${unseen.length} not seen: ${unseen.slice(0, 3).join(' || ')}`); }
+const summary = `selfcheck: ${fail ? 'FAIL' : 'ALL PASS'}${TAGS ? ` for ${TAGS.join(', ')}` : ''} (${pass} passed, ${fail} failed${skipped ? `, ${skipped} skipped: packs not installed here` : ''}${RETIRED_SEEN.length ? `, ${RETIRED_SEEN.length} retired for v2` : ''}${modeNote})`;
 // (a whole run keeps the one before it as selfcheck-prev.txt and names the tests that ran then and not now, so a lower
 // count is a diff of two saved lists. Lesson (2026-11-06): finding which tests a run had dropped took a second full run)
 let dropped = [];

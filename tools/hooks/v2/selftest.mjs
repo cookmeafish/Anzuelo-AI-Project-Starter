@@ -5543,7 +5543,8 @@ if (STARTER_REPO) { // (the starter's install and uninstall)
     // (the scenarios take turns on a few fixture copies instead of a fresh copy each: every file made and deleted on
     // Windows leaves kernel pool behind. Lesson (oversight, 2026-11-11): each release chain left 1.5 GB more paged pool)
     const copies = (() => { try { return fs.readFileSync(copiesF, 'utf8').split('\n').filter(Boolean).reduce((a, l) => a + Number(l.split('\t').pop()), 0); } catch { return -1; } })();
-    const ran = Number(/\((\d+) passed/.exec(run.stdout || '')?.[1] || 0);
+    // (retired scenarios still run and use a copy, so they count as run too: plan engine-v2-only 1d-1)
+    const ran = Number(/\((\d+) passed/.exec(run.stdout || '')?.[1] || 0) + Number(/(\d+) retired for v2/.exec(run.stdout || '')?.[1] || 0);
     // (and each copy leaves out the generated skill copies, kept beside the base: measured 2026-11-12, a full run held
     // +456 MB of kernel pool with them in every copy, +51 MB without, in the same time)
     const sc = (() => { try { return fs.readFileSync(path.join(repoT, 'tools/hooks/selfcheck.mjs'), 'utf8'); } catch { return ''; } })();
@@ -6245,7 +6246,7 @@ if (STARTER_REPO) { // (the starter's install and uninstall)
     const of = path.join(testDir('stdio-'), 'o.txt'), fd = fs.openSync(of, 'w'), toFile = spawnSync(process.execPath, ['--input-type=module', '-e', `const H = await import(${hw}); console.log(H.blockingStdio())`], { stdio: ['ignore', fd, fd], encoding: 'utf8' }); fs.closeSync(fd);
     const fileOut = fs.readFileSync(of, 'utf8').trim(); // (stdout and stderr both a file: nothing made blocking, no throw; no shell, so Windows runs it too)
     report(safe === 1 && hit.join() === 'pipe' && toFile.status === 0 && fileOut === '0', 'chain: blockingStdio makes only a pipe blocking: a terminal, a file, a stream with no handle or setBlocking, a throwing one or none is left alone, never a throw', JSON.stringify({ safe, hit, status: toFile.status, fileOut, err: String(toFile.stderr).slice(0, 200) }));
-    report(steps.length >= 6 && !open.length && (WIN || blocked.code === 1 && blocked.summary && blocked.lines > 30000 && blocked.waiting > 0 && blocked.alive === true && !plain.summary),
+    report(steps.length >= 5 && !open.length && (WIN || blocked.code === 1 && blocked.summary && blocked.lines > 30000 && blocked.waiting > 0 && blocked.alive === true && !plain.summary),
       'chain: every chain step and long-output entry script blocks its stdio first; a blocking child waits for its reader and keeps every line, a plain one loses its summary', JSON.stringify({ steps: steps.length, open, blocked, plain })); }
   // (the newest passed pair's logs are the release evidence: never pruned, whatever came after; an older passed one goes)
   { const lm = await import('../../starter/leaks.mjs'), ld = testDir('chainpass-'), day = 864e5, now = Date.now();
