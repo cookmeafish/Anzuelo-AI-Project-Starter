@@ -285,6 +285,14 @@ Every batch: the pre-chain quick runs; the next batch starts while a chain runs;
 oversight (commit, open count, next batch).
 
 ## Now
+- 2026-12-15 (Linux, app-port): pair passed on 64d77d9b3 (waits on the owner's own "push it"; it can replace
+  5fa4a0ce4). Since then, local and not yet in a pair: f70c22545 (requirements-valid ported to v2), b3c593162 (1d-2
+  done: v2-sweep retired; 1d-3 started, row tests in tools/hooks/v2/rows-test.mjs). Open, plan engine-v2-only 1d-3
+  (batches agreed with oversight, in the plan): B1 local ticket T1215-233330-94e6 (13 rows), judged with the stricter
+  check (rows-batch-check: removed row AND emptied "require" must each fail the test; no direct reads of the rows
+  file); then B2, B3 (27 rows), A (6 guard rows) and D (22 module tags plus C's), whose bite needs its own mechanism.
+  Then plan docs/plans/2026-12-15-every-project-principles.md (approved). Waiting on the owner: the push; deleting the
+  leftover scratch-suites branch.
 - 2026-11-26 (Linux): released and pushed: engine eebbb55 (origin/main 036ca52). Ready, waiting for the owner's "push
   main": engine 5ce407a, proof e50aee9 on local main (29 commits ahead). Notice draft: ~/.anzuelo-work/notice-5ce407a.md.
   On app-port after it, checked (v2 480/480, old suite 1744/1744, trial 168/168, audit PASS) but not in a two-chain run:
