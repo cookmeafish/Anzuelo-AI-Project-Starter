@@ -1498,6 +1498,9 @@ export function engineCheckGaps(acts) {
   // (a check that throws is never an unmet requirement: it is named once, with its error and where, and the others still
   // run. Lesson (a peer's review): one check's crash took the whole end check down, or could read as a false ask)
   const out = [];
+  // REQ: requirements-valid. One that does not parse is named, never read as no checks. Lesson (old engine): all went off
+  try { const f = at('tools/hooks/requirements.json'); if (fs.existsSync(f)) JSON.parse(fs.readFileSync(f, 'utf8')); }
+  catch (e) { out.push(`Check: tools/hooks/requirements.json does not parse (${String(e.message || e).slice(0, 120)}); every project check in it is off until it is fixed.`); }
   // (a runbook opened this turn owns the folders in its "owns:" frontmatter: another runbook's trigger ("forces") does
   // not count files there, in each "anyOf" branch too. Lesson (the old engine): a trip-research runbook saved downloads
   // into sources/trips/, and the ingest trigger asked for ingest on every one)

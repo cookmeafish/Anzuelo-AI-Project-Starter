@@ -1189,6 +1189,13 @@ report(wrote.length === 0, 'end: with none routed, a runbook the turn wrote and 
     report(res.otherFile === 1 && res.nobodyNamed === 1 && res.answerMix === 1 && !res.answerWhy && !res.own && !res.followUp,
       'end: another person\'s files changed, or their details in an answer about someone else, hold the turn; a follow-up is about the person the last request named (scope-separate)', JSON.stringify(res));
   }
+  // (requirements-valid: a requirements.json that does not parse is named at the end check; a valid one or none is not)
+  { const { engineCheckGaps } = await import('./lib.mjs'), rqf = path.join(dir, 'tools/hooks/requirements.json'), was = fs.existsSync(rqf) ? fs.readFileSync(rqf, 'utf8') : null;
+    const gaps = () => engineCheckGaps(acts([user('fix the export'), say('Done.')])).filter(s => /requirements\.json does not parse/.test(s)).length;
+    let broken, valid, none;
+    try { put('tools/hooks/requirements.json', '{ "requirements": [ { "tag": "x", '); broken = gaps(); put('tools/hooks/requirements.json', '{ "requirements": [] }'); valid = gaps(); fs.rmSync(rqf); none = gaps(); }
+    finally { if (was === null) fs.rmSync(rqf, { force: true }); else fs.writeFileSync(rqf, was); }
+    report(broken === 1 && valid === 0 && none === 0, 'requirements-valid: a requirements.json that does not parse is named at the end check, never read as no checks; a valid one or none is not', JSON.stringify({ broken, valid, none })); }
   // (the engine's own checks in requirements.json, one evaluator: the security review's report, a Spanish answer read
   // with English labels, a plain "does not apply: <reason>" line, and a headless waiver in the turn notes. Lesson (the
   // old suite under v2): v2 read one engine check, and the rest were never enforced)
@@ -5426,7 +5433,9 @@ if (STARTER_REPO) { // (the starter's install and uninstall)
   // file could not replace since Codex follows no import; and paths.mjs stateDirOf for the move's exact-name rollback)
   // (end: 3,208 from 2026-12-13, oversight's rule (raise only by the lines moved): the trigger log's per-turn yes/no
   // verdict, the old engine's decideTrigger, ported to v2 (lines.mjs verdictsOf, recordVerdicts), 8 lines measured)
-  const cap = { guard: 800, reminder: 400, end: 3208, base: 4660 }, ALL = 6000;
+  // (end: 3,211 from 2026-12-15, the same rule: requirements-valid ported from the old engine (plan engine-v2-only
+  // 1d-3), 3 lines: v2 had read a requirements.json that does not parse as no checks, silently)
+  const cap = { guard: 800, reminder: 400, end: 3211, base: 4660 }, ALL = 6000;
   const got = Object.fromEntries(Object.entries(parts).map(([k, fs_]) => [k, fs_.reduce((n, f) => n + size(f), 0)]));
   const lines = got.guard + got.reminder + got.end;
   const checks = [...(/const list = \[([^\]]*)\]/.exec(fs.readFileSync(path.join(here, 'end.mjs'), 'utf8'))?.[1] || '').matchAll(/\.\.\.(?:H\()?(\w+)\(/g)].filter(m => m[1] !== 'H').length; // (H(...) marks a held source: the check inside counts, the mark does not)
