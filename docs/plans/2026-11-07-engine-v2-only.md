@@ -669,5 +669,10 @@ Not in 1e: merging selfcheck.mjs into the v2 self-test (Task 5); renaming hooks.
 - [x] Run `node tools/hooks/v2/selftest.mjs` (the fast set) and time it. Expected: under 60 seconds. 43 s, 661 passed.
 - [ ] The chain's warm-up on `--fast` (about 2 min less per chain), proven by one chain pair with both speed tests
       judged and no closer to their limits than 92ad29aff's pair; otherwise the full warm-up stays.
-- [ ] The trial's 4 samples in parallel, capped at the core count, timing checks serial (local AI ticket after the
-      shared-files check), with a test that parallel and serial give the same results.
+- [x] The trial's 4 samples in parallel, capped at the core count, timing checks serial (local AI ticket after the
+      shared-files check), with a test that parallel and serial give the same results. 173/173 in 139 s in parallel,
+      392 s with TRIAL_SERIAL=1, 199 s on 2 cores.
+      Lesson (2026-12-16): a local AI ticket whose test takes about 4 minutes makes the coder rerun it until its time
+      runs out (this one escalated on the coder's exit with its tests passing). A ticket's test stays under about 30 s;
+      the slow end-to-end run belongs to the review. And a pool test needs fewer lanes than jobs: 2 samples on 2 lanes
+      hid lanes that ran one job and stopped.
