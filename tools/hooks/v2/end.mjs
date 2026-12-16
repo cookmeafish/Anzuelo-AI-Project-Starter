@@ -617,11 +617,18 @@ export function answerBeforeBlock(rows) {
     if (r?.type === 'assistant') { if (t.trim()) last = t; } else if (r?.type === 'user' && /^\s*Stop hook feedback\b/.test(t) && last && last !== sent.at(-1)) sent.push(last); }
   return sent.reduce((held, t) => noteOn(held, t) ? withNote(held, t) ?? `${held.trim()}\n\n${t}` : t, '');
 }
-function judge(data, { shadow = false } = {}) {
+// REQ: unresolved-carryover. The steps a turn the cap ended still lacked are kept for the session (tools/hooks/state,
+// by session id, so a resume or compaction finds them and no other session does), named once at the next request, and
+// checked once more at that request's first stop that did work, over both turns: those still failing join its list
+// (inside its 3 blocks); then the record goes, whatever the outcome. Lesson (the old engine): a miss past the cap was
+// shown once and forgotten, so it was never fixed. Ported to v2, plan engine-v2-only 1d-3 (oversight, 2026-12-16)
+export const carryFile = sid => at(`tools/hooks/state/v2-carry.${String(sid || 'x').replace(/[^\w-]/g, '').slice(0, 64)}.json`);
+export const loadCarry = sid => { if (!sid || process.env.V2_NO_STATE) return null; try { return JSON.parse(fs.readFileSync(carryFile(sid), 'utf8')); } catch { return null; } };
+function judge(data, { shadow = false, since = '' } = {}) {
   // (with no saved start, the turn starts at its request's own time. Lesson (a field report): the first turn after an
   // upgrade installed v2 had no saved start, so a file a script wrote did not count, and the request was blocked twice)
   const lap = laps();
-  const saved = loadTurn(data.session_id), rows = turnRows(data.transcript_path || '', saved.at);
+  const saved = since ? { at: since } : loadTurn(data.session_id), rows = turnRows(data.transcript_path || '', saved.at);
   lap('turn rows');
   if (data.stop_hook_active && !saved.at) return null; // (no record of the request: its blocks can't be counted)
   if (limitCut(rows, data.last_assistant_message)) { decided = { request: '', round: null, steps: [] }; return null; } // (a turn the host's usage limit cut passes once its answer says so and lists what is undone, or the host's own notice ended it: each later round is a paid turn that can do no work. Open items stay in the work log, listed at the next prompt. Lesson (2026-11-15): two sessions were held 3 and 6 rounds at the limit)
@@ -669,7 +676,10 @@ function judge(data, { shadow = false } = {}) {
   const t0 = turn.at && new Date(Number.isNaN(+turn.at) ? turn.at : +turn.at);
   decided = { request: t0 && !Number.isNaN(+t0) ? t0.toISOString() : '', round: rounds + 1 };
   // (the cap ends the turn with its last steps not done: logged as such, never as a pass)
-  if (rounds >= (projectConfig().light ? 1 : MAX_BLOCKS)) { decided.capped = true; decided.left = turn.lastItems || turn.firstItems || []; decided.es = isSpanish(acts.heard || ''); return null; } // (light mode: one round, never three. Field report, 2026-11-13)
+  if (rounds >= (projectConfig().light ? 1 : MAX_BLOCKS)) { decided.capped = true; decided.left = turn.lastItems || turn.firstItems || []; decided.es = isSpanish(acts.heard || '');
+    const keep = decided.left, old = keep.length ? loadCarry(data.session_id) : null; // (one not checked yet joins it, from its earlier start)
+    if (!shadow && keep.length && data.session_id && !process.env.V2_NO_STATE) try { fs.mkdirSync(path.dirname(carryFile(data.session_id)), { recursive: true }); fs.writeFileSync(carryFile(data.session_id), JSON.stringify({ at: old?.at || turn.at, items: [...new Set([...(old?.items || []), ...keep])] })); } catch { }
+    return null; } // (light mode: one round, never three. Field report, 2026-11-13)
   // REQ: pause-stops. The user asked to pause, stop or restart (in the request or a message typed during the turn): the
   // turn ends now, nothing more asked; the next session's checks pick up what is open (the guard still refused anything
   // unsafe during the work). Lesson (a field report): after "get to a good pausing point, I will restart the computer",
@@ -750,6 +760,14 @@ function judge(data, { shadow = false } = {}) {
   // second round of the answer)
   const previewed = !shadow && (acts.calls || []).some(c => /^(Bash|PowerShell)$/.test(c.name) && /hooks\.mjs["']?\s+check\b[^\n]*--answer-file/.test(String(c.input?.command || '')));
   const check = again || previewed ? null : toVerify(turn, acts);
+  // (unresolved-carryover: the last capped turn's steps, re-checked once over it and this turn, at this request's first
+  // stop that did work; a question or a refused turn changes nothing and leaves the record for the next one)
+  const carry = !shadow && !again ? loadCarry(data.session_id) : null;
+  if (carry && carry.at !== turn.at && worked(acts)) { try { fs.rmSync(carryFile(data.session_id), { force: true }); } catch { }
+    const mine = [decided, passed, waiting]; let wide = [];
+    try { judge({ ...data, stop_hook_active: false }, { shadow: true, since: carry.at }); wide = decided.all || []; } catch { } finally { [decided, passed, waiting] = mine; }
+    list.unshift(...wide.filter(s => carry.items.includes(itemKey(s)) && !list.includes(s))); list.splice(5); } // (first, and still at most 5)
+  decided.all = [...full, ...list];
   decided.steps = [...list.map(s => s.replace(/\s+/g, ' ').slice(0, 80)), ...(check ? [`verify ${check.file}`] : [])];
   // (what the pass line may say, from what this turn proved: the checks ran over real work, the runbook's checkable items
   // all met, the files its own calls changed)

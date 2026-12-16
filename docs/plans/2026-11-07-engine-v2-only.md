@@ -194,6 +194,9 @@ Measured 2026-11-07 on HEAD (corrections to the draft are marked):
         output; each test fails with its row removed and with its "require" emptied. incident-trigger retired (prompt
         only, tools/audit.mjs PROMPT_ONLY_RETIRED, this plan's Spec line); vault-backlinks moves to D (its runEach needs
         a real note). Left: A, the unresolved-carryover entry, D.)
+        (2026-12-16: A done, 6 guard tests, each failing with its refusal taken out. unresolved-carryover ported, not
+        retired: user-requirements row 3 names it; the steps a capped turn left come back once at the next working turn,
+        inside its 3 blocks (oversight's design). Left: D.)
   - [ ] 1d-4 The old suite under 5 minutes (measure first: which scenarios cost the most).
 - [ ] 1e Delete hooks.mjs, the shadow, the switch, v1 docs and trial paths; update the 29 docs' paths. The upgrade
       removes files the starter no longer ships, after a backup.

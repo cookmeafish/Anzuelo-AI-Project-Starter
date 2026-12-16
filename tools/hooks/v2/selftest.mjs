@@ -2915,6 +2915,25 @@ const { questionGaps } = await import('./lib.mjs');
   const capLine = (sid, ask) => { onPrompt({ session_id: sid, prompt: ask }); const t = transcript([user(ask), edit]); let o = null; for (let i = 0; i <= MAX_BLOCKS; i++) o = onStop({ transcript_path: t, session_id: sid }, { show: true }); return o?.systemMessage || ''; };
   const capEn = capLine('cap2', 'add a csv export'), capEs = capLine('cap3', 'agrega una exportación csv con los totales del mes, por favor, y que se vea en la página de informes');
   report(/⚠️ ended with \d+ steps? not done: \S/.test(capEn) && /⚠️ terminó con \d+ pasos? sin hacer: \S/.test(capEs), 'end: a turn the cap ends with steps not done shows "⚠️ ended with N steps not done: <first>", in the user\'s language', JSON.stringify({ capEn, capEs }));
+  // (the steps the cap left are kept for the session, named once at the next request, and checked once more at its first
+  // stop that did work, inside its 3 blocks; a question turn or a resume leaves them, another session never sees them)
+  { const { loadCarry } = await import('./end.mjs'), sid = `carry${process.pid}`, norm = s => String(s || '').replace(/\s+/g, ' ');
+    const stamp = rows => rows.flat().map(r => ({ ...r, timestamp: new Date().toISOString() })), all = [];
+    // (the request's row is written just before its prompt hook runs, as the host does; the turn's work after it)
+    const said = [], turnOf = (ask, rows) => { all.push(...stamp([user(ask)])); Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 5); said.push(JSON.stringify(onPrompt({ session_id: sid, prompt: ask, transcript_path: transcript(all) }) || '')); Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 5); all.push(...stamp(rows)); return transcript(all); };
+    // (turn 1 changes code and its tests fail; turn 3 does other work and answers, so only the re-run over both turns can
+    // bring turn 1's step back)
+    const t1 = turnOf('add a csv export', [edit, call('Bash', { command: 'npm test' }, '1 failed, 4 passed', true), say('Added the csv export.')]); for (let i = 0; i <= MAX_BLOCKS; i++) onStop({ transcript_path: t1, session_id: sid });
+    const rec = loadCarry(sid), other = loadCarry(`${sid}x`);
+    onPrompt({ session_id: sid, prompt: 'This session is being continued from a previous conversation that ran out of context.', transcript_path: t1 }); const resumed = !!loadCarry(sid);
+    const tq = turnOf('what does the export do?', [say('It writes the rows as csv.')]), q = onStop({ transcript_path: tq, session_id: sid }), keptQ = !!loadCarry(sid);
+    const t3 = turnOf('note the export in the docs', [call('Edit', { file_path: path.join(dir, 'docs/notes.md'), old_string: 'a', new_string: 'b' }), say('Noted the export in docs/notes.md.')]);
+    const r3 = []; for (let i = 0; i <= MAX_BLOCKS + 1; i++) r3.push(onStop({ transcript_path: t3, session_id: sid }));
+    const carried = (rec?.items || []).some(k => norm(r3[0]?.reason).includes(k)), blocks = r3.filter(o => o?.decision === 'block').length, after = loadCarry(sid);
+    const named = said.map(s => /checks ran out before these were confirmed/.test(s));
+    report(!!rec?.items?.length && !other && resumed && !q && keptQ && carried && blocks <= MAX_BLOCKS && !(after?.items || []).some(k => rec.items.includes(k)) && named.join() === 'false,true,false',
+      'unresolved-carryover: steps the cap left are kept for the session (not another one, still there after a resume), named once at the next request, wait out a question turn, and come back at the next working turn\'s first stop only, within its 3 blocks',
+      JSON.stringify({ rec, other, resumed, q: q?.decision || null, keptQ, carried, blocks, after, named, first: norm(r3[0]?.reason).slice(0, 300) })); }
 }
 // (the hooks are named by kind everywhere the user or agent reads about them: Reminder, Guard, Check)
 if (STARTER_REPO) { // (the release push stops at its first failed step: a refused merge pushes nothing. Lesson (2026-11-14):
@@ -5400,7 +5419,9 @@ if (STARTER_REPO) { // (the starter's install and uninstall)
   // verdict, the old engine's decideTrigger, ported to v2 (lines.mjs verdictsOf, recordVerdicts), 8 lines measured)
   // (end: 3,211 from 2026-12-15, the same rule: requirements-valid ported from the old engine (plan engine-v2-only
   // 1d-3), 3 lines: v2 had read a requirements.json that does not parse as no checks, silently)
-  const cap = { guard: 800, reminder: 400, end: 3211, base: 4660 }, ALL = 6000;
+  // (end: 3,229 from 2026-12-16, the same rule: unresolved-carryover ported from the old engine (plan engine-v2-only 1d-3,
+  // oversight's design), 18 lines: a miss past the cap was shown once and forgotten)
+  const cap = { guard: 800, reminder: 400, end: 3229, base: 4660 }, ALL = 6000;
   const got = Object.fromEntries(Object.entries(parts).map(([k, fs_]) => [k, fs_.reduce((n, f) => n + size(f), 0)]));
   const lines = got.guard + got.reminder + got.end;
   const checks = [...(/const list = \[([^\]]*)\]/.exec(fs.readFileSync(path.join(here, 'end.mjs'), 'utf8'))?.[1] || '').matchAll(/\.\.\.(?:H\()?(\w+)\(/g)].filter(m => m[1] !== 'H').length; // (H(...) marks a held source: the check inside counts, the mark does not)
