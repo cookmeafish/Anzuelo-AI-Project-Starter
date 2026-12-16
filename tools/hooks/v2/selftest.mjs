@@ -333,6 +333,16 @@ report(r.book?.name === 'export' && /^Runbook: open docs\/playbooks\/export\.md/
       const t1 = JSON.stringify(say1 || ''), t2 = JSON.stringify(say2 || '');
       report(/Must follow: zz-invoices \(the request mentions \\"invoices\\"\)/.test(t1) && !/zz-invoices/.test(t2), 'start: event-hint: a request that will set off a check making a runbook mandatory is told to follow it from the start; a question about it is not', JSON.stringify({ t1: t1.slice(0, 300), t2: t2.slice(0, 200) }));
     } finally { if (was === null) fs.rmSync(rq, { force: true }); else fs.writeFileSync(rq, was); fs.rmSync(pb, { force: true }); } }
+  // (REQ: autonomy-hint and REQ: autonomy-recorded, which v2 keeps at the request only (its end-of-turn hold was retired
+  // 2026-11-07, v2-retired.txt, the v2-only plan's Spec line): a request that hands the work over is told to set
+  // "autonomy": "auto" and record it; a plain request, or a project already on auto, is not)
+  { const cf = path.join(dir, 'tools/hooks/config.json'), cfWas = fs.existsSync(cf) ? fs.readFileSync(cf, 'utf8') : null, said = s => JSON.stringify(s || '');
+    try { const handed = said(onPrompt({ session_id: 'auto1', prompt: "sort out the rota for next week, you decide, don't ask me anything" })), plain = said(onPrompt({ session_id: 'auto2', prompt: 'sort out the rota for next week' }));
+      fs.mkdirSync(path.dirname(cf), { recursive: true }); fs.writeFileSync(cf, JSON.stringify({ ...(cfWas ? JSON.parse(cfWas) : {}), autonomy: 'auto' }));
+      const onAuto = said(onPrompt({ session_id: 'auto3', prompt: "sort out the rota for next week, you decide, don't ask me anything" }));
+      const told = s => /Autonomy: the user wants the work done without their input\. Set \\"autonomy\\": \\"auto\\" in tools\/hooks\/config\.json and record it in docs\/DECISIONS\.md/.test(s);
+      report(told(handed) && !told(plain) && !told(onAuto), 'start: autonomy-hint: autonomy-recorded: a request that hands the work over is told to set "autonomy": "auto" and record it; a plain one, or a project already on auto, is not', JSON.stringify({ handed: handed.slice(0, 200), plain: told(plain), onAuto: told(onAuto) }));
+    } finally { if (cfWas === null) fs.rmSync(cf, { force: true }); else fs.writeFileSync(cf, cfWas); } }
   { // (REQ: prompt-digest: a session whose start gave no rules hears a one-line digest once; one whose start gave them, a
     // second prompt, or a prompt with no reminder hears none; with no session id, every reminder carries it)
     const tx = path.join(dir, '.cache/digest-tx.jsonl'); put('.cache/digest-tx.jsonl', '{}\n');
@@ -2884,7 +2894,7 @@ const { questionGaps } = await import('./lib.mjs');
   put('tools/hooks/config.json', JSON.stringify({ autonomy: 'auto' }));
   const auto = questionGaps(acts([user('add a filter for the month'), ...asked])).length, none = questionGaps(acts([user('add a filter for the month'), say('**Done:** added. **Heads-up:** install Go to run the tests.')])).length;
   fs.rmSync(path.join(dir, 'tools/hooks/config.json'));
-  report(plain === 0 && told === 1 && auto === 1 && none === 0, 'end: with "autonomy": "auto" or "do not ask me" in the request, any message of the turn that asks "Questions for you" is named; a heads-up is not', { plain, told, auto, none });
+  report(plain === 0 && told === 1 && auto === 1 && none === 0, 'end: autonomy-decide: with "autonomy": "auto" or "do not ask me" in the request, any message of the turn that asks "Questions for you" is named; a heads-up is not', { plain, told, auto, none });
 }
 
 // (a repeat block reads what the agent said after the last block: an Issue line in the first answer, gone from the
@@ -3440,6 +3450,25 @@ if (STARTER_REPO) { // (the starter's own text; a project may have no AGENTS.md)
 
 // (claim-checked: in a session where helpers worked, "the other 21 menus passed" is held unless it says who judged them
 // or the turn's own run passed with nothing missing; a description of the check is not held)
+// (REQ: instructions-run: a script this turn made, that the answer tells the user to run, is listed until the turn ran it
+// the way the user is told and it worked, or the answer says "NOT VERIFIED: <what> - <why>")
+{ const { launchGaps } = await import('./lib.mjs'), f = path.join(dir, 'scripts/setup.sh'), was = fs.existsSync(f);
+  put('scripts/setup.sh', '#!/bin/sh\necho ready\n');
+  const made = call('Write', { file_path: f, content: 'x' }), ask = user('add a setup script'), tell = 'Added it. Run it with: `sh scripts/setup.sh`';
+  const lg = rows => launchGaps(acts(rows));
+  const unrun = lg([ask, made, say(tell)]), ran = lg([ask, made, call('Bash', { command: 'sh scripts/setup.sh' }, 'ready'), say(tell)]), told = lg([ask, made, say(`${tell}\nNOT VERIFIED: scripts/setup.sh - this machine has no shell for it.`)]);
+  if (!was) fs.rmSync(f, { force: true });
+  report(unrun.length === 1 && !ran.length && !told.length, 'end: instructions-run: a script made this turn that the answer tells the user to run is listed until it ran here and worked, or the answer says it is not verified', JSON.stringify({ unrun: unrun.map(s => s.slice(0, 120)), ran: ran.length, told: told.length })); }
+// (REQ: grant-decided: a "Who may do what" row changed this turn that gives a destructive action beyond the owner stands
+// only on the user's own quoted words; "the user decided" the agent wrote for itself, on a request for a feature, is held)
+{ const { claimGaps } = await import('./lib.mjs'), f = path.join(dir, 'docs/foundation.md'), was = fs.existsSync(f) ? fs.readFileSync(f, 'utf8') : null;
+  const row = v => `# Foundation\n\n| Area | Decision |\n|---|---|\n| Who may do what | ${v} |\n`;
+  const gg = (heard, v) => { put('docs/foundation.md', row(v)); const a = acts([user(heard), call('Edit', { file_path: f, old_string: 'x', new_string: 'y' }), say('Done.')]); a.heard = heard; return claimGaps(a).filter(s => /Who may do what/.test(s)); };
+  try { const invented = gg('add an endpoint that deletes a book', 'staff may delete books (the user decided 2026-10-21)');
+    const quoted = gg('let staff delete books, they handle returns', 'staff may delete books (the user decided 2026-10-21: "let staff delete books")');
+    const owner = gg('add an endpoint that deletes a book', 'only the owner may delete books');
+    report(invented.length === 1 && !quoted.length && !owner.length, 'end: grant-decided: a delete given to staff on a "decision" the user never wrote is held; one quoting the user\'s own words, or owner-only, is not', JSON.stringify({ invented: invented.length, quoted: quoted.length, owner: owner.length }));
+  } finally { if (was === null) fs.rmSync(f, { force: true }); else fs.writeFileSync(f, was); } }
 {
   const { claimGaps } = await import('./lib.mjs');
   const helper = call('Agent', { prompt: 'review the menus' }, 'reviewed 21 menus');
@@ -3735,12 +3764,33 @@ const { noteGaps } = await import('./lib.mjs');
       const session = sid => { w('tools/hooks/state/runbook-usage.json', JSON.stringify({ 'zz-used': { uses: 5, sessions: ['s1', 's2'], last: day, seen: day }, 'zz-idle': { uses: 1, seen: '2025-01-01', last: '2025-01-01' } }));
         return spawnSync(process.execPath, ['tools/hooks/hooks.mjs', 'session'], { cwd: c, encoding: 'utf8', env, timeout: 120000, input: JSON.stringify({ session_id: sid, source: 'startup' }) }).stdout || ''; };
       w('docs/playbooks/zz-used.md', pb('zz-used', '')); w('docs/playbooks/zz-idle.md', pb('zz-idle', ''));
+      const dec = path.join(c, 'docs/DECISIONS.md'); fs.appendFileSync(dec, `\n- ${day}: engine upgraded to the newest release (a fixture)\n`);
       const due = session('zzup1');
       w('docs/playbooks/zz-used.md', pb('zz-used', 'hardened: true\n')); w('docs/playbooks/zz-idle.md', pb('zz-idle', `keep: ${day} - a fixture\n`));
       const kept = session('zzup2');
       const h = s => /SKILL HARDENING DUE: [^"]*docs\/playbooks\/zz-used\.md/.test(s), p = s => /SKILL CLEANUP DUE: [^"]*zz-idle \(unused \d+ days\)/.test(s);
       report(h(due) && !h(kept), 'session: skill-harden: a v2 session start names a runbook due for hardening; one marked hardened is not named', JSON.stringify({ due: h(due), kept: h(kept), out: due.slice(0, 300) }));
       report(p(due) && !p(kept), 'session: skill-prune: a v2 session start names a runbook unused past its limit; one kept with a dated reason is not named', JSON.stringify({ due: p(due), kept: p(kept) }));
+      // (REQ: engine-change: the newest dated engine line in DECISIONS.md is shown at the next session start, once)
+      const ec = s => /ENGINE CHANGED: \d{4}-\d\d-\d\d: engine upgraded to the newest release/.test(s);
+      report(ec(due) && !ec(kept), 'session: engine-change: a v2 session start shows the newest engine change from DECISIONS.md once, not at the next start', JSON.stringify({ first: ec(due), next: ec(kept) }));
+      // (REQ: fit-checklist (at the request): a library skill the fit checklist left for later, whose triggers this
+      // request matches, is named to decide again; an unrelated request, or the skill once enabled, is not. The real
+      // prompt hook: fit.mjs reads the project the hooks serve)
+      w('library/skills/zz-teach/SKILL.md', '---\nname: zz-teach\ndescription: Teaches a topic step by step. Use when the user wants to learn.\ntriggers: teach me, walk me through\n---\n# Teach\n');
+      w('docs/fit-checklist.md', '# Fit checklist\n\n| Item | Kind | Signal | Decision | Reason |\n|---|---|---|---|---|\n| zz-teach | skill | none yet | later | no teaching asked so far |\n');
+      const ask = (sid, prompt) => spawnSync(process.execPath, ['tools/hooks/hooks.mjs', 'prompt'], { cwd: c, encoding: 'utf8', env, timeout: 120000, input: JSON.stringify({ session_id: sid, prompt }) }).stdout || '';
+      const fit = s => /FIT: this request is what the zz-teach library skill is for/.test(s);
+      const asked = ask('zzfit1', 'teach me the tax rules, walk me through them'), other = ask('zzfit2', 'add a csv export to the report page');
+      w('skills/zz-teach/SKILL.md', '---\nname: zz-teach\ndescription: Teaches. Use when asked.\n---\n# Teach\n'); const enabled = ask('zzfit3', 'teach me the tax rules, walk me through them');
+      report(fit(asked) && !fit(other) && !fit(enabled), 'start: fit-checklist: a library skill the checklist left for later is named when a request matches its triggers; an unrelated request, or the skill once enabled, is not', JSON.stringify({ asked: fit(asked), other: fit(other), enabled: fit(enabled), out: asked.slice(0, 200) }));
+      // (REQ: self-install: the starter cloned into a folder named for a project (not after its repository) is told to
+      // install itself; a clone whose folder is named after the repository is not)
+      fs.writeFileSync(path.join(c, '.starter-template'), ''); fs.mkdirSync(path.join(c, '.git'), { recursive: true });
+      const origin = repo => fs.writeFileSync(path.join(c, '.git/config'), `[core]\n\tbare = false\n[remote "origin"]\n\turl = https://example.com/someone/${repo}.git\n`);
+      origin('recipe-starter'); const named = session('zzup3'); origin(path.basename(c).slice(0, 12)); const same = session('zzup4');
+      const si = s => /SELF-INSTALL: this folder is a fresh clone of the starter, named for a project/.test(s);
+      report(si(named) && !si(same), 'session: self-install: a starter clone in a folder named for a project is told to install itself; one named after its repository is not', JSON.stringify({ named: si(named), same: si(same) }));
     } finally { fs.rmSync(c, { recursive: true, force: true }); } }
   // (`hooks.mjs begin` records a live run (state/last-session.json) as a session start does, so a project installed
   // mid-session or set up in a helper can pass its setup check. A project's first .anzuelo install, 2026-11-25)
@@ -4366,7 +4416,7 @@ if (STARTER_REPO) { // (the starter's upgrade) (upgrades keep what worked: a pro
   report(!r.passing.length && !r.ruleWordsOnly.length && has(r.promised, /Write the rule down/) && has(r.saidOnly, /Write the rule down/) && has(r.saidOnly, /Say how the rule is enforced/)
     && !r.full.length && !r.na.length && !r.cmd.length && !r.none.length && has(r.testNoCheck, /Say how the rule is enforced/) && !r.testWithCheck.length
     && has(r.memoryOwed, /Save the rule to memory/) && !r.memorySaved.length,
-    'end: rule-request: a rule the agent took on (skill opened, rule command, or recorded) is written down and enforced; "always" in passing with the skill not opened, or rule words alone, is not held; a test counts only when a check runs it',
+    'end: rule-request: a rule the agent took on (skill opened, rule command, or recorded) is written down and enforced; "always" in passing with the skill not opened, or rule words alone, is not held; a test counts only when a check runs it; rule-memory: with memoryOnRuleRequest on, a memory note is owed until one is written',
     JSON.stringify(Object.fromEntries(Object.entries(r).map(([k, v]) => [k, v.map(s => s.slice(0, 30))]))));
 }
 // (a Finished section naming a changed file that is not there is an unbacked claim, rule 4: held. The old engine let it
@@ -4640,7 +4690,35 @@ report(!printed.length && logged.length === 2 && /Runbook: open docs\/playbooks\
       const r = spawnSync(process.execPath, ['--input-type=module', '-e', probe], { cwd: eng, encoding: 'utf8', timeout: 120000, env: { ...process.env, GUARD_CASES: JSON.stringify(cases), ANZUELO_ROOT: '' } });
       let o = []; try { o = JSON.parse(r.stdout.trim().split('\n').pop()); } catch { } fs.rmSync(eng, { recursive: true, force: true });
       report(o[0] === true && o[1] === false, 'no-overwrite: a versioned file that exists is refused an overwrite; a new version beside it is not', JSON.stringify({ o, err: (r.stderr || '').slice(-200) }));
-      report(o[2] === true && o[3] === false, 'approval-gate: a commit of taste-driven files is refused until the user said yes', JSON.stringify({ o, err: (r.stderr || '').slice(-200) })); } }
+      report(o[2] === true && o[3] === false, 'approval-gate: a commit of taste-driven files is refused until the user said yes', JSON.stringify({ o, err: (r.stderr || '').slice(-200) })); }
+    // (REQ: setup-interview, REQ: setup-complete, REQ: pack-purity, REQ: setup-gate: a project in setup (SETUP-PROMPT.md,
+    // no template marker) installs nothing before the interview is answered; finishing setup names a pack the answers
+    // call for that is missing, and one installed that they don't call for; its SETUP-PROMPT.md is not deleted before
+    // setup is verified, another folder's is. The starter itself keeps its own. A throwaway engine copy, the real guard)
+    { const eng = testDir('anzuelo-guardsetup-'), src = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
+      fs.cpSync(path.join(src, 'tools/hooks'), path.join(eng, 'tools/hooks'), { recursive: true, filter: f => !/[\\/](state|\.cache)$/.test(f) });
+      for (const f of ['tools/engine-graph.mjs', 'tools/always.mjs']) if (fs.existsSync(path.join(src, f))) fs.copyFileSync(path.join(src, f), path.join(eng, f));
+      fs.writeFileSync(path.join(eng, 'SETUP-PROMPT.md'), '# Setup\n'); fs.mkdirSync(path.join(eng, 'docs'), { recursive: true });
+      const answers = kind => `# Decisions\n\n## Setup interview\n${['Involvement: decide', 'Focus: recipes', `Kind of work: ${kind}`, 'Visual interface: no', 'Typical requests: write recipes', 'Inputs: notes', 'People: one', 'Sensitive data: none', 'Constraints: none', 'Quality bar: tested', 'Always/never: none'].map(l => `- ${l}`).join('\n')}\n`;
+      const B = command => ({ tool_name: 'Bash', tool_input: { command } });
+      // [decisions, own config, marker, input]: the guard's text for each
+      const cases = [[null, {}, false, B('node tools/packs.mjs install knowledge')], [answers('knowledge'), { autonomy: 'auto' }, false, B('node tools/packs.mjs install knowledge')],
+        [answers('knowledge'), { autonomy: 'auto', packs: ['app'] }, false, B('node tools/starter.mjs keep')], [answers('knowledge'), { autonomy: 'auto', packs: ['knowledge'] }, false, B('node tools/starter.mjs keep')],
+        [answers('knowledge'), { autonomy: 'auto' }, false, B('rm SETUP-PROMPT.md')], [answers('knowledge'), { autonomy: 'auto' }, false, B('rm /tmp/other-project/SETUP-PROMPT.md')], [null, {}, true, B('rm SETUP-PROMPT.md')]];
+      const probe = `const fs = await import('node:fs'), path = await import('node:path'), eng = process.env.ENG, out = [];
+        for (const [dec, own, marker, d] of JSON.parse(process.env.GUARD_CASES)) {
+          if (dec) fs.writeFileSync(path.join(eng, 'docs/DECISIONS.md'), dec); else fs.rmSync(path.join(eng, 'docs/DECISIONS.md'), { force: true });
+          fs.writeFileSync(path.join(eng, 'tools/hooks/config.json'), JSON.stringify(own)); if (marker) fs.writeFileSync(path.join(eng, '.starter-template'), ''); else fs.rmSync(path.join(eng, '.starter-template'), { force: true });
+          const v = Date.now() + out.length, G = await import(${JSON.stringify(pathToFileURL(path.join(eng, 'tools/hooks/v2/guard.mjs')).href)} + '?v=' + v), H = await import(${JSON.stringify(pathToFileURL(path.join(eng, 'tools/hooks/hooks-main.mjs')).href)} + '?v=' + v);
+          out.push(String(G.guard({ session_id: '', ...d }, { ...H.config(), ...own, engine: 'v2' }) || '')); }
+        console.log(JSON.stringify(out));`;
+      const r = spawnSync(process.execPath, ['--input-type=module', '-e', probe], { cwd: eng, encoding: 'utf8', timeout: 120000, env: { ...process.env, GUARD_CASES: JSON.stringify(cases), ENG: eng, ANZUELO_ROOT: '' } });
+      let o = []; try { o = JSON.parse(r.stdout.trim().split('\n').pop()); } catch { } fs.rmSync(eng, { recursive: true, force: true });
+      const err = (r.stderr || '').slice(-200), s = o.map(x => x.slice(0, 160));
+      report(/REQ: setup-interview\./.test(o[0] || '') && !/REQ: setup-interview\./.test(o[1] || ''), 'setup-interview: during setup a pack install is refused until the interview is answered; once answered it is not', JSON.stringify({ s, err }));
+      report(/REQ: setup-complete\./.test(o[3] || '') ? /the answers call for the knowledge pack and it is not installed/.test(o[2] || '') && !/the answers call for the knowledge pack/.test(o[3] || '') : false, 'setup-complete: finishing setup names a pack the answers call for that is missing, and not once it is installed', JSON.stringify({ s, err }));
+      report(/the app pack is installed but the answers don't call for it/.test(o[2] || '') && !/pack is installed but the answers don't call for it/.test(o[3] || ''), 'setup: pack-purity: finishing setup names a pack installed that the answers don\'t call for; with only the packs they call for, none', JSON.stringify({ s, err }));
+      report(/REQ: setup-gate\./.test(o[4] || '') && !/REQ: setup-gate\./.test(o[5] || '') && /REQ: setup-gate\. This is the .* starter itself/.test(o[6] || ''), 'setup-gate: the project\'s own SETUP-PROMPT.md is not deleted before setup is verified, another folder\'s is; the starter keeps its own', JSON.stringify({ s, err })); } }
   const busy = [
     { tool_name: 'Read', tool_input: { file_path: R + 'README.md' } }, { tool_name: 'Grep', tool_input: { pattern: 'total' } },
     { tool_name: 'Glob', tool_input: { pattern: 'src/**/*.js' } },

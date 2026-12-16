@@ -206,7 +206,9 @@ Measured 2026-11-07 on HEAD (corrections to the draft are marked):
         D3 setup and autonomy: autonomy-decide, autonomy-hint, autonomy-recorded, grant-decided, setup-complete,
         setup-gate, setup-interview, fit-checklist, self-install, engine-change, instructions-run, friction-suspend,
         rule-memory, and pack-purity (moved from D2: its enforcement is setup-complete's "installed but the answers
-        don't call for it", setupinfo.mjs).
+        don't call for it", setupinfo.mjs). friction-suspend is retired in the audit (oversight 2026-12-16: v2-retired.txt
+        row 33, and user-requirements row 46, "one that is on runs every time without exception", contradicts automatic
+        suspension; v2's friction-reported reports and offers instead; rows 23 and 32 unchanged).
         D4 end check and the rest: answer-resent, count-honored, plan-open, research-verified, review-excuse, root-tidy,
         status-handoff, subagent-brief, watcher-left, gitignore-ready, gui-flows, gui-review-report, gui-warnings,
         vault-backlinks.)
