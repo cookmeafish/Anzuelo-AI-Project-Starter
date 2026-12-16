@@ -152,8 +152,16 @@ export async function rowTests(t) {
         [ask, w, say('Added.')], [ask, w, sh('node skills/routines/scripts/routines.mjs check', 'RESULT: PASS'), say('Added.')]); }
     // (vault-backlinks runs the shipped library script on a real note: a note that newly links to one that does not link
     // back is listed; once that note links back, not. The script's own folder is the project, so it is copied in)
-    { const vault = path.join(dir, 'skills/notes-vault/scripts/vault.mjs'), had = fs.existsSync(vault);
-      fs.mkdirSync(path.dirname(vault), { recursive: true }); fs.copyFileSync(new URL('../../../library/skills/notes-vault/scripts/vault.mjs', import.meta.url), vault);
+    // (a project without the library or the skill has no script to run: the test runs where one ships. Lesson (the trial):
+    // sample projects have no library/ folder, and the copy crashed their v2 self-test)
+    const shipped = ['library/skills/notes-vault/scripts/vault.mjs', 'skills/notes-vault/scripts/vault.mjs'].map(f => new URL(`../../../${f}`, import.meta.url)).find(u => fs.existsSync(u));
+    // (a skip is printed as one, never counted as a pass; in the starter itself the script must be found, so a moved
+    // library copy cannot quietly turn the test off)
+    const inStarter = fs.existsSync(new URL('../../starter.mjs', import.meta.url)) && fs.existsSync(new URL('../../starter', import.meta.url));
+    if (inStarter) report(!!shipped, 'vault-backlinks: the starter\'s own run finds the shipped notes-vault script (library/skills/notes-vault/scripts/vault.mjs), so it never skips the vault test', 'no vault.mjs found');
+    else if (!shipped) console.log('skip  vault-backlinks: no vault.mjs in this project (no library copy, and the notes-vault skill is not enabled)');
+    if (shipped) { const vault = path.join(dir, 'skills/notes-vault/scripts/vault.mjs'), had = fs.existsSync(vault);
+      fs.mkdirSync(path.dirname(vault), { recursive: true }); fs.copyFileSync(shipped, vault);
       put('notes/Tiles.md', '# Tiles\n\nSee [[Grout]].\n'); put('notes/Grout.md', '# Grout\n\nMix it thin.\n');
       const turn = [user('add a note on tiles that points to the grout note'), skillRead('notes-vault'), call('Write', { file_path: path.join(dir, 'notes/Tiles.md'), content: 'x' }), say('Added notes/Tiles.md.')];
       const a = listed('vault-backlinks', turn); put('notes/Grout.md', '# Grout\n\nMix it thin.\n\nRelated: [[Tiles]]\n'); const b = listed('vault-backlinks', turn);
