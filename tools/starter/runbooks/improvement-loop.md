@@ -171,6 +171,10 @@ One session of steps 1 to 7, run back to back:
 
 ## Pitfalls
 
+- A reproduction of an end-check item reads everything the Stop printed, not only a `decision: block`: v2 names what
+  is left as `hookSpecificOutput.additionalContext`. Run a positive control (a case that must show the item) beside
+  the case under test, so a harness that sees nothing is caught before it reads as "stale". (2026-12-16: the first
+  handout reproduction saw no item for any file, the control included, and would have called a real item stale.)
 - A test of something the user sees, written with plain sample text, proves nothing about real turns: real text has
   quotes, backslashes, non-ASCII letters, long lines and pasted blocks, and each can break a comparison the plain text
   passes. Test such behavior with recorded real inputs (docs/plans/2026-11-13-real-turn-suite.md), and include a quoted

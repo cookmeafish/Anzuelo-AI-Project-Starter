@@ -656,8 +656,11 @@ oversight (commit, open count, next batch).
     text is no name. Decision (oversight, 2026-12-16): a user's real all-capitals name that is also an ordinary word
     (a product called "ORBIT") is no longer held by this check; the publish-safety private-terms list still catches
     declared private names. Recorded here, not in docs/DECISIONS.md, which is the template every new project gets.
-  - A printable HTML handout outside docs/ counts as a screen: guiFiles has **/*.html (defaults.json:36), so a
-    project without the gui pack is asked for it (v2/lib.mjs:853). Read, not reproduced; no test either way.
+  - Reproduced, kept (oversight, 2026-12-16): a printable HTML handout outside docs/ counts as a screen (guiFiles has
+    **/*.html, defaults.json:36), so a project without the gui pack gets the end item "GUI files changed ... no gui
+    pack" (a fresh install, real prompt and Stop events: handout.html and out/handout.html named, docs/handout.html
+    not). Kept: a printable page is worth looking at before it goes out, the item comes only at the end, and it offers
+    a one-line waiver; excluding print-only pages would be a heuristic that hides real static pages.
   Oversight's rulings (2026-12-16): the HEAD case next, as a class, measured on the starter's own scratch sessions
   before a fix; then the handout case, reproduced first in a scratch install without the gui pack, or marked stale.
   Done: wire.mjs:133's PreToolUse matcher refresh (the "Skill" case) now has its test (v2 selftest "wiring: a rewire
