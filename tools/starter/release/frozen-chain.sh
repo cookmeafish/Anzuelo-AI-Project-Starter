@@ -31,9 +31,10 @@ if node "$DIR/tools/audit.mjs" > .cache/chain-preaudit.txt 2>&1; then :; else ec
 dirty=$(git status --porcelain | cut -c4- | grep -vE '^(tools/hooks/engine-proof.json|tools/starter/(STATUS|dogfood-log|STARTER-CHANGELOG)\.md|tools/starter/trials/rounds.json|docs/plans/[^/]+\.md)$')
 if [ -n "$dirty" ]; then echo "FAIL setup changed tracked files (commit what the audit writes first): $dirty"; exit 1; fi
 # (warm the fresh copy once, untimed: the first loads of newly checked-out files are slower (likely the virus scan of new
-# files). Lesson (2026-11-10): two chains failed the speed test at 86 and 62 ms; the same copy, warm, passed. A fast-set
-# warm-up was tried on 2026-12-16 and reverted: its pair's prompt time was 1 ms closer to the limit, oversight's bar)
-node "$DIR/tools/hooks/v2/selftest.mjs" > .cache/chain-warmup.txt 2>&1 || :
+# files). Lesson (2026-11-10): two chains failed the speed test at 86 and 62 ms; the same copy, warm, passed. The fast
+# set warms it too: it loads every engine file and runs both speed tests, about 2 min less per chain; 2026-12-16. Kept
+# only while a pair's speed lines on chains A and B stay as far from their limits as 92ad29aff's, oversight's bar)
+node "$DIR/tools/hooks/v2/selftest.mjs" --fast > .cache/chain-warmup.txt 2>&1 || :
 for step in "tools/hooks/v2/selftest.mjs" "tools/hooks/selfcheck.mjs" "tools/starter/real-turns/run.mjs" "tools/trial.mjs" "tools/audit.mjs"; do # (real-turns: what the user saw, replayed. Plan real-turn suite, Task 4)
   name=$(basename "$step" .mjs)
   # (a STOP written since the chain began ends it between steps: node "$DIR/tools/starter.mjs" stop-tests)
