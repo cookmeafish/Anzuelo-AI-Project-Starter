@@ -386,9 +386,45 @@
         "playbookUsed": "data-change"
       },
       "require": {
-        "answerMatches": "backup[\\s\\S]*restore[\\s\\S]*\\d"
+        "answerMatches": "(?<![\\s\\S])(?=[\\s\\S]*?backup)(?=(?:(?!restor)[\\s\\S])*restor[\\s\\S]*?\\d)"
       },
       "message": "Name the backup, the restore test, and the record counts before and after."
+    },
+    {
+      "tag": "data-conversion",
+      "rule": "4",
+      "when": {
+        "anyOf": [
+          {
+            "filesChanged": [
+              "**/migrations/**",
+              "**/migrate/**",
+              "**/*.sql",
+              "**/*.prisma",
+              "**/schema.*",
+              "**/alembic/**",
+              "**/db/schema*"
+            ],
+            "filesIgnore": [
+              "docs/**",
+              "**/*.md",
+              "skills/**",
+              ".claude/**"
+            ]
+          },
+          {
+            "versionChanged": "\\b((?:[a-z]+_)*k?(?:(?:current|latest|app|saved|local)_?)?(?:format|schema|storage|data|database|db|save|store|settings)(?:_[a-z]+)?_?version|user_version)\\b[\"']?\\s*(?::\\s*[a-z]\\w*\\s*=|[:=])\\s*[\"']?(\\d+)|\\b(indexedDB\\.open|openDB)(?:<[^>\\n]*>)?\\(\\s*[^,)]+,\\s*(\\d+)|\\b(\\w+\\.version)\\(\\s*(\\d+)\\s*\\)\\s*\\.stores\\b|(@Database|openDatabase)\\([^;]*?\\bversion\\s*[:=]\\s*(\\d+)"
+          },
+          {
+            "answerMatches": "(?<!\\b(?:not|never|n't|no\\s+longer|nunca)\\s+)\\b(?:convert\\w*|migrat\\w*|upgrad\\w*|rewr[io]te\\w*|convirt\\w*|convert[ií]\\w*|migr[eéa]\\w*|pasan?\\s+al\\s+formato)[^.\\n]{0,60}\\b(?:saved|stored|existing|guardad[oa]s|existentes)\\s(?:\\w+\\s)?(?:data|records?|rows|files|settings|lists|entries|notes|items|saves?|datos|registros|archivos|ajustes|listas|notas)\\b|(?<!\\b(?:not|never|n't|no\\s+longer|nunca)\\s+)\\b(?:convert\\w*|migrat\\w*|upgrad\\w*|rewr[io]te\\w*|convirt\\w*|convert[ií]\\w*|migr[eéa]\\w*|pasan?\\s+al\\s+formato)[^.\\n]{0,60}\\b(?:data|records?|rows|files|settings|lists|entries|notes|items|saves?|datos|registros|archivos|ajustes|listas|notas)\\s(?:\\w+\\s)?(?:saved|stored|existing|guardad[oa]s|existentes)\\b|\\b(?:data|records?|rows|files|settings|lists|entries|notes|items|saves?|datos|registros|archivos|ajustes|listas|notas)\\s(?:saved|stored|existing|guardad[oa]s|existentes)\\s(?:pasan?|se\\s+convierten)\\b|\\b(?:old|existing|saved)\\s(?:\\w+\\s)?(?:files|data|records|lists|notes|settings)\\s(?:are|is|get)\\s(?:read\\sand\\s)?(?:rewritten|converted|upgraded|migrated)|\\bformat\\s(?:version\\s)?v?\\d+\\s?(?:to|→|->)\\s?v?\\d|\\bfrom\\sformat\\s\\d|\\b(?:localStorage|IndexedDB|storage)\\s(?:schema|format)\\s(?:to|→)\\s(?:version\\s)?v?\\d",
+            "workTurn": true
+          }
+        ]
+      },
+      "require": {
+        "answerMatches": "(?<![\\s\\S])(?:(?=[\\s\\S]*?(?:^[\\s>*_\\-#|\\d.]*(?:conversion|conversi[oó]n)\\**\\s*[:\\-–—|]\\s*\\**\\s*(?:none\\s+needed|not\\s+needed|no\\s+need|no\\s+hace\\s+falta|ninguna)\\b(?![^\\n]*\\bn\\/?a\\b)(?![^\\n]*<[^>\\n]*>)[^\\n\\w<]*(?![^\\n]*?(?<!\\b(?:not|never|no|nothing\\s+is|nothing\\s+gets|none\\s+are|nunca|nada\\s+se|no\\s+se)\\s+(?:\\w+\\s+)?)\\b(?:(?:drop(?:s|ped|ping)?|delet(?:e|es|ed|ing)|los(?:e|es|t|ing)|remov(?:e|es|ed|ing)|discard(?:s|ed)?|wipe[sd]?|truncat(?:e|es|ed)|thrown\\s+away|throw(?:s|n)?\\s+away|overwrit(?:e|es|ten|ing)|replac(?:e|es|ed|ing)|empt(?:y|ies|ied)|reset(?:s)?|clear(?:s|ed)?|renam(?:e|es|ed|ing)|retyp\\w*|skipped\\s+silently|borrad[oa]s?|eliminad[oa]s?|perdid[oa]s?|sobrescrit[oa]s?|vac[ií]a\\w*)|changes?\\s+\\w+\\s+(?:from|to)\\s|type)\\b)(?=[^\\n]*[a-zA-Záéíóúñ]{3})\\S+[^\\S\\n]+\\S+[^\\S\\n]+\\S))|(?=[\\s\\S]*?backup)(?=(?:(?!restor)[\\s\\S])*restor[\\s\\S]*?\\d)(?=[\\s\\S]*?(?:^[\\s>*_\\-#|\\d.]*(?:conversion|migration)\\s+test\\w*\\**\\s*[:\\-–—|]\\s*\\**\\s*(?!(?:not|n\\/?a|tbd|todo|pending|skipped|nada|pendiente)\\b|[-–—?.|<])(?![^\\n]*<[^>\\n]*>)(?![^\\n]{0,12}\\b(?:did\\s+not|didn't|not\\s+(?:run|written|done|tested)|will\\s+(?:add|write|do)|no\\s+se\\s+(?:hizo|prob[oó]))\\b)(?![^\\n]*\\b(?:later|n\\/a)\\b)(?=[^\\n]*[a-zA-Záéíóúñ]{3})\\S+[^\\S\\n]+\\S|^[\\s>*_\\-#|\\d.]*prueba\\s+de\\s+(?:la\\s+)?(?:conversi[oó]n|migraci[oó]n)\\**\\s*[:\\-–—|]\\s*\\**\\s*(?!(?:not|n\\/?a|tbd|todo|pending|skipped|nada|pendiente)\\b|[-–—?.|<])(?![^\\n]*<[^>\\n]*>)(?![^\\n]{0,12}\\b(?:did\\s+not|didn't|not\\s+(?:run|written|done|tested)|will\\s+(?:add|write|do)|no\\s+se\\s+(?:hizo|prob[oó]))\\b)(?![^\\n]*\\b(?:later|n\\/a)\\b)(?=[^\\n]*[a-zA-Záéíóúñ]{3})\\S+[^\\S\\n]+\\S))(?=[\\s\\S]*?(?:^[\\s>*_\\-#|\\d.]*(?:cannot|can't|could\\s?not)\\s+(?:be\\s+)?convert(?:ed)?\\**\\s*[:\\-–—|]\\s*\\**\\s*(?![^\\n]*?(?<!\\b(?:not|never|no|nothing\\s+is|nothing\\s+gets|none\\s+are|nunca|nada\\s+se|no\\s+se)\\s+(?:\\w+\\s+)?)\\b(?:drop(?:s|ped|ping)?|delet(?:e|es|ed|ing)|los(?:e|es|t|ing)|remov(?:e|es|ed|ing)|discard(?:s|ed)?|wipe[sd]?|truncat(?:e|es|ed)|thrown\\s+away|throw(?:s|n)?\\s+away|overwrit(?:e|es|ten|ing)|replac(?:e|es|ed|ing)|empt(?:y|ies|ied)|reset(?:s)?|clear(?:s|ed)?|renam(?:e|es|ed|ing)|retyp\\w*|skipped\\s+silently|borrad[oa]s?|eliminad[oa]s?|perdid[oa]s?|sobrescrit[oa]s?|vac[ií]a\\w*)\\b)(?!(?:not|n\\/?a|tbd|todo|pending|skipped|nada|pendiente)\\b|[-–—?.|<])(?![^\\n]*<[^>\\n]*>)(?![^\\n]{0,12}\\b(?:did\\s+not|didn't|not\\s+(?:run|written|done|tested)|will\\s+(?:add|write|do)|no\\s+se\\s+(?:hizo|prob[oó]))\\b)(?![^\\n]*\\b(?:later|n\\/a)\\b)(?=[^\\n]*[a-zA-Záéíóúñ]{3})\\S+[^\\S\\n]+\\S|^[\\s>*_\\-#|\\d.]*(?:unconvertible|not\\s+converted)\\**\\s*[:\\-–—|]\\s*\\**\\s*(?![^\\n]*?(?<!\\b(?:not|never|no|nothing\\s+is|nothing\\s+gets|none\\s+are|nunca|nada\\s+se|no\\s+se)\\s+(?:\\w+\\s+)?)\\b(?:drop(?:s|ped|ping)?|delet(?:e|es|ed|ing)|los(?:e|es|t|ing)|remov(?:e|es|ed|ing)|discard(?:s|ed)?|wipe[sd]?|truncat(?:e|es|ed)|thrown\\s+away|throw(?:s|n)?\\s+away|overwrit(?:e|es|ten|ing)|replac(?:e|es|ed|ing)|empt(?:y|ies|ied)|reset(?:s)?|clear(?:s|ed)?|renam(?:e|es|ed|ing)|retyp\\w*|skipped\\s+silently|borrad[oa]s?|eliminad[oa]s?|perdid[oa]s?|sobrescrit[oa]s?|vac[ií]a\\w*)\\b)(?!(?:not|n\\/?a|tbd|todo|pending|skipped|nada|pendiente)\\b|[-–—?.|<])(?![^\\n]*<[^>\\n]*>)(?![^\\n]{0,12}\\b(?:did\\s+not|didn't|not\\s+(?:run|written|done|tested)|will\\s+(?:add|write|do)|no\\s+se\\s+(?:hizo|prob[oó]))\\b)(?![^\\n]*\\b(?:later|n\\/a)\\b)(?=[^\\n]*[a-zA-Záéíóúñ]{3})\\S+[^\\S\\n]+\\S|^[\\s>*_\\-#|\\d.]*(?:sin\\s+convertir|no\\s+convertibles?|no\\s+se\\s+(?:puede|pudo|pueden|pudieron)\\s+convertir|lo\\s+que\\s+no\\s+se\\s+(?:puede|pudo)\\s+convertir)\\**\\s*[:\\-–—|]\\s*\\**\\s*(?![^\\n]*?(?<!\\b(?:not|never|no|nothing\\s+is|nothing\\s+gets|none\\s+are|nunca|nada\\s+se|no\\s+se)\\s+(?:\\w+\\s+)?)\\b(?:drop(?:s|ped|ping)?|delet(?:e|es|ed|ing)|los(?:e|es|t|ing)|remov(?:e|es|ed|ing)|discard(?:s|ed)?|wipe[sd]?|truncat(?:e|es|ed)|thrown\\s+away|throw(?:s|n)?\\s+away|overwrit(?:e|es|ten|ing)|replac(?:e|es|ed|ing)|empt(?:y|ies|ied)|reset(?:s)?|clear(?:s|ed)?|renam(?:e|es|ed|ing)|retyp\\w*|skipped\\s+silently|borrad[oa]s?|eliminad[oa]s?|perdid[oa]s?|sobrescrit[oa]s?|vac[ií]a\\w*)\\b)(?!(?:not|n\\/?a|tbd|todo|pending|skipped|nada|pendiente)\\b|[-–—?.|<])(?![^\\n]*<[^>\\n]*>)(?![^\\n]{0,12}\\b(?:did\\s+not|didn't|not\\s+(?:run|written|done|tested)|will\\s+(?:add|write|do)|no\\s+se\\s+(?:hizo|prob[oó]))\\b)(?![^\\n]*\\b(?:later|n\\/a)\\b)(?=[^\\n]*[a-zA-Záéíóúñ]{3})\\S+[^\\S\\n]+\\S)))"
+      },
+      "message": "This turn changed a schema or migration file or a saved format version, or says it converts saved data, so it may change data users already have. Follow the section on data users already have in docs/playbooks/data-change.md and end with a line starting Conversion test: (what ran, with counts) and one starting Cannot convert: (what happens to that data), or with one line naming what the change does, such as \"Conversion: none needed - it only adds an optional city column\"."
     },
     {
       "tag": "security-checklist",

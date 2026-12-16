@@ -100,6 +100,7 @@ a file a trigger watches (once per trigger and turn).
 | worth-it (rule 16) | A pack, skill or dependency added | existing | worth-it |
 | data-change (app pack) | A migration, schema or data format file changed | added | data-change-trigger |
 | data-change (app pack) | The runbook was used: backup and restore stated | existing | data-backup |
+| data-change (app pack) | Data users already have changes (a destructive schema form or a raised format version written, or the answer says it converts saved data): "Conversion test:" and "Cannot convert:" lines, or "Conversion: none needed - <why>" | added | data-conversion |
 | release (app pack) | A version tagged or published | added | release-trigger |
 | install-update (app pack) | Installer, launcher or updater files changed | added | install-trigger |
 | bugfix (app pack) | A failing test fixed: covered by the debug trigger, which accepts this runbook | existing | debug-trigger |

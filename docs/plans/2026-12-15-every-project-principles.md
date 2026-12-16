@@ -33,14 +33,24 @@ says, named at setup and upgrade.
 ### Task 1: saved-data conversions (principle 10)
 **Files:** packs/app/files/docs/playbooks/data-change.md, packs/app/pack.json (the check rows), the generated skill,
 tools/hooks/v2/selftest.mjs.
-- [ ] The runbook gains a "Data users already have" section: a change to a saved format (files, local storage, a
+- [x] The runbook gains a "Data users already have" section: a change to a saved format (files, local storage, a
       database, settings) ships an automatic conversion that makes a backup first, is crash-safe (write new, then swap),
       runs once (a version marker), leaves data it cannot convert untouched with a clear message to the user, and has
       a test that converts a copy of old-format data and reads it back.
-- [ ] Its "Done when" gains: the answer names the conversion's test and what happens to data it cannot convert
+- [x] Its "Done when" gains: the answer names the conversion's test and what happens to data it cannot convert
       (hook: data-backup, extended), and a release that changes the format names the version marker.
-- [ ] v2 test: a turn changing a schema file with an answer naming no conversion test is listed; one naming it passes.
-- [ ] Run the v2 self-test and the pack's tests. Expected: 0 failed.
+- [x] v2 test: a turn changing a schema file with an answer naming no conversion test is listed; one naming it passes.
+      Built as its own row, data-conversion (2026-12-16, oversight's ruling, option B): it fires on any schema or
+      migration file changed this turn (generated ones too), a saved format version whose value an edit changes (new
+      lib condition versionChanged, mirrored in v1), or an answer saying it converts saved data. A plain added column
+      answers with one "Conversion: none needed - <what it does>" line. Destructive-SQL content patterns were tried for
+      three rounds and dropped: reviewers kept finding misses (generated migrations, ORM forms, down steps). Two
+      independent reviewers given the code, two passes each, reshaped the runbook (one runner and stale locks, marker
+      kept with the data, newer marker read-only, set aside not lost, per-store crash safety including IndexedDB and
+      SQLite foreign keys, device data only) and found data-backup's pattern slow on long answers (fixed).
+- [x] Run the v2 self-test and the pack's tests. Expected: 0 failed. (2026-12-16: v2 692/692, old suite 1683, audit
+      PASS; 5 mutations bite: the row removed, the file branch removed, any edit counted as a version change,
+      placeholders allowed, no reason needed. 76 scratch cases from both reviewers' inputs: 0 wrong.)
 
 ### Task 2: cheaper-model output is checked by a stronger one (principle 13)
 **Files:** AGENTS.md (rule 4), docs/checks/user-requirements.md, tools/hooks/v2/lib.mjs or engine-checks.json,

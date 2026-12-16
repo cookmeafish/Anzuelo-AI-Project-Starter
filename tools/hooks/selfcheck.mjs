@@ -7178,7 +7178,8 @@ if (mineB()) {
     'dependency-gates-compared': 'Antes/después: las pruebas pasan igual.', 'continuity-checked': 'Continuidad: Bram sigue siendo diestro.',
     'parallel': 'Pasé las pruebas completas sobre el resultado combinado.', 'install-vetted': 'Evaluado: marked - legítimo según npm y GitHub - gratis, licencia MIT - mantenido.',
     'finished-summary': '## Terminado\n- docs/x.md', 'redo-changes': 'Qué cambió: el total ahora cuenta las devoluciones.',
-    'gain-measured': 'El arranque pasó de 410 a 260 ms (misma máquina, 5 pasadas).'
+    'gain-measured': 'El arranque pasó de 410 a 260 ms (misma máquina, 5 pasadas).',
+    'data-conversion': 'Copia de seguridad: backups/notas/. Restauración probada: 30 notas antes y 30 después.\nPrueba de la conversión: una copia de 30 notas antiguas se convierte y se vuelve a leer.\nSin convertir: se apartan en notas-sin-convertir.json y el mensaje lo dice.'
   };
   const sample = q => ES[q.tag] || (/root cause/.test(JSON.stringify(q.require)) ? ES['root cause'] : /not legal advice/.test(JSON.stringify(q.require)) ? ES['not legal advice'] : /^parallel-/.test(q.tag) ? ES.parallel : null);
   // (a branch met by a cited file read this turn, "answerCites", keeps that condition: a bare answer cites nothing)
@@ -7200,6 +7201,7 @@ if (mineB()) {
     'install-vetted': 'Evaluado: pillow 11 (BSD), legítimo según PyPI y su repositorio, mantenido.',
     'correspondence-draft-saved': 'El borrador está guardado en outputs/drafts/ y queda sin enviar hasta que lo revises.',
     'gain-measured': 'Antes tardaba 900 ms; después del cambio, 310 ms en la misma máquina.',
+    'data-conversion': 'Conversión: no hace falta - solo añade una columna opcional para la ciudad.',
   };
   const wordList = p => [...String(p || '').matchAll(/\(([^()]+)\)/g)].some(m => m[1].split('|').filter(a => /^[a-z][a-z ]*[a-z]$/i.test(a)).length >= 4);
   for (const q of shipped) {

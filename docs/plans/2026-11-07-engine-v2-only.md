@@ -217,7 +217,9 @@ Measured 2026-11-07 on HEAD (corrections to the draft are marked):
         case; subagent-brief and gitignore-ready by a real `hooks.mjs pretool` in a copy of the tracked files; the three
         gui checks share one reviewed-round fixture, each with its own case and bite; vault-backlinks runs the shipped
         notes-vault script on real notes. Untested: 0.)
-  - [ ] 1d-4 The old suite under 5 minutes (measure first: which scenarios cost the most).
+  - [x] 1d-4 The old suite under 5 minutes (measure first: which scenarios cost the most). Met without code
+        (2026-12-16, fresh clone of 2582263ec, 1683 passed): 74 s on all 28 cores (load 2.9 at the start), 171 s
+        pinned to 4 cores with `taskset -c 0-3` (load 7.3 at the start, 13.9 at the end). Nothing built.
 - [ ] 1e Delete hooks.mjs, the shadow, the switch, v1 docs and trial paths; update the 29 docs' paths. The upgrade
       removes files the starter no longer ships, after a backup.
 - [ ] Run `node tools/hooks/v2/selftest.mjs` and the full chain. Expected: 0 failed, and the grep in "Done when" empty.

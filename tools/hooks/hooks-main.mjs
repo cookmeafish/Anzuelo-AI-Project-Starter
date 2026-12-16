@@ -3299,7 +3299,7 @@ export function routingOnlyEdits(x) {
 // The requirement kinds holds() judges. One it does not know fails closed, held with its name: an unknown kind once held
 // by default and silently met the starter's self-test ask (release chain, 2026-11-15). The v2 self-test checks that every
 // kind v2 judges is listed here.
-export const V1_KINDS = ['allFilesChanged', 'answerCites', 'answerFiguresComputed', 'answerMatches', 'answerNotMatches', 'anyOf', 'changedContentMatches', 'checkedAfterAgents', 'fileRead', 'filesChanged', 'filesIgnore', 'guiChanged', 'knowledgeFromFiles', 'minToolCalls', 'playbookRouted', 'playbookUsed', 'promptMatches', 'promptNotMatches', 'ranFailing', 'releaseProven', 'resultMatches', 'runEach', 'skillUsed', 'toolCount', 'toolPassed', 'toolRan', 'toolUsed', 'workTurn'];
+export const V1_KINDS = ['allFilesChanged', 'answerCites', 'answerFiguresComputed', 'answerMatches', 'answerNotMatches', 'anyOf', 'changedContentMatches', 'checkedAfterAgents', 'fileRead', 'filesChanged', 'filesIgnore', 'guiChanged', 'knowledgeFromFiles', 'minToolCalls', 'playbookRouted', 'playbookUsed', 'promptMatches', 'promptNotMatches', 'ranFailing', 'releaseProven', 'resultMatches', 'runEach', 'skillUsed', 'toolCount', 'toolPassed', 'toolRan', 'toolUsed', 'versionChanged', 'workTurn'];
 export function holds(c, x) {
   const r = s => checkRe(s);
   { const k = Object.keys(c || {}).find(k => !V1_KINDS.includes(k)); if (k) { x.detail = `unknown requirement kind ${k}`; return false; } }
@@ -3334,7 +3334,8 @@ export function holds(c, x) {
     const hit = addedContentHit(x, spec, counted);
     if (!hit) return false;
     x.trigger = hit;
-  }
+  } // (versionChanged: an edit outside docs changes a version's value or adds a version key, as v2's lib.mjs judges it)
+  if (c.versionChanged) { const vals = s => new Map([...String(s || '').matchAll(new RegExp(c.versionChanged, 'gim'))].map(m => { const i = m.findIndex((g, j) => j > 0 && g !== undefined); return [String(m[i]).toLowerCase(), m[i + 1]]; })); if (!(x.uses || []).some(u => /^(Edit|MultiEdit)$/.test(u.name) && !/\.(md|txt)$/i.test(String(u.input.file_path || '')) && (u.name === 'Edit' ? [u.input] : u.input.edits || []).some(e => { const a = vals(e.old_string), b = vals(e.new_string); return [...b].some(([n, v]) => a.get(n) !== v); }))) return false; }
   // ranFailing: a command matching this ran this turn and failed (an error exit or a failure line in its output)
   // (a run that failed only because a tool isn't installed is setup, not a bug: Lesson: "'tsc' is not recognized"
   // demanded a root cause)

@@ -17,11 +17,11 @@ export async function rowTests(t) {
   const files = ['tools/hooks/requirements.json', 'tools/hooks/engine-checks.json'].map(f => path.join(dir, f));
   const kept = files.map(f => fs.existsSync(f) ? fs.readFileSync(f, 'utf8') : null);
   // listed(tag, rows): is the shipped row's message among the end check's lines for this turn? null when the row is gone
-  const listed = (tag, rows) => {
+  const listed = (tag, rows, at) => { // (at: the turn's start, which the real end check takes from its turn record)
     const r = shipped(tag); if (!r) return null;
     put('tools/hooks/requirements.json', JSON.stringify({ requirements: [r], disabled: BASE_OFF.disabled }));
     put('tools/hooks/engine-checks.json', JSON.stringify({ requirements: [r] }));
-    return engineCheckGaps(acts(rows)).some(s => s.includes(r.message.slice(0, 60)));
+    return engineCheckGaps(at ? { ...acts(rows), at } : acts(rows)).some(s => s.includes(r.message.slice(0, 60)));
   };
   try {
     // research-cited (worked example): research answers say where each fact comes from
@@ -92,6 +92,26 @@ export async function rowTests(t) {
     { const ask = user('add a column for the city');
       both('data-backup', 'a data change is listed until the answer reports the backup and a restore with numbers',
         [ask, runbookRead('data-change'), say('The column is added.')], [ask, runbookRead('data-change'), say('The column is added. Backup taken first; a test restore brought back all 12 rows.')]); }
+    { const ask = user('tidy up the notes table'), sql = s => call('Write', { file_path: path.join(dir, 'db/migrations/003_notes.sql'), content: s }, 'ok');
+      const B = 'Backup in backups/notes-20261216-0712/; a restore test read back all 12 rows.';
+      const LINES = '\nConversion test: a copy of 12 old notes migrates and reads back, 12 before and after.\nCannot convert: set aside in notes-unconverted.json, named in the message.';
+      both('data-conversion', 'a migration file changed is listed, even when the answer never mentions converting, until it has the conversion test and cannot-convert lines',
+        [ask, sql('ALTER TABLE notes DROP COLUMN legacy;\n'), say('Done. The migration is in db/migrations/003_notes.sql.')],
+        [ask, sql('ALTER TABLE notes DROP COLUMN legacy;\n'), say(`Done. ${B}${LINES}`)]);
+      const added = listed('data-conversion', [ask, sql('ALTER TABLE notes ADD COLUMN city TEXT;\n'), say(`Added the city column. ${B}`)]);
+      const none = listed('data-conversion', [ask, sql('ALTER TABLE notes ADD COLUMN city TEXT;\n'), say('Added it.\nConversion: none needed - it only adds an optional city column.')]);
+      const bare = listed('data-conversion', [ask, sql('ALTER TABLE notes ADD COLUMN city TEXT;\n'), say('Added it.\nConversion: none needed - <what the change does>')]);
+      const ed = (o, n) => call('Edit', { file_path: path.join(dir, 'app/store.mjs'), old_string: o, new_string: n }, 'ok');
+      const bump = listed('data-conversion', [ask, ed('const FORMAT_VERSION = 1;', 'const FORMAT_VERSION = 2;'), say('Lists save in the new shape now.')]);
+      const same = listed('data-conversion', [ask, ed('const FORMAT_VERSION = 2;\nfoo();', 'const FORMAT_VERSION = 2;\nbar();'), say('Renamed foo.')]);
+      const said = listed('data-conversion', [ask, wrote('app/lists.mjs'), say(`Converted the saved lists to the new layout. ${B}`)]);
+      // (a migration a command generated, never edited: the changed-file list since the turn began still names it, so
+      // these rows carry times and the file's time falls inside the command's run)
+      const t0 = Date.now() - 20000, at = (r, ms) => ({ ...r, timestamp: new Date(t0 + ms).toISOString() }), [use, res] = call('Bash', { command: 'python manage.py makemigrations' }, 'Migrations for notes: 004_generated.py');
+      put('db/migrations/004_generated.py', 'operations = []\n'); fs.utimesSync(path.join(dir, 'db/migrations/004_generated.py'), new Date(t0 + 3000), new Date(t0 + 3000));
+      const gen = listed('data-conversion', [at(ask, 0), at(use, 2000), at(res, 4000), at(say('Done.'), 5000)], new Date(t0).toISOString());
+      fs.rmSync(path.join(dir, 'db/migrations/004_generated.py'), { force: true });
+      report(added === true && none === false && bare === true && bump === true && same === false && said === true && gen === true, 'data-conversion: an added column needs the none-needed line with a reason; a raised format version, an answer converting saved lists and a generated migration are listed; an unchanged version shown as context is not', JSON.stringify({ added, none, bare, bump, same, said, gen })); }
     { const ask = user('add a city field'), w = wrote('db/migrations/002_city.sql');
       both('data-change-trigger', 'a migration written is listed until the data-change runbook was followed',
         [ask, w, say('Added.')], [ask, runbookRead('data-change'), w, say('Added.')]); }
