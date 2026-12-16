@@ -5817,14 +5817,24 @@ if (STARTER_REPO) { // (the starter's install and uninstall)
   // came, and runbooks in use were listed for cleanup)
   // (end: 3,231 from 2026-12-16, oversight's go: a pause message no longer lifts the security hold, 2 lines measured;
   // the pause lifted every hold, so unreviewed password code ended a turn with nothing said)
-  const cap = { guard: 800, reminder: 400, end: 3231, base: 4697 }, ALL = 6000;
+  // (2026-12-16, oversight (plan Task 4): the end and base caps and v2's 6,000 counted comments, so each lesson paragraph
+  // forced a dated raise. Now code lines (no blank or comment-only line) and each file's comment-only lines are
+  // ratchets in budget.json that only go down: over fails, under fails naming the number to write. The guard's 800
+  // and the reminder's 400 stay raw lines: they are speed and reading limits, not tidiness)
+  const cap = { guard: 800, reminder: 400 }, B = JSON.parse(fs.readFileSync(v2('budget.json'), 'utf8'));
   const got = Object.fromEntries(Object.entries(parts).map(([k, fs_]) => [k, fs_.reduce((n, f) => n + size(f), 0)]));
-  const lines = got.guard + got.reminder + got.end;
+  const kinds = f => fs.readFileSync(f, 'utf8').split('\n').reduce((a, l) => (/^\s*$/.test(l) ? 0 : /^\s*\/\//.test(l) ? a.c++ : a.k++, a), { k: 0, c: 0 });
+  const own = [...parts.guard, ...parts.reminder, ...parts.end], code = { v2Code: own.reduce((n, f) => n + kinds(f).k, 0), baseCode: parts.base.reduce((n, f) => n + kinds(f).k, 0) };
+  const comments = Object.fromEntries(own.map(f => [path.basename(f), kinds(f).c]).sort());
+  const off = [...Object.entries(code).filter(([k, n]) => n !== B[k]).map(([k, n]) => `${k} ${n} (cap ${B[k]})`),
+    ...Object.entries(comments).filter(([f, n]) => n !== B.comments?.[f]).map(([f, n]) => `comments in ${f} ${n} (cap ${B.comments?.[f] ?? 'none'})`)];
+  const over = off.filter(s => { const m = /(\d+) \(cap (\w+)\)$/.exec(s); return m[2] === 'none' || +m[1] > +m[2]; });
   const checks = [...(/const list = \[([^\]]*)\]/.exec(fs.readFileSync(path.join(here, 'end.mjs'), 'utf8'))?.[1] || '').matchAll(/\.\.\.(?:H\()?(\w+)\(/g)].filter(m => m[1] !== 'H').length; // (H(...) marks a held source: the check inside counts, the mark does not)
   // (printed on every run, pass or fail, so a batch report has the measured numbers. Oversight 2026-11-10)
-  console.log(`sizes: guard ${got.guard}/${cap.guard}, reminder ${got.reminder}/${cap.reminder}, end ${got.end}/${cap.end}, base ${got.base}/${cap.base}, v2's own ${lines}/${ALL}, end checks ${checks}/15`);
-  report(lines <= ALL && Object.entries(cap).every(([k, c]) => got[k] <= c) && checks >= 1 && checks <= 15,
-    `size: each part of the engine within its budget (guard ${got.guard}/${cap.guard}, reminder ${got.reminder}/${cap.reminder}, end ${got.end}/${cap.end}, base ${got.base}/${cap.base}), ${lines} of ${ALL} lines in v2's own files; the end check runs at most 15 checks (${checks})`, JSON.stringify({ got, lines, checks }));
+  console.log(`sizes: guard ${got.guard}/${cap.guard}, reminder ${got.reminder}/${cap.reminder}, v2 code ${code.v2Code}/${B.v2Code} (target 2,000), base code ${code.baseCode}/${B.baseCode}, end checks ${checks}/15`);
+  report(!off.length && Object.entries(cap).every(([k, c]) => got[k] <= c) && checks >= 1 && checks <= 15,
+    `size: the guard and reminder within their lines (guard ${got.guard}/${cap.guard}, reminder ${got.reminder}/${cap.reminder}), code and comment lines at their ratchets in v2/budget.json, which only go down; the end check runs at most 15 checks (${checks})`,
+    over.length ? `over (remove lines first; a new lesson goes in the runbook's Pitfalls or the commit): ${over.join('; ')}` : `smaller, write the new numbers in tools/hooks/v2/budget.json: ${off.join('; ')}`);
 }
 
 // (one place finds the three roots: the engine's code, the project, and where project-made engine files live. In the

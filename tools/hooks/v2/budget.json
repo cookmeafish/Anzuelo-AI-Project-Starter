@@ -1,0 +1,19 @@
+{
+  "about": "Ratchets read by selftest.mjs (size): code lines (no blank or comment-only lines) and comment-only lines per file. They only go down: over a cap fails; under one fails too, naming the new number to write here. Plan engine-v2-only, Task 4 (oversight 2026-12-16). Target for v2's own code: 2,000.",
+  "v2Code": 3042,
+  "baseCode": 3198,
+  "comments": {
+    "end.mjs": 242,
+    "friction.mjs": 11,
+    "guard.mjs": 126,
+    "late.mjs": 14,
+    "lib.mjs": 577,
+    "lines.mjs": 19,
+    "manual.mjs": 7,
+    "midturn.mjs": 18,
+    "shadow.mjs": 5,
+    "start.mjs": 176,
+    "verbatim.mjs": 9,
+    "worklog.mjs": 16
+  }
+}

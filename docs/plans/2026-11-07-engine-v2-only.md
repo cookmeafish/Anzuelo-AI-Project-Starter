@@ -589,17 +589,17 @@ Not in 1e: merging selfcheck.mjs into the v2 self-test (Task 5); renaming hooks.
 ### Task 3: the agent picks the runbook
 **Files:** `tools/hooks/v2/start.mjs`, `tools/hooks/v2/end.mjs`, runbook front matter
 **Uses / provides:** uses Task 1; merges with the questions-follow-runbooks end check
-- [ ] Start: no keyword-forced runbook; a menu of the 3 closest by description with one-line purposes and "pick the
+- [x] Start: no keyword-forced runbook; a menu of the 3 closest by description with one-line purposes and "pick the
       one that fits, or none". Upset and question hints stay; safety reminders unchanged.
-- [ ] End: held to the runbook(s) opened; a work turn, or a knowledge question, that opened none is asked once to
+- [x] End: held to the runbook(s) opened; a work turn, or a knowledge question, that opened none is asked once to
       open the closest (listed) or say in one line why none fits. Triggers shrink to a few phrases that rank the menu.
-- [ ] Ease off trigger words (user, 2026-11-07). Principle: a word match may force (refuse or require) something only
+- [x] Ease off trigger words (user, 2026-11-07). Principle: a word match may force (refuse or require) something only
       where skipping it could cause harm that is hard to undo: safety, privacy, other people, or an irreversible or
       outward action. Everything else is a hint the agent may ignore (runbooks, skills, upset and rule handling).
       Guards that pass today: protected and versioned files, generated mirrors, mixing people's data, risky git,
       outward actions, forbidden commands, the installed browser, the setup file, secrets, AI credit, private terms,
       the user's own words kept out of shared files.
-- [ ] Inventory every word match in the engine into this plan: keep each that passes, with its reason; turn the rest
+- [x] Inventory every word match in the engine into this plan: keep each that passes, with its reason; turn the rest
       into hints.
       Inventory done 2026-12-16 (step a): tools/starter/reviews/2026-12-16-word-match-inventory.md, 71 sites:
       15 refuse a tool call (all in the guard; the user's words allow the call; 12 guard harm hard to undo), 22 hold
@@ -645,10 +645,16 @@ Not in 1e: merging selfcheck.mjs into the v2 self-test (Task 5); renaming hooks.
 ### Task 4: stop the pile-up
 **Files:** `tools/hooks/v2/selftest.mjs`, `tools/starter/runbooks/improvement-loop.md`
 **Uses / provides:** uses Task 1
-- [ ] One lesson line per fix (runbook Pitfalls or the commit), not a paragraph in code; a fix tries delete or
-      simplify first; a new special case gives a one-line reason in the commit.
-- [ ] A line-budget test: v2 engine code without tests under 2,000 lines; crossing it means removing code first.
-- [ ] Run `node tools/hooks/v2/selftest.mjs`. Expected: the budget test passes.
+- [x] One lesson line per fix (runbook Pitfalls or the commit), not a paragraph in code; a fix tries delete or
+      simplify first; a new special case gives a one-line reason in the commit. Done 2026-12-16: a Done-when line in
+      tools/starter/runbooks/improvement-loop.md, and each v2 file's comment-only lines are a ratchet (below).
+- [x] A line-budget test, as reworded by oversight 2026-12-16 (measured: v2's own 4,332 lines, 3,042 of them code, 1,220
+      comment-only): v2's code lines (no blank or comment-only line) frozen at 3,042, the base modules' at 3,198, each
+      file's comment lines at today's count, all in tools/hooks/v2/budget.json; they only go down (over fails; under
+      fails naming the number to write), no more dated raises. The guard's 800 and the reminder's 400 stay raw lines.
+      Existing comments stay beside their code (moving them is judgment, not bulk work). 2,000 stays the target for
+      v2's code, as its own later task decided item by item.
+- [x] Run `node tools/hooks/v2/selftest.mjs`. Expected: the budget test passes (700/700, "v2 code 3042/3042").
 
 ### Task 5: faster tests
 **Files:** `tools/hooks/v2/selftest.mjs`, `tools/starter/runbooks/release.md` or the improvement-loop runbook

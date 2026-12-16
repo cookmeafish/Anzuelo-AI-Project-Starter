@@ -159,6 +159,9 @@ One session of steps 1 to 7, run back to back:
 - [ ] A status or batch report never ends the work: the next task's first tool call goes out in the same response, and
       the answer names the next task started, or says what blocks it (judgment: only a tool call after the report shows
       the next task started; any answer can say "next", so a word marker passed a turn that stopped)
+- [ ] An engine fix tried deleting or simplifying code first; its lesson is one line (here in Pitfalls, or in the
+      commit), not a paragraph in the code; a new special case gives its one-line reason in the commit (hook: v2
+      selftest "size", the code and comment ratchets in tools/hooks/v2/budget.json, which only go down)
 
 ## Pitfalls
 
