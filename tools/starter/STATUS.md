@@ -634,15 +634,11 @@ oversight (commit, open count, next batch).
 - (2026-12-16, oversight) After the first release with the runbook menu (Task 3 step b, plan engine-v2-only) reaches
   projects: run `node tools/starter/routing-replay.mjs --watch <watch file>` on sessions after that upgrade; if the
   real opened-share is below today's (30% recent, 53% older history), revert (b).
-- (2026-12-16, oversight) Watch: the prompt hook measures 72-73 ms over a bare node start against an absolute limit of
-  75 (chains on 92ad29aff and 1db81d643): a thin margin, whatever the warm-up. Cut by about 12 ms in 58ca8a375 (a
-  locale date call) and f8dfb5188 (stop-only modules off the prompt path); the next chain pair confirms the new margin.
-  Not planned (oversight, 2026-12-16: the margin is ample after the cuts): splitting lib.mjs's end-only imports (about
-  3-4 ms).
-- (2026-12-16, oversight) The chain's fast-set warm-up (tried in 1db81d643, reverted in c54c1a7b6): the next time a
-  pair runs for another reason, run it with the fast warm-up (two-chains now keeps chain B's speed lines). Adopt it if
-  the mean of A and B on each speed test is within 2 ms of 92ad29aff (prompt 72, pretool 61) and the prompt keeps at
-  least the baseline's worst-sample margin under its absolute limit.
+- (2026-12-16) Done: the prompt hook's thin margin (72-73 ms against 75 on 92ad29aff) was cut by about 12 ms
+  (58ca8a375, f8dfb5188); the pair on e85e46755 (with the fast-set warm-up again) passed both chains, chain A judged
+  prompt 60 and pretool 59 (92ad29aff: 72 and 61). Chain B keeps only its lines against the release: prompt 61 against
+  87, pretool 64 against 63 (92ad29aff's chain A: 62 against 64); the warm-up's verdict on that is oversight's. Not
+  planned (oversight: the margin is ample): splitting lib.mjs's end-only imports (about 3-4 ms).
 0. Run the trial on 0793661, then push when the user names main. Open close calls: the zorbel-tune test shape and
    the gaming-heavy media-group list in skills/research/scripts/claims.mjs.
 1. Push this batch, then run round v21 to confirm v20's highs are gone. Then run an obedience round.
