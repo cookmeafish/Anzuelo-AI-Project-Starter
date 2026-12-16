@@ -43,22 +43,27 @@ Each item gets a confirmed cause, a fix and a test; the reply names the commit.
 - [x] .codex/hooks.json kept empty after the move; the rollback does not restore untracked wiring files. (The empty
   file does not reproduce at f6fe881: an install over a Codex file with the old engine's commands and a project hook
   keeps the project hook and adds the new engine's. The restore is in uninstall, tested in the v2 removal test.)
-- [ ] Runbooks removed as engine copies still named by the menu and by relative links.
-- [ ] Audit resolves project scripts against the wrong folder.
-- [ ] The project's own scenarios file moved to local, so its REQ tags had no test.
+- [x] Runbooks removed as engine copies still named by the menu and by relative links. (Does not reproduce: both
+  resolve through the engine. Pinned by a test, bfcba0631.)
+- [x] Audit resolves project scripts against the wrong folder. (d4ffe190b, 10ce1e45d: the references sweep checks the
+  project root; no project file stands in for an engine path.)
+- [x] The project's own scenarios file moved to local, so its REQ tags had no test. (d4ffe190b: project-scenarios.mjs
+  is read and written in the project.)
 - [x] Git hygiene crashed on a missing `.anzuelo/local/.cache`. (Does not reproduce at f6fe881: a fresh install with
   that folder deleted runs the whole audit, git hygiene included. Most likely fixed by the split-layout audit change.)
-- [ ] Unclear engine files: the project's scenarios file and an edited `new-project.mjs`; step 4 names the version to
-      compare against (the project's own engine version, not the newest).
-- [ ] A "does not fit" line for a routed runbook in a peer-message work turn did not clear its items.
-- [ ] Second project's report: the split audit misses a project's own hook engine (externalHooks) tags (sweeps 6 and
-      15) and resolves the project's tools/ against the engine (sweep 10).
-- [ ] An engine runbook can't be turned off in a split project (an install added default runbooks into a kept
-      runbooks folder; deleting them leaves the engine's copy routing).
-- [ ] The engine's AGENTS.md and runbooks name `tools/audit.mjs` and `tools/hooks/hooks.mjs`, which a split project
-      does not have at those paths.
-- [ ] A project's code that calls engine scripts by path (its own hook setup, audit, allow-lists) is named by the
-      install's dry run, so it is fixed before the move.
+- [x] Unclear engine files: the project's scenarios file and an edited `new-project.mjs`; step 4 names the version to
+      compare against (the project's own engine version, not the newest). (Runbooks: compared with every shipped
+      version. Scripts: ae0c7069d names each one the project changed as it is removed. The scenarios file stays.)
+- [x] A "does not fit" line for a routed runbook in a peer-message work turn did not clear its items. (Does not
+  reproduce: waived() reads only the answer. Pinned by a test, bfcba0631.)
+- [x] Second project's report: the split audit misses a project's own hook engine (externalHooks) tags (sweeps 6 and
+      15) and resolves the project's tools/ against the engine (sweep 10). (d4ffe190b)
+- [x] An engine runbook can't be turned off in a split project (an install added default runbooks into a kept
+      runbooks folder; deleting them leaves the engine's copy routing). (b4aaac831: retire turns it off, "turnedOff".)
+- [x] The engine's AGENTS.md and runbooks name `tools/audit.mjs` and `tools/hooks/hooks.mjs`, which a split project
+      does not have at those paths. (The rules say engine commands start with `.anzuelo/engine/`; pinned, bfcba0631.)
+- [x] A project's code that calls engine scripts by path (its own hook setup, audit, allow-lists) is named by the
+      install's dry run, so it is fixed before the move. (71cc3bb2c: the move refuses before its backup and names them.)
 - [x] Wiring leaves an existing `statusLine` on the old `tools/hooks/statusline.mjs` path.
 - [x] A `build/` ignore line shipped by an upgrade hides a project skill named build. (New projects get `/build/` since
   2026-11-06; an upgrade now anchors an old bare `build/` or `dist/` line that hides a deeper folder. Test: selfcheck
@@ -67,8 +72,9 @@ Each item gets a confirmed cause, a fix and a test; the reply names the commit.
 - [x] A move and its rollback left no trace in the project, so its next session did not know the engine changed. Every
   install, move, upgrade, rollback and removal now writes a dated `docs/DECISIONS.md` line, and the next session start
   says it once (tests: v2 selftest removal test, selfcheck upgrade-review test).
-- [ ] End check: "a screen changed" held a turn whose screen edits a reset had undone; judge by the net change against
-      the turn's start, not by edits seen during the turn.
+- [x] End check: "a screen changed" held a turn whose screen edits a reset had undone; judge by the net change against
+      the turn's start, not by edits seen during the turn. (bc1d99dda, capped at 8 files b090131e9; the gui-pack nudge
+      the same way 04a5b69a7)
 
 ## Task 5: verify
 - [ ] v2 selftest, selfcheck, trial and audit pass; changelog lines; push.

@@ -639,7 +639,10 @@ oversight (commit, open count, next batch).
   project tools/hooks guard file never shadows the engine's; two reviewers), and knownCheck reads externalHooks;
   C retire turns an engine runbook off for a split project; D the screen check judges the net change, read only when
   a screen file was edited; E --remove names an edited engine script; F tests pinning items 1, 5, 8.
-  Done: B 71cc3bb2c, A d4ffe190b (re-reviewed clean), C b4aaac831.
+  Done: B 71cc3bb2c, A d4ffe190b (re-reviewed clean), C b4aaac831, A's last shadow path 10ce1e45d, D bc1d99dda (cap 8
+  b090131e9, gui-pack nudge 04a5b69a7), E ae0c7069d, F bfcba0631. Left in the plan: its Task 5 (verify, push).
+- (2026-12-16, watch) The Stop's margin: a large project's Stop measured 988 ms against its 1,000 ms budget
+  (fewer-process-starts plan). Anything added to the Stop is costed against that; a Stop profile is being taken.
 - (2026-12-16, oversight, after D to F) The hook-spawned audit imports the project's scenarios file
   (tools/hooks/project-scenarios.mjs), so a project's code runs inside a hook with no call the guard saw; consider
   skipping it there and running it only in an audit the agent starts. Bring it as a proposal; nothing before then.
