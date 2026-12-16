@@ -556,9 +556,17 @@ Not in 1e: merging selfcheck.mjs into the v2 self-test (Task 5); renaming hooks.
 ### Task 2: one place for each rule
 **Files:** `AGENTS.md`, `docs/checks/user-requirements.md` (generated), `tools/hooks/requirements.json` (retired), `skills/project-rule/SKILL.md`, `tools/audit.mjs`
 **Uses / provides:** uses Task 1
-- [ ] A rule's text lives in AGENTS.md only (CLAUDE.md stays generated); its check is a Done when marker or a test.
-- [ ] user-requirements.md becomes a generated index (rule, date, where checked); requirements.json's safety items
-      move into the v2 guard config; memory notes point to the rule instead of restating it.
+- [x] A rule's text lives in AGENTS.md only (CLAUDE.md stays generated); its check is a Done when marker or a test.
+      Done 2026-12-16 as text (a2): the project-rule skill says the rule's text lives in AGENTS.md only, the row is
+      the index, and runbooks, skills and memory notes point at "AGENTS.md rule N" instead of restating it.
+- [x] Memory notes point to the rule instead of restating it (a3, the same skill step and a Pitfalls line).
+- Dropped 2026-12-16 (oversight's ruling, on this session's proposal; the owner can reverse it): "user-requirements.md
+  becomes a generated index" and "requirements.json is retired, its safety items move into the v2 guard config".
+  Why: the rows of user-requirements.md are the user's own dated principles and each project owns its rows, so
+  generating the file means migrating every project's own file; requirements.json already is the one place for check
+  definitions (v2's end check and every pack read it, about 30 readers), so retiring it is a big data migration for
+  no gain. Instead the audit proves each row is real (below). To reverse: a data-safety migration plan of its own,
+  with two reviewers.
 - [x] The checks the starter ships for packs and library skills (app 21, knowledge 9, library 36) already run under
       v2: engineChecks() keeps each requirements.json entry whose tag is in the shipped engine-checks.json, which holds
       all 66 (reproduced 2026-12-13: 65 of 66 returned, version-bump ships off; 1 of 66 without engine-checks.json).
@@ -570,6 +578,12 @@ Not in 1e: merging selfcheck.mjs into the v2 self-test (Task 5); renaming hooks.
       suggests incident-response from the words, as a hint, and nothing about it changes).
       tools/starter/reviews/2026-12-13-shipped-checks-mapping.md.
 - [ ] Audit fails on a rule with no check, or a check whose rule text says otherwise; project-rule writes two sources.
+      As built (a1, oversight 2026-12-16): a requirements row with an empty tag cell, and a check whose "rule" names a
+      hard rule AGENTS.md doesn't have. The starter FAILs; a project WARNs in one line with the count and the row
+      numbers, so it never refuses an upgrade (shipped rows are covered by the starter's FAIL). "A check whose rule
+      text says otherwise" was dropped as noise: its mechanical form (the tag listed in its rule's enforcement row)
+      named 13 in the starter itself. Measured read-only on the 6 watched projects: one would see 11 rows and 2 rule
+      numbers named; the rest 0.
 - [ ] Run `node tools/audit.mjs`. Expected: PASS.
 
 ### Task 3: the agent picks the runbook
