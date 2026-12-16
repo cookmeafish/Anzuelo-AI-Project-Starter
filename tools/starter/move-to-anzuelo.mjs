@@ -82,6 +82,14 @@ const editedBoth = [], codeEdits = [], dataEdits = [];
 for (const f of present) if (!moveFiles.includes(f) && edited(f)) (isData(f) ? dataEdits : kind(f) === 'both' ? editedBoth : codeEdits).push(f);
 if (has('AGENTS.md') && edited('AGENTS.md')) editedBoth.push('AGENTS.md');
 if (codeEdits.length) stop(`the project changed engine code, which has no local copy in the new layout: ${codeEdits.join(', ')}. Decide what to do with each edit first.`);
+// (the project's own files that call engine scripts by their root paths: the removal keeps those engine files, so the
+// move would fail its audit and roll back. Asked from the removal's own scan, so the two never disagree, and refused
+// here, before the backup. Lesson (a reproduction, 2026-12-16): a package.json calling tools/audit.mjs made --apply
+// fail after the backup, and the dry run named nothing)
+const users = new Map();
+for (const m of (run([path.join(STARTER, 'tools', 'new-project.mjs'), dest, '--remove', '--dry-run']).stdout || '').matchAll(/^kept\s+(\S+) \(used by (.+)\)$/gm))
+  for (const u of m[2].split(', ')) users.set(u, [...(users.get(u) || []), m[1]]);
+if (users.size) stop(`the project's own files call engine scripts at paths the move removes: ${[...users].map(([u, fs_]) => `${u === '(hook settings)' ? 'its own hook settings' : u} (${fs_.join(', ')})`).join('; ')}. Change each call to .anzuelo/engine/<the same path> (it works once the move is done), commit, then run the move again.`);
 const walk = d => { const out = []; const go = r => { let es = []; try { es = fs.readdirSync(at(r), { withFileTypes: true }); } catch { return; } for (const e of es) { const p = `${r}/${e.name}`; e.isDirectory() ? go(p) : out.push(p); } }; go(d); return out; };
 const engineSet = new Set(ENGINE);
 // (a skill generated from an engine runbook goes with the engine: the removal deletes it, the engine makes it again)

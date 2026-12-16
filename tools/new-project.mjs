@@ -478,8 +478,11 @@ if (flag('--remove')) {
   const listed = spawnSync('git', ['ls-files', '--cached', '--others', '--exclude-standard'], { cwd: dest, encoding: 'utf8' });
   const own = (listed.status === 0 ? listed.stdout : '').split('\n').filter(f => f && /\.(mjs|cjs|js|ts|py|sh|ps1|bat|cmd|json|toml|ya?ml)$/i.test(f) && !engineSet.has(f) && !fs.existsSync(path.join(STARTER, f)) && !/^(\.claude|\.agents|packs|library|\.starter|\.cache|node_modules)\//.test(f) && !/^tools\/hooks\/(state|config\.json|requirements\.json)/.test(f));
   const refsIn = (from, t) => [...t.matchAll(/["'`](\.{1,2}\/[^"'`\s]+)["'`]/g)].map(m => path.posix.normalize(path.posix.join(path.posix.dirname(from), m[1])));
+  // (a call to .anzuelo/engine/<path> is a use of the engine outside the project, not of the root <path>: a project
+  // pointed its calls there before a move, and the substring still matched)
+  const usesRoot = (t, e) => { for (let i = t.indexOf(e); i >= 0; i = t.indexOf(e, i + 1)) if (!(i >= 16 && t.startsWith('.anzuelo/engine/', i - 16))) return true; return false; };
   for (const [from, t] of [...own.map(f => [f, text(f)]), ['(hook settings)', ownWiring]])
-    for (const e of engineSet) if (t.includes(e) || (from !== '(hook settings)' && refsIn(from, t).includes(e))) kept.set(e, `used by ${[kept.get(e)?.replace(/^used by /, ''), from].filter(Boolean).join(', ')}`);
+    for (const e of engineSet) if (usesRoot(t, e) || (from !== '(hook settings)' && refsIn(from, t).includes(e))) kept.set(e, `used by ${[kept.get(e)?.replace(/^used by /, ''), from].filter(Boolean).join(', ')}`);
   // (and what a kept engine file loads: its relative imports and files read next to it)
   for (let grew = true; grew;) { grew = false; for (const k of [...kept.keys()]) for (const r of refsIn(k, text(k))) if (engineSet.has(r) && !kept.has(r)) { kept.set(r, `loaded by ${k}`); grew = true; } }
   for (const f of engineSet) if (!kept.has(f) && /^(docs\/(playbooks|checks)\/[^/]+\.md|skills\/[^/]+\/SKILL\.md)$/.test(f)) {

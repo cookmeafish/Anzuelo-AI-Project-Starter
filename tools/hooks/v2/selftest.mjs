@@ -3215,6 +3215,9 @@ if (STARTER_REPO && full('engine-outside installs: git-hygiene audit, move-to-an
     fs.mkdirSync(path.join(p, 'docs/plans'), { recursive: true }); fs.writeFileSync(path.join(p, 'docs/plans/2026-12-01-sort.md'), '# Plan: sort\n\n- [ ] sort the list\n');
     if (noReadme) fs.rmSync(path.join(p, 'docs/plans/README.md'), { force: true });
     if (extras) {
+      // (the project's own script already pointed at .anzuelo/engine, as the refusal below tells it to: not a use of the
+      // root engine file, so the move goes through)
+      fs.writeFileSync(path.join(p, 'package.json'), '{ "scripts": { "check": "node .anzuelo/engine/tools/audit.mjs" } }\n');
       // (an edited engine data file, an app's own tracked .cache file, the project's own Codex hook)
       const df = path.join(p, 'tools/hooks/defaults.json'); fs.writeFileSync(df, JSON.stringify({ ...JSON.parse(fs.readFileSync(df, 'utf8')), _projectTweak: true }, null, 2) + '\n');
       fs.mkdirSync(path.join(p, '.cache/app'), { recursive: true }); fs.writeFileSync(path.join(p, '.cache/app/keep.txt'), 'the app\'s own\n'); gitq(p, 'add', '-f', '.cache/app/keep.txt');
@@ -3258,6 +3261,9 @@ if (STARTER_REPO && full('engine-outside installs: git-hygiene audit, move-to-an
     cacheKept: read(path.join(pm, '.cache/app/keep.txt')) === 'the app\'s own\n' && gitq(pm, 'ls-files', '--error-unmatch', '.cache/app/keep.txt').status === 0,
     noRootDirectory: !fs.existsSync(path.join(pm, 'DIRECTORY.md')) && fs.existsSync(path.join(pm, '.anzuelo/local/DIRECTORY.md')),
     codexHooks: cx.includes('.anzuelo/engine/tools/hooks/hooks.mjs') && cx.includes('own-codex.mjs'),
+    // (and the root engine file it no longer calls is gone: the removal's scan once matched the old path inside the new
+    // one and left tools/audit.mjs at the root)
+    ownScriptRepointed: read(path.join(pm, 'package.json')).includes('.anzuelo/engine/tools/audit.mjs') && fs.existsSync(path.join(pm, '.anzuelo/engine/tools/audit.mjs')) && !fs.existsSync(path.join(pm, 'tools/audit.mjs')),
     codexRules: ag.includes('<!-- anzuelo:rules') && ag.includes(read(path.join(pm, '.anzuelo/engine/AGENTS.md')).split('\n').find(l => /^## Hard rules/.test(l)) || '\0') && gitq(pm, 'ls-files', '--error-unmatch', 'AGENTS.md').status !== 0 && gitq(pm, 'check-ignore', '-q', 'AGENTS.md').status === 0,
   };
   // (a kept runbook's generated skill is made again in the project, from the engine's listing: removed, then a sync)
@@ -3321,12 +3327,17 @@ if (STARTER_REPO && full('engine-outside installs: git-hygiene audit, move-to-an
   refuse('engine code edit', () => { fs.appendFileSync(P('tools/audit.mjs'), '\n// a project edit\n'); gp('commit', '-q', '--no-verify', '-am', 'edit'); }, () => gp('reset', '-q', '--hard', headF), /changed engine code[^\n]*tools\/audit\.mjs/);
   refuse('merge in progress', () => { gp('checkout', '-q', '-b', 'side'); fs.writeFileSync(P('side.txt'), 'side\n'); gp('add', 'side.txt'); gp('commit', '-q', '--no-verify', '-m', 'side'); gp('checkout', '-q', '-'); gp('merge', '-q', '--no-ff', '--no-commit', 'side'); }, () => { gp('merge', '--abort'); gp('branch', '-q', '-D', 'side'); }, /in progress here \(MERGE_HEAD\)/);
   refuse('detached HEAD', () => gp('checkout', '-q', '--detach'), () => gp('checkout', '-q', '-'), /detached/);
+  // (the project's own script calls engine scripts by their root paths: refused before the backup, naming the file and
+  // the paths, where the move used to back up, fail its audit and roll back. Lesson (a reproduction, 2026-12-16))
+  const backups = () => { try { return fs.readdirSync(path.join(u, 'backups')).length; } catch { return 0; } }, bk0 = backups();
+  refuse('own script calls engine', () => { fs.writeFileSync(P('package.json'), '{ "scripts": { "check": "node tools/audit.mjs" } }\n'); gp('add', 'package.json'); gp('commit', '-q', '--no-verify', '-m', 'own script'); }, () => gp('reset', '-q', '--hard', headF), /package\.json \(tools\/audit\.mjs[^\n]*\.anzuelo\/engine\//);
+  if (backups() !== bk0) refusals['own script calls engine'] = `a backup was made (${bk0} -> ${backups()})`;
   refuse('local plan', () => { fs.mkdirSync(P('.anzuelo/local/docs/plans'), { recursive: true }); fs.writeFileSync(P('.anzuelo/local/docs/plans/2026-12-02-stray.md'), '# Plan: stray\n'); }, () => fs.rmSync(P('.anzuelo'), { recursive: true, force: true }), /2026-12-02-stray\.md/);
   const st = path.join(u, 'starter-nogit'); fs.mkdirSync(st);
   const ar = spawnSync('git', ['archive', 'HEAD'], { cwd: root, maxBuffer: 1 << 29 }), unpacked = ar.status === 0 && spawnSync('tar', ['-x', '-f', '-'], { cwd: st, input: ar.stdout }).status === 0;
   const nr = pf && unpacked ? spawnSync(process.execPath, [path.join(st, 'tools/starter/move-to-anzuelo.mjs'), pf, '--apply', '--quick', '--backup-dir', path.join(u, 'backups')], { encoding: 'utf8', timeout: 300000, env: envM }) : null;
-  report(!!pf && Object.keys(refusals).length === 6 && Object.values(refusals).every(v => v === 'ok') && nr?.status === 1 && /no git history/.test(nr?.stderr || '') && fs.existsSync(P('tools/hooks/hooks.mjs')),
-    'move-to-anzuelo: it refuses, naming why and changing nothing, with both layouts at once, uncommitted changes, edited engine code, a merge in progress, a detached HEAD, a plan already in .anzuelo/local, and from a starter without its git history',
+  report(!!pf && Object.keys(refusals).length === 7 && Object.values(refusals).every(v => v === 'ok') && nr?.status === 1 && /no git history/.test(nr?.stderr || '') && fs.existsSync(P('tools/hooks/hooks.mjs')),
+    'move-to-anzuelo: it refuses, naming why and changing nothing, with both layouts at once, uncommitted changes, edited engine code, a merge in progress, a detached HEAD, a plan already in .anzuelo/local, the project\'s own script calling engine scripts by root path (before any backup), and from a starter without its git history',
     JSON.stringify({ refusals, noGit: nr?.status, err: `${nr?.stderr || ''}`.slice(-200) }));
   // (Codex reads only the root AGENTS.md and follows no import: in a fresh engine-outside install, sync writes the rules
   // the engine loads into a marked block there. Block only, the file is per machine and kept out of git; with the
