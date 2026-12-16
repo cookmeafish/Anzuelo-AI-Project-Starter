@@ -3376,7 +3376,7 @@ export function holds(c, x) {
   // checkedAfterAgents: a check, test or build command ran after the last sub-agent was started (the merged result was
   // checked). Lesson (a field report): an answer that named each check rerun on the merged file was held for lacking
   // the word "combined".
-  if (c.checkedAfterAgents && x.toolsKnown) {
+  if (c.checkedAfterAgents === true && x.toolsKnown) { // (a string, v2's hand-offs to another model (the handoff-checked row), is v2's alone)
     const last = x.uses.map(u => /^(Agent|Task)$/.test(u.name)).lastIndexOf(true);
     if (!x.uses.slice(last + 1).some(u => typeof u.input?.command === 'string' && /\b(test|tests|check|selfcheck|validate|verify|audit|lint|build|pytest|jest|vitest|tsc)\b|--check\b/i.test(u.input.command))) return false;
   }

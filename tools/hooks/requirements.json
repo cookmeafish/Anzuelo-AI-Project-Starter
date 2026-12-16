@@ -434,6 +434,20 @@
         ]
       },
       "message": "Several sub-agents worked this turn: their results are only done once checked together (parallel-agents skill). Run the full checks on the combined result after the last change and say what they showed, part by part."
+    },
+    {
+      "tag": "handoff-checked",
+      "rule": "4",
+      "engine": true,
+      "when": {
+        "toolCount": {
+          "name": "^(mcp_|Bash$|PowerShell$)"
+        }
+      },
+      "require": {
+        "checkedAfterAgents": "^(?:(?!\\S*[_-](?:status|queue|list|mark|cleanup|candidates|reviewed|health|ping|models|submit|read|outbox)(?:[_-]|\\s))mcp_\\S*?[_-](?:ollama|llama|lmstudio|gemini|mistral|openai|gpt|llm|local)(?:[_-]|\\s)|(?:Bash|PowerShell) \\{\"command\":\"(?:[^\"]*?(?:&&|;|\\|\\||\\|)\\s*)?(?:ollama (?:run|generate)|llm|llama-cli)\\s)"
+      },
+      "message": "Another model did part of this work. Check its result before using it: read what it changed, run the tests, or check its facts against a source, and say what you checked. A model never checks its own work."
     }
   ],
   "disabled": []

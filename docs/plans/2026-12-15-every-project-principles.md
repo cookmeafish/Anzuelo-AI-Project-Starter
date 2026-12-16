@@ -45,13 +45,20 @@ tools/hooks/v2/selftest.mjs.
 ### Task 2: cheaper-model output is checked by a stronger one (principle 13)
 **Files:** AGENTS.md (rule 4), docs/checks/user-requirements.md, tools/hooks/v2/lib.mjs or engine-checks.json,
 tools/hooks/v2/selftest.mjs.
-- [ ] Read how v2 sees helpers and delegated work today (checkedAfterAgents, waitsForAgents). Decide: a hand-off is a
+- [x] Read how v2 sees helpers and delegated work today (checkedAfterAgents, waitsForAgents). Decide: a hand-off is a
       helper call or a tool whose name or input marks another model. Too weak to see: stop and write down why.
-- [ ] Rule 4 gains one sentence: output from a cheaper or local model (code, facts, summaries, flags) is checked by the
+      (2026-12-16: decided with oversight. A hand-off is a tool whose name parts mark a local or other-vendor model, or a
+      shell command that starts one at command position. Status, queue, list, mark, submit, read and outbox tools are
+      not hand-offs: they return no model output, or they are the review itself. A Claude helper with a model set is not
+      one either: a read-only replay listed 6 such quick reviewers and 4 submits as false alarms. Replay over 1,901 real
+      requests: 5 with a hand-off, 1 listed, a true catch.)
+- [x] Rule 4 gains one sentence: output from a cheaper or local model (code, facts, summaries, flags) is checked by the
       strongest model available before it is used or told to the user; the model never checks its own output.
-- [ ] The end check lists "check the other model's result before using it" only when a turn handed work off and used
+- [x] The end check lists "check the other model's result before using it" only when a turn handed work off and used
       the result with no read or test of it after (extend checkedAfterAgents, no new key if it fits).
-- [ ] v2 tests: a turn using a hand-off's result unread is listed; read or tested after, it passes; a turn with no
+      (A string value of checkedAfterAgents; a read, a run or a review helper counts, after the result came: a
+      background run from its notification. The row ships with "engine": true, sync.mjs isEngineCheck. No new lines.)
+- [x] v2 tests: a turn using a hand-off's result unread is listed; read or tested after, it passes; a turn with no
       hand-off is never listed.
 
 ### Task 3: speed-ups are kept only on a measured result (principle 14)

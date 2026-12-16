@@ -361,7 +361,7 @@ export function syncAll(cfg = config()) {
 // a project's entry with the copy it got last time: unchanged since then means refresh it; different means the project
 // edited it, so it is kept. Written only in the starter itself, from its requirements.json.
 export const ENGINE_CHECKS = 'tools/hooks/engine-checks.json';
-export const isEngineCheck = r => !!r && !r.pack && !r.skill && (CORE_SKILLS.includes(r.when?.skillUsed) || r.when?.playbookUsed === 'plan' || CORE_SKILLS.includes(r.forces));
+export const isEngineCheck = r => !!r && !r.pack && !r.skill && (r.engine === true || CORE_SKILLS.includes(r.when?.skillUsed) || r.when?.playbookUsed === 'plan' || CORE_SKILLS.includes(r.forces)); // ("engine": true ships a rule's check tied to no skill, such as handoff-checked)
 // Every check the starter ships, keyed by tag: the core skills' checks, each pack's (tagged "pack", as packs.mjs install
 // adds them) and each library skill's (tagged "skill", as skills.mjs enable adds them). Read from the starter's own files.
 // Lesson: upgrades merged only the core checks, so a project's installed packs and enabled library skills never got

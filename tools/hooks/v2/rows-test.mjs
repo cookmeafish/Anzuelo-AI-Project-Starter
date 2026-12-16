@@ -152,6 +152,23 @@ export async function rowTests(t) {
         [ask, w, say('Added.')], [ask, w, sh('node skills/routines/scripts/routines.mjs check', 'RESULT: PASS'), say('Added.')]); }
     // (vault-backlinks runs the shipped library script on a real note: a note that newly links to one that does not link
     // back is listed; once that note links back, not. The script's own folder is the project, so it is copied in)
+    // (handoff-checked: another model's result (a local or other-vendor model's tool, or a shell command starting one) is
+    // checked after it came, by a read, a run or a review helper. Status, queue, submit and outbox tools are no hand-off,
+    // nor a word inside a command's argument; a background run counts from its notification. Invented examples)
+    { const ask = user('summarise the three supplier notes'), local = call('mcp__notes-llm__ask_local', { prompt: 'summarise' }, '{"result":"Three suppliers, two late."}'), look = call('Read', { file_path: path.join(dir, 'notes/suppliers.md') }, 'x');
+      both('handoff-checked', 'another model\'s answer used unread is listed; read against its source after, not',
+        [ask, local, say('Three suppliers, two of them late.')], [ask, local, look, say('Three suppliers, two of them late (checked in notes/suppliers.md).')]);
+      const no = [call('mcp__notes-llm__local_status', {}, '{"result":"idle"}'), call('mcp__notes-llm__review_queue', {}, '{"result":"none"}'), call('mcp__notes-llm__submit_local_task', { spec: 'x' }, '{"result":"T1 accepted"}'),
+        call('mcp__notes-llm__read_outbox', { id: 'T1' }, '{"result":"diff"}'), sh('grep -rn llama src/'), sh('git log --oneline | grep ollama'), call('Agent', { prompt: 'review the diff', model: 'haiku' }, 'SHIP')];
+      const quiet = no.map(c => listed('handoff-checked', [ask, c, say('Done.')]));
+      const rev = listed('handoff-checked', [ask, local, call('Agent', { prompt: 'check this summary against notes/suppliers.md' }, 'Correct.'), say('Three suppliers, two late.')]),
+        twice = listed('handoff-checked', [ask, local, call('mcp__notes-llm__ask_local', { prompt: 'is that right?' }, '{"result":"queued as T2"}'), say('Three suppliers, two late.')]);
+      report(rev === false && twice === true, 'handoff-checked: a review helper after the hand-off checks it; asking another model (or the same) again does not', JSON.stringify({ rev, twice }));
+      report(quiet.every(v => v === false), 'handoff-checked: status, queue, submit and outbox tools, a model\'s name inside a grep or git log, and a Claude helper with a model set are not listed', JSON.stringify(quiet));
+      const bg = call('Bash', { command: 'ollama run tiny "summarise notes/suppliers.md"', run_in_background: true }, 'Command running in background with ID: b77'), bid = bg[0].message.content[0].id;
+      const came = user(`<task-notification><tool-use-id>${bid}</tool-use-id><status>completed</status></task-notification>`);
+      const early = listed('handoff-checked', [ask, bg, look, came, say('Three suppliers, two late.')]), later = listed('handoff-checked', [ask, bg, came, look, say('Three suppliers, two late.')]), waiting = listed('handoff-checked', [ask, bg, say('Started the summary; it reports back when done.')]);
+      report(early === true && later === false && waiting === false, 'handoff-checked: a background model run is checked only after its notification came; a read before it does not count; one still running is not used yet', JSON.stringify({ early, later, waiting })); }
     // (a project without the library or the skill has no script to run: the test runs where one ships. Lesson (the trial):
     // sample projects have no library/ folder, and the copy crashed their v2 self-test)
     const shipped = ['library/skills/notes-vault/scripts/vault.mjs', 'skills/notes-vault/scripts/vault.mjs'].map(f => new URL(`../../../${f}`, import.meta.url)).find(u => fs.existsSync(u));

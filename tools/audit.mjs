@@ -105,7 +105,7 @@ const hooksSrc = ['tools/hooks', 'tools/hooks/v2'].flatMap(d => { try { return f
 // the project's own scenarios count too, and while an upgrade's move is pending, the ones kept from the old test file
 const legacyScenarios = read(abs('tools/hooks/legacy-scenarios.txt'));
 // (and the v2 engine's own tests, which new checks get as the old scenarios move there: plan engine v2 only, 1d)
-const testsSrc = read(abs('tools/hooks/selfcheck.mjs')) + read(abs('tools/hooks/v2/selftest.mjs')) + read(abs('tools/hooks/project-scenarios.mjs')) + legacyScenarios;
+const testsSrc = read(abs('tools/hooks/selfcheck.mjs')) + read(abs('tools/hooks/v2/selftest.mjs')) + read(abs('tools/hooks/v2/rows-test.mjs')) + read(abs('tools/hooks/project-scenarios.mjs')) + legacyScenarios;
 const { reqs, fileReqs = [], error: reqError, disabled = [] } = loadRequirements();
 const baseTags = new Set(BASE_REQUIREMENTS.map(b => b.tag));
 // pack checks count as known even when the pack is not installed here (the starter keeps them in packs/*/pack.json)

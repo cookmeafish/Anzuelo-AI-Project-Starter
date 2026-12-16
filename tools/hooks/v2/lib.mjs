@@ -469,7 +469,7 @@ export function turnActs(rows) {
     // words. Lesson (this starter's own session): its message text, which the engine's files hold, was flagged as the
     // user's words copied into them)
     if (r.type === 'user' && userText(r) !== null) { const t = userText(r).slice(0, 20000); context += t + '\n'; if (/^\s*Stop hook feedback\b/.test(t)) continue; heard += t + '\n'; if (typed(r)) parts.push(t); }
-    const c = r.message?.content;
+    if (r.type === 'user') for (const m of String(userText(r) || '').matchAll(/<tool-use-id>([\w-]+)<\/tool-use-id>/g)) if (byId.has(m[1])) byId.get(m[1]).arrived = calls.length; const c = r.message?.content; // (a background call's result comes later, in a notification naming it: the handoff-checked row)
     if (!Array.isArray(c)) continue;
     // (a message the user typed mid-turn comes as a text item beside tool results: heard too)
     if (r.type === 'user') for (const x of c) { const m = x.type === 'text' && /The user sent a new message while you were working:\s*([\s\S]*?)(?:\n\s*This is how Claude Code surfaces|$)/.exec(x.text || ''); if (m) { heard += m[1].slice(0, 20000) + '\n'; parts.push(m[1].slice(0, 20000)); } }
@@ -1299,7 +1299,7 @@ export function holdsReq(c, acts, x) {
       return true;
     },
     // (after the last helper finished, the turn looked at what it made: a read, a run or a diff)
-    checkedAfterAgents: v => { const last = acts.calls.map(k => /^(Agent|Task)$/.test(k.name)).lastIndexOf(true); return !v || last < 0 || acts.calls.slice(last + 1).some(k => /^(Read|Bash|PowerShell|Grep)$/.test(k.name)); },
+    checkedAfterAgents: v => { if (typeof v === 'string') { const hand = k => reqRe(v).test(`${k.name} ${JSON.stringify(k.input || {})}`); /* (the handoff-checked row: a string is the hand-offs to another model, on the call's name and input; each is checked (a read, a run or a review helper, no hand-off itself) after its result came, a background one's at its notification, one only queued not yet) */ return acts.calls.every((k, n) => { if (!hand(k)) return true; const from = k.input?.run_in_background || /\b(running in (the )?background|launched in the background|async agent launched|queued|submitted|started)\b/i.test(String(k.out || '').slice(0, 300)) ? k.arrived : n + 1; return from === undefined || acts.calls.slice(from).some(c => /^(Read|Bash|PowerShell|Grep|Agent|Task)$/.test(c.name) && !hand(c)); }); } const last = acts.calls.map(k => /^(Agent|Task)$/.test(k.name)).lastIndexOf(true); return !v || last < 0 || acts.calls.slice(last + 1).some(k => /^(Read|Bash|PowerShell|Grep)$/.test(k.name)); },
   };
   let unknown = false;
   holdsReq.kinds = Object.keys(tests); for (const [k, v] of Object.entries(c || {})) { if (!tests[k]) return null; const r = tests[k](v); if (r === null) unknown = true; else if (!r) return false; }
