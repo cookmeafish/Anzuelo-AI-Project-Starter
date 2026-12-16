@@ -30,5 +30,125 @@ export async function rowTests(t) {
       const cited = listed('research-cited', [user('how long do leeks keep?'), skill, say('About two weeks in the fridge [1].\n\nSources:\n[1] https://example.org/leeks')]);
       report(bare === true && cited === false, 'research-cited: a research answer with no source is listed; one citing its source is not', JSON.stringify({ bare, cited })); }
     // (batch tests go below, one block per tag, in the same shape)
+    const skillRead = s => call('Read', { file_path: path.join(dir, `skills/${s}/SKILL.md`) }, `# ${s}`);
+    const runbookRead = s => call('Read', { file_path: path.join(dir, `docs/playbooks/${s}.md`) }, `# ${s}`);
+    const wrote = f => call('Write', { file_path: path.join(dir, f), content: 'Plain note.\n' });
+    const sh = (command, out = 'ok') => call('Bash', { command }, out);
+    const both = (tag, what, unmet, met) => { const a = listed(tag, unmet), b = listed(tag, met); report(a === true && b === false, `${tag}: ${what}`, JSON.stringify({ unmet: a, met: b })); };
+    { const ask = user('check these three facts'), claims = sh('node skills/research/scripts/claims.mjs check draft.md', 'CLAIMS: PASS');
+      both('research-ledger', 'an answer saying claims were verified is listed until the claims check ran and passed',
+        [ask, skillRead('research'), say('Verified: 3 claims.')], [ask, skillRead('research'), claims, say('Verified: 3 claims.')]); }
+    { const ask = user('look up the opening hours'), claims = sh('node skills/research/scripts/claims.mjs check draft.md', 'CLAIMS: PASS');
+      both('research-recorded', 'checked research is listed until it is written into docs/knowledge',
+        [ask, skillRead('research'), claims, say('Done.')], [ask, skillRead('research'), claims, wrote('docs/knowledge/hours.md'), say('Done.')]); }
+    { const ask = user('remember that we chose the blue theme');
+      both('knowledge-captured', 'a knowledge capture is listed until a knowledge file, the decisions or the brief changed',
+        [ask, skillRead('knowledge-capture'), say('Noted.')], [ask, skillRead('knowledge-capture'), wrote('docs/DECISIONS.md'), say('Noted.')]); }
+    { const ask = user('add the widget prices'), w = call('Write', { file_path: path.join(dir, 'docs/knowledge/prices.md'), content: 'Widgets cost 4 euros each.\n' });
+      both('knowledge-source-trigger', 'a knowledge file written with no source route is listed; one written through the research skill is not',
+        [ask, w, say('Added.')], [ask, skillRead('research'), w, say('Added.')]); }
+    { const ask = user('file this away');
+      both('ingest-trigger', 'a file added to sources/ is listed until the ingest runbook was followed',
+        [ask, wrote('sources/scan-1.txt'), say('Filed.')], [ask, runbookRead('ingest'), wrote('sources/scan-1.txt'), say('Filed.')]); }
+    { const ask = user('add a note about the garden');
+      both('vault-links-checked', 'a vault note written is listed until the link check ran',
+        [ask, skillRead('notes-vault'), wrote('notes/garden.md'), say('Added.')], [ask, skillRead('notes-vault'), wrote('notes/garden.md'), sh('node skills/obsidian/scripts/notes.mjs check'), say('Added.')]); }
+    { const ask = user('revise chapter three');
+      both('continuity-checked', 'a manuscript turn is listed until continuity was checked or reported',
+        [ask, skillRead('manuscript'), say('Chapter three is revised.')], [ask, skillRead('manuscript'), say('Chapter three is revised.\n\nContinuity: names and dates match chapter two.')]); }
+    { const ask = user('draft a reply to the supplier');
+      both('correspondence-draft-saved', 'a letter is listed until its draft is saved and the answer says it was not sent',
+        [ask, skillRead('correspondence'), say('Here is the reply.')], [ask, skillRead('correspondence'), wrote('outputs/drafts/reply.md'), say('The reply is saved as a draft and has not been sent.')]); }
+    { const ask = user('make the summary report');
+      both('deliverable-trigger', 'a file written to outputs/ is listed until the deliverable runbook was followed',
+        [ask, wrote('outputs/summary.md'), say('Made.')], [ask, runbookRead('deliverable'), wrote('outputs/summary.md'), say('Made.')]); }
+    { const ask = user('train the model again'), run = sh('python3 train.py --epochs 3', 'accuracy 0.91');
+      both('experiment-logged', 'a training run is listed until the experiment log changed',
+        [ask, skillRead('ml-experiments'), run, say('Trained.')], [ask, skillRead('ml-experiments'), run, wrote('experiments/run-2.md'), say('Trained.')]); }
+    { const ask = user('add a skill for invoices'), add = sh('node tools/skills.mjs add invoice-helper', 'added'), w = wrote('skills/invoice-helper/SKILL.md');
+      both('skill-compared', 'a skill added is listed until the compare ran and found no overlap',
+        [ask, skillRead('skill-finder'), add, w, say('Added.')], [ask, skillRead('skill-finder'), add, w, sh('node tools/skills.mjs compare invoice-helper', '0 shared runs'), say('Added.')]); }
+    { const ask = user('is there a skill for invoices?');
+      both('skill-finder-report', 'a skill search is listed until the answer says which existing skills were checked',
+        [ask, skillRead('skill-finder'), say('None fits.')], [ask, skillRead('skill-finder'), say('Existing skills checked: none fits, so a new one is needed.')]); }
+    { const ask = user('review the app security');
+      both('security-checklist', 'a security review is listed until the answer gives each area a PASS, FAIL or N/A',
+        [ask, runbookRead('security-review'), say('It looks fine.')], [ask, runbookRead('security-review'), say('| Area | Result |\n|---|---|\n| Secrets | PASS |\n| Uploads | N/A |')]); }
+    { const ask = user('update the container setup'), w = wrote('deploy/Dockerfile');
+      both('security-config', 'a deployment config changed is listed until the security review skill was used',
+        [ask, w, say('Updated.')], [ask, skillRead('security-review'), w, say('Updated.')]); }
+    { const ask = user('harden the login form'), w = wrote('src/login.js');
+      both('security-logged', 'a security review that changed files is listed until docs/security.md was updated',
+        [ask, skillRead('security-review'), w, say('Hardened.')], [ask, skillRead('security-review'), w, wrote('docs/security.md'), say('Hardened.')]); }
+    { const ask = user('ship the package'), pub = sh('npm publish', '+ demo-widget@1.0.0');
+      both('security-publish', 'a publish is listed until the security review skill was used',
+        [ask, pub, say('Published.')], [ask, skillRead('security-review'), pub, say('Published.')]); }
+    { const ask = user('tag the new version'), tag = sh('git tag v1.2.0', '');
+      both('release-trigger', 'a version tagged is listed until the release runbook was followed',
+        [ask, tag, say('Tagged.')], [ask, runbookRead('release'), tag, say('Tagged.')]); }
+    { const ask = user('bump the version'), w = wrote('package.json');
+      both('package-dry-run', 'a package version change is listed until a pack or dry run was made',
+        [ask, skillRead('package-release'), w, say('Bumped.')], [ask, skillRead('package-release'), w, sh('npm pack', 'demo-widget-1.0.1.tgz'), say('Bumped.')]); }
+    { const ask = user('add a column for the city');
+      both('data-backup', 'a data change is listed until the answer reports the backup and a restore with numbers',
+        [ask, runbookRead('data-change'), say('The column is added.')], [ask, runbookRead('data-change'), say('The column is added. Backup taken first; a test restore brought back all 12 rows.')]); }
+    { const ask = user('add a city field'), w = wrote('db/migrations/002_city.sql');
+      both('data-change-trigger', 'a migration written is listed until the data-change runbook was followed',
+        [ask, w, say('Added.')], [ask, runbookRead('data-change'), w, say('Added.')]); }
+    { const ask = user('what is the average order?'), run = sh('python3 avg.py orders.csv', 'average 42');
+      both('data-computed-trigger', 'a figure from a data file is listed until the answer says how it was computed',
+        [ask, run, say('The average order is 42 euros.')], [ask, run, say('The average order is 42 euros.\n\nHow it was computed: python3 avg.py orders.csv printed average 42.')]); }
+    { const ask = user('the date shows wrong');
+      both('debug-root-cause', 'a debug turn is listed until the answer names the root cause',
+        [ask, skillRead('debug'), say('Fixed.')], [ask, skillRead('debug'), say('Root cause: the date was read as text.\n\nFixed.')]); }
+    { const ask = user('the date shows wrong'), w = wrote('src/date.js');
+      both('debug-test-added', 'a debug fix to code is listed until a test file changed',
+        [ask, skillRead('debug'), w, say('Fixed.')], [ask, skillRead('debug'), w, wrote('tests/date.test.js'), say('Fixed.')]); }
+    { const ask = user('make the date picker nicer'), fail = call('Bash', { command: 'npm test' }, '1 failed, 4 passed', true), w = wrote('src/date.js');
+      both('debug-trigger', 'a failing test run followed by a code change is listed until the debug skill was used',
+        [ask, fail, w, say('Changed.')], [ask, fail, skillRead('debug'), w, say('Changed.')]); }
+    { const ask = user('write the privacy page'), w = wrote('site/privacy-policy.md');
+      both('legal-trigger', 'a policy file written is listed until the legal review skill was used or the answer says it is not legal advice',
+        [ask, w, say('Written.')], [ask, skillRead('legal-review'), w, say('Written.')]); }
+    // (a turn of more than 3 files: a small change skips the ceremony checks, SMALL_SKIP in lib.mjs)
+    const full = () => ['src/a.js', 'src/b.js', 'src/c.js'].map(wrote);
+    { const ask = user('add the orders table'), w = wrote('db/migrations/003_orders.sql');
+      both('architecture-trigger', 'a schema migration in a full change is listed until the architecture skill was used or the decision recorded',
+        [ask, w, ...full(), say('Added.')], [ask, w, ...full(), wrote('docs/DECISIONS.md'), say('Added.')]); }
+    { const ask = user('add the sign-up screen'), w = wrote('src/SignUp.tsx');
+      both('client-verified', 'a web screen changed is listed until its tests or type check ran',
+        [ask, skillRead('web-app-patterns'), w, say('Added.')], [ask, skillRead('web-app-patterns'), w, sh('npx vitest run', '6 passed'), say('Added.')]); }
+    { const ask = user('update the dependencies'), w = wrote('package.json');
+      both('dependency-gates-compared', 'a dependency update is listed until the tests ran after it',
+        [ask, skillRead('dependency-update'), w, say('Updated.')], [ask, skillRead('dependency-update'), w, sh('npm test', '12 passed'), say('Updated.')]); }
+    { const ask = user('set up the app basics'), done = 'Set the security rules, a speed budget and the usability goals.';
+      both('foundation-set', 'the app foundation is listed until docs/foundation.md is written and the answer covers security, budget and usability',
+        [ask, runbookRead('app-foundation'), say(done)], [ask, runbookRead('app-foundation'), wrote('docs/foundation.md'), say(done)]); }
+    { const ask = user('add a jump to the player'), w = wrote('scenes/player.gd');
+      both('game-smoke-ran', 'a game scene changed is listed until a headless smoke run ran',
+        [ask, skillRead('game-dev'), w, say('Added.')], [ask, skillRead('game-dev'), w, sh('godot --headless -s tests/smoke.gd', 'smoke ok'), say('Added.')]); }
+    { const ask = user('fix the installer path'), w = wrote('scripts/install.sh');
+      both('install-trigger', 'an installer changed is listed until the install-update runbook was followed',
+        [ask, w, say('Fixed.')], [ask, runbookRead('install-update'), w, say('Fixed.')]); }
+    { const ask = user('add a tool server'), w = call('Write', { file_path: path.join(dir, 'src/server.mjs'), content: 'const server = new McpServer({ name: "demo" });\n' });
+      both('mcp-trigger', 'tool server code written is listed until the MCP builder skill was used',
+        [ask, w, say('Added.')], [ask, skillRead('mcp-builder'), w, say('Added.')]); }
+    { const ask = user('add the settings page to the app'), w = wrote('lib/settings.dart');
+      both('mobile-checked', 'a mobile app change is listed until its analyzer or tests ran',
+        [ask, skillRead('mobile-app'), w, say('Added.')], [ask, skillRead('mobile-app'), w, sh('flutter test', 'All tests passed!'), say('Added.')]); }
+    { const ask = user('split the work in two'), a = () => call('Agent', { prompt: 'part' }, 'Async agent launched successfully');
+      both('parallel-merged', 'parallel work is listed until the answer says the parts were combined and checked',
+        [ask, skillRead('parallel-agents'), a(), a(), say('Done.')], [ask, skillRead('parallel-agents'), a(), a(), say('Both parts merged, and every check passed.')]);
+      both('parallel-trigger', 'two helpers running at once are listed until the parallel-agents skill was used',
+        [ask, a(), a(), say('Done.')], [ask, skillRead('parallel-agents'), a(), a(), say('Done.')]); }
+    { const ask = user('load the new orders export'), w = wrote('data/orders.csv');
+      both('pipeline-schema-checked', 'a data file written by a pipeline is listed until the schema check ran',
+        [ask, skillRead('data-pipeline'), w, say('Loaded.')], [ask, skillRead('data-pipeline'), w, sh('node skills/data-pipeline/scripts/schema-check.mjs data/orders.csv', 'RESULT: PASS'), say('Loaded.')]); }
+    { const ask = user('plan the export feature'), w = wrote('docs/plans/2026-01-01-export.md');
+      both('plan-checked', 'a plan written in a full change is listed until the plan check ran',
+        [ask, runbookRead('plan'), w, ...full(), say('Planned.')], [ask, runbookRead('plan'), w, ...full(), sh('node skills/plan/scripts/plan-tasks.mjs check docs/plans/2026-01-01-export.md', 'RESULT: PASS'), say('Planned.')]); }
+    { const ask = user('add a weekly backup reminder'), w = wrote('docs/routines.md');
+      both('routines-checked', 'the routines file changed is listed until the routines check ran and passed',
+        [ask, w, say('Added.')], [ask, w, sh('node skills/routines/scripts/routines.mjs check', 'RESULT: PASS'), say('Added.')]); }
   } finally { files.forEach((f, i) => kept[i] === null ? fs.rmSync(f, { force: true }) : fs.writeFileSync(f, kept[i])); }
 }

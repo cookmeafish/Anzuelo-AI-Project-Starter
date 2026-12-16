@@ -190,6 +190,10 @@ Measured 2026-11-07 on HEAD (corrections to the draft are marked):
         as shipped so it fails when the row is taken out (rows-batch-check); C, 27 old-engine tags: 1 retired
         (unresolved-carryover, user-requirements row 42), requirements-valid ported, the rest tested in D; D, 22 module
         tags plus C's in 2 batches, each with a bite proof. Local AI tickets, Claude spot-checks samples.)
+        (2026-12-16: B1 to B3 done, 37 rows, written directly after the B1 ticket's context overflowed on the check's
+        output; each test fails with its row removed and with its "require" emptied. incident-trigger retired (prompt
+        only, tools/audit.mjs PROMPT_ONLY_RETIRED, this plan's Spec line); vault-backlinks moves to D (its runEach needs
+        a real note). Left: A, the unresolved-carryover entry, D.)
   - [ ] 1d-4 The old suite under 5 minutes (measure first: which scenarios cost the most).
 - [ ] 1e Delete hooks.mjs, the shadow, the switch, v1 docs and trial paths; update the 29 docs' paths. The upgrade
       removes files the starter no longer ships, after a backup.
