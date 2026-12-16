@@ -494,9 +494,14 @@ if (flag('--remove')) {
   for (const f of engineSet) { const s = /^skills\/([^/]+)\//.exec(f)?.[1]; if (s && keptSkills.has(s) && !kept.has(f)) kept.set(f, `part of the kept ${s} skill`); }
   const mirrors = [...CORE_SKILLS, ...generated].filter(s => !keptSkills.has(s)).flatMap(s => ['.claude/skills', '.agents/skills'].map(m => `${m}/${s}`));
   for (const [f, why] of kept) log.push(`kept     ${f} (${why})`);
+  // (an engine script the project changed, its text in no version the starter has (its git store or its files), is
+  // named as it goes; two git calls for all. Lesson (a reproduction, 2026-12-16): an edited engine script went unsaid)
+  const gone = [...engineSet].filter(f => !kept.has(f) && !/\.md$/.test(f)), hashes = cwd => String(spawnSync('git', ['hash-object', '--stdin-paths'], { cwd, input: gone.map(f => fs.existsSync(path.join(cwd, f)) ? f : at(f)).join('\n') + '\n', encoding: 'utf8' }).stdout || '').split('\n');
+  const mine = gone.length && fs.existsSync(path.join(STARTER, '.git')) ? hashes(dest) : [], ours = mine.length ? hashes(STARTER) : [], known = mine.length ? String(spawnSync('git', ['cat-file', '--batch-check'], { cwd: STARTER, input: gone.map((f, i) => mine[i]).join('\n') + '\n', encoding: 'utf8', maxBuffer: 64 << 20 }).stdout || '').split('\n') : [];
+  const changed = new Set(gone.filter((f, i) => /^[0-9a-f]{40,64}$/.test(mine[i] || '') && mine[i] !== ours[i] && / missing$/.test(known[i] || '')));
   for (const f of [...[...engineSet].filter(f => !kept.has(f)), ...generated.filter(s => !keptSkills.has(s)).map(s => `skills/${s}`), ...mirrors, 'tools/hooks/state', 'tools/starter.local.json'].filter(f => fs.existsSync(at(f)))) {
     if (!dry) { fs.cpSync(at(f), path.join(backupDir, f), { recursive: true }); fs.rmSync(at(f), { recursive: true, force: true }); }
-    log.push(`removed  ${f}`);
+    log.push(`removed  ${f}${changed.has(f) ? ` (this project changed it; ${dry ? 'a copy goes to' : 'a copy is in'} the backup)` : ''}`);
   }
   if (!dry) for (const s of CORE_SKILLS) try { fs.rmdirSync(at('skills', s)); } catch { }
   console.log(log.join('\n'));

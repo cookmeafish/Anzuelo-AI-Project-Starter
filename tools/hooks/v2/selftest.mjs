@@ -5720,7 +5720,10 @@ if (STARTER_REPO) {
     s0.hooks.SessionStart.push({ hooks: [{ type: 'command', command: 'node "$CLAUDE_PROJECT_DIR/tools/hooks/hooks.mjs" jobs x' }] });
     fs.writeFileSync(sp, JSON.stringify(s0, null, 2));
     fs.appendFileSync(at('docs/playbooks/status-lines.md'), '\n## Project lessons\n- 2026-11-08: a lesson this project learned.\n');
+    fs.appendFileSync(at('tools/new-project.mjs'), '// a line this project added\n'); // (an engine script it changed: named as it goes)
     const r = np('--remove', '--dev'), s = JSON.parse(fs.readFileSync(sp, 'utf8'));
+    const said = { edited: /^removed  tools\/new-project\.mjs \(this project changed it; a copy is in the backup\)$/m.test(r.stdout), plain: /^removed  tools\/audit\.mjs$/m.test(r.stdout), backedUp: (() => { try { const d = at('.cache/engine-removed'); return fs.readFileSync(path.join(d, fs.readdirSync(d)[0], 'tools/new-project.mjs'), 'utf8').endsWith('// a line this project added\n'); } catch { return false; } })() };
+    report(Object.values(said).every(Boolean), 'remove: an engine script the project changed is named as it goes, with its copy in the backup; an unchanged one is not', JSON.stringify({ said, lines: r.stdout.split('\n').filter(l => /new-project|tools\/audit\.mjs/.test(l)) }));
     const where = spawnSync(process.execPath, [at('scripts/where.mjs')], { cwd: p, encoding: 'utf8' }).stdout.trim();
     const cmds = JSON.stringify(s.hooks || {});
     report(!/^kept/m.test(plain) && r.status === 0 && where === 'ok' && fs.existsSync(at('skills/mine/scripts/run.mjs'))
