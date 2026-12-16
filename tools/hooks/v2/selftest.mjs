@@ -3787,6 +3787,22 @@ const { noteGaps } = await import('./lib.mjs');
       const o = spawnSync(process.execPath, ['--preserve-symlinks', js], { cwd: A, encoding: 'utf8', env: { ...process.env, ANZUELO_ROOT: A } }); let v = {}; try { v = JSON.parse(o.stdout); } catch { }
       report(v.split === true && (v.gaps || []).length === 1 && /docs\/guide\.md/.test(v.gaps[0]) && !/CLAUDE\.md/.test(v.gaps[0]), 'verbatim: in an adopted app the no-verbatim check leaves out its own CLAUDE.md, and still reads its other files', `${o.stdout}${o.stderr}`.slice(0, 400)); }
     finally { fs.rmSync(A, { recursive: true, force: true }); } }
+  // (an all-capitals word from the user that is a word of the engine's own text is no name of theirs: "reset it to HEAD"
+  // and a runbook that says HEAD pass; an invented all-capitals name is still held. The engine's text is read only when
+  // such a word is written, once per process. Lesson (2026-12-16): 1084 all-capitals "names" in the starter's own
+  // sessions, ordinary words and well-known terms among them; oversight)
+  { const V = await import('./verbatim.mjs'), R = fs.mkdtempSync(path.join(os.tmpdir(), 'verbcaps-'));
+    try { fs.mkdirSync(path.join(R, 'tools'), { recursive: true }); fs.mkdirSync(path.join(R, 'docs/playbooks'), { recursive: true });
+      fs.writeFileSync(path.join(R, 'tools/guide.md'), 'Move the head of the queue back before a release.\n');
+      const cfg = { verbatimWords: 0, skillsDir: 'skills', skillMirrors: [], verbatimAllowed: [] }, f = path.join(R, 'docs/playbooks/ship.md');
+      const run = body => { fs.writeFileSync(f, body); return V.verbatimHits({ root: R, cfg, prompts: ['please reset it to HEAD before ZORVEX ships'], changed: [], calls: [{ name: 'Write', input: { file_path: f, content: body } }] }); };
+      const r0 = V.engineWordReads(), plain = run('# Ship\n- Check the queue first.\n'), r1 = V.engineWordReads();
+      const head = run('# Ship\n- Reset to HEAD first.\n'), r2 = V.engineWordReads();
+      const named = run('# Ship\n- Ship ZORVEX first.\n'), again = run('# Ship\n- Reset to HEAD again.\n'), r3 = V.engineWordReads();
+      report(plain.length === 0 && r1 === r0 && head.length === 0 && r2 === r0 + 1 && named.length === 1 && /ZORVEX/.test(named[0]) && again.length === 0 && r3 === r2,
+        'verbatim: an all-capitals word of the engine\'s own text (HEAD) is no name of the user\'s, an invented all-capitals name is still held, and the engine\'s text is read only once such a word is written, once per process',
+        JSON.stringify({ plain, head, named, again, reads: [r0, r1, r2, r3] }));
+    } finally { fs.rmSync(R, { recursive: true, force: true }); } }
   // (setup in the .anzuelo layout never flags the engine's own packs/ and library/ as leftovers, nor asks what happens to
   // a starter copy there is none of. A project's first .anzuelo install, 2026-11-25)
   if (STARTER_REPO && process.platform !== 'win32') { const D = fs.mkdtempSync(path.join(os.tmpdir(), 'laysetup-')), js = path.join(D, 'probe.mjs'); try { spawnSync('git', ['init', '-q'], { cwd: D }); fs.mkdirSync(path.join(D, '.anzuelo/local'), { recursive: true }); fs.symlinkSync(root, path.join(D, '.anzuelo/engine'));

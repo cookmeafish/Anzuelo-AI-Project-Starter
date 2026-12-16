@@ -651,10 +651,11 @@ oversight (commit, open count, next batch).
 - (2026-12-16, oversight) The Next items from 2026-10-27 to 10-30 (written before engine v2) were triaged against
   today's engine: each is done (with the test that would catch it coming back), stale (with the commit that removed
   it), or still true. Still true, each waiting on oversight's ruling as its own proposal:
-  - no-verbatim-examples takes an all-capitals word from the user's message as a name: userNames(["reset it to
-    HEAD"]) gives ["HEAD"] (v2/verbatim.mjs), so a project file written this turn that holds HEAD is held. The
-    original case (engine code) is done: engine files are never scanned (selfcheck.mjs:3379, 3406), and an everyday
-    word from a title passes (3227).
+  - Done 2026-12-16 (the commit after 9e36ef0ee): no-verbatim-examples took an all-capitals word from the user's
+    message as a name (HEAD). Now an all-capitals token whose lowercase form is a word of the engine's shipped .md
+    text is no name. Decision (oversight, 2026-12-16): a user's real all-capitals name that is also an ordinary word
+    (a product called "ORBIT") is no longer held by this check; the publish-safety private-terms list still catches
+    declared private names. Recorded here, not in docs/DECISIONS.md, which is the template every new project gets.
   - A printable HTML handout outside docs/ counts as a screen: guiFiles has **/*.html (defaults.json:36), so a
     project without the gui pack is asked for it (v2/lib.mjs:853). Read, not reproduced; no test either way.
   Oversight's rulings (2026-12-16): the HEAD case next, as a class, measured on the starter's own scratch sessions

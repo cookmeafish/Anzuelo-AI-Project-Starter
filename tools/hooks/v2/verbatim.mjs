@@ -39,15 +39,17 @@ export function userNames(prompts) {
   return [...out].filter(n => !COMMON_NAMES.test(n) && !ACRONYM.test(n));
 }
 
+const CAPS_ONLY = /^\p{Lu}[\p{Lu}\p{N}]+$/u, ENGINE_WORDS = new Map(); let engineReads = 0; export const engineWordReads = () => engineReads; // (the engine's own words: an all-capitals token from the user that is one of them, HEAD or TLS, is no name of theirs)
+const mdIn = d => { try { return fs.readdirSync(d, { recursive: true }).map(String).filter(f => /\.md$/i.test(f) && !/node_modules/.test(f)).map(f => path.join(d, f)); } catch { return []; } };
+const engineWords = (root, cfg) => ENGINE_WORDS.get(root) ?? (engineReads++, ENGINE_WORDS.set(root, new Set(words([root, path.join(root, '.anzuelo/engine')].flatMap(b => [...mdIn(path.join(b, 'tools')), ...CORE_SKILLS.flatMap(s => mdIn(path.join(b, cfg.skillsDir || 'skills', s))), ...VERBATIM_ENGINE.filter(g => /\.md$/.test(g) && !g.includes('*')).map(f => path.join(b, f))]).map(f => { try { return fs.readFileSync(f, 'utf8'); } catch { return ''; } }).join('\n')))).get(root));
+
 // t = { root, cfg, prompts (every message of the session), changed (files changed this turn), calls (the turn's tool calls) }
 export function verbatimHits(t) {
   const { root, cfg } = t, n = cfg.verbatimWords;
   // (a turn that changed nothing copied nothing: no file is read. Speed: Stop on a plain question)
   if (!t.changed.length && !t.calls.some(c => /^(Write|Edit|MultiEdit)$/.test(c.name))) return [];
-  const rel = p => path.relative(root, path.resolve(root, String(p || ''))).split(path.sep).join('/');
-  const read = f => { try { return fs.readFileSync(path.join(root, f), 'utf8'); } catch { return ''; } };
-  const exists = f => fs.existsSync(path.join(root, f));
-  const head = f => spawnSync('git', ['show', `HEAD:${f}`], { cwd: root, encoding: 'utf8' }).stdout || '';
+  const rel = p => path.relative(root, path.resolve(root, String(p || ''))).split(path.sep).join('/'), read = f => { try { return fs.readFileSync(path.join(root, f), 'utf8'); } catch { return ''; } };
+  const exists = f => fs.existsSync(path.join(root, f)), head = f => spawnSync('git', ['show', `HEAD:${f}`], { cwd: root, encoding: 'utf8' }).stdout || '';
   const hits = [];
   if (n && t.prompts.length) {
     const grams = new Map();
@@ -83,11 +85,10 @@ export function verbatimHits(t) {
       'tests/**', 'test/**', '**/*.test.*', '**/*.spec.*', '**/test_*.*', '**/*_test.*', ...(starter ? ['tools/**', 'packs/**', 'library/**', 'docs/**', '*.md'] : [])];
     const vocab = new Set(words(['AGENTS.md', 'DIRECTORY.md', 'HOW-TO-USE.md', 'README.md', 'docs/names.json', 'docs/glossary.md',
       'docs/checks/writing-standards.md', 'docs/checks/rule-enforcement.md', 'docs/checks/user-requirements.md'].map(read).join('\n')));
-    const names = userNames(t.prompts).filter(x => !x.toLowerCase().split(/\s+/).every(w => vocab.has(w)));
-    const multi = names.filter(x => /\s/.test(x)), single = names.filter(x => !/\s/.test(x));
-    const part = (ns, flags) => ns.length ? new RegExp(`(?<![\\p{L}\\p{N}_-])(${ns.map(esc).join('|')})(?![\\p{L}\\p{N}_-])`, flags) : null;
-    const rxM = part(multi, 'iu'), rxS = part(single, 'u');
-    const rx = { exec: s => (rxM && rxM.exec(s)) || (rxS && rxS.exec(s)) || null, test: s => !!((rxM && rxM.test(s)) || (rxS && rxS.test(s))) };
+    let names = userNames(t.prompts).filter(x => !x.toLowerCase().split(/\s+/).every(w => vocab.has(w)));
+    const part = (ns, flags) => ns.length ? new RegExp(`(?<![\\p{L}\\p{N}_-])(${ns.map(esc).join('|')})(?![\\p{L}\\p{N}_-])`, flags) : null, capsRx = part(names.filter(x => CAPS_ONLY.test(x)), 'u'); // (the engine's words read only once one is written this turn)
+    if (capsRx && t.calls.some(u => /^(Write|Edit|MultiEdit)$/.test(u.name) && match(rel(u.input.file_path || ''), files) && capsRx.test([u.input.content, u.input.new_string, ...(u.input.edits || []).map(e => e.new_string)].join('\n')))) { const common = engineWords(root, cfg); names = names.filter(x => !(CAPS_ONLY.test(x) && common.has(x.toLowerCase()))); }
+    const rxM = part(names.filter(x => /\s/.test(x)), 'iu'), rxS = part(names.filter(x => !/\s/.test(x)), 'u'), rx ={ exec: s => (rxM && rxM.exec(s)) || (rxS && rxS.exec(s)) || null, test: s => !!((rxM && rxM.test(s)) || (rxS && rxS.test(s))) };
     if (names.length) for (const u of t.calls) {
       if (!/^(Write|Edit|MultiEdit)$/.test(u.name)) continue;
       const f = rel(u.input.file_path || '');
