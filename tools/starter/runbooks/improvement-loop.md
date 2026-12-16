@@ -30,7 +30,10 @@ updatedInput) is fixed in place.
 0. **Work under the engine.** `node tools/hooks/hooks.mjs begin "<the request>"` in the starter first; what it gets wrong
    on this work goes in `tools/starter/dogfood-log.md` (the inside view, alongside the trial rounds' outside view).
 1. **Green first.** Everything committed. Pre-flight in the main folder: a scratch upgrade, `node tools/audit.mjs`,
-   `node tools/hooks/v2/selftest.mjs`, and `node tools/hooks/selfcheck.mjs --tags <each check the batch touched>`. A
+   `node tools/hooks/v2/selftest.mjs`, and `node tools/hooks/selfcheck.mjs --tags <each check the batch touched>`. An
+   earlier commit tested in a scratch clone is checked out on a branch (`git -C <clone> checkout -b check <commit>`),
+   never detached: 7 of the self-check's `.anzuelo` upgrade tests pull from a branch and fail on a detached checkout,
+   which reads as a regression that is not one (2026-12-16: the same 7 failed on an already released commit). A
    change to a check's message, a pack's checks, test fixtures, or what an install, upgrade or removal writes into
    projects (changes to upgrade output) needs the whole self-check there first (`--tags` runs
    only scenarios, not cross-checks such as message-example); two chains in a row failed on the batch's own edits (a

@@ -662,4 +662,6 @@ oversight (commit, open count, next batch).
 6. (found 2026-10-30) The 2.4 s prompt hook was a cold-cache timing: bench never kept its caches; fixed with the bench-caches change.
 
 ## Open questions
-- (none)
+- Old-suite scenario "stop: answer-traced: a number found in nothing read this turn: blocked" failed once on
+  2026-12-16 (expected BLOCK, got PASS): 1 in 6 runs, not reproduced (4 reruns passed). The release pair on 92ad29aff
+  is its next sample. If it fails again in any run, it becomes a debug item.

@@ -479,6 +479,9 @@ Steps, each its own commit, each with v2, the old suite, the audit and the trial
       - A function left with no caller is not dead until its readers are checked. The old stop's recordUsage was the
         only writer of runbook-usage.json, so the harden notice and the 60-day cleanup list had read stale counts
         since v2 became the default. That is a port (parity), not a deletion.
+      - Checking each commit of a reorder: a scratch clone checked out detached fails 7 of the old suite's `.anzuelo`
+        upgrade tests (they pull from a branch); the released e910e197a fails the same way. Check out on a branch
+        (now a step in tools/starter/runbooks/improvement-loop.md).
 - [ ] 1e-1b The test suites: the old suite's v1 branches (about 50 sites) and its 68 retired scenarios with
       tools/starter/reviews/v2-retired.txt; the v2 self-test's remaining pins. No behavior changes.
 - [ ] 1e-2 Words (small). AGENTS.md rule text stops advertising `"engine": "v1"` (and `CLAUDE.md` with it);
