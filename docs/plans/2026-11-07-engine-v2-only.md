@@ -584,7 +584,7 @@ Not in 1e: merging selfcheck.mjs into the v2 self-test (Task 5); renaming hooks.
       text says otherwise" was dropped as noise: its mechanical form (the tag listed in its rule's enforcement row)
       named 13 in the starter itself. Measured read-only on the 6 watched projects: one would see 11 rows and 2 rule
       numbers named; the rest 0.
-- [ ] Run `node tools/audit.mjs`. Expected: PASS.
+- [x] Run `node tools/audit.mjs`. Expected: PASS. (2026-12-16 on a11ba097a: PASS, the new sweep 36 PASS.)
 
 ### Task 3: the agent picks the runbook
 **Files:** `tools/hooks/v2/start.mjs`, `tools/hooks/v2/end.mjs`, runbook front matter
