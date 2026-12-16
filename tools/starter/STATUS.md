@@ -639,6 +639,10 @@ oversight (commit, open count, next batch).
   prompt 60 and pretool 59 (92ad29aff: 72 and 61). Chain B keeps only its lines against the release: prompt 61 against
   87, pretool 64 against 63 (92ad29aff's chain A: 62 against 64); the warm-up's verdict on that is oversight's. Not
   planned (oversight: the margin is ample): splitting lib.mjs's end-only imports (about 3-4 ms).
+- (2026-12-16, oversight) Watch: the pretool hook judged 59 ms over a bare node start against its absolute limit of 60
+  (chain A on e85e46755), a 1 ms margin. Next: the same measure-first method as the prompt hook's (improvement-loop
+  runbook, Pitfalls): profile at load under 1, propose cuts of 3 ms or more with what each loses, oversight rules before
+  any edit; never loosen the limit; a byte-identical replay of the pretool cases.
 0. Run the trial on 0793661, then push when the user names main. Open close calls: the zorbel-tune test shape and
    the gaming-heavy media-group list in skills/research/scripts/claims.mjs.
 1. Push this batch, then run round v21 to confirm v20's highs are gone. Then run an obedience round.
