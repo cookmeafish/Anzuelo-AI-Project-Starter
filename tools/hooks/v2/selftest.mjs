@@ -791,7 +791,14 @@ report(missing(turn, acts(good)).length === 0, 'end: a turn that met every check
     (await import('./start.mjs')).onPrompt({ session_id: 'caught1', prompt: 'add a csv export' });
     const held = onStop({ transcript_path: transcript([user('add a csv export'), edit, say('Added the csv export.')]), session_id: 'caught1' }), fixed = onStop({ stop_hook_active: true, transcript_path: transcript(good), session_id: 'caught1' });
     const got = (() => { try { return fs.readFileSync(tallyF, 'utf8'); } catch { return ''; } })(); if (tallyHad === null) fs.rmSync(tallyF, { force: true }); else fs.writeFileSync(tallyF, tallyHad);
-    report(verifyOnly === '' && !!held && fixed === null && got.trim().split('\n').filter(l => /"k":"c"/.test(l)).length === 1 && got.includes(`"d":"${new Date().toLocaleDateString('sv')}"`), 'end: a turn held for a real miss and then passed is tallied once as caught, with today\'s date; a verify-list-only hold is not', JSON.stringify({ verifyOnly, held: String(held?.reason || held).slice(0, 120), fixed, got, turn: (({ rounds, firstItems }) => ({ rounds, firstItems }))((await import('./lib.mjs')).loadTurn('caught1') || {}) })); }
+    report(verifyOnly === '' && !!held && fixed === null && got.trim().split('\n').filter(l => /"k":"c"/.test(l)).length === 1 && got.includes(`"d":"${new Date().toLocaleDateString('sv')}"`), 'end: a turn held for a real miss and then passed is tallied once as caught, with today\'s date; a verify-list-only hold is not', JSON.stringify({ verifyOnly, held: String(held?.reason || held).slice(0, 120), fixed, got, turn: (({ rounds, firstItems }) => ({ rounds, firstItems }))((await import('./lib.mjs')).loadTurn('caught1') || {}) }));
+    // (REQ: skill-harden: the passing work turn that opened the export runbook counted it, in this project's own state
+    // folder: uses, today's date, a session hash, never the raw key; the same turn's repeat Stop counts nothing more.
+    // Lesson (2026-12-16): only the old engine's stop wrote these counts, so under v2 the harden notice never came)
+    const useF = path.join(dir, 'tools/hooks/state/runbook-usage.json'), useOf = () => { try { return JSON.parse(fs.readFileSync(useF, 'utf8')); } catch { return {}; } };
+    const u1 = useOf(); onStop({ stop_hook_active: true, transcript_path: transcript(good), session_id: 'caught1' }); const u2 = useOf(), ex = u1.export || {};
+    report(ex.uses >= 1 && ex.last === new Date().toLocaleDateString('sv') && ex.sessions?.length >= 1 && !/caught1|verify1/.test(JSON.stringify(u1)) && JSON.stringify(u2) === JSON.stringify(u1),
+      'end: a passing work turn counts the runbook it opened in runbook-usage.json (uses, the day, a session hash, no raw key), in the project\'s own state folder, once per turn', JSON.stringify({ u1, u2 })); }
   // (a turn that ran the check on its draft saw the list there: the real stop does not send it back for it again, while
   // the draft check itself still shows it)
   const drafted = [...good.slice(0, -1), call('Bash', { command: 'node tools/hooks/hooks.mjs check --answer-file .cache/answer.md' }, 'CHECK: ...'), good.at(-1)];
@@ -5413,6 +5420,17 @@ report(!printed.length && logged.length === 2 && /Runbook: open docs\/playbooks\
     // (REQ: recall-hint: the passing work turn left its history line, with its request and what it changed; the question
     // left none)
     const hist = (() => { try { return fs.readFileSync(path.join(c4, 'tools/hooks/state/history.jsonl'), 'utf8').split('\n').filter(Boolean).map(l => JSON.parse(l)); } catch { return []; } })();
+    // (REQ: skill-prune: a runbook used today is not "unused"; one unused for 100 days is. Lesson (2026-12-16): only the
+    // old engine's stop wrote the use counts, so under v2 runbooks in daily use were listed for cleanup)
+    // (two runbooks the cleanup reviews, both first seen 100 days ago; the first is then used today)
+    fs.mkdirSync(path.join(c4, 'docs/playbooks'), { recursive: true }); for (const n of ['tide-log', 'ferry-list']) fs.writeFileSync(path.join(c4, `docs/playbooks/${n}.md`), `# ${n}\n\n## Steps\n1. Do it.\n\n## Done when\n- [ ] Done (judgment: a reader checks).\n`);
+    const cur =spawnSync(process.execPath, ['--input-type=module', '-e', "const fs = await import('node:fs'), U = await import('./tools/hooks/upkeep.mjs'), S = await import('./tools/hooks/settings.mjs'), Y = await import('./tools/hooks/sync.mjs'), T = await import('./tools/hooks/state.mjs');"
+      + " const [a, b] = Y.playbooks().map(p => p.name).filter(n => !n.startsWith('_') && !U.CORE_RUNBOOKS.includes(n)), old = new Date(Date.now() - 100 * 86400000).toLocaleDateString('sv');"
+      + " fs.mkdirSync(T.STATE, { recursive: true }); fs.writeFileSync(T.STATE + '/runbook-usage.json', JSON.stringify({ [a]: { uses: 0, seen: old }, [b]: { uses: 0, seen: old } }));"
+      + " U.recordRunbookUse([a], 'curate-test|1'); console.log(JSON.stringify({ a, b, due: U.curateDue({ ...S.config(), pruneAfterDays: 60 }).map(p => p.name) }))"], { cwd: c4, encoding: 'utf8', env: { ...process.env, ANZUELO_ROOT: c4 } });
+    const cd = (() => { try { return JSON.parse(cur.stdout.trim().split('\n').pop()); } catch { return null; } })();
+    report(!!cd?.a && !!cd.b && cd.due.includes(cd.b) && !cd.due.includes(cd.a),
+      'upkeep: a runbook used today is not listed as unused by curateDue, one unused for 100 days is', JSON.stringify({ cd, err: (cur.stderr || '').slice(0, 300) }));
     fs.rmSync(c4, { recursive: true, force: true });
     report(hist.length === 1 && /the notes have a typo/i.test(hist[0].prompt || '') && (hist[0].changed || []).includes('notes.md') && String(hist[0].said).trim() === 'UGH the notes have a typo AGAIN, fix it',
       'end: a passing work turn leaves one line in tools/hooks/state/history.jsonl (its request, what it changed, and the request in full as "said" for the publish check); a question leaves none', JSON.stringify(hist).slice(0, 400));
@@ -5715,7 +5733,10 @@ if (STARTER_REPO) { // (the starter's install and uninstall)
   // 1d-3), 3 lines: v2 had read a requirements.json that does not parse as no checks, silently)
   // (end: 3,229 from 2026-12-16, the same rule: unresolved-carryover ported from the old engine (plan engine-v2-only 1d-3,
   // oversight's design), 18 lines: a miss past the cap was shown once and forgotten)
-  const cap = { guard: 800, reminder: 400, end: 3229, base: 4660 }, ALL = 6000;
+  // (base: 4,697 from 2026-12-16, the same rule: usage.mjs, the runbook and skill use counts the old engine's stop alone
+  // wrote (recordUsage), ported for v2 (oversight's go), 37 lines measured against e910e197a: the harden notice never
+  // came, and runbooks in use were listed for cleanup)
+  const cap = { guard: 800, reminder: 400, end: 3229, base: 4697 }, ALL = 6000;
   const got = Object.fromEntries(Object.entries(parts).map(([k, fs_]) => [k, fs_.reduce((n, f) => n + size(f), 0)]));
   const lines = got.guard + got.reminder + got.end;
   const checks = [...(/const list = \[([^\]]*)\]/.exec(fs.readFileSync(path.join(here, 'end.mjs'), 'utf8'))?.[1] || '').matchAll(/\.\.\.(?:H\()?(\w+)\(/g)].filter(m => m[1] !== 'H').length; // (H(...) marks a held source: the check inside counts, the mark does not)

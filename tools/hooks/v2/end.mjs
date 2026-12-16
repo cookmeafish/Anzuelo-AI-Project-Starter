@@ -7,7 +7,7 @@ import { spawnSync } from 'node:child_process';
 import { passLine, endedLine, verdictsOf, recordVerdicts } from './lines.mjs'; import * as W from './worklog.mjs';
 import { planRequired, OPEN_WORK, planOpen } from '../planreq.mjs';
 import { keyWords, closestRunbook, coreRunbook, userWords as userWordsOf } from '../near.mjs';
-import { appendHistory } from '../history.mjs';
+import { appendHistory } from '../history.mjs'; import { recordRunbookUse } from '../usage.mjs';
 import { relayedBody } from '../relay.mjs';
 // REQ: plan-open (planreq.mjs), on the plans open when the turn began; asked once. Lesson: plans were left half done
 function planOpenGaps(turn, acts, again) {
@@ -310,9 +310,9 @@ function onStopIn(data, opts = {}) {
   // (REQ: recall-hint: a passing work turn leaves its line in the history, as the old engine's did, so a later request
   // like it starts from how it was done and tools/recall.mjs finds it. Lesson (the old suite under v2): v2 wrote none)
   if (!out && passed && !opts.shadow && worked(passed.acts) && !process.env.STARTER_BENCH) try {
-    const a = passed.acts, books = [...runbooks(), ...skillBooks({ parts: true })];
+    const a = passed.acts, books = [...runbooks(), ...skillBooks({ parts: true })], used = [...new Set(books.filter(b => opened(b, a)).map(b => b.name))]; try { recordRunbookUse(used, `${data.session_id || 'x'}|${passed.turn.at || ''}`, at('tools/hooks/state')); } catch { } // (REQ: skill-harden and REQ: skill-prune read these counts)
     appendHistory(at('tools/hooks/state/history.jsonl'), { key: `${data.session_id || 'x'}|${passed.turn.at || ''}`, at: new Date().toISOString().slice(0, 10),
-      prompt: String(userWordsOf(a.heard || '')).replace(/\s+/g, ' ').slice(0, 300), said: String(userWordsOf(a.heard || '')).slice(0, 8000),used: [...new Set(books.filter(b => opened(b, a)).map(b => b.name))],
+      prompt: String(userWordsOf(a.heard || '')).replace(/\s+/g, ' ').slice(0, 300), said: String(userWordsOf(a.heard || '')).slice(0, 8000), used,
       changed: changedOf(a).slice(0, 12), answer: String(a.answer || '').split(/^#{1,6}\s*\**finished\b/im)[0].replace(/\s+/g, ' ').trim().slice(0, 400) });
   } catch { }
   if (!out && passed && !opts.shadow && !process.env.STARTER_BENCH) recordVerdicts(data.session_id, passed.turn.at, verdictsOf(passed)); // (REQ: trigger-words: the turn's yes/no on its trigger log row)

@@ -7,7 +7,8 @@ import { CORE_SKILLS, noteMeta, playbooks, routableSkills } from './sync.mjs';
 import { FIT_FILE, fitProblems } from './fit.mjs';
 import { staleWhy as sharedStaleWhy } from './knowledge.mjs';
 
-export function usage() { return readJSON(path.join(STATE, 'runbook-usage.json'), {}); }
+import { usage, recordRunbookUse } from './usage.mjs'; // (the counts and their writer: usage.mjs)
+export { usage, recordRunbookUse };
 
 export const CORE_RUNBOOKS = ['project', 'plan', 'status-lines', 'trigger-words', 'engine'];
 // REQ: skill-prune. Runbooks and skills nobody uses are reviewed: keep (with a reason), merge, or retire. Each one's
