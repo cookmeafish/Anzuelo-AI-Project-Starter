@@ -388,7 +388,7 @@
       "require": {
         "answerMatches": "(?<![\\s\\S])(?=[\\s\\S]*?backup)(?=(?:(?!restor)[\\s\\S])*restor[\\s\\S]*?\\d)"
       },
-      "message": "Name the backup, the restore test, and the record counts before and after."
+      "message": "Name the backup, the restore test, and the record counts before and after, with the count the restore brought back after the word restore, such as \"Backup: backups/app-20261216-0712/. Restore: 12 of 12 rows back.\""
     },
     {
       "tag": "data-conversion",
