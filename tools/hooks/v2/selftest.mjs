@@ -4474,6 +4474,35 @@ report(!printed.length && logged.length === 2 && /Runbook: open docs\/playbooks\
   fs.rmSync(path.join(ROOT, protName), { force: true });
   report(got.every(([tag, r]) => new RegExp(`REQ: (${tag})\\b`).test(r)) && same && IN_WORK_GUARDS.test('REQ: no-secrets'),
     'guard: under v2 each safety guard refuses (secrets, AI credit, risky git, push, browser, generated copies, protected files), the same as v1', got.filter(([tag, r]) => !new RegExp(`REQ: (${tag})\\b`).test(r)));
+  { // (the guards a project setting turns on, one test each named by its tag: refused when met, not when missed. Plan
+    // engine-v2-only 1d-3, batch A; each fails with its guard's refusal taken out)
+    const hit = (tag, d, cfg, rows = [user('go on')]) => new RegExp(`REQ: ${tag}\\b`).test(guard({ session_id: '', transcript_path: transcript(rows), ...d }, cfg) || '');
+    const W = f => ({ tool_name: 'Write', tool_input: { file_path: R + f, content: 'x\n' } }), commit = bash(g + 'commit -m "update"');
+    { const cfg = { ...base, writeOnlyVia: [{ glob: 'data/terms.json', tool: 'node tools/terms.mjs add' }] }, a = hit('write-only-via', W('data/terms.json'), cfg), b = hit('write-only-via', W('data/other.json'), cfg);
+      report(a && !b, 'write-only-via: a file a validating tool owns is refused when written directly; another file is not', JSON.stringify({ a, b })); }
+    { const rev = [user('publish it'), call('Read', { file_path: path.join(dir, 'skills/security-review/SKILL.md') }, '# Security review')];
+      const a = hit('publish-gate', bash('npm publish'), base), b = hit('publish-gate', bash('npm publish'), base, rev), c = hit('publish-gate', bash('npm publish --dry-run'), base);
+      report(a && !b && !c, 'publish-gate: a publish with no security review this turn is refused; after the review, or as a dry run, it is not', JSON.stringify({ a, b, c })); }
+    { const cfg = { ...base, wholeOutputTools: ['tools/lookup.mjs'] }, a = hit('whole-output', bash('node tools/lookup.mjs prices | head -5'), cfg), b = hit('whole-output', bash('node tools/lookup.mjs prices > .cache/prices.txt'), cfg);
+      report(a && !b, 'whole-output: a lookup tool\'s output piped into a filter is refused; written whole to a file it is not', JSON.stringify({ a, b })); }
+    { const cfg = { ...base, commitGate: [{ cmd: '^npm test$', pass: 'passed' }] }, look = call('Read', { file_path: path.join(dir, 'README.md') }, '# Readme');
+      const a = hit('commit-gate', commit, cfg, [user('commit the fix'), look]), b = hit('commit-gate', commit, cfg, [user('commit the fix'), look, call('Bash', { command: 'npm test' }, '5 passed')]);
+      report(a && !b, 'commit-gate: a commit is refused until the project\'s gate passed this turn', JSON.stringify({ a, b })); }
+    // (these two read git in the guard's own root, which is the engine's folder: a throwaway copy of the hook files with
+    // its own git, so the real repository's index is never touched. Staged files are what a commit takes; a tracked file
+    // was there before the turn)
+    { const eng = testDir('anzuelo-guardgit-'), src = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..'), gd = (...a) => spawnSync('git', a, { cwd: eng, encoding: 'utf8' });
+      fs.cpSync(path.join(src, 'tools/hooks'), path.join(eng, 'tools/hooks'), { recursive: true, filter: f => !/[\\/](state|\.cache)$/.test(f) });
+      for (const f of ['tools/engine-graph.mjs', 'tools/always.mjs']) if (fs.existsSync(path.join(src, f))) fs.copyFileSync(path.join(src, f), path.join(eng, f));
+      fs.writeFileSync(path.join(eng, 'style.css'), 'a { color: blue }\n'); fs.writeFileSync(path.join(eng, 'report.md'), 'x\n'); gd('init', '-q'); gd('add', '--', 'style.css', 'report.md');
+      const cases = [['no-overwrite', W('report.md'), { newVersionOnly: ['report.md'] }, ['go on']], ['no-overwrite', W('report v2.md'), { newVersionOnly: ['report.md'] }, ['go on']],
+        ['approval-gate', commit, { approvalPaths: ['style.css'] }, ['make the button blue']], ['approval-gate', commit, { approvalPaths: ['style.css'] }, ['looks good, commit it']]].map(([tag, d, c, said]) => [tag, { ...d, tool_input: d.tool_name === 'Write' ? { ...d.tool_input, file_path: path.join(eng, d.tool_input.file_path.slice(R.length)) } : d.tool_input, transcript_path: transcript(said.map(s => user(s))) }, c]);
+      const probe = `const G = await import(${JSON.stringify(pathToFileURL(path.join(eng, 'tools/hooks/v2/guard.mjs')).href)}), H = await import(${JSON.stringify(pathToFileURL(path.join(eng, 'tools/hooks/hooks-main.mjs')).href)});
+        console.log(JSON.stringify(JSON.parse(process.env.GUARD_CASES).map(([tag, d, c]) => (G.guard({ session_id: '', ...d }, { ...H.config(), engine: 'v2', ...c }) || '').includes('REQ: ' + tag + '.'))));`;
+      const r = spawnSync(process.execPath, ['--input-type=module', '-e', probe], { cwd: eng, encoding: 'utf8', timeout: 120000, env: { ...process.env, GUARD_CASES: JSON.stringify(cases), ANZUELO_ROOT: '' } });
+      let o = []; try { o = JSON.parse(r.stdout.trim().split('\n').pop()); } catch { } fs.rmSync(eng, { recursive: true, force: true });
+      report(o[0] === true && o[1] === false, 'no-overwrite: a versioned file that exists is refused an overwrite; a new version beside it is not', JSON.stringify({ o, err: (r.stderr || '').slice(-200) }));
+      report(o[2] === true && o[3] === false, 'approval-gate: a commit of taste-driven files is refused until the user said yes', JSON.stringify({ o, err: (r.stderr || '').slice(-200) })); } }
   const busy = [
     { tool_name: 'Read', tool_input: { file_path: R + 'README.md' } }, { tool_name: 'Grep', tool_input: { pattern: 'total' } },
     { tool_name: 'Glob', tool_input: { pattern: 'src/**/*.js' } },
