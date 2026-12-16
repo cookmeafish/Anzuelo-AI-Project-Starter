@@ -44,6 +44,9 @@ hooks:**, and an upgrade lists each one as its own review item.
 - 2026-12-16 (the session checklist says what it is now): `docs/checks/session-checklist.md` and its DIRECTORY.md row
   no longer claim the file is injected at session start: nothing reads it since the old engine went (each session
   starts with how the engine works instead). Its heading says it is reference only; its items are unchanged.
+- 2026-12-16 (each rule names its check): the audit names requirement rows with an empty tag cell and checks whose
+  "rule" is a hard rule AGENTS.md doesn't have. In a project it is one warning line with the count and the row
+  numbers, and never stops an upgrade; give each row its tag, or `doc` with why it can't be checked.
 - 2026-12-16 (the old engine's leftovers can be removed safely, switched off for now): both upgrades can take out the
   old engine's 3 files and its `"engine": "v1"` / `v2shadow` settings, each after a backup that no upgrade prunes and
   with one line in the upgrade review; a copy the project edited is kept. It ships off: an upgrade removes nothing

@@ -5215,7 +5215,7 @@ const proves = s => TAGS.filter(t => (s.expect?.tags || []).includes(t) || (s.ex
 const SHARD = (() => { const i = process.argv.indexOf('--shard'), m = /^(\d+)\/(\d+)$/.exec(i > 0 ? process.argv[i + 1] || '' : ''); return m ? { i: Number(m[1]), n: Number(m[2]) } : null; })();
 const HELPER = !!SHARD;
 // tags a standalone test proves (it runs with --tags <tag>, outside the full-run-only block)
-const STANDALONE_TAGS = ['update-newest', 'upgrade-kept-quiet', 'old-engine-retire','stop-rounds','upgrade-clean','status-bar', 'stop-log','usage-quiet','trial-wording', 'upset-acknowledged', 'helper-turn-checked', 'starter-tested', 'begin-keeps-turn', 'helper-work-counts', 'upset-es', 'feedback-usage', 'session-checklist', 'engine-bypassed', 'transcript-tail', 'instructions-run', 'answer-traced', 'stop-follow-on', 'stop-reblock', 'check-preview', 'layout-split', 'engine-readonly'];
+const STANDALONE_TAGS = ['update-newest', 'upgrade-kept-quiet', 'old-engine-retire', 'requirement-rows','stop-rounds','upgrade-clean','status-bar', 'stop-log','usage-quiet','trial-wording', 'upset-acknowledged', 'helper-turn-checked', 'starter-tested', 'begin-keeps-turn', 'helper-work-counts', 'upset-es', 'feedback-usage', 'session-checklist', 'engine-bypassed', 'transcript-tail', 'instructions-run', 'answer-traced', 'stop-follow-on', 'stop-reblock', 'check-preview', 'layout-split', 'engine-readonly'];
 if (TAGS) {
   const all = [...STOP, ...PRETOOL, ...PROMPT];
   for (const t of TAGS) if (!HELPER && !TRIGGER_TAGS.includes(t) && !STANDALONE_TAGS.includes(t) && t !== 'selftest-speed' && !all.some(s => proves(s).includes(t))) report(false, `tags: a scenario proves ${t}`, `no scenario proves "${t}": add one to tools/hooks/project-scenarios.mjs (blocked when skipped, passes when followed)`);
@@ -9429,6 +9429,32 @@ if (mineB() && IS_STARTER && (!TAGS || TAGS.includes('old-engine-retire'))) {
       'old-engine-retire: every file the last release shipped that this one neither ships nor has is retired on purpose (none left silently); the flip\'s dropped files are on the list, and a list without them is caught',
       JSON.stringify({ flipStrays, caught, live }));
   } finally { for (const d of [tmp, ...made]) fs.rmSync(d, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); }
+}
+// requirement-rows (plan engine-v2-only Task 2, a1): a requirements row naming no check, and a check citing a hard rule
+// that doesn't exist, fail the starter's audit; in a project they are one warning line with the count and the row
+// numbers, and an upgrade still goes through with them in place.
+if (mineB() && IS_STARTER && (!TAGS || TAGS.includes('requirement-rows'))) {
+  const dir = copyProject();
+  try {
+    const ur = path.join(dir, 'docs/checks/user-requirements.md'), rq = path.join(dir, 'tools/hooks/requirements.json');
+    fs.appendFileSync(ur, '| 901 | 2026-12-16 | A hand-written principle with no check yet | 3 | |\n| 902 | 2026-12-16 | Another one | 3 | - |\n');
+    const j = JSON.parse(fs.readFileSync(rq, 'utf8')); j.requirements[0].rule = 99; fs.writeFileSync(rq, JSON.stringify(j, null, 2) + '\n');
+    const audit = () => { const r = spawnSync(process.execPath, [path.join(dir, 'tools/audit.mjs')], { cwd: dir, encoding: 'utf8', timeout: 300000 }); const out = (r.stdout || '').split('\n');
+      const at = out.findIndex(l => /\d+\. every requirement row names its check/.test(l)), body = [];
+      for (const l of at < 0 ? [] : out.slice(at + 1)) { if (!/^ {8}- /.test(l)) break; body.push(l); }
+      return { status: r.status, head: at < 0 ? '' : out[at], body }; };
+    const named = b => b.length === 1 && /2 row\(s\)[^\n]*rows 901, 902/.test(b[0]) && b[0].includes(`${j.requirements[0].tag} (rule 99)`);
+    const tpl = audit();
+    fs.rmSync(path.join(dir, '.starter-template'), { force: true });
+    const g = (...a) => spawnSync('git', ['-c', 'user.email=t@example.com', '-c', 'user.name=t', ...a], { cwd: dir, encoding: 'utf8' });
+    g('init', '-q'); g('add', '-A'); g('commit', '-q', '-m', 'project');
+    const proj = audit();
+    const up = spawnSync(process.execPath, [path.join(ROOT, 'tools/new-project.mjs'), dir, '--upgrade', '--no-selftest'], { encoding: 'utf8', timeout: 600000 });
+    const after = audit(), kept = /\| 901 \|/.test(fs.readFileSync(ur, 'utf8'));
+    report(/^FAIL/.test(tpl.head) && named(tpl.body) && /^WARN/.test(proj.head) && named(proj.body) && up.status === 0 && !/ROLLED BACK/.test(up.stderr || '') && kept && /^WARN/.test(after.head) && named(after.body),
+      'requirement-rows: a requirements row naming no check and a check citing a missing hard rule fail the starter\'s audit; in a project they are one warning line naming the rows, and an upgrade still goes through',
+      JSON.stringify({ tpl, proj, up: up.status, err: (up.stderr || '').slice(0, 400), kept, after }));
+  } finally { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); }
 }
 if (mineB() && (!TAGS || TAGS.includes('upgrade-kept-quiet'))) {
   // (a pack's engine file the project changed, tools/screenshot.mjs of the gui pack, is kept on upgrade and named in the dry

@@ -577,8 +577,8 @@ Not in 1e: merging selfcheck.mjs into the v2 self-test (Task 5); renaming hooks.
       on the skill opened (it requires that skill, so as a check it could never fail; the start reminder already
       suggests incident-response from the words, as a hint, and nothing about it changes).
       tools/starter/reviews/2026-12-13-shipped-checks-mapping.md.
-- [ ] Audit fails on a rule with no check, or a check whose rule text says otherwise; project-rule writes two sources.
-      As built (a1, oversight 2026-12-16): a requirements row with an empty tag cell, and a check whose "rule" names a
+- [x] Audit fails on a rule with no check, or a check whose rule text says otherwise; project-rule writes two sources.
+      Done 2026-12-16 (a1, the audit's last sweep, test tag requirement-rows; oversight's ruling): a requirements row with an empty tag cell, and a check whose "rule" names a
       hard rule AGENTS.md doesn't have. The starter FAILs; a project WARNs in one line with the count and the row
       numbers, so it never refuses an upgrade (shipped rows are covered by the starter's FAIL). "A check whose rule
       text says otherwise" was dropped as noise: its mechanical form (the tag listed in its rule's enforcement row)

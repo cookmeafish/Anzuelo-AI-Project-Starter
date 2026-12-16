@@ -795,6 +795,21 @@ if (process.argv.includes('--full') || process.argv.includes('--setup')) {
   });
 }
 
+// One place for each rule (plan engine-v2-only, Task 2; oversight 2026-12-16): every requirements row names what checks
+// it (a tag, or `doc` with why), and every check's "rule" is a hard rule that exists. The starter fails; a project gets
+// ONE warning line with the counts and the row numbers, so its own rows never refuse an upgrade (the starter's failure
+// already covers the rows it ships). Last of the sweeps, so no sweep's number moves.
+sweep('every requirement row names its check', () => {
+  const sec = /## Hard rules[^\n]*\n([\s\S]*?)(\n## |$)/.exec(rulesText()), rules = new Set(sec ? [...sec[1].matchAll(/^(\d+)\.\s/gm)].map(m => m[1]) : []);
+  const rows = String(read(abs('docs/checks/user-requirements.md')) || '').split(/\r?\n/).filter(l => /^\|\s*\d+\s*\|/.test(l)).map(l => l.split(/(?<!\\)\|/).map(x => x.trim()));
+  const untagged = rows.filter(c => !c[c.length - 2] || /^[-–—]$/.test(c[c.length - 2])).map(c => c[1]);
+  const noRule = rules.size ? fileReqs.filter(r => r && r.tag && r.rule !== undefined && r.rule !== null && !rules.has(String(r.rule))).map(r => `${r.tag} (rule ${r.rule})`) : [];
+  const parts = [...(untagged.length ? [`${untagged.length} row(s) of docs/checks/user-requirements.md name no check (rows ${untagged.join(', ')}): give each its tag, or \`doc\` with why it can't be checked`] : []),
+    ...(noRule.length ? [`${noRule.length} check(s) in tools/hooks/requirements.json cite a hard rule AGENTS.md doesn't have (${noRule.join(', ')})`] : [])];
+  const lines = parts.length ? [parts.join('; ')] : [];
+  return isTemplate ? { fail: lines } : { warn: lines };
+});
+
 let failed = 0;
 // Status word in color only for a person at a terminal (writing-standards.md "In the terminal"); pipes get plain text.
 const COLOR = process.stdout.isTTY && !process.env.NO_COLOR;
