@@ -29,9 +29,6 @@ export { commitIds };
 let gatesMemo = null;
 const gates = () => gatesMemo ||= (() => { const P = makeProof({}), L = makeLaunchers({ shellParts, cmdHead, wordsOf: P.wordsOf, neverRan: P.neverRan, esc });
   return makeGates({ ROOT, rel, re, esc, shellParts, cmdHead, neverRan: P.neverRan, refusedOutright: r => L.refusedOutright(r), MISSING_TOOL, envOf }); })();
-// Shared helpers come from the loader (use(hooksModule)): an import cycle left the hook waiting forever.
-let H = null;
-export const use = h => { H = h; };
 // (the setup gate's full check routes through v2 (setup.mjs): loaded only when SETUP-PROMPT.md is there or named, before
 // the guard runs, so the pre-tool hook does not load the router for every call. One that cannot load keeps the file)
 let setupProblems = null;
@@ -217,7 +214,6 @@ export function asksToChange(p, prompt) {
 
 // Every rule the call breaks, in the order the checks run (each message once).
 export function pretoolHits(data, cfg) {
-  // (the helpers still in the old engine, handed in by use() until each moves to a shared module: plan step 1b)
   const names = () => namesIn(ROOT);
   const { heldSidestep, onPath, redirectedRun, inlineCodeOut, gateResult } = gates();
   const out = [], add = m => { if (m && !out.includes(m)) out.push(m); };

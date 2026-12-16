@@ -2451,7 +2451,7 @@ export async function runEvent(cmd, data) {
   // (the background-run notice comes from the runs this session started, never from command text)
   if (cmd === 'pretool') V2_PRETOOL = true;
   // REQ: crash-visible, for the guard: one that cannot load is told to the agent once per session, and the call goes on
-  if (cmd === 'pretool') try { const G = await import('./v2/guard.mjs'); G.use(SELF); await G.prepare(data); pretoolDecision = G.pretoolDecision; guardNotes = () => G.lastNotes; } catch (e) {
+  if (cmd === 'pretool') try { const G = await import('./v2/guard.mjs'); await G.prepare(data); pretoolDecision = G.pretoolDecision; guardNotes = () => G.lastNotes; } catch (e) {
     process.stderr.write(`[hooks guard] error: ${e && e.stack || e}\n`);
     const seen = path.join(STATE, `guard-crash.${String(SID || 'x').replace(/[^\w-]/g, '').slice(0, 64)}.json`);
     if (!fs.existsSync(seen)) {
@@ -2460,7 +2460,7 @@ export async function runEvent(cmd, data) {
     }
     return;
   }
-  if (/^(session|pretool|posttool)$/.test(cmd)) try { V2_TURN = (await import('./v2/lib.mjs')).loadTurn; } catch { }
+  if (/^(session|pretool|posttool)$/.test(cmd)) try { V2_TURN = (await import('./v2/turn.mjs')).loadTurn; } catch { }
   if (cmd === 'pretool') try { MIDTURN = await import('./v2/midturn.mjs'); } catch { }
   if (/^(session|notices)$/.test(cmd)) try { const w = await import('./wire.mjs'); setWiring(d => { const p = w.wiringProblems(d), f = cmd === 'session' && p.length ? w.repairMoved(d) : []; return f.length ? [...f.map(x => `REPAIRED: ${x}`), ...w.wiringProblems(d)] : p; }); } catch { } // (a session start repairs a moved project's dead hook paths first: wire.mjs repairMoved)
   try {

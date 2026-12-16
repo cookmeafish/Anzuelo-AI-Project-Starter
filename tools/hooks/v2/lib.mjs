@@ -8,7 +8,7 @@ import os from 'node:os';
 import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
-import { roots, resolver, engineSinceAt } from '../paths.mjs';
+import { engineSinceAt } from '../paths.mjs';
 import { shellParts } from '../shell.mjs';
 import { withOwnTemp, recordRunTime } from '../testtmp.mjs';
 import { people, personOf, peopleIn, peopleFor } from '../people.mjs';
@@ -49,14 +49,9 @@ import { MAKE_REQUEST, EXAMPLE_CLASS, userWords } from '../near.mjs';
 export const sessionStart = file => { try { const fd = fs.openSync(file, 'r'), b = Buffer.alloc(65536), n = fs.readSync(fd, b, 0, b.length, 0); fs.closeSync(fd);
   return /"timestamp":"(\d{4}-\d\d-\d\dT[^"]+)"/.exec(b.toString('utf8', 0, n))?.[1] || null; } catch { return null; } };
 
-export const ROOT = process.env.ANZUELO_ROOT || process.cwd();
-// (where each file is: in a project with the engine in .anzuelo/engine, runbooks and skills come from the local copy
-// and the engine's, the records from .anzuelo/local; anywhere else (a plain ROOT, a test fixture: no .anzuelo/) every
-// path is under ROOT. Plan: docs/plans/2026-11-07-engine-outside-the-project.md; sweep, 2026-11-13)
-const HERE = roots(path.join(path.dirname(fileURLToPath(import.meta.url)), '..'), {});
-export const LAYOUT = HERE.split && fs.existsSync(path.join(ROOT, '.anzuelo')) ? { ENGINE: HERE.ENGINE, PROJECT: ROOT, LOCAL: path.join(ROOT, '.anzuelo', 'local'), split: true } : { ENGINE: ROOT, PROJECT: ROOT, LOCAL: ROOT, split: false };
-const { where: at, relOf, listAll } = resolver(LAYOUT);
-export { at, localDate };
+// (ROOT, LAYOUT, the resolver and the turn record: turn.mjs, small enough for every hook to load)
+import { ROOT, LAYOUT, at, relOf, listAll, STATE, stateFile, loadTurn } from './turn.mjs';
+export { at, localDate, ROOT, LAYOUT, loadTurn };
 const RUNBOOK_DIRS = ['docs/playbooks', 'tools/starter/runbooks'];
 // (Windows line endings read as plain ones: a runbook saved with CRLF had no header the router could see. Lesson
 // (replay): most of a project's runbooks were invisible to routing)
@@ -419,7 +414,6 @@ export function helpersRunning(rows) {
   }
   return [...runs];
 }
-export const backgroundRunsOf = transcript => backgroundRuns(codexRows(tail(transcript).split('\n').map(l => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean)));
 // A command run in the background: once its notice says it completed, its output file joins its output and a non-zero
 // exit marks it failed. Lesson: a validator's "RESULT: FAIL" in its file was never judged.
 export function withBackgroundOutputs(acts, rows) {
@@ -1990,8 +1984,6 @@ const BOOKKEEPING = /^(docs\/(STATUS|DECISIONS)\.md|tools\/starter\/STATUS\.md|\
 export const worked = acts => acts.calls.some(c => /^(Edit|Write|MultiEdit|NotebookEdit)$/.test(c.name) && inRoot(c.input?.file_path || c.input?.notebook_path)
   && !BOOKKEEPING.test(path.relative(ROOT, path.resolve(ROOT, String(c.input?.file_path || c.input?.notebook_path))).replace(/\\/g, '/')));
 
-const STATE = () => at('tools/hooks/state');
-const stateFile = sid => path.join(STATE(), `v2-turn.${String(sid || 'x').replace(/[^\w-]/g, '').slice(0, 64)}.json`);
 // (no session, no record: a run without a session id (the hook timing, a hand run) would share one made-up record)
 // (nor a session with no readable transcript, a hand run with a made-up id: V2_NO_STATE, set by hooks.mjs)
 export const saveTurn = (sid, v) => { if (!sid || process.env.V2_NO_STATE) return; try { fs.mkdirSync(STATE(), { recursive: true }); fs.writeFileSync(stateFile(sid), JSON.stringify(v)); } catch { } };
@@ -2007,7 +1999,6 @@ export const logStop = (sid, entry) => {
     if (fs.statSync(f).size > 64 * 1024) fs.writeFileSync(f, fs.readFileSync(f, 'utf8').split('\n').filter(Boolean).slice(-200).join('\n') + '\n');
   } catch { }
 };
-export const loadTurn = sid => { if (!sid) return {}; try { return JSON.parse(fs.readFileSync(stateFile(sid), 'utf8')); } catch { return {}; } };
 
 // The uncommitted files' git hashes at turn start, by a detached process (git repos; not in timing runs or V2_NO_SNAPSHOT
 // tests; none past 2,000 files or 5 s; "done": when it ended; day-old ones removed). Lesson: HEAD missed earlier edits.

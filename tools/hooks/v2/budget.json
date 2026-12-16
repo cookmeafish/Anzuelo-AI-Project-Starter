@@ -5,14 +5,15 @@
   "comments": {
     "end.mjs": 242,
     "friction.mjs": 11,
-    "guard.mjs": 126,
+    "guard.mjs": 124,
     "late.mjs": 14,
-    "lib.mjs": 577,
+    "lib.mjs": 575,
     "lines.mjs": 19,
     "manual.mjs": 7,
     "midturn.mjs": 18,
     "shadow.mjs": 5,
     "start.mjs": 176,
+    "turn.mjs": 5,
     "verbatim.mjs": 9,
     "worklog.mjs": 16
   }

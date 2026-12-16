@@ -683,11 +683,25 @@ report(/learn-from-upset/.test(reminder('WHY DID YOU BREAK THE EXPORT AGAIN').te
     // start. A loader hook lists each module a real prompt run loads; a stop run must still load them. Oversight, 2026-12-16)
     const modsOf = cmd => { const lf = path.join(c, `mods-${cmd}.txt`), reg = path.join(c, 'mods-reg.mjs'); fs.rmSync(lf, { force: true });
       fs.writeFileSync(reg, `import { register } from 'node:module';\nregister('data:text/javascript,' + encodeURIComponent(${JSON.stringify(`import fs from 'node:fs';\nexport async function load(u, x, next) { if (u.startsWith('file:')) fs.appendFileSync(${JSON.stringify(lf)}, u + '\\n'); return next(u, x); }`)}));\n`);
-      spawnSync(process.execPath, ['--import', pathToFileURL(reg).href, path.join(c, 'tools/hooks/hooks.mjs'), cmd], { cwd: c, encoding: 'utf8', input: JSON.stringify({ session_id: 'speedmods', transcript_path: tq, ...(cmd === 'prompt' ? { prompt: 'fix the label on the builder page' } : {}) }), env });
+      spawnSync(process.execPath, ['--import', pathToFileURL(reg).href, path.join(c, 'tools/hooks/hooks.mjs'), cmd], { cwd: c, encoding: 'utf8', input: JSON.stringify({ session_id: 'speedmods', transcript_path: tq, ...(cmd === 'prompt' ? { prompt: 'fix the label on the builder page' } : cmd === 'pretool' ? { tool_name: 'Bash', tool_input: { command: 'git status' } } : {}) }), env });
       try { return fs.readFileSync(lf, 'utf8').split('\n').filter(Boolean).map(u => path.basename(fileURLToPath(u))); } catch { return []; } };
     const stopOnly = ['cli.mjs', 'sync.mjs', 'stopform.mjs'], onPromptMods = modsOf('prompt'), onStopMods = modsOf('stop');
     report(onPromptMods.includes('start.mjs') && !stopOnly.some(m => onPromptMods.includes(m)) && stopOnly.slice(1).every(m => onStopMods.includes(m)),
       'speed: a prompt loads none of the stop-only modules (cli.mjs, sync.mjs, stopform.mjs); a stop still loads sync and stopform', JSON.stringify({ prompt: onPromptMods.length, loaded: stopOnly.filter(m => onPromptMods.includes(m)), stop: stopOnly.filter(m => onStopMods.includes(m)) }));
+    // (a pretool reads the turn from v2/turn.mjs and never loads v2/lib.mjs: about 4 ms of every tool call. Oversight, 2026-12-16)
+    const onPretoolMods = modsOf('pretool');
+    report(onPretoolMods.includes('guard.mjs') && onPretoolMods.includes('turn.mjs') && !onPretoolMods.includes('lib.mjs'), 'speed: a pretool reads the turn from v2/turn.mjs and does not load v2/lib.mjs', JSON.stringify({ pretool: onPretoolMods.length, lib: onPretoolMods.includes('lib.mjs'), turn: onPretoolMods.includes('turn.mjs') }));
+    // (one turn file in both layouts: a turn lib.mjs saves is the one turn.mjs (what hooks-main reads) loads, with the
+    // engine in tools/hooks and in .anzuelo/engine; lib re-exports turn.mjs's own loadTurn. Oversight, 2026-12-16)
+    const layoutTurn = (proj, eng) => { const href = f => JSON.stringify(pathToFileURL(path.join(eng, 'tools/hooks/v2', f)).href);
+      const r = spawnSync(process.execPath, ['--input-type=module', '-e', `const L = await import(${href('lib.mjs')}), T = await import(${href('turn.mjs')}); L.saveTurn('laytest', { x: 7 });
+        console.log(JSON.stringify({ x: T.loadTurn('laytest').x, same: L.loadTurn === T.loadTurn, file: T.stateFile('laytest') }));`], { cwd: proj, encoding: 'utf8', env: { ...process.env, ANZUELO_ROOT: proj, CLAUDE_PROJECT_DIR: proj, V2_NO_STATE: '' } });
+      try { return JSON.parse(r.stdout.trim().split('\n').pop()); } catch { return { err: String(r.stderr).slice(-300) }; } };
+    const sp0 = testDir('anzuelo-v2-turnlay-'), sE = path.join(sp0, '.anzuelo', 'engine'); fs.mkdirSync(path.join(sp0, '.anzuelo', 'local'), { recursive: true });
+    fs.cpSync(path.join(repo, 'tools/hooks'), path.join(sE, 'tools/hooks'), { recursive: true, filter: s => !/[\\/]state([\\/]|$)/.test(s) });
+    const lay = { plain: layoutTurn(c, c), split: layoutTurn(sp0, sE) }, hmRead = /V2_TURN = \(await import\('\.\/v2\/turn\.mjs'\)\)\.loadTurn/.test(fs.readFileSync(path.join(repo, 'tools/hooks/hooks-main.mjs'), 'utf8'));
+    report(lay.plain.x === 7 && lay.plain.same && lay.split.x === 7 && lay.split.same && /[\\/]\.anzuelo[\\/]local[\\/]/.test(lay.split.file || '') && hmRead,
+      'turn: the turn lib.mjs saves is the one turn.mjs loads (hooks-main reads it there), with the engine in tools/hooks and in .anzuelo/engine (kept in .anzuelo/local)', JSON.stringify({ ...lay, hmRead }));
     // (no hook more than 15% slower than the last released proof's times on this machine: a slowdown under the limit is
     // caught too; the times go into this release's proof. A hook slowed on purpose (a 40 ms wait loaded before it) is
     // flagged against this run's own times. Oversight, 2026-11-11)
@@ -1724,7 +1738,7 @@ report(wrote.length === 0, 'end: with none routed, a runbook the turn wrote and 
         // 53 before the shared modules were imported directly, 2026-11-12)
         { const gs = fs.readFileSync(path.join(v2dir, 'guard.mjs'), 'utf8');
           const fromOld = [...gs.matchAll(/const \{([^}]*)\} = H;/g)].flatMap(m => m[1].split(',').map(s => s.trim()).filter(Boolean));
-          report(fromOld.length === 0, `guard: no helper comes from the old engine through use() (${fromOld.length} now)`, fromOld.join(', ')); }
+          report(fromOld.length === 0 && !/export const use\b|\bH = /.test(gs), `guard: no helper comes from the old engine through use() (${fromOld.length} now), and use() itself is gone (2026-12-16: it carried nothing)`, fromOld.join(', ')); }
         // (the setup check routes each typical request through v2's router, the one the user's requests go through: a
         // request only the old router's loose key-word match sent to a runbook is listed. Oversight, 2026-11-12)
         { const c = testDir('anzuelo-v2-setuproute-'), hooksDir = path.join(v2dir, '..');
@@ -4701,9 +4715,8 @@ report(!printed.length && logged.length === 2 && /Runbook: open docs\/playbooks\
 // guard (design B): under "engine": "v2" each safety refusal still happens, the decision is the same as v1's, and an
 // ordinary busy turn gets no refusal at all. Lesson: the quiet engine's point is silence during the work, safety aside.
 {
-  const { guard, IN_WORK_GUARDS, use } = await import('./guard.mjs');
+  const { guard, IN_WORK_GUARDS } = await import('./guard.mjs');
   const { config, ROOT } = await import('../hooks-main.mjs');
-  use(await import('../hooks-main.mjs'));
   { // (REQ: self-commands, wired: the guard refuses the agent's run of self-allow and a config edit that adds an approved
     // command; a search that only names them goes)
     const cfgP = (await import('../settings.mjs')).abs('tools/hooks/config.json'), v2c = { ...config(), engine: 'v2' }; // (where it is in this layout: .anzuelo/local with the engine outside)
