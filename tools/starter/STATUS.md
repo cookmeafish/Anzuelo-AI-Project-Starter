@@ -639,6 +639,10 @@ oversight (commit, open count, next batch).
   project tools/hooks guard file never shadows the engine's; two reviewers), and knownCheck reads externalHooks;
   C retire turns an engine runbook off for a split project; D the screen check judges the net change, read only when
   a screen file was edited; E --remove names an edited engine script; F tests pinning items 1, 5, 8.
+  Done: B 71cc3bb2c, A d4ffe190b (re-reviewed clean), C b4aaac831.
+- (2026-12-16, oversight, after D to F) The hook-spawned audit imports the project's scenarios file
+  (tools/hooks/project-scenarios.mjs), so a project's code runs inside a hook with no call the guard saw; consider
+  skipping it there and running it only in an audit the agent starts. Bring it as a proposal; nothing before then.
 - (2026-12-16, oversight) After the first release with the runbook menu (Task 3 step b, plan engine-v2-only) reaches
   projects: run `node tools/starter/routing-replay.mjs --watch <watch file>` on sessions after that upgrade; if the
   real opened-share is below today's (30% recent, 53% older history), revert (b).

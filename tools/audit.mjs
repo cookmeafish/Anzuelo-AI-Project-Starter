@@ -168,7 +168,7 @@ sweep('the engine lives under .anzuelo/', () => {
   const keep = keepList(LOCAL_DIR), kept = f => keep.some(k => f === k || f.startsWith(`${k}/`));
   const out = files.filter(f => !kept(f) && fs.existsSync(path.join(PROJECT_DIR, f)));
   // (a keepInProject entry naming engine code is ignored by the layout: said here, so it is not a silent no-op)
-  const code = split ? engineCodeKeeps().map(k => `keepInProject lists engine code ${k}; the engine's copy is used`) : [];
+  const code = split ? engineCodeKeeps().map(k => `keepInProject lists ${k}, which is the engine's ground; the engine's path is used`) : [];
   if (!out.length) return code.length ? { warn: code } : { note: `${files.length} engine files, all under .anzuelo/` };
   const list = [`${out.length} engine files outside .anzuelo/, for example ${out.slice(0, 3).join(', ')}${split ? '' : ': move the engine to .anzuelo/engine (docs/playbooks/engine.md)'}`];
   return split ? { fail: list, ...(code.length ? { warn: code } : {}) } : { warn: list };

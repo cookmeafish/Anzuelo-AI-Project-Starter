@@ -40,11 +40,12 @@ export function kind(p) {
   if (ENGINE_ONLY.test(r)) return 'engine';
   return 'project';
 }
-// (isEngineCode: a keepInProject entry that names engine ground, its own named files aside: a tools/ path the engine
-// ships, anything under packs/, library/ or .githooks/, or its starter link. Never read from the project, so a project
-// file cannot stand in for engine code (the guard included) or engine data. Oversight, 2026-12-16: ignored, not
-// refused, so a hand-added entry never breaks an upgrade; review: packs/ and the link are often missing by design)
-const exists = f => { try { fs.statSync(f); return true; } catch { return false; } }, isEngineCode = (k, engine) => { const q = norm(k); return kind(q) === 'engine' && !PROJECT_OWNED.test(q) && (!/^tools(\/|$)/.test(q) || q === 'tools/starter.local.json' || exists(path.resolve(engine, q))); };
+// (isEngineCode: a keepInProject entry that names engine ground, its own named files aside: anything under tools/,
+// packs/, library/ or .githooks/, shipped or not. Never read from the project, so a project file cannot stand in for
+// engine code (the guard included) or engine data, even one a damaged engine lacks. Oversight, 2026-12-16: ignored, not
+// refused, so a hand-added entry never breaks an upgrade; reviews: packs/, the starter link and a missing tools/trial.mjs
+// were reached through the project. Only resolution reads the list: removal and the move never delete by it)
+const exists = f => { try { fs.statSync(f); return true; } catch { return false; } }, isEngineCode = k => { const q = norm(k); return kind(q) === 'engine' && !PROJECT_OWNED.test(q); };
 // Paths the project keeps in its own folder ("keepInProject" in .anzuelo/local/config.json, files or folders): read
 // there, else from the engine, and written there. Lesson (a field report): its own scripts read them by path.
 // (offList: the engine runbooks and skills this project turned off ("turnedOff", by name), left out of every listing so

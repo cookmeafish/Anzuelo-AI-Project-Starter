@@ -2213,22 +2213,23 @@ report(onStop({ stop_hook_active: true, transcript_path: transcript([user('add a
   // (with the engine in .anzuelo/engine, the project's own scenarios file is read and written in the project; no other
   // project file ever stands in for an engine path: not engine code (the guard included), not engine data the engine
   // lacks (its packs, its starter link), not even when keepInProject names it; those entries are listed so the audit and
-  // the upgrade can say so; an entry for the project's own tools/ file still keeps it there. Lessons (2026-12-16): the
-  // project's scenarios went unread; the reviews: a general fallback let a project's packs/ be pruned and its file pick
-  // the starter link, and a write went to the engine while the read went to the project)
+  // the upgrade can say so, any tools/ entry included (one the engine lacks, as a damaged engine may, too). Lessons
+  // (2026-12-16): the project's scenarios went unread; the reviews: a general fallback let a project's packs/ be pruned
+  // and its file pick the starter link, a write went to the engine while the read went to the project, and a keep entry
+  // reached a project tools/trial.mjs the engine lacked)
   { const { resolver, engineCodeKeeps } = await import('../paths.mjs'), p0 = testDir('split-tools-'), E = path.join(p0, '.anzuelo', 'engine'), L = path.join(p0, '.anzuelo', 'local');
     const put = f => { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, 'x'); };
     for (const f of ['tools/audit.mjs', 'tools/hooks/v2/guard.mjs', 'tools/hooks/hooks-main.mjs', 'tools/hooks/project-scenarios.mjs']) { put(path.join(E, f)); put(path.join(p0, f)); }
-    for (const f of ['tools/build.mjs', 'tools/hooks/hooks.py', 'packs/widgets/pack.json', 'tools/starter.local.json']) put(path.join(p0, f));
-    fs.mkdirSync(L, { recursive: true }); fs.writeFileSync(path.join(L, 'config.json'), JSON.stringify({ keepInProject: ['tools/hooks/v2/guard.mjs', 'tools/hooks/v2', 'packs', 'tools/starter.local.json', 'tools/build.mjs', 'docs/plans'] }));
+    for (const f of ['tools/build.mjs', 'tools/hooks/hooks.py', 'packs/widgets/pack.json', 'tools/starter.local.json', 'tools/trial.mjs']) put(path.join(p0, f));
+    fs.mkdirSync(L, { recursive: true }); fs.writeFileSync(path.join(L, 'config.json'), JSON.stringify({ keepInProject: ['tools/hooks/v2/guard.mjs', 'tools/hooks/v2', 'packs', 'tools/starter.local.json', 'tools/build.mjs', 'tools/trial.mjs', 'docs/plans'] }));
     const R = resolver({ split: true, ENGINE: E, PROJECT: p0, LOCAL: L }), rel = a => path.relative(p0, a).split(path.sep).join('/');
-    const got = Object.fromEntries(['tools/build.mjs', 'tools/hooks/hooks.py', 'tools/hooks/project-scenarios.mjs', 'tools/hooks/v2/guard.mjs', 'tools/hooks/hooks-main.mjs', 'tools/audit.mjs', 'packs', 'tools/starter.local.json'].map(f => [f, rel(R.where(f))]));
-    const want = { 'tools/build.mjs': 'tools/build.mjs', 'tools/hooks/hooks.py': '.anzuelo/engine/tools/hooks/hooks.py', 'tools/hooks/project-scenarios.mjs': 'tools/hooks/project-scenarios.mjs', 'tools/hooks/v2/guard.mjs': '.anzuelo/engine/tools/hooks/v2/guard.mjs',
-      'tools/hooks/hooks-main.mjs': '.anzuelo/engine/tools/hooks/hooks-main.mjs', 'tools/audit.mjs': '.anzuelo/engine/tools/audit.mjs', 'packs': '.anzuelo/engine/packs', 'tools/starter.local.json': '.anzuelo/engine/tools/starter.local.json' };
+    const got = Object.fromEntries(['tools/build.mjs', 'tools/hooks/hooks.py', 'tools/hooks/project-scenarios.mjs', 'tools/hooks/v2/guard.mjs', 'tools/hooks/hooks-main.mjs', 'tools/audit.mjs', 'packs', 'tools/starter.local.json', 'tools/trial.mjs'].map(f => [f, rel(R.where(f))]));
+    const want = { 'tools/build.mjs': '.anzuelo/engine/tools/build.mjs', 'tools/hooks/hooks.py': '.anzuelo/engine/tools/hooks/hooks.py', 'tools/hooks/project-scenarios.mjs': 'tools/hooks/project-scenarios.mjs', 'tools/hooks/v2/guard.mjs': '.anzuelo/engine/tools/hooks/v2/guard.mjs',
+      'tools/hooks/hooks-main.mjs': '.anzuelo/engine/tools/hooks/hooks-main.mjs', 'tools/audit.mjs': '.anzuelo/engine/tools/audit.mjs', 'packs': '.anzuelo/engine/packs', 'tools/starter.local.json': '.anzuelo/engine/tools/starter.local.json', 'tools/trial.mjs': '.anzuelo/engine/tools/trial.mjs' };
     const writes = { scenarios: rel(R.whereWrite('tools/hooks/project-scenarios.mjs')), guard: rel(R.whereWrite('tools/hooks/v2/guard.mjs')) };
     const listed = typeof engineCodeKeeps === 'function' ? engineCodeKeeps(L, E) : []; // (a FAIL line, never a crash, on an engine without it)
-    report(JSON.stringify(got) === JSON.stringify(want) && writes.scenarios === 'tools/hooks/project-scenarios.mjs' && writes.guard === '.anzuelo/engine/tools/hooks/v2/guard.mjs' && JSON.stringify(listed) === JSON.stringify(['tools/hooks/v2/guard.mjs', 'tools/hooks/v2', 'packs', 'tools/starter.local.json']),
-      'split install: the project\'s own scenarios file is read and written in the project; no other project file stands in for an engine path (the guard, engine code, its packs or starter link the engine lacks), even when keepInProject names it, and those entries are listed', JSON.stringify({ got, writes, listed })); }
+    report(JSON.stringify(got) === JSON.stringify(want) && writes.scenarios === 'tools/hooks/project-scenarios.mjs' && writes.guard === '.anzuelo/engine/tools/hooks/v2/guard.mjs' && JSON.stringify(listed) === JSON.stringify(['tools/hooks/v2/guard.mjs', 'tools/hooks/v2', 'packs', 'tools/starter.local.json', 'tools/build.mjs', 'tools/trial.mjs']),
+      'split install: the project\'s own scenarios file is read and written in the project; no other project file stands in for an engine path (the guard, engine code, its packs, starter link or a tools/ file the engine lacks), even when keepInProject names it, and those entries are listed', JSON.stringify({ got, writes, listed })); }
   // (with the engine in .anzuelo/engine, a command an end-check item names runs from the engine's folder when the project
   // has no copy, and every command the engine's check texts name exists in the engine, so the rewrite has a target.
   // Field report (2026-11-15): an item's "node tools/..." pointed at nothing in an installed project)
@@ -3233,6 +3234,7 @@ if (STARTER_REPO && full('engine-outside installs: git-hygiene audit, move-to-an
     fs.mkdirSync(path.join(p, 'tools/hooks/state'), { recursive: true }); fs.writeFileSync(path.join(p, 'tools/hooks/state/history.jsonl'), HIST);
     fs.mkdirSync(path.join(p, 'docs/plans'), { recursive: true }); fs.writeFileSync(path.join(p, 'docs/plans/2026-12-01-sort.md'), '# Plan: sort\n\n- [ ] sort the list\n');
     if (noReadme) fs.rmSync(path.join(p, 'docs/plans/README.md'), { force: true });
+    fs.writeFileSync(path.join(p, 'tools/build.mjs'), 'console.log("built")\n'); // (the project's own tools/ file: it stays through the move and a removal)
     if (extras) {
       // (the project's own script already pointed at .anzuelo/engine, as the refusal below tells it to: not a use of the
       // root engine file, so the move goes through)
@@ -3306,6 +3308,9 @@ if (STARTER_REPO && full('engine-outside installs: git-hygiene audit, move-to-an
   const pp = make('plain');
   if (pp) { spawnSync(process.execPath, [path.join(root, 'tools/new-project.mjs'), pp, '--remove'], { encoding: 'utf8', timeout: 300000, env: envM }); spawnSync(process.execPath, [path.join(root, 'tools/starter.mjs'), 'install', pp, '--private', 'no'], { encoding: 'utf8', timeout: 600000, env: envM }); }
   const kp = pp ? kept(pp, undefined) : {};
+  // (the project's own tools/ file stays through the move and through a plain removal: neither deletes by keepInProject)
+  { const own = p => !!p && read(path.join(p, 'tools/build.mjs')) === 'console.log("built")\n';
+    report(own(pm) && own(pp), 'move-to-anzuelo and the engine removal keep the project\'s own tools/ file (tools/build.mjs)', JSON.stringify({ moved: own(pm), removed: own(pp) })); }
   report(!!pm && mv?.status === 0 && all(km) && readme && hooksRun && idem && !!pp && kp.engine && !all(kp),
     'move-to-anzuelo: a moved project keeps its own runbook tracked in the project and listed by the engine, its edited engine runbook and skill script as local copies, its hook setting and project check, its records and tracked plan, gets the plans README, shows no setup or adopted defaults, runs its hooks, and a second run changes nothing; a plain remove then install loses some of these',
     JSON.stringify({ status: mv?.status, moved: km, readme, hooksRun, idem, againStatus: again?.status, plain: kp, err: `${mv?.stderr || ''}`.slice(-400) }));
@@ -3371,7 +3376,7 @@ if (STARTER_REPO && full('engine-outside installs: git-hygiene audit, move-to-an
   // hook engine (externalHooks) defines counts as a check, and a keepInProject entry naming engine code is said in one
   // line. Lesson (a reproduction, 2026-12-16): "tools/build.mjs does not exist", and "names own-guard, which no check has")
   { const po = fresh('own-tools');
-    let au = '';
+    let au = '', un = null;
     if (po) {
       const w = (f, t) => { fs.mkdirSync(path.dirname(path.join(po, f)), { recursive: true }); fs.writeFileSync(path.join(po, f), t); };
       w('tools/build.mjs', 'console.log("built")\n'); w('tools/hooks/hooks.py', '# REQ: own-guard. Refuses a deploy without a tag.\n');
@@ -3380,11 +3385,15 @@ if (STARTER_REPO && full('engine-outside installs: git-hygiene audit, move-to-an
       fs.appendFileSync(path.join(po, 'README.md'), `\nBuild with ${BUILD}.\n`);
       w('.anzuelo/local/docs/playbooks/release-build.md', '---\nname: release-build\nsummary: Build the app for a release\ntriggers: build the release, make a release build\nchecks: none - a test runbook\n---\n# Playbook: Release build\n\n**Use when:** the app is built for a release.\n\n## Steps\n1. Run ' + BUILD + '.\n\n## Done when\n- [ ] The build ran (hook: own-guard).\n');
       const cf = path.join(po, '.anzuelo/local/tools/hooks/config.json'); fs.writeFileSync(cf, JSON.stringify({ ...JSON.parse(read(cf) || '{}'), externalHooks: ['tools/hooks/hooks.py'] }, null, 2));
-      const lc = path.join(po, '.anzuelo/local/config.json'); fs.writeFileSync(lc, JSON.stringify({ ...JSON.parse(read(lc) || '{}'), keepInProject: ['tools/hooks/v2/guard.mjs'] }, null, 2));
+      const lc = path.join(po, '.anzuelo/local/config.json'); fs.writeFileSync(lc, JSON.stringify({ ...JSON.parse(read(lc) || '{}'), keepInProject: ['tools/hooks/v2/guard.mjs', 'tools/build.mjs'] }, null, 2));
       au = `${hk(po, '.anzuelo/engine/tools/audit.mjs').stdout || ''}`;
+      // (and removing the engine leaves the project's own tools/ file, listed or not: only resolution reads the list)
+      un = hk(po, '.anzuelo/engine/tools/starter.mjs', 'uninstall');
     }
-    const got = { ran: /^audit: /m.test(au), scriptFound: !/tools\/build\.mjs does not exist/.test(au), tagKnown: !/"own-guard", which no check has/.test(au), keepSaid: au.includes('keepInProject lists engine code tools/hooks/v2/guard.mjs; the engine\'s copy is used') };
-    report(!!po && Object.values(got).every(Boolean), 'split install: the audit finds the project\'s own script, counts a tag its own hook engine (externalHooks) defines, and names a keepInProject entry for engine code as ignored', JSON.stringify({ got, au: au.split('\n').filter(l => /FAIL|build\.mjs|own-guard|keepInProject/.test(l)).join(' | ').slice(0, 600) })); }
+    const said = k => au.includes(`keepInProject lists ${k}, which is the engine's ground; the engine's path is used`);
+    const got = { ran: /^audit: /m.test(au), scriptFound: !/tools\/build\.mjs does not exist/.test(au), tagKnown: !/"own-guard", which no check has/.test(au), keepSaid: said('tools/hooks/v2/guard.mjs') && said('tools/build.mjs'),
+      removed: un?.status === 0 && !fs.existsSync(path.join(po || u, '.anzuelo')), ownKept: read(path.join(po || u, 'tools/build.mjs')) === 'console.log("built")\n' };
+    report(!!po && Object.values(got).every(Boolean), 'split install: the audit finds the project\'s own script, counts a tag its own hook engine (externalHooks) defines, and names keepInProject entries on the engine\'s ground as ignored; removing the engine keeps the project\'s own tools/ file the list named', JSON.stringify({ got, au: au.split('\n').filter(l => /FAIL|build\.mjs|own-guard|keepInProject/.test(l)).join(' | ').slice(0, 600) })); }
   // (retiring an engine runbook in an engine-outside project turns it off there: on "turnedOff", no route, no generated
   // skill or DIRECTORY.md row, the audit clean, the engine's file kept and no local copy made; a core one is still
   // refused; taking the name off the list brings it back. Lesson (a reproduction, 2026-12-16): retire said "no runbook

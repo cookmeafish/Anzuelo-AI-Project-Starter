@@ -317,7 +317,7 @@ export function splitUpgrade(dry = false) {
     noteEngineChange(PROJECT, `carried ${carried.length} runEach command(s) onto the approved list, so the hook keeps running them: ${carried.join(' | ')}`); }
   // (a keepInProject entry naming engine code is ignored by the layout, never read from the project: said on each
   // upgrade, and in the engine-change log once a day)
-  for (const k of engineCodeKeeps()) { const l = `keepInProject lists engine code ${k}; the engine's copy is used`; console.log(l); noteEngineChange(PROJECT, l); }
+  for (const k of engineCodeKeeps()) { const l = `keepInProject lists ${k}, which is the engine's ground; the engine's path is used`; console.log(l); noteEngineChange(PROJECT, l); }
   const w = spawnSync(process.execPath, [path.join(ENGINE, 'tools', 'hooks', 'wire.mjs')], { cwd: PROJECT, encoding: 'utf8' });
   process.stdout.write(w.stdout || '');
   // (the review notes go where the engine keeps records, or nowhere with records off; never a fixed docs/ path, which an
