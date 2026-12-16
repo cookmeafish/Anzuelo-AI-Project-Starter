@@ -1,6 +1,7 @@
 // The hook event entry: reads the event from stdin and dispatches it. Under engine v2, prompt and stop run straight
-// from events.mjs (no hooks-main.mjs); every other event loads hooks-main.mjs's runEvent with ANZUELO_DISPATCH set,
-// so hooks-main's own command block stays skipped and the event runs once. (plan engine-v2-only, 1c-3)
+// from events.mjs (no hooks-main.mjs), and pretool from pretool.mjs (no hooks-main.mjs either: about 13 ms of every tool
+// call, plan 1c-5); every other event loads hooks-main.mjs's runEvent with ANZUELO_DISPATCH set, so hooks-main's own
+// command block stays skipped and the event runs once. (plan engine-v2-only, 1c-3)
 import fs from 'node:fs';
 import { startEvent, isV2Event, v2Event } from './events.mjs';
 
@@ -9,6 +10,7 @@ let data = {};
 try { data = JSON.parse(fs.readFileSync(0, 'utf8') || '{}'); } catch { }
 try {
   if (isV2Event(cmd)) await v2Event(cmd, data, startEvent(cmd, data));
+  else if (cmd === 'pretool') await (await import('./pretool.mjs')).runPretool(data);
   else {
     globalThis.ANZUELO_DISPATCH = true;
     const H = await import('./hooks-main.mjs');

@@ -5393,7 +5393,7 @@ report(!printed.length && logged.length === 2 && /Runbook: open docs\/playbooks\
     // dropped with a reason, or open. Lesson (the user): a move to v2 lost the end-of-turn lines and nobody saw it)
     {
       const { LINE_KINDS, V2_SHOWS } = await import('./lines.mjs');
-      const src = ['../hooks.mjs', '../hooks-main.mjs', '../turnlines.mjs', 'lines.mjs', 'end.mjs', 'guard.mjs', 'midturn.mjs', 'start.mjs'].map(f => fs.readFileSync(path.join(repo, 'tools/hooks/v2', f), 'utf8')).join('\n'); // (start.mjs: the once-a-day summary is the reminder's)
+      const src = ['../hooks.mjs', '../hooks-main.mjs', '../pretool.mjs', '../turnlines.mjs', 'lines.mjs', 'end.mjs', 'guard.mjs', 'midturn.mjs', 'start.mjs'].map(f => fs.readFileSync(path.join(repo, 'tools/hooks/v2', f), 'utf8')).join('\n'); // (start.mjs: the once-a-day summary is the reminder's)
       const bad = Object.keys(LINE_KINDS).filter(k => { const v = V2_SHOWS[k] || ''; return !/^(v2|dropped|open): \S/.test(v) || (v.startsWith('v2:') && v.slice(3).split(',').some(fn => !new RegExp(`function ${fn.trim()}\\b`).test(src))); });
       report(!bad.length, 'parity: every kind of line the user saw under the old engine is shown by v2 (a function that exists), dropped with a reason, or open (engine-parity)', bad);
       // (every distinct line FORM, not one entry per icon: each `${A} ...` / `${brand()} ...` template in the old engine,
@@ -5415,7 +5415,7 @@ report(!printed.length && logged.length === 2 && /Runbook: open docs\/playbooks\
         for (const q of inner.matchAll(/(['"`])((?:(?!\1)[^\\\n]){2,})\1/g)) { const v = q[2].replace(/\$\{[^}]*\}/g, '…').trim(); if (/\p{L}{2}/u.test(v) && (!/^[\w.]+$/.test(v) || /^(fixed|acknowledged)$/.test(v))) forms.add(`${base} {${v}}`); }
       }
       const v2Src = [...fs.readdirSync(path.join(repo, 'tools/hooks/v2')).filter(f => f.endsWith('.mjs') && f !== 'selftest.mjs').map(f => `tools/hooks/v2/${f}`), 'tools/hooks/userlines.mjs'].map(f => fs.readFileSync(path.join(repo, f), 'utf8').replace(/^\s*\/\/.*$/gm, '')).join('\n'); // (code only: a form named in a comment is not shown)
-      const toolSrc = ['tools/hooks/turnlines.mjs', 'tools/hooks/hooks-main.mjs'].map(f => fs.readFileSync(path.join(repo, f), 'utf8').replace(/^\s*\/\/.*$/gm, '')).join('\n'), toolRuns = /\(session\|pretool\|posttool\)\$\/\.test\(cmd\)\) try \{ V2_TURN/.test(toolSrc);
+      const toolSrc = ['tools/hooks/turnlines.mjs', 'tools/hooks/hooks-main.mjs', 'tools/hooks/pretool.mjs'].map(f => fs.readFileSync(path.join(repo, f), 'utf8').replace(/^\s*\/\/.*$/gm, '')).join('\n'), toolRuns = /\(session\|posttool\)\$\/\.test\(cmd\)\) try \{ V2_TURN/.test(toolSrc) && /try \{ V2_TURN = \(await import\('\.\/v2\/turn\.mjs'\)\)\.loadTurn; \} catch \{ \}\s*try \{ MIDTURN = /.test(toolSrc); // (pretool's in pretool.mjs, plan 1c-5)
       const D = (date, why) => `dropped: ${date} ${why}`, RUN = 'tooltime: running the', NOT_FIT = D('2026-12-08', 'the answer itself says which runbook or skill did not fit and why (V2_SHOWS not-fit)');
       const FORMS = {
         '…': 'v2: ⏸️ paused', '… stopped an action: …': 'tooltime: stopped an action: ',
@@ -5724,11 +5724,14 @@ if (STARTER_REPO) { // (the starter's install and uninstall)
 {
   const here = path.dirname(fileURLToPath(import.meta.url));
   const top = src => [...src.matchAll(/^(?:export\s+)?(?:async\s+)?(?:function\*?\s+([\w$]+)|(?:const|let|var)\s+([\w$]+))/gm)].map(m => m[1] || m[2]);
-  const hooks = fs.readFileSync(path.join(here, '..', 'hooks-main.mjs'), 'utf8'), mine = new Set(top(hooks));
-  const imported = new Set([...hooks.matchAll(/^import\s*\{([^}]*)\}/gm)].flatMap(m => m[1].split(',').map(s => s.trim().split(/\s+as\s+/).pop())));
-  const loose = ['settings', 'repo', 'people', 'labels'].filter(n => fs.existsSync(path.join(here, '..', `${n}.mjs`))).flatMap(n => top(fs.readFileSync(path.join(here, '..', `${n}.mjs`), 'utf8'))
-    .filter(x => !imported.has(x) && !mine.has(x) && new RegExp(`(?<![\\w$.'"])${x.replace(/\$/g, '\\$')}\\s*\\(`).test(hooks)).map(x => `${n}.mjs: ${x}`));
-  report(!loose.length, 'base: every function hooks.mjs still calls from a base module is imported there', loose);
+  // (pretool.mjs too, since plan 1c-5: its note code sits in a try that returns '', so a missing import there would
+  // only drop the note, quietly. A reviewer's finding, 2026-12-16)
+  const loose = ['hooks-main.mjs', 'pretool.mjs'].flatMap(file => {
+    const hooks = fs.readFileSync(path.join(here, '..', file), 'utf8'), mine = new Set(top(hooks));
+    const imported = new Set([...hooks.matchAll(/^import\s*\{([^}]*)\}/gm)].flatMap(m => m[1].split(',').map(s => s.trim().split(/\s+as\s+/).pop())));
+    return ['settings', 'repo', 'people', 'labels', 'state', 'turnlines', 'names'].filter(n => fs.existsSync(path.join(here, '..', `${n}.mjs`))).flatMap(n => top(fs.readFileSync(path.join(here, '..', `${n}.mjs`), 'utf8'))
+      .filter(x => !imported.has(x) && !mine.has(x) && new RegExp(`(?<![\\w$.'"])${x.replace(/\$/g, '\\$')}\\s*\\(`).test(hooks)).map(x => `${file} uses ${n}.mjs: ${x}`)); });
+  report(!loose.length, 'base: every function hooks-main.mjs and pretool.mjs still call from a base module is imported there', loose);
 }
 
 // (speed: the trace check reads the session's history only when the turn has something to trace. Lesson (a project's

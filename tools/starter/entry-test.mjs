@@ -20,6 +20,8 @@ check(!!entrySrc && /runEvent\(/.test(entrySrc) && /ANZUELO_DISPATCH/.test(entry
 check(/entry\.mjs/.test(hooksSrc) && /hooks-main\.mjs/.test(hooksSrc), 'hooks.mjs routes hook events to entry.mjs and the rest to hooks-main.mjs');
 
 // 2. each event gives the same output through hooks.mjs as through hooks-main.mjs itself (the old path), as claude-code
+// (for pretool both sides run pretool.mjs since plan 1c-5, so this proves only that the two entries agree; the move
+// itself was proven by replaying every recorded pretool call before and after, 2026-12-16)
 const tag = `entrytest${process.pid}`;
 const input = (ev, sid) => JSON.stringify({ session_id: sid, transcript_path: path.join(root, '.cache', 'no-such-transcript.jsonl'), cwd: root,
   hook_event_name: ev, prompt: 'what does the audit check?', tool_name: 'Read', tool_input: { file_path: path.join(root, 'README.md') }, tool_response: {}, stop_hook_active: false, last_assistant_message: 'It checks the layout.' });
@@ -37,20 +39,29 @@ try {
     check(once(now.out), `${ev}: the event runs once (one JSON answer at most, never two)`, now.out.slice(0, 300));
   }
   check(/"hookEventName":"UserPromptSubmit"/.test(results.prompt?.out || ''), 'prompt: the reminder reaches the agent as UserPromptSubmit context', results.prompt?.out.slice(0, 200));
-  // 3. under v2, prompt and stop never load hooks-main.mjs; pretool does (so the watch itself is proven to see it)
-  check(results.prompt && !results.prompt.hm && results.stop && !results.stop.hm, 'prompt and stop run without loading hooks-main.mjs', JSON.stringify({ prompt: results.prompt?.hm, stop: results.stop?.hm }));
-  check(!!results.pretool?.hm, 'pretool still loads hooks-main.mjs (the watch sees a load when there is one)', JSON.stringify(results.pretool));
+  // 3. prompt, stop and pretool never load hooks-main.mjs (pretool: about 13 ms of every tool call, plan 1c-5; so the
+  // gain cannot quietly come back); posttool still does (so the watch itself is proven to see a load)
+  check(results.prompt && !results.prompt.hm && results.stop && !results.stop.hm && results.pretool && !results.pretool.hm, 'prompt, stop and pretool run without loading hooks-main.mjs', JSON.stringify({ prompt: results.prompt?.hm, stop: results.stop?.hm, pretool: results.pretool?.hm }));
+  check(!!results.posttool?.hm, 'posttool still loads hooks-main.mjs (the watch sees a load when there is one)', JSON.stringify(results.posttool));
   // 4. a command that is not an event still answers from hooks-main.mjs (the usage text, exit 1)
   const odd = spawnSync(process.execPath, [path.join(hooks, 'hooks.mjs'), 'no-such-command'], { cwd: root, encoding: 'utf8', input: '' });
   check(odd.status === 1 && /usage: node tools\/hooks\/hooks\.mjs/.test(odd.stdout), 'a command that is not an event still gets the usage text from hooks-main.mjs', `${odd.status} ${odd.stdout.slice(0, 120)}`);
   // 5. a body that cannot load is never silent: an event exits 1 (the host shows the error), a stop blocks once with it
   // (a module hook makes hooks-main.mjs, and the end check v2/end.mjs that a stop loads, throw as they load. Lesson
   // (review, 2026-12-14): the entry exited 0 and hid it)
-  const broken = `data:text/javascript,import { registerHooks } from "node:module"; registerHooks({ load(u, c, next) { return /(hooks-main|v2\\/end)\\.mjs$/.test(u) ? { format: "module", source: "throw new Error('body-broken-on-purpose')", shortCircuit: true } : next(u, c); } });`;
+  const broken = `data:text/javascript,import { registerHooks } from "node:module"; registerHooks({ load(u, c, next) { return /(hooks-main|pretool|v2\\/end)\\.mjs$/.test(u) ? { format: "module", source: "throw new Error('body-broken-on-purpose')", shortCircuit: true } : next(u, c); } });`;
   const crash = (ev, extra = {}) => spawnSync(process.execPath, ['--import', broken, path.join(hooks, 'hooks.mjs'), ev], { cwd: root, encoding: 'utf8', input: JSON.stringify({ session_id: `${tag}c`, ...extra }), env: { ...process.env, CLAUDE_PROJECT_DIR: root, ANZUELO_NO_COMPILE_CACHE: '1' }, timeout: 120000 });
-  const pre = crash('pretool'), st = crash('stop');
-  check(pre.status === 1 && /body-broken-on-purpose/.test(pre.stderr), 'a hook event whose engine body cannot load exits 1 with the error (never a quiet 0)', `${pre.status} ${pre.stderr.slice(0, 200)}`);
+  const pre = crash('pretool'), post = crash('posttool'), st = crash('stop');
+  for (const [ev, r] of [['pretool', pre], ['posttool', post]])
+    check(r.status === 1 && /body-broken-on-purpose/.test(r.stderr), `${ev}: a hook event whose engine body cannot load exits 1 with the error (never a quiet 0)`, `${r.status} ${r.stderr.slice(0, 200)}`);
   check(st.status === 0 && /"decision":"block"/.test(st.stdout) && /CRASHED \(body-broken-on-purpose\)/.test(st.stdout), 'a stop whose engine body cannot load blocks once, naming the error', `${st.status} ${st.stdout.slice(0, 200)}`);
+  // (a safety guard that cannot load is told to the agent once per session, and the call goes on: REQ crash-visible.
+  // It had no test; a reviewer's finding, 2026-12-16)
+  const guardBroken = broken.replace('(hooks-main|pretool|v2\\/end)', 'v2\\/guard');
+  const gcrash = () => spawnSync(process.execPath, ['--import', guardBroken, path.join(hooks, 'hooks.mjs'), 'pretool'], { cwd: root, encoding: 'utf8', input: JSON.stringify({ session_id: `${tag}g`, tool_name: 'Read', tool_input: { file_path: 'README.md' } }), env: { ...process.env, CLAUDE_PROJECT_DIR: root, ANZUELO_NO_COMPILE_CACHE: '1' }, timeout: 120000 });
+  const g1 = gcrash(), g2 = gcrash();
+  check(guardBroken !== broken && g1.status === 0 && /CRASHED \(body-broken-on-purpose\): no safety guard runs/.test(g1.stdout) && /\[hooks guard\] error/.test(g1.stderr) && g2.status === 0 && !/CRASHED/.test(g2.stdout),
+    'a guard that cannot load is told once per session (the agent is asked to tell the user), and the call goes on', JSON.stringify({ g1: [g1.status, g1.stdout.slice(0, 160)], g2: [g2.status, g2.stdout.slice(0, 160)] }));
   // 6. the engine list (what every upgrade copies) holds entry.mjs, found by following hooks.mjs's imports
   const eng = spawnSync(process.execPath, [path.join(root, 'tools/new-project.mjs'), '--engine-files'], { cwd: root, encoding: 'utf8' });
   check(/"tools\/hooks\/entry\.mjs"/.test(eng.stdout), 'the engine file list holds tools/hooks/entry.mjs, so an upgrade copies it', eng.stdout.slice(0, 120));

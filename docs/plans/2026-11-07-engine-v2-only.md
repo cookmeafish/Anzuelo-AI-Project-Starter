@@ -152,6 +152,11 @@ Measured 2026-11-07 on HEAD (corrections to the draft are marked):
   - [ ] 1c-5 (paused 2026-12-14: 1c-4 measured about 5 ms per event, the compile cache took the gain; resume when
         pretool's timing or a module split needs it) (later, one at a time) cmdSession, cmdPretool, cmdPosttool and cmdSubagentstop out of hooks-main
         (guard.mjs's use(SELF) last).
+        Pretool done 2026-12-16 (oversight): guard.mjs's use(SELF) went in 92fe3bdf1 (it carried nothing); cmdPretool,
+        its helpers and the guard's loading moved unchanged to tools/hooks/pretool.mjs, which the entry calls without
+        hooks-main: 41 to 28 ms over bare. Proof: every pretool call of both suites recorded before and after, 933 each
+        (140 deny, 0 ask), identical, and identical again with the projects set to "engine": "v1"; two reviewers given
+        the code. cmdSession, cmdPosttool and cmdSubagentstop stay in hooks-main until their timing needs it.
   - [x] 1c-CLI (oversight, 2026-12-09; done 2026-12-09 in 42cc9a7 (the golden test), c0e75fc, bb90db3, 9e3fcba and
         72e92fc: all 24 commands in tools/hooks/cli.mjs, 277 lines; hooks-main.mjs 5,316 to 5,059. Left for 1d: the
         bodies of cmdBegin, cmdCheck, cmdCost and v2Cli, and the names cli.mjs still takes through H).
@@ -486,6 +491,11 @@ Steps, each its own commit, each with v2, the old suite, the audit and the trial
         worktree with uncommitted engine edits: the copy's engine matches no starter commit, so it reads as unknown
         origin. Judge it on the committed state (a scratch clone with the diff committed), not the dirty worktree
         (1e-1b, 2026-12-16).
+      Removed with the old engine (oversight, 2026-12-16): hooks-main.mjs's overlapNotice and scopeNotice, with
+      READ_ONLY, READ_PART and CHECK_RUN where nothing else uses them. They are the old engine's two notices during
+      work (a test run still going; a new user message while helpers run). Nothing reaches them since 1e-1a set
+      V2_PRETOOL on every pretool, and pretool.mjs (plan 1c-5) no longer calls them. They go with the old engine's
+      retirement, which the owner is deciding, not before.
 - [x] 1e-1b The test suites: the old suite's v1 branches (about 50 sites) and its 68 retired scenarios with
       tools/starter/reviews/v2-retired.txt; the v2 self-test's remaining pins. No behavior changes.
       Done 2026-12-16: the 68 retired tests are gone (no name from the list is left in selfcheck.mjs), with the code

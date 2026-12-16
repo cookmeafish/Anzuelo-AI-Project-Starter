@@ -643,6 +643,11 @@ oversight (commit, open count, next batch).
   (chain A on e85e46755), a 1 ms margin. Next: the same measure-first method as the prompt hook's (improvement-loop
   runbook, Pitfalls): profile at load under 1, propose cuts of 3 ms or more with what each loses, oversight rules before
   any edit; never loosen the limit; a byte-identical replay of the pretool cases.
+  Done 2026-12-16 in two cuts, both approved by oversight: A (92fe3bdf1) reads the turn from v2/turn.mjs, not lib.mjs,
+  about 4 ms; B (the commit after) runs pretool from tools/hooks/pretool.mjs, never loading hooks-main.mjs: 41 to
+  28 ms over bare, 62 modules to 34, measured at load under 1. The next release pair confirms the judged numbers. Left
+  for the owner's old-engine decision: hooks-main's overlapNotice and scopeNotice, unreachable since 1e-1a (plan
+  engine-v2-only, 1e-1a).
 0. Run the trial on 0793661, then push when the user names main. Open close calls: the zorbel-tune test shape and
    the gaming-heavy media-group list in skills/research/scripts/claims.mjs.
 1. Push this batch, then run round v21 to confirm v20's highs are gone. Then run an obedience round.

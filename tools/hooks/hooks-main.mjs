@@ -55,7 +55,6 @@ import { NOT_IN_GIT, gitHolds as sharedGitHolds, namedPaths as sharedNamedPaths,
 export { ROOT, bulkDir, today, usageOf, read, readJSON, abs, exists, list, walkStat, esc, config, re, secretRes, secretHit, privateTermsPath, privateTermsListFile, forbiddenTerms, forbiddenRe, testInputsHash, aiAttributedCommits, gitignoreProblems, people, personOf, peopleIn, peopleFor, pathsPeople, LABELS_ES, WORTH_IT, plainLabel, EN_COPIES, inEnglish, BASE_REQUIREMENTS };
 // (the safety guard is v2/guard.mjs, loaded by the pretool hook itself: a guard that cannot load is then reported, not
 // a hook that cannot start)
-let pretoolDecision = null, guardNotes = () => []; // (the guard's notes: lines beside an allowed call, v2/guard.mjs NOTE_ONLY)
 import * as SELF from './hooks-main.mjs';
 import { doneWhenItems, DONE_LABEL, ledgerItems } from './donewhen.mjs';
 import { externalStopSteps as extStop } from './extstop.mjs';
@@ -101,6 +100,7 @@ import { notices, fitLaterNotice, dueRoutines, ENGINE_CHANGE, ENGINE_SEEN, lastE
 export { notices, fitLaterNotice, dueRoutines, ENGINE_CHANGE };
 import { hookHost, syncIfStale, v2StopForm, shortStop } from './stopform.mjs';
 import { startEvent, isV2Event, v2Event } from './events.mjs';
+import { runPretool, visibleLines, cdDropped, briefLine, BRIEF_LINE } from './pretool.mjs'; export { visibleLines, cdDropped, briefLine, BRIEF_LINE };
 export { hookHost, syncIfStale, v2StopForm, shortStop };
 const TRACE = makeTrace({ read: (...a) => read(...a), abs: (...a) => abs(...a), exists: (...a) => exists(...a), rel: (...a) => rel(...a), esc: (...a) => esc(...a),
   today: (...a) => today(...a), knowledgeRe: (...a) => knowledgeRe(...a), textOf: (...a) => textOf(...a), noteDirs: (...a) => noteDirs(...a) });
@@ -1493,8 +1493,7 @@ const promptNotices = cfg => notices(cfg).filter(x => /^(BOOTSTRAP|SETUP|SELF-IN
 // {"hide": ["praise", "skill", ...]} (the status-lines runbook changes it). Lesson (the user): "i dont wanna force these
 // icons tho ... a runbook to disable them if the user doesn't want a specific one or 2 of them or all of them".
 export { LINE_KINDS };
-// (one filter for both engines, v2's, in userlines.mjs: plan step 1b)
-export const visibleLines = (text, cfg = config()) => visibleWith(text, cfg.userLines ?? true, brand());
+// (one filter for both engines, v2's, in userlines.mjs: plan step 1b; visibleLines is in pretool.mjs, imported above)
 // The line the user sees when a session starts: only what needs the user. Being on duty, intact files and the agent's
 // own chores (an upgrade to review, an open plan, a runbook to harden, the inbox) are implied: the agent gets them as
 // notices and acts on them, and the user sees what it does ("running", "improving" a named runbook). Lesson (the user):
@@ -1568,92 +1567,14 @@ export function passLine(x, rounds = 0) {
 }
 
 // ---------- PreToolUse ----------
-function deny(reason) {
-  // (the user sees what was stopped and why, in one line: REQ prompt-visible)
-  // (the pattern a guard matched is for the agent, not the user. Lesson (probe): the ❗ line showed a raw regex)
-  const first = String(reason).replace(/^REQ: [\w-]+\.\s*/, '').replace(/\s*\(pattern .*?\)(?= into | in |[.,]|$)/, '').split(/(?<=[.!?])\s/)[0].slice(0, 160);
-  // (❗ for the guards that protect what can't be undone or must never leave: Lesson (the user): "critical things maybe a
-  // exclamation?")
-  const critical = /^REQ: (no-ai-attribution|no-secrets|protect-originals|no-overwrite|outward-gate|publish-gate|git-safety|browser-guard|approval-gate|scope-separate|injection-guard)\b/.test(String(reason));
-  const line = HOST === 'claude-code' ? visibleLines(`${brand()} ${critical ? '❗' : '🛡️'} stopped an action: ${first}`) : '';
-  process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: reason },
-    ...(line ? { systemMessage: line } : {}) }));
-}
-
-// A session in the middle of a long turn says it is alive (at most once a minute), so another session's Stop knows
-// its edits may be this one's (otherSessionActive).
-function markAlive() {
-  if (!SID || envOf('BENCH')) return;
-  const f = path.join(STATE, stateName('alive.json'));
-  try { if (Date.now() - fs.statSync(f).mtimeMs < 60000) return; } catch { }
-  try { fs.mkdirSync(STATE, { recursive: true }); fs.writeFileSync(f, '{}'); } catch { }
-}
-function cmdPretool(data) {
-  markAlive();
-  // REQ: subagent-brief, met in place: the brief line goes in front of the prompt (the host's updatedInput), so the
-  // call is not denied and sent again. The user's permission settings still decide the call. Lesson: every helper
-  // launched without the line cost a denial and a full extra round that resent its whole prompt (4 in one trial round).
-  // (not in auto mode: the host refuses a call whose input a hook changed after its review, so the call goes as written,
-  // and a brief without the rules is refused once with the line to add. Lesson (a project's report, 2026-11-10): every
-  // helper launch in one batch, and shell calls, were refused and sent again)
-  const auto = data.permission_mode === 'auto';
-  const brief = auto ? null : briefLine(data), bare = auto ? null : cdDropped(data);
-  const d = brief ? { ...data, tool_input: { ...data.tool_input, prompt: brief } } : bare ? { ...data, tool_input: { ...data.tool_input, command: bare } } : data;
-  const r = pretoolDecision(d);
-  if (r) { deny(r); return; }
-  // (an Issue line written from the shell, which the edit hook never sees, is acknowledged at the next tool call.
-  // Lesson (the user): an Issue line appended with echo showed the user nothing)
-  const acked = HOST === 'claude-code' ? acknowledgedLine(NOTES_FILE, data, V2_TURN) : '';
-  // REQ: quiet-work. Two notices only, each once, in the main session (a helper never started the session's runs and
-  // never got the user's message): the agent's own test run still going, and a new user message while helpers run.
-  // (under v2, none: nothing during work but safety refusals. The user, 2026-11-07: a reminder at the start, quiet work,
-  // one check at the end, and only that)
-  // (but what the user typed while the agent works is the exception, once per message: it answers first, and pictures
-  // that reached a helper as text only are named by their saved files. v2/midturn.mjs)
-  // (each message once, by its agent, time and text: the reply in the same step reaches the transcript only after this
-  // hook ran. Lessons: a second message brought back the first, already answered (live); two messages with the same
-  // time, or none, counted as one, and helpers taking turns re-told each other's pictures (a fresh review))
-  const fresh = (name, items, key) => { const told = readJSON(stateFile(name), {}).ats || [], out = items.filter(m => !told.includes(key(m)));
-    if (out.length) writeState(name, { ats: [...told, ...out.map(key)].slice(-50) }); return out; };
-  // (told again once after 2 more tool calls with no reply; the user's line says only what is true: told, then answered)
-  let replied = 0;
-  const late = MIDTURN ? (() => { try { const r = MIDTURN.lateDue(readJSON(stateFile('late-told.json'), {}).told || {}, MIDTURN.lateMessages(data), m => `${data.agent_id || ''}|${m.at}|${m.text.slice(0, 80)}`);
-    try { writeState('late-told.json', { told: Object.fromEntries(Object.entries(r.told).slice(-50)) }); } catch { } replied = r.answered; // (a record write that fails beside parallel ones never drops the telling: the claim below decides it)
-    // (each telling is claimed once, by an exclusive file create: parallel tool calls each read the record before any
-    // wrote it, and one message was told three times in a minute. Oversight's review, 2026-11-15)
-    const cd = stateFile('late-claims'), claim = m => { try { fs.mkdirSync(cd, { recursive: true }); fs.closeSync(fs.openSync(path.join(cd, createHash('sha1').update(`${data.session_id || ''}|${data.agent_id || ''}|${m.at}|${m.text.slice(0, 80)}|${r.told[`${data.agent_id || ''}|${m.at}|${m.text.slice(0, 80)}`]}`).digest('hex').slice(0, 16)), 'wx')); return true; } catch { return false; } };
-    const say = r.say.filter(claim); if (say.length) { try { const fl = fs.readdirSync(cd); if (fl.length > 200) fl.map(f => [f, fs.statSync(path.join(cd, f)).mtimeMs]).sort((a, b) => a[1] - b[1]).slice(0, fl.length - 200).forEach(([f]) => fs.rmSync(path.join(cd, f), { force: true })); } catch { } } // (the newest 200 claims kept: no leftovers)
-    return say.length ? MIDTURN.lateNote(say, r.again) : ''; } catch { return ''; } })() : '';
-  const img = MIDTURN ? (() => { try { const m = MIDTURN.missingImages(data); return m && fresh('images-told.json', [m], x => `${data.agent_id}|${x.at}|${x.nums.join(',')}`).length ? MIDTURN.imagesNote(m) : ''; } catch { return ''; } })() : '';
-  const notes = [...guardNotes(), late, img, ...(data.agent_id || V2_PRETOOL ? [] : [overlapNotice(data), (() => { try { return scopeNotice(data); } catch { return null; } })()])].filter(Boolean).join('\n');
-  // (no 💬 line: the user sees their own message and the answer to it. Lesson (2026-11-12): four such lines in two minutes)
-  const ack = HOST === 'claude-code' ? [acked, runningLine(d, V2_TURN)].filter(Boolean).map(l => visibleLines(l)).filter(Boolean).join('\n') : '';
-  if (brief || bare || notes || ack) process.stdout.write(JSON.stringify({ ...(brief || bare || notes ? { hookSpecificOutput: { hookEventName: 'PreToolUse', ...(brief || bare ? { updatedInput: d.tool_input } : {}), ...(notes ? { additionalContext: notes } : {}) } } : {}), ...(ack ? { systemMessage: ack } : {}) }));
-}
-// A command that starts by changing to the folder it already runs in ("cd <project> && ..."): the cd is dropped in
-// place, since commands start in the project. The user's permission settings still decide the rest. Lesson, trial
-// round 17: about 10 such commands per setup were held for approval as compound commands, and each was sent again.
-export function cdDropped(data) {
-  const cmd = data.tool_input?.command;
-  if (!/^(Bash|PowerShell)$/.test(data.tool_name || '') || typeof cmd !== 'string') return null;
-  const m = /^\s*(?:cd|Set-Location|sl)\s+(?:-(?:Path|LiteralPath)\s+)?(?:"([^"]+)"|'([^']+)'|([^\s;&|"']+))\s*(?:&&|;)\s*(?=\S)/i.exec(cmd);
-  if (!m) return null;
-  const norm = s => path.resolve(String(s).replace(/^\/([a-z])(?=\/|$)/i, '$1:')).replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase();
-  const to = m[1] ?? m[2] ?? m[3], here = data.cwd || ROOT;
-  if (norm(to) !== norm(here) || norm(here) !== norm(ROOT)) return null;
-  return cmd.slice(m[0].length);
-}
+// (the hook itself is tools/hooks/pretool.mjs, runPretool. Below: the old engine's two notices, not reached since one
+// engine (1e-1a); they go with its retirement, plan engine-v2-only 1e)
 // A test, check or sweep run that starts while another one still runs in the background: said along with the call (a
 // notice, not a denial, which would cost a round). Two such runs can see each other's temporary files and fail falsely.
 // Lesson (a field report): a sweep started while another sweep's background run was still making its temporary files
 // failed twice, and only a rerun on its own passed.
 export const CHECK_RUN = /\b(pytest|unittest|npm (run )?test|npx (jest|vitest|playwright)|go test|cargo test|dotnet test|mvn test|gradle test|selfcheck|audit|trial|sweeps?|validate|lint)\b|\b\w*(test|sweep|check|audit)\w*\.(py|mjs|js|ps1|sh)\b/i;
-// Engine v2 says nothing about background runs during work: a run still going is the end check's to wait for
-// (helpersRunning). Lesson (2026-11-07): its once-per-run notice came about 5 times a turn, and the user wants
-// nothing during work but safety refusals.
-let V2_PRETOOL = false;
-let V2_TURN = null; // (under v2 a turn's end is in v2's own turn record: v2/lib.mjs loadTurn)
-let MIDTURN = null; // (v2/midturn.mjs, loaded for pretool)
+let V2_TURN = null; // (under v2 a turn's end is in v2's own turn record: v2/turn.mjs loadTurn)
 export function overlapNotice(data) {
   const cmd = data.tool_input?.command;
   // (a part of the command that starts a check, not one that only names its file: REQ quiet-work. Lesson (the user): a
@@ -1704,21 +1625,6 @@ export function scopeNotice(data) {
   writeState('scope-shown.json', { ...seen, [key]: new Date().toISOString() });
   return `Heads-up: the user wrote a new message while ${helpers.length === 1 ? 'a helper launched before it is' : `${helpers.length} helpers launched before it are`} still running (${helpers.map(id => `"${what.get(id)}"`).join(', ')}). If the message changes the task, the scope or the budget, stop the ones it makes obsolete (TaskStop) before new work; work done for the old scope is thrown away.`;
 }
-export const BRIEF_LINE = 'Read AGENTS.md first and follow its rules (plain writing, no invented facts, no AI attribution, and the runbook for this task if one is named below).';
-// the prompt with the brief line in front, for a helper launch that lacks it (null when it needs none). With the
-// checklist on, a runbook checklist handed over this turn goes along, with one evidence line asked per item: the
-// helper's report is a claim the main agent checks, not proof. Lesson (a field report): 25 items done by helpers were
-// never compared one by one, since the helpers never saw the runbook's checklist.
-export function briefLine(data, cfg = config()) {
-  const inp = data.tool_input || {};
-  if (!/^(Agent|Task)$/.test(data.tool_name || '') || !cfg.subagentBrief || typeof inp.prompt !== 'string' || inp.subagent_type === 'fork') return null;
-  const head = /AGENTS\.md|CLAUDE\.md/.test(inp.prompt) || briefFileNamesRules(inp.prompt) ? '' : BRIEF_LINE;
-  // (the simple engine gives helpers no checklist, AGENTS.md rule 18. Lesson: read-only helpers ended every report
-  // with a list of "N/A" evidence lines for the parent's runbook, which cost tokens and proved nothing)
-  if (!head) return null;
-  return [head, inp.prompt].join('\n\n');
-}
-
 // A request that only asks: a question with no instruction and no change word. Lesson: a relayed instruction ("Add all
 // six checks with tests now") that mentioned a question was judged a question.
 // (SHARED_HINT, multiPart: tools/hooks/near.mjs, shared with engine v2)
@@ -2442,30 +2348,19 @@ export function externalHookSizes(cfg = config(), { timeout = 20000 } = {}) {
 
 // ---------- main ----------
 // One hook event (session, prompt, pretool, posttool, stop, subagentstop) with its stdin JSON already read. It sets this
-// module's own state (HOST, the session, V2_PRETOOL, V2_TURN, MIDTURN, the wiring, pretoolDecision), so an entry that
-// imports this file calls it instead of re-running the block below (plan engine-v2-only, 1c-2). The caller exits after.
+// module's own state (HOST, the session, V2_TURN, the wiring), so an entry that imports this file calls it instead of
+// re-running the block below (plan engine-v2-only, 1c-2). The caller exits after.
 export async function runEvent(cmd, data) {
+  // (pretool, the guard: tools/hooks/pretool.mjs, which the entry calls directly; the same code here. Plan 1c-5)
+  if (cmd === 'pretool') { await runPretool(data); return; }
   // (the session, the host, and under v2 the reminder and the end check: tools/hooks/events.mjs, shared with the entry)
   HOST = startEvent(cmd, data);
   if (isV2Event(cmd)) { await v2Event(cmd, data, HOST); return; }
-  // (the background-run notice comes from the runs this session started, never from command text)
-  if (cmd === 'pretool') V2_PRETOOL = true;
-  // REQ: crash-visible, for the guard: one that cannot load is told to the agent once per session, and the call goes on
-  if (cmd === 'pretool') try { const G = await import('./v2/guard.mjs'); await G.prepare(data); pretoolDecision = G.pretoolDecision; guardNotes = () => G.lastNotes; } catch (e) {
-    process.stderr.write(`[hooks guard] error: ${e && e.stack || e}\n`);
-    const seen = path.join(STATE, `guard-crash.${String(SID || 'x').replace(/[^\w-]/g, '').slice(0, 64)}.json`);
-    if (!fs.existsSync(seen)) {
-      try { fs.mkdirSync(path.dirname(seen), { recursive: true }); fs.writeFileSync(seen, JSON.stringify({ at: new Date().toISOString() })); } catch { }
-      process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: 'PreToolUse', additionalContext: `tools/hooks/v2/guard.mjs CRASHED (${String(e && e.message || e).split('\n')[0].slice(0, 200)}): no safety guard runs. Tell the user, fix the engine (node tools/starter.mjs upgrade, or the starter session), then run node tools/hooks/selfcheck.mjs.` } }));
-    }
-    return;
-  }
-  if (/^(session|pretool|posttool)$/.test(cmd)) try { V2_TURN = (await import('./v2/turn.mjs')).loadTurn; } catch { }
-  if (cmd === 'pretool') try { MIDTURN = await import('./v2/midturn.mjs'); } catch { }
+  if (/^(session|posttool)$/.test(cmd)) try { V2_TURN = (await import('./v2/turn.mjs')).loadTurn; } catch { }
   if (/^(session|notices)$/.test(cmd)) try { const w = await import('./wire.mjs'); setWiring(d => { const p = w.wiringProblems(d), f = cmd === 'session' && p.length ? w.repairMoved(d) : []; return f.length ? [...f.map(x => `REPAIRED: ${x}`), ...w.wiringProblems(d)] : p; }); } catch { } // (a session start repairs a moved project's dead hook paths first: wire.mjs repairMoved)
   try {
     // (prompt and stop are v2's, above; a crash there is shown by events.mjs and entry.mjs)
-    const fn = { session: cmdSession, pretool: cmdPretool, posttool: cmdPosttool, subagentstop: cmdSubagentstop }[cmd];
+    const fn = { session: cmdSession, posttool: cmdPosttool, subagentstop: cmdSubagentstop }[cmd];
     if (fn) fn(data);
   } catch (e) {
     process.stderr.write(`[hooks ${cmd}] error: ${e && e.stack || e}\n`);
