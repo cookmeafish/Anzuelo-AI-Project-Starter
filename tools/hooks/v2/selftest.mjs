@@ -1080,14 +1080,17 @@ report(wrote.length === 0, 'end: with none routed, a runbook the turn wrote and 
     // (the turn starts now: records earlier tests left in this folder are older than it, so only the peer's counts)
     const start = new Date(Date.now() + 1000).toISOString(), mark = notesMark(), peerRec = path.join(st, 'v2-turn.peerended.json');
     const peerLine = 'Issue: the export dropped rows | runbook: export | fixed when: every row is exported';
-    fs.appendFileSync(nf, `${peerLine}\n`);
-    const me = { at: start, ...mark, session: 'meturn', calls: [call('Bash', { command: 'ls' })] };
+    // (and this session's own line, written by its own call, stays its own while the peer is there. Lesson (oversight,
+    // 2026-12-16): the "own" list sat inside a comment, the peer case threw, and the turn lost its own Issue line too)
+    const myLine = 'Issue: the totals row was missing | runbook: debug | fixed when: the totals row shows';
+    fs.appendFileSync(nf, `${peerLine}\n${myLine}\n`);
+    const me = { at: start, ...mark, session: 'meturn', calls: [{ name: 'Bash', input: { command: 'ls' } }, { name: 'Bash', input: { command: `node tools/hooks/hooks.mjs note "${myLine}"` } }] }; // (a turn's calls as acts holds them)
     const alone = notesOf(me);
     fs.writeFileSync(peerRec, JSON.stringify({ at: new Date(Date.now() - 30_000).toISOString(), ended: new Date().toISOString() })); const soon = new Date(Date.now() + 5000); fs.utimesSync(peerRec, soon, soon);
     const withPeer = notesOf(me);
     fs.rmSync(peerRec, { force: true }); if (keep) fs.writeFileSync(nf, keep); else fs.rmSync(nf, { force: true });
-    report(/export dropped rows/.test(alone) && !/export dropped rows/.test(withPeer),
-      'end: a line a peer session wrote to the shared notes during this turn is not this turn\'s, even when the peer\'s turn has ended (alone in the folder, the turn\'s added lines are its own)', JSON.stringify({ alone, withPeer })); }
+    report(/export dropped rows/.test(alone) && !/export dropped rows/.test(withPeer) && /totals row was missing/.test(withPeer),
+      'end: a line a peer session wrote to the shared notes during this turn is not this turn\'s, even when the peer\'s turn has ended, and the turn\'s own line stays its own (alone in the folder, the turn\'s added lines are its own)', JSON.stringify({ alone, withPeer })); }
   // (the notes rotate per turn: a new turn moves the earlier turns' lines to .cache/turn-notes-archive.md, so the live
   // file holds only this turn's and an Edit of it never shows the old lines again; never while a peer session's turn is
   // open, whose lines would leave mid-turn. Plan quiet-screen, Task 2: the same old Issue lines shown 3 times an hour)

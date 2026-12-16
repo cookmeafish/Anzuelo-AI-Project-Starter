@@ -1032,9 +1032,9 @@ const waivedByCommand = (tag, acts) => { const rx = new RegExp(`^waived for this
 const nsha = b => createHash('sha1').update(b).digest('hex').slice(0, 16), notesMark = () => { try { const b = fs.readFileSync(at('.cache/turn-notes.md')); return { notesAt: b.length, notesSha: nsha(b) }; } catch { return { notesAt: 0 }; } };
 export { notesMark }; export const notesOf = acts => { try { const f = at('.cache/turn-notes.md'), since = Date.parse(acts.at || '') || 0; if (since && fs.statSync(f).mtimeMs < since - 2000) return '';
   const b = fs.readFileSync(f), off = acts.notesAt, t = Number.isInteger(off) && off <= b.length && (!acts.notesSha || nsha(b.subarray(0, off)) === acts.notesSha) ? b.subarray(off).toString('utf8') : b.toString('utf8');
-  // (with another session's turn open in the folder, the file is shared: a line is this turn's only when its own calls
-  // wrote it. Lesson (2026-11-12): a peer's Issue line showed as this session's "acknowledged")
-  if (!acts.calls || !othersOpen(acts, true)) return t; // (a peer's turn that ended during this one wrote its lines too: 2026-11-13) const own = acts.calls.map(c => JSON.stringify(c.input || {}).replace(/\\n/g, '\n').replace(/\\"/g, '"')).join('\n');
+  // (with another session's turn open in the folder, the file is shared: a line is this turn's only when its own calls wrote it. Lesson (2026-11-12): a peer's Issue line showed as this session's "acknowledged")
+  if (!acts.calls || !othersOpen(acts, true)) return t; // (a peer's turn that ended during this one wrote its lines too: 2026-11-13)
+  const own = acts.calls.map(c => JSON.stringify(c.input || {}).replace(/\\n/g, '\n').replace(/\\"/g, '"')).join('\n'); // (on its own line: behind the comment above it was never declared, and the peer case threw. 2026-12-16)
   return t.split('\n').filter(l => l.trim().length >= 8 && own.includes(l.trim())).join('\n'); } catch { return ''; } };
 export const waivedTag = (tag, acts) => { if (waivedByCommand(tag, acts)) return true;
   return !!acts.at && notesOf(acts).split('\n').some(l => { const m = /^\s*N\/A\(([\w-]+)\):\s*(.+)$/.exec(l); return m && m[1] === tag && m[2].trim().split(/\s+/).length >= 4; }); };
