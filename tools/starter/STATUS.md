@@ -648,35 +648,32 @@ oversight (commit, open count, next batch).
   28 ms over bare, 62 modules to 34, measured at load under 1. The next release pair confirms the judged numbers. Left
   for the owner's old-engine decision: hooks-main's overlapNotice and scopeNotice, unreachable since 1e-1a (plan
   engine-v2-only, 1e-1a).
-0. Run the trial on 0793661, then push when the user names main. Open close calls: the zorbel-tune test shape and
-   the gaming-heavy media-group list in skills/research/scripts/claims.mjs.
-1. Push this batch, then run round v21 to confirm v20's highs are gone. Then run an obedience round.
-2. Open from v20 (medium):
-   - Every Stop round asks for the whole answer again, so users read it 2 to 3 times.
-   - Stop rounds are spent while background helpers are still working.
-   - A check run while a helper is still testing reads the helper's red test run.
-3. no-verbatim-examples flags single common words as the user's examples ("can't", "HEAD", "yes" in engine code):
-   it should need a run of several words. Seen 2026-10-27 in this session.
-4. A runbook for false alarms in the starter only: fix a check that misfires only here, never the critical guards.
-4b. From the status-line probes (2026-10-27), still open: "checks passed" doesn't say when checks were waived; the
-   checklist count uses the runbook as edited mid-turn (3/4 after a 3-item start); a printable HTML handout set off the
-   gui-pack step, and a plain request got a hardening chore; 🟢 missing in 2 of 6 fresh headless sessions; "fixed"
-   never shows when a turn ends with steps left.
-4c. Status bar and repeat complaints (plan docs/plans/2026-10-28-status-bar-and-acknowledged.md): the bar is in the
-   starter now with its self-test. Still open: wire.mjs does not write the statusLine setting yet (a project gets the
-   bar only by hand, in .claude/settings.local.json). The selfcheck case "stop-follow-on guard: a new rule written into
-   CLAUDE.md" fails on the last commit too (forbidden-terms from the private-term list), like audit sweeps 1 and 21.
-4d. Acknowledged and runbooks (plan docs/plans/2026-10-29-acknowledged-runbook-and-bar.md): done and tested; the bar
-   chains every other status line. Still open: wire.mjs only adds missing hooks, so existing projects keep a
-   PreToolUse matcher without "Skill" until rewired by hand; projects get these changes only by an engine upgrade
-   (one project got the files by hand copy). Committed 2026-10-29.
-4e. (fixed in 2e95e12: the test now waits for other self-test runs) 2026-10-29: the stop-budget self-test failed twice in full runs (540 and 580 ms against 500), passed in another;
-   timed alone, old and new engine both take about 110-125 ms, so it is the load of the parallel run. Watch it; if it
-   keeps failing, look at "sync (generated files)", the slowest part (about 250-320 ms in those runs). A third run
-   (726 ms) ran beside 33 busy node/python processes; alone, this engine takes 156-164 ms against 134-145 ms for
-   73dec47.
-5. The runbook checklist is now on by default (was a trial): watch a day of real turns for friction.
-6. (found 2026-10-30) The 2.4 s prompt hook was a cold-cache timing: bench never kept its caches; fixed with the bench-caches change.
+- (2026-12-16, oversight) The Next items from 2026-10-27 to 10-30 (written before engine v2) were triaged against
+  today's engine: each is done (with the test that would catch it coming back), stale (with the commit that removed
+  it), or still true. Still true, each waiting on oversight's ruling as its own proposal:
+  - no-verbatim-examples takes an all-capitals word from the user's message as a name: userNames(["reset it to
+    HEAD"]) gives ["HEAD"] (v2/verbatim.mjs), so a project file written this turn that holds HEAD is held. The
+    original case (engine code) is done: engine files are never scanned (selfcheck.mjs:3379, 3406), and an everyday
+    word from a title passes (3227).
+  - A printable HTML handout outside docs/ counts as a screen: guiFiles has **/*.html (defaults.json:36), so a
+    project without the gui pack is asked for it (v2/lib.mjs:853). Read, not reproduced; no test either way.
+  - No runbook for false alarms that happen only in the starter (0ec270928 fixed the cases of the time in code).
+  - wire.mjs does not write the statusLine setting: a project gets the bar only by hand (docs/playbooks/
+    status-lines.md). Under rule 18 it would be offered at setup or upgrade, not forced.
+  - wire.mjs:133 refreshes an existing project's PreToolUse matcher (the "Skill" case), but no test pins it.
+  - The media-group list in skills/research/scripts/claims.mjs is mostly games and tech outlets: a judgment call,
+    not a bug (its test: selfcheck.mjs:7296).
+  Done: the trial and push of 0793661 (in main as 26a8543e6, with v20's base 4e83937 as edd74d7d9; trials and rounds
+  ran since); the zorbel routing case (selfcheck.mjs:1473); the obedience round (o4, 2026-11-04); a Stop round
+  asking for the whole answer again (v2 selftest "end: answer-resent", selftest.mjs:551); Stop rounds spent while
+  helpers work and checks reading a helper's red run (selftest.mjs:512 and :523, no check while a helper or a
+  background run still works); the old-suite case "a new rule written into CLAUDE.md" (selfcheck.mjs:5720, passing
+  in the full suite on 3062e030e); the stop-budget timing (2e95e12, in main as 727e45166; selftest.mjs:113); the
+  2.4 s prompt timing (the bench-caches change).
+  Stale: the status-line probe findings and the checklist trial. 4e7b56387 (2026-11-08) dropped the checklist count,
+  the 🟢 session line and the chore lines (hardening among them); d50f22419 (2026-11-12) made the issue line say
+  only "acknowledged", never "fixed"; a3c25568b (2026-12-08) dropped the "checks passed" line (a turn held and then
+  fixed shows "caught:").
 
 ## Open questions
 - Old-suite scenario "stop: answer-traced: a number found in nothing read this turn: blocked" failed once on
