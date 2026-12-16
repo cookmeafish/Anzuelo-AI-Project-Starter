@@ -631,6 +631,9 @@ oversight (commit, open count, next batch).
 - 2026-10-31 night: the unfinished-work exits closed (plan docs/plans/2026-10-31-unfinished-work-exits.md, done but item 8, per-item proof). Upgrade sent to both projects; open: confirm each passed --full.
 
 ## Next
+- (2026-12-16, oversight) After the first release with the runbook menu (Task 3 step b, plan engine-v2-only) reaches
+  projects: run `node tools/starter/routing-replay.mjs --watch <watch file>` on sessions after that upgrade; if the
+  real opened-share is below today's (30% recent, 53% older history), revert (b).
 0. Run the trial on 0793661, then push when the user names main. Open close calls: the zorbel-tune test shape and
    the gaming-heavy media-group list in skills/research/scripts/claims.mjs.
 1. Push this batch, then run round v21 to confirm v20's highs are gone. Then run an obedience round.

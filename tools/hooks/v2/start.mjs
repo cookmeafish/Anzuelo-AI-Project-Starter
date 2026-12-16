@@ -3,7 +3,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { tail, route, skillBooks, saveTurn, loadTurn, isSpanish, ROOT, at, quoteCheckOn, projectConfig, checkOff, snapshotLater, notesMark, runbooks, routeEnglish, engineChecks, doneWhen, ALWAYS, SMALL_SKIP, scopeLine } from './lib.mjs';
-import { closestRunbook, coreRunbook, isTaskRequest, userWords, AUTONOMY_WORDS, ownEnds, EXAMPLE_CLASS, multiPart } from '../near.mjs';
+import { ES_EN, isTaskRequest, userWords, AUTONOMY_WORDS, ownEnds, EXAMPLE_CLASS, multiPart } from '../near.mjs';
 import { isPraise, withoutIgnored } from '../praise.mjs';
 import { NUMBERS_ASK } from '../trace.mjs';
 import { openPlansOf } from '../planreq.mjs';
@@ -137,6 +137,13 @@ function forcedBy(p) {
   }
   return [...out.values()];
 }
+// The menu (plan engine-v2-only, Task 3): the 3 runbooks closest to the request by name, summary and trigger phrases
+// (which rank, never force), each shared word weighted by how few runbooks have it. The agent picks one, or none.
+const MSTOP = new Set('this that with from have what when your about there their would could should which these those make into also just like want need pleas thank other every some them then than will were been does doing done only'.split(' '));
+const mstem = s => (String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').match(/[a-z]{4,}/g) || []).map(w => ES_EN[w] || w).map(w => (w.length >= 5 ? w.replace(/s$/, '') : w).slice(0, 5)).filter(w => !MSTOP.has(w)); // (Spanish words in English, and 2 shared words at least, as the guess was)
+export const menuFor = (prompt, books = runbooks()) => { const docs = books.filter(b => !b.name.startsWith('_')).map(b => ({ b, have: new Set(mstem(`${b.name.replace(/-/g, ' ')} ${(/^summary:\s*(.+)$/m.exec(b.front || '') || [])[1] || ''} ${(b.triggers || []).join(' ')}`)) })), df = new Map();
+  for (const d of docs) for (const w of d.have) df.set(w, (df.get(w) || 0) + 1); const want = [...new Set(mstem(prompt))];
+  return docs.map(d => ({ file: d.b.file, name: d.b.name, n: want.filter(w => d.have.has(w)).length, s: want.filter(w => d.have.has(w)).reduce((a, w) => a + Math.log(1 + docs.length / df.get(w)), 0) })).filter(x => x.n >= 2).sort((a, b) => b.s - a.s).slice(0, 3); };
 // The skill a request names by its own trigger phrase, the reminder's and the setup check's (setup.mjs). Not on a
 // one-word trigger, unless it is the request's first word as the skill's name or a label ("note: ..."); only in the first
 // sentence; on the user's own words only. Lessons (replays): one-word and later-sentence matches were noise ("compare",
@@ -155,7 +162,7 @@ export function reminder(prompt, { midTurn = false, scheduled = false } = {}) {
   const asking = !relayedRx.test(raw) && asksOnly(raw.replace(/<pasted_content\b[\s\S]*?(<\/pasted_content[^>]*>|\/>)/gi, ' '), projectConfig().changeWords);
   if (asking && midTurn) return { book: null, text: [Q_NOW, upsetIn(raw) && has('skills/learn-from-upset/SKILL.md') ? 'This sounds upset: open skills/learn-from-upset/SKILL.md and follow it.' : ''].filter(Boolean).join('\n') };
   const r = remind(prompt, scheduled), cont = /^\s*This session is being continued from a previous conversation/.test(raw) ? 'File changes: Edit/Write only; never sed, heredoc or shell redirection on source files.' : ''; // (a compacted session lost the session-start note: the file-edit rule comes back once with the summary. Oversight's replay, 2026-11-15: three refused shell edits in three minutes right after a compaction)
-  return asking || cont ? { book: r.book, text: [cont, asking ? Q_FIRST : '', r.text].filter(Boolean).join('\n') } : r;
+  return asking || cont ? { ...r, text: [cont, asking ? Q_FIRST : '', r.text].filter(Boolean).join('\n') } : r;
 }
 function remind(prompt, scheduled = false) {
   const raw = String(prompt || '');
@@ -199,10 +206,10 @@ function remind(prompt, scheduled = false) {
   // a hint only, as the old engine's closest runbook. Lesson (the old suite under v2): different wording for a known job
   // got only the generic line, and its own runbook went unopened)
   const taskVerbs = (() => { try { return new RegExp(projectConfig().taskVerbs || '(?!)', 'i'); } catch { return /(?!)/; } })();
-  const near = !book && !skill && isTaskRequest(prompt, taskVerbs, toOtherSession(prompt))
-    ? closestRunbook(prompt, runbooks().map(b => ({ name: b.name, file: b.file, triggers: b.triggers || [], fm: { summary: (/^summary:\s*(.+)$/m.exec(b.front || '') || [])[1] || '' } })), coreRunbook) : null;
-  const sure = near && (near.words.length >= 3 || near.score >= 1); // (in light mode only a confident guess is shown, and every guess names the file where the layout keeps it. Oversight's review, 2026-11-15: guesses named docs/playbooks/ paths that live under .anzuelo/engine there)
-  const pick = near && (sure || !projectConfig().light) ? `Closest runbook: ${path.relative(ROOT, at(near.file)).replace(/\\/g, '/')} (shared words: ${near.words.join(', ')}). If it fits this job, open and follow it; if not, pick the one in DIRECTORY.md that fits.`
+  // (the menu replaced that guess, 2026-12-16, Task 3: replayed on real sessions, the runbook opened was on the menu in 47%
+  // of turns against 30% for the one guess; each path is where the layout keeps it, as the guess's. Oversight's review, 2026-11-15)
+  const menu = !book && !skill && isTaskRequest(prompt, taskVerbs, toOtherSession(prompt)) ? menuFor(prompt).filter((m, i, a) => !projectConfig().light || a[0].s >= 4) : []; // (light mode: only a clear lead, as the guess was)
+  const pick = menu.length ? `Runbooks that may fit: ${menu.map(m => path.relative(ROOT, at(m.file)).replace(/\\/g, '/')).join(', ')}. Open the one that fits this job and follow it; if none does, pick another in DIRECTORY.md or say in one line why none fits.`
     : has('DIRECTORY.md') ? 'If this is real work, pick the runbook in DIRECTORY.md that fits and open it.' : '';
   // REQ: praise-captured (at the request, a hint only). Praise in the user's own words (praise.mjs, shared with the old
   // engine) names what to do with it; the end check never holds a turn for praise on its own. Oversight (2026-11-10):
@@ -248,7 +255,7 @@ function remind(prompt, scheduled = false) {
   const scope = relayedRx.test(raw) ? '' : scopeLine(userWords(prompt));
   if (scope) menuL.push(scope);
   if (!book) { const al = isTaskRequest(prompt, taskVerbs, toOtherSession(prompt)) ? alsoChecked(sk && skill ? [sk.name] : [], { unrouted: !(sk && skill) }) : '';
-    return { book: null, text: [...menuL, ...mustLines, friction, skill, praise, figures, autonomy, examples, shared, pick, es, ...rulesFor(prompt).map(r => `The project's own rule here: ${r}`), al, smallLine(al)].filter(Boolean).slice(0, MAX_LINES).join('\n') }; }
+    return { book: null, text: [...menuL, ...mustLines, friction, skill, praise, figures, autonomy, examples, shared, pick, es, ...rulesFor(prompt).map(r => `The project's own rule here: ${r}`), al, smallLine(al)].filter(Boolean).slice(0, MAX_LINES).join('\n'), menu: menu.map(m => m.file) }; }
   const own = rulesFor(prompt).map(r => `The project's own rule here: ${r}`);
   // (a message relayed from another session may only report: its runbook is for when it asks for work. Lesson (project
   // report): a note that a fix had landed got the bugfix runbook and its list, though it asked for nothing)
@@ -316,7 +323,7 @@ export function onPrompt(data) {
   // (a project, 2026-11-12): one turn swallowed six hours of requests, its old runbook and upset flag with them)
   const open = !!(prev.at && !prev.ended && Date.now() - Date.parse(prev.at) < 12 * 3600_000 && !(prev.waited && !/^\s*<(task-notification|system-reminder)\b/.test(String(data.prompt || ''))));
   const p0 = String(data.prompt || '').trim(), fired = !!p0 && !!data.transcript_path && fs.existsSync(String(data.transcript_path)) && tail(String(data.transcript_path), 8 << 20).split('\n').some(l => /"name":"(CronCreate|ScheduleWakeup)"/.test(l) && (() => { try { return JSON.parse(l).message.content.some(b => b?.type === 'tool_use' && String(b.input?.prompt || '').trim() === p0); } catch { return false; } })());
-  const { book, text } = reminder(data.prompt || '', { midTurn: open, scheduled: fired }); // (a prompt a schedule of this session fires is a standing instruction already in force: no rule request. Oversight, 2026-11-23: a recurring prompt holding "never name X" routed as one)
+  const { book, text, menu } = reminder(data.prompt || '', { midTurn: open, scheduled: fired }); // (a prompt a schedule of this session fires is a standing instruction already in force: no rule request. Oversight, 2026-11-23: a recurring prompt holding "never name X" routed as one)
   // (an upset message from the user, not a relay, marks the turn: its end check asks for a fresh reviewer)
   const sore = upsetIn(data.prompt || '') && !relayedRx.test(String(data.prompt || '')) ? { upset: true } : {};
   // (REQ: queued-messages: a request typed mid-turn that fits another runbook adds it, and its "Done when" is checked
@@ -334,7 +341,7 @@ export function onPrompt(data) {
   // shows old lines again; not while a peer's turn is open in the folder. Plan quiet-screen, Task 2)
   else { const at0 = new Date().toISOString(); let openPlans = []; rotateNotes(data.session_id);
     try { openPlans = openPlansOf(fs.readdirSync(at('docs/plans')), p => { try { return fs.readFileSync(at(p), 'utf8'); } catch { return ''; } }).map(x => x.p); } catch { }
-    saveTurn(data.session_id, { at: at0, runbook: book?.file || null, ...notesMark(), ...sore, ...tx, ...(openPlans.length ? { openPlans } : {}) }); snapshotLater(data.session_id, at0); }
+    saveTurn(data.session_id, { at: at0, runbook: book?.file || null, ...(menu?.length ? { menu } : {}), ...notesMark(), ...sore, ...tx, ...(openPlans.length ? { openPlans } : {}) }); snapshotLater(data.session_id, at0); }
   // (REQ: prompt-digest: a session whose start did not give the rules (no session-start record for it) hears a one-line
   // digest once, with its first reminder. Lesson (the old suite under v2): the old engine said it; v2 never did)
   const sid = String(data.session_id || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 64);

@@ -6,7 +6,7 @@ import fs from 'node:fs'; import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { passLine, endedLine, verdictsOf, recordVerdicts } from './lines.mjs'; import * as W from './worklog.mjs';
 import { planRequired, OPEN_WORK, planOpen } from '../planreq.mjs';
-import { keyWords, closestRunbook, coreRunbook, userWords as userWordsOf } from '../near.mjs';
+import { keyWords, userWords as userWordsOf } from '../near.mjs';
 import { appendHistory } from '../history.mjs'; import { recordRunbookUse } from '../usage.mjs';
 import { relayedBody } from '../relay.mjs';
 // REQ: plan-open (planreq.mjs), on the plans open when the turn began; asked once. Lesson: plans were left half done
@@ -119,7 +119,7 @@ const authored = (b, acts) => acts.calls.some(c => /^(Edit|Write|MultiEdit)$/.te
 const FOLLOWED = /\b(?:runbook|playbook)s?\s*:\s*`?(?:[\w./-]*\/)?([\w-]+)(?:\.md)?`?|\bfollowed (?:the )?`?([\w-]+)`? (?:runbook|playbook)\b/gi;
 const chosen = (turn, acts, books) => {
   const said = [...String(acts.answer || '').matchAll(FOLLOWED)].map(m => m[1] || m[2]);
-  return books.find(b => said.includes(b.name) && opened(b, acts) && !authored(b, acts)) || (turn.runbook && books.find(b => b.file === turn.runbook && !authored(b, acts)));
+  return books.find(b => said.includes(b.name) && opened(b, acts) && !authored(b, acts)) || (turn.runbook && books.find(b => b.file === turn.runbook && !authored(b, acts))) || (m => m.length === 1 ? m[0] : null)((turn.menu || []).map(f => books.find(b => b.file === f)).filter(b => b && opened(b, acts) && !authored(b, acts))); // (or a menu pick: the one runbook of the turn's menu it opened; two opened is reading for reference, no pick. Task 3)
 };
 // A runbook item the answer says, in one line, does not fit this work is cleared: the line names it ("item 3") and
 // says why. Lesson (a project's report): the block offered that way out, and the line that took it was held again.
@@ -229,8 +229,8 @@ export function unroutedGaps(turn, acts, again, books = runbooks()) {
   // a resumed request). Lesson (2026-11-10): "any earlier opening" made 0 asks in 245 turns)
   const heard = String(acts.heard || ''), goesOn = /^\s*\[Request interrupted/.test(heard) || !heard.replace(/\[Image[^\]]*\]/g, '').trim()
     || /\b(again|continue|keep going|go on|carry on|resume|same as before|otra vez|de nuevo|sigue|contin[uú]a)\b/i.test(heard);
-  const pool = books.map(b => ({ name: b.name, file: b.file, triggers: b.triggers || [], fm: { summary: (/^summary:\s*(.+)$/m.exec(b.front || '') || [])[1] || '' } })), top = [];
-  for (let i = 0; i < 3; i++) { const c = closestRunbook(heard, pool.filter(p => !top.includes(p.file)), coreRunbook); if (!c) break; top.push(c.file); }
+  const top = turn.menu || [], own = ownWords(heard).trim(); // (the turn's menu, and never on a question, a reply of 3 words or less, an upset message, or a short follow-up ("yes, and ...") once a runbook is open: replayed, 36% of work turns asked, 12% with these)
+  if (turn.upset || (own.split(/\s+/).length <= 3 && !/^\s*(fix|add|make|build|create|write|change|update|remove|delete|set|run|do|put|move|rename)\b/i.test(own)) || /\?\s*$|^\s*(how|what|why|is|are|was|did|does|do(?=\s+(you|we|i|they)\b)|where|when|which|who)\b(?!\s+(you|we)\s+(please\s+)?(make|add|build|fix|create|write|do|change|set)\b)/i.test(own)) return [];
   const readBefore = file => (acts.prior || []).some(c => c.name === 'Read' && String(c.input?.file_path || '').replace(/\\/g, '/').endsWith(file));
   const skillBefore = name => (acts.prior || []).some(c => (c.name === 'Skill' && JSON.stringify(c.input || {}).includes(name)) || (c.name === 'Read' && String(c.input?.file_path || '').replace(/\\/g, '/').endsWith(`skills/${name}/SKILL.md`)));
   const earlierCounts = b => goesOn && (readBefore(b.file) || skillBefore(b.name));
@@ -243,7 +243,7 @@ export function unroutedGaps(turn, acts, again, books = runbooks()) {
   // (b)
   if (fallback) return ['This work followed docs/playbooks/_fallback.md: leave a runbook for this kind of task behind (rule 2, the runbook-create skill), or say in one line why none is needed (a one-off).'];
   // (c)
-  const openedBefore = goesOn && (acts.prior || []).some(c => c.name === 'Skill' || (c.name === 'Read' && /(^|\/)docs\/playbooks\/[^/_][^/]*\.md$|(^|\/)skills\/[^/]+\/SKILL\.md$/.test(String(c.input?.file_path || '').replace(/\\/g, '/'))));
+  const openedBefore = (goesOn || /^\s*(yes|yeah|yep|no|nope|ok|okay|also|and|but|same|do the same|now)\b/i.test(own)) && (acts.prior || []).some(c => c.name === 'Skill' || (c.name === 'Read' && /(^|\/)docs\/playbooks\/[^/_][^/]*\.md$|(^|\/)skills\/[^/]+\/SKILL\.md$/.test(String(c.input?.file_path || '').replace(/\\/g, '/'))));
   if (turn.runbook || anyOpened || openedBefore || books.some(b => named.includes(b.name) && allMet(b)) || smallChange(acts, changedOf(acts))) return [];
   return [`No runbook was opened for this work. Open the closest one${top.length ? ` (${top.join(', ')})` : ' (DIRECTORY.md lists them)'} and check the work against it, leave a new runbook for this kind of task (rule 2, the runbook-create skill), or say in one line why none fits (a one-off).`];
 }

@@ -44,6 +44,10 @@ hooks:**, and an upgrade lists each one as its own review item.
 - 2026-12-16 (the session checklist says what it is now): `docs/checks/session-checklist.md` and its DIRECTORY.md row
   no longer claim the file is injected at session start: nothing reads it since the old engine went (each session
   starts with how the engine works instead). Its heading says it is reference only; its items are unchanged.
+- 2026-12-16 (a menu of runbooks instead of one guess): a request no runbook phrase routes now gets the 3 runbooks
+  most likely to fit, in place of the one "Closest runbook" guess; the end check holds the work to the one opened from
+  it, and asks "open one or say why none fits" once a turn at most, never on a question, a short reply or an upset
+  message. Replayed on real sessions: the runbook opened was on the list in 47% of turns, against 30% for the guess.
 - 2026-12-16 (a pause no longer skips the security review): when the user asks to pause or restart, the end check
   still ends the turn at once, except for one thing: code changed this turn that needs a security review and didn't
   get one is asked about once ("Before you restart, one thing is left"). Before, the pause lifted that check too.

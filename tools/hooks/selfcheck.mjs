@@ -5455,12 +5455,15 @@ for (const s0 of PROMPT) {
   // nothing about the old engine's NO RUNBOOK; a bare CLOSEST RUNBOOK is v2's closest-runbook hint)
   const V2_SAY = (h, not = false) => { let m;
     if (not && /^NO RUNBOOK\b/.test(h)) return h;
-    if (/^CLOSEST RUNBOOK$/.test(h)) return 'Closest runbook:';
+    // (v2's closest-runbook hint is a menu of 3 since 2026-12-16 (plan engine-v2-only, Task 3 step b): the old engine's
+    // closest runbook is on the menu (not always first: replayed, skipping the core runbooks as the guess did lowered the
+    // opened-share from 47% to 40%); no runbook is the generic line or a menu)
+    if (/^CLOSEST RUNBOOK$/.test(h)) return 'Runbooks that may fit:';
     if ((m = /^SKILL: ([\w-]+)$/.exec(h))) return `skills/${m[1]}/SKILL.md`;
     // (v2's runbook line, typed ("Runbook: open X") or relayed ("Runbook, only if this message asks for work here: open X"))
     if ((m = /^ROUTE: ([\w-]+)$/.exec(h))) return `open docs/playbooks/${m[1]}.md and follow it`;
-    if ((m = /^CLOSEST RUNBOOK: no trigger phrase matched, but (\S+)$/.exec(h))) return `Closest runbook: ${m[1]}`;
-    if (/^NO RUNBOOK\b/.test(h)) return 'If this is real work, pick the runbook in DIRECTORY.md';
+    if ((m = /^CLOSEST RUNBOOK: no trigger phrase matched, but (\S+)$/.exec(h))) return [`Runbooks that may fit: ${m[1]}`, `.md, ${m[1]}`];
+    if (/^NO RUNBOOK\b/.test(h)) return ['If this is real work, pick the runbook in DIRECTORY.md', 'Runbooks that may fit:'];
     // (the old check preview is v2's runbook list, or with no runbook, its "Also checked at the end" line)
     if (/^CHECKS:( this turn will be held to\b|$)/.test(h)) return ['Done when (before answering', 'Also checked at the end if files change'];
     // (the old preview's "if it changes files" names are v2's "Also checked" labels: the tag with spaces; the plan rule

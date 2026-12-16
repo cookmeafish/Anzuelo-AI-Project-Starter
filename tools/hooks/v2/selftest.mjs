@@ -934,6 +934,28 @@ report(missing({ runbook: null }, acts([user('fix it'), edit, say('Fixed.')])).l
     && !r.sedRead.length && /^Open docs\/playbooks\/export\.md and check/.test(r.grepped[0] || '') && !r.allMet.length,
     'end: unrouted work is asked once to open the closest runbook, leave one, or say why none fits; a named runbook never opened is asked for (one printed in parts with sed counts as opened, a grep does not); _fallback work is asked to leave one; a small fix and round 2 are not', JSON.stringify({ allMet: r.allMet, sedRead: r.sedRead, grepped: r.grepped, ...r }).slice(0, 700));
 }
+// REQ: runbook-menu (plan engine-v2-only, Task 3 step b; oversight 2026-12-16). A request no trigger routes gets a menu of
+// the 3 closest runbooks instead of one guess; the turn keeps it, and a runbook opened from it is the one the work is
+// held to (one only on the menu, unopened, holds nothing). "Open one or say why none" is asked once a turn, and never on
+// a question, a short reply ("yes", "continue"), or an upset message. An exact route still names its "Done when" at once
+{
+  const { unroutedGaps } = await import('./end.mjs');
+  const was = process.env.STARTER_NO_SMALL; process.env.STARTER_NO_SMALL = '1';
+  const job = 'build a yearly export of all orders for the accountants', M ={ runbook: null, menu: ['docs/playbooks/export.md'] };
+  const u = (heard, turn = { runbook: null }, again = false) => unroutedGaps(turn, acts([user(heard), edit, say('Done.')]), again);
+  const r = { work: u(job, M), again: u(job, M, true), q: u('why does the export report skip the refunds?'), what: u('what changed in the export report since monday'),
+    yes: u('yes'), cont: u('continue'), ok: u('ok go ahead'), upset: u(job, { ...M, upset: true }), fix3: u('fix the login'), doIt: u('do the yearly report') };
+  const M2 = { runbook: null, menu: ['docs/playbooks/export.md', 'docs/playbooks/long.md'] }, readLong = call('Read', { file_path: path.join(dir, 'docs/playbooks/long.md') });
+  const held = missing(M, acts([user(job), read, edit, say('Built it.')])), unopened = missing(M, acts([user(job), edit, say('Built it.')])), both = missing(M2, acts([user(job), read, readLong, edit, say('Built it.')]));
+  if (was === undefined) delete process.env.STARTER_NO_SMALL; else process.env.STARTER_NO_SMALL = was;
+  const m = reminder(job), exact = reminder('do the csv export for march');
+  report(/^No runbook was opened for this work\. Open the closest one \(docs\/playbooks\/export\.md\)/.test(r.work[0] || '') && r.work.length === 1 && !r.again.length && r.fix3.length === 1 && r.doIt.length === 1
+    && ['q', 'what', 'yes', 'cont', 'ok', 'upset'].every(k => !r[k].length) && held.some(h => /^docs\/playbooks\/export\.md item \d/.test(h)) && !held.some(h => /^Open /.test(h)) && !unopened.length && !both.length
+    && /^Runbooks that may fit: [^\n]*docs\/playbooks\/export\.md/m.test(m.text) && !/Closest runbook/.test(m.text) && (m.menu || []).includes('docs/playbooks/export.md')
+    && /docs\/playbooks\/export\.md/.test(exact.text) && /^Done when \(before answering/m.test(exact.text) && !/Runbooks that may fit/.test(exact.text),
+    'end/start: runbook-menu: a request no trigger routes gets a menu of the closest runbooks, not one guess; the runbook opened from it is held, one left unopened is not; "open one or say why none" is asked once a turn, never on a question, a short reply or an upset message; an exact route keeps its "Done when" at the start',
+    JSON.stringify({ r, held, unopened, m: m.text.slice(0, 400), menu: m.menu, exact: exact.text.slice(0, 300) }));
+}
 // REQ: note-linked under v2: a new note that links to nothing is held; one with a link, a [[wiki link]] or a "## Related"
 // reason is not, nor a starter document (docs/CHANGELOG.md). (the old engine's check, ported)
 {

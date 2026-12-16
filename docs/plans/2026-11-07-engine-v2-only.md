@@ -631,7 +631,13 @@ Not in 1e: merging selfcheck.mjs into the v2 self-test (Task 5); renaming hooks.
       Oversight's gates for (b), 2026-12-16: opened-share at least today's, false asks under about 10% of work turns;
       exact routes (menu codes, engine upgrade, runbook edit) keep their "Done when" list at the start; the ask is
       once a turn, never on a question or a short reply; one quick reviewer and the replay before and after.
-- [ ] Run `node tools/hooks/v2/selftest.mjs`. Expected: ALL PASS, menu and ask cases included.
+      As built 2026-12-16 (step b): start.mjs `menuFor` is the measured ranking (the replay now calls it: 47% recent,
+      55% older history); the menu replaces the "Closest runbook" line and is saved with the turn (`menu`), so the end
+      check holds a menu pick to the runbook it opened (chosen) and asks from the saved menu without ranking again
+      (end size unchanged, 3231). The ask is skipped on a question, a reply of 3 words or less, an upset turn, and a
+      short follow-up once a runbook is open. Trigger phrases still force their route until step (c) decides each
+      row. The replay after: only once a release with (b) reaches projects (STATUS Next, revert if below today's).
+- [x] Run `node tools/hooks/v2/selftest.mjs`. Expected: ALL PASS, menu and ask cases included (test "runbook-menu").
 
 ### Task 4: stop the pile-up
 **Files:** `tools/hooks/v2/selftest.mjs`, `tools/starter/runbooks/improvement-loop.md`

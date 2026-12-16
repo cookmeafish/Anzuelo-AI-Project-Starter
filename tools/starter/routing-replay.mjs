@@ -61,7 +61,9 @@ if (process.env.ROUTING_REPLAY_CHILD) {
       }
     }
   }
-  const { upsetIn } = await import(path.join(STARTER, 'tools/hooks/v2/start.mjs'));
+  const startMod = await import(path.join(STARTER, 'tools/hooks/v2/start.mjs')), { upsetIn } = startMod;
+  // (the engine's own menu when it has one (Task 3, step b), so the replay measures the shipped ranking; else the copy above)
+  const shipped = typeof startMod.menuFor === 'function' && !process.env.ROUTING_REPLAY_OWN_MENU ? p => startMod.menuFor(p, books).map(x => path.basename(x.file, '.md')) : null;
   const c = { turns: turns.length, work: 0, openedAny: 0, todayForced: 0, todayHint: 0, todayOpened: 0, menuOpened: 0, forcedNotOpened: 0, forcedNotInMenu: 0, asked: 0, askedAfterFilters: 0, questions: 0, short: 0 };
   const samples = { differ: [], asked: [], filtered: [] };
   // (the planned end check's filters: a resume or "continue" message, a question in any form, an upset message (its own
@@ -75,7 +77,7 @@ if (process.env.ROUTING_REPLAY_CHILD) {
     const p = t.prompt, opened = [...t.opened].filter(n => n !== '_fallback');
     let forced = null; try { forced = lib.route(p, books)?.name || null; } catch { }
     let near = null; if (!forced) try { const fl = closestRunbook(p, books.map(b => ({ name: b.name, file: b.file, triggers: b.triggers, fm: { summary: summaryOf(b) } })), coreRunbook)?.file; near = fl ? path.basename(fl, '.md') : null; } catch { }
-    const m = menu(p), today = forced || near, work = t.edits > 0 || t.tools >= 15;
+    const m = shipped ? shipped(p) : menu(p), today = forced || near, work = t.edits > 0 || t.tools >= 15;
     const question = /\?\s*$/.test(p.trim()), short = p.trim().split(/\s+/).length <= 3;
     if (forced) c.todayForced++; else if (near) c.todayHint++;
     if (question) c.questions++; if (short) c.short++;
