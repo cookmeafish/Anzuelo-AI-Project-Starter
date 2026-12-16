@@ -1,4 +1,4 @@
-# Session checklist (injected at session start and after compaction; full rules in AGENTS.md / CLAUDE.md)
+# Session checklist (reference only: the engine no longer injects this file; each session starts with how the engine works, and the full rules are in AGENTS.md / CLAUDE.md)
 
 1. ROUTE every message: hook hints + DIRECTORY.md → open the matched runbook THIS turn (or its skill), follow it in order, and name it in .cache/turn-notes.md ("Playbook: x.md"). Agents without hooks: `node tools/hooks/hooks.mjs begin "<request>"` first.
 2. A new kind of task → do it, then leave a runbook + a check behind (runbook-create). A miss while following a runbook → write the lesson into it. Unused ones get curated (skill-curate).

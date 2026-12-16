@@ -482,6 +482,10 @@ Steps, each its own commit, each with v2, the old suite, the audit and the trial
       - Checking each commit of a reorder: a scratch clone checked out detached fails 7 of the old suite's `.anzuelo`
         upgrade tests (they pull from a branch); the released e910e197a fails the same way. Check out on a branch
         (now a step in tools/starter/runbooks/improvement-loop.md).
+      - A test that copies the starter into a project (the upgrade's "edited file not asked about again") fails in a
+        worktree with uncommitted engine edits: the copy's engine matches no starter commit, so it reads as unknown
+        origin. Judge it on the committed state (a scratch clone with the diff committed), not the dirty worktree
+        (1e-1b, 2026-12-16).
 - [x] 1e-1b The test suites: the old suite's v1 branches (about 50 sites) and its 68 retired scenarios with
       tools/starter/reviews/v2-retired.txt; the v2 self-test's remaining pins. No behavior changes.
       Done 2026-12-16: the 68 retired tests are gone (no name from the list is left in selfcheck.mjs), with the code
@@ -492,8 +496,16 @@ Steps, each its own commit, each with v2, the old suite, the audit and the trial
       is ignored, so they stay; its timing check now looks for the stop call, not the env pin. Old suite: 1683 counted
       (1684 before; the one gone is the retired-list check). A test that copies the starter fails in a worktree with
       uncommitted engine edits (its engine matches no commit), and passes once committed (proven in a scratch clone).
-- [ ] 1e-2 Words (small). AGENTS.md rule text stops advertising `"engine": "v1"` (and `CLAUDE.md` with it);
+- [x] 1e-2 Words (small). AGENTS.md rule text stops advertising `"engine": "v1"` (and `CLAUDE.md` with it);
       docs/playbooks/engine.md and the docs that link session-checklist.md drop those mentions. The D1 grep is empty.
+      Done 2026-12-16, smaller than planned: 1e-1a already took the `"engine": "v1"` sentence out of AGENTS.md (the
+      CLAUDE.md twin follows at sync), and engine.md names the old engine nowhere (only the v2 self-test's path). The
+      one misleading text left: DIRECTORY.md's row, generated from session-checklist.md's heading, said the file is
+      "injected at session start and after compaction"; nothing has read it since 1e-1a (v2 shows V2_SESSION). Its
+      heading now says it is reference only. Parity (rule 16): nothing removed; the file's items stay word for word
+      until 1e-3. The D1 grep is not empty yet and can't be before 1e-3: what it still finds is session-checklist.md,
+      shadow.mjs and v2shadow (the 3 files that wait on the owner's OK), the v2 self-test's two pins that prove an old
+      setting is ignored, one comment in hooks-main.mjs, and STATUS history.
 - [ ] 1e-3 The upgrade removes what the starter no longer ships (data safety; oversight puts it to the owner before
       it runs; rule 16, user-visible).
       Removed from a user's project, each after a backup, nothing else:
