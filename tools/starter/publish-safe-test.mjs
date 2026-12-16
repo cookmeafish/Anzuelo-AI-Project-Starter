@@ -69,10 +69,10 @@ const guard = (cwd, ...a) => spawnSync(process.execPath, [path.join(STARTER, 'to
 const shown = [];
 
 try {
-  // 0. the setting: every project starts publishable; both engines store the request in full
+  // 0. the setting: every project starts publishable; the engine stores the request in full
   const defaults = JSON.parse(fs.readFileSync(path.join(STARTER, 'tools/hooks/defaults.json'), 'utf8'));
   report(defaults.publishable === true, 'publish-safe: "publishable" defaults to true in the engine defaults', JSON.stringify({ publishable: defaults.publishable }));
-  report(/appendHistory\([^\n]*said: String\(x\.prompt\)/.test(fs.readFileSync(path.join(STARTER, 'tools/hooks/hooks-main.mjs'), 'utf8')), 'publish-safe: the old engine (v1) stores the request in full ("said") too, so its quote check is on', '');
+  report(/said: String\(userWordsOf\(a\.heard \|\| ''\)\)\.slice\(0, 8000\)/.test(fs.readFileSync(path.join(STARTER, 'tools/hooks/v2/end.mjs'), 'utf8')), 'publish-safe: the engine (v2/end.mjs) stores the request in full ("said"), so its quote check is on', '');
 
   // 1. leaks caught: the 4 kinds, a file name and the commit message
   const bad = fixture('bad'), r1 = check({ root: bad, staged: true, message: `tune ${ITEMS[0]}` }); shown.push(r1.text);

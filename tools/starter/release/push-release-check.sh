@@ -6,7 +6,7 @@ export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@example.com GIT_COMMITTER_NAME=t GIT
 g() { git -c user.name=t -c user.email=t@example.com "$@"; }
 setup() { rm -rf "$T/remote.git" "$T/main" "$T/work" "$HOME/.anzuelo-frozen/rel-$1"
   git init -q --bare "$T/remote.git"; g clone -q "$T/remote.git" "$T/main" 2>/dev/null; cd "$T/main"; mkdir -p tools/hooks tools/starter/reviews docs/plans
-  echo '{}' > tools/hooks/engine-proof.json; for f in v2-untested v2-retired; do echo x > tools/starter/reviews/$f.txt; done; echo a > code.mjs
+  echo '{}' > tools/hooks/engine-proof.json; echo x > tools/starter/reviews/v2-untested.txt; echo a > code.mjs
   g add -A; g commit -qm start; git push -q origin HEAD:main 2>/dev/null; git branch -q -M main
   g clone -q "$T/main" "$T/work" 2>/dev/null; g clone -q "$T/main" "$HOME/.anzuelo-frozen/rel-$1" 2>/dev/null
   cd "$HOME/.anzuelo-frozen/rel-$1"; echo b > code.mjs; g commit -qam "engine change"; echo '{"commit":"x"}' > tools/hooks/engine-proof.json; }

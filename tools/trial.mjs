@@ -252,7 +252,7 @@ for (const [name, s] of Object.entries(SAMPLES)) {
   {
     const v2files = fs.readdirSync(path.join(STARTER, 'tools/hooks/v2')).filter(f => f.endsWith('.mjs'));
     const missing = v2files.filter(f => !fs.existsSync(path.join(dir, 'tools/hooks/v2', f)));
-    const p = spawnSync(process.execPath, [path.join(dir, 'tools/hooks/hooks.mjs'), 'prompt'], { cwd: dir, encoding: 'utf8', input: JSON.stringify({ prompt: 'add a recipe card', session_id: 'trial-v2-load' }), env: { ...process.env, STARTER_ENGINE: 'v2' } });
+    const p = spawnSync(process.execPath, [path.join(dir, 'tools/hooks/hooks.mjs'), 'prompt'], { cwd: dir, encoding: 'utf8', input: JSON.stringify({ prompt: 'add a recipe card', session_id: 'trial-v2-load' }) });
     check(name, 'an upgrade installs engine v2 in a project made before it, and its prompt hook loads',
       !missing.length && !/\[hooks v2 \w+\] error/.test(p.stderr || ''), missing.length ? `missing: ${missing.join(', ')}` : (p.stderr || '').slice(0, 300));
   }

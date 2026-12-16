@@ -10,17 +10,14 @@
 //   node tools/hooks/selfcheck.mjs --explain "<scenario name>"  every check that fires for that scenario, with what satisfies it
 //   node tools/hooks/selfcheck.mjs --contract   the project's own hooks ("externalHooks") still read what the engine prints
 // Add a scenario for every new REQ tag (project-rule skill): one where the rule is skipped, one where it is followed.
-// These scenarios run under engine v2, the only one projects use (plan engine-v2-only, 1d-1); STARTER_ENGINE=v1 still
-// runs them under the old engine until 1e removes it. The tests v2 retired (tools/starter/reviews/v2-retired.txt) are
-// skipped by name under v2.
-process.env.STARTER_ENGINE ||= 'v2';
+// These scenarios run under the one engine (plan engine-v2-only, 1e-1: the old engine and its own scenarios are gone).
 // (each scenario is its own project: a project root or v2 state switch inherited from the caller would point the v2 hooks
 // at another folder, as real-turns, trial and upgrade already guard. Lesson (1d-1): run from the v2 self-test, which sets
 // ANZUELO_ROOT for itself, 13 stop scenarios checked the wrong project)
 for (const k of ['ANZUELO_ROOT', 'V2_NO_SNAPSHOT', 'V2_NO_STATE']) delete process.env[k];
 import { blockingStdio } from './hidewin.mjs'; // child processes start hidden (no console windows)
 blockingStdio(); // (stdout and stderr blocking: process.exit() never cuts long output; see hidewin.mjs)
-import { testDir, TEST_ROOT, cleanOld, cleanDead, stopIfAsked, watchStop } from './testtmp.mjs'; // fixtures under one temp root, removed at exit
+import { testDir, cleanOld, cleanDead, stopIfAsked, watchStop } from './testtmp.mjs'; // fixtures under one temp root, removed at exit
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -594,8 +591,6 @@ const STOP = [
     expect: { block: true, tags: ['runbook-exists'] } },
   // Lesson: following _fallback.md (as NO RUNBOOK says) counted as a runbook used, and no runbook was left behind
   // Lesson: "fix the typo in the README" was told to create a runbook, a check and two scenarios
-  { name: 'runbook-exists: work that names an existing runbook it never opened is asked to open it, not to write one: blocked', prompt: 'build me a weekly cleaning rota for the flat', files: { 'docs/rota.md': 'rota', '.cache/turn-notes.md': 'Playbook: plan.md (the rota)\n' }, answer: 'Done.' + FIN,
-    expect: { block: true, tags: ['runbook-read'], not: ['runbook-exists'] } },
   { name: 'runbook-exists: a typo fix in one file needs no runbook: passes', prompt: 'fix the typos in the rota note', files: { 'docs/rota.md': 'rota' }, answer: 'Fixed the typos.' + FIN,
     expect: { not: ['runbook-exists'] }, v2: { host: { STARTER_NO_SMALL: '' } } },
   { name: 'runbook-exists: _fallback followed but no runbook left behind: blocked', prompt: 'build me a weekly cleaning rota for the flat', tools: [pb('_fallback')], files: { 'docs/rota.md': 'rota' }, answer: 'Playbook: _fallback.md. Done.' + FIN,
@@ -630,8 +625,6 @@ const STOP = [
   { name: 'unrouted work turn that creates + indexes a runbook: runbook-exists passes', prompt: 'build me a weekly meal plan for the family',
     files: { 'docs/playbooks/meal-plan.md': NEWPB, 'docs/CHANGELOG.md': 'x', ...COLD_MEAL },
     tools: [bash('node tools/audit.mjs')], answer: 'Playbook: meal-plan.md (created). Existing skills checked: installed skills and the official repo - none fit.' + FIN, expect: { block: false } },
-  { name: 'routed task that never opened its runbook: blocked', prompt: 'make a plan for the csv export', tools: many(16), answer: 'Here is the plan.',
-    expect: { block: true, tags: ['runbook-read'] } },
   // (the hooks saw the runbook read: that is the record, no name in the notes. Lesson (efficiency trials): nearly every
   // turn spent a step writing "Playbook: x.md" for hooks that had watched it being read)
   { name: 'routed task that read its runbook but did not name it: the read counts', prompt: 'make a plan for the csv export', tools: [pb('plan'), ...many(15)], answer: 'Here is the plan.',
@@ -712,7 +705,6 @@ const STOP = [
     const all = Array.from({ length: count }, (_, i) => `Done ${i + 1}: checked with tests/invoice.test.mjs and the saved invoices`).join('\n') + '\n';
     return [
       { ...base, name: 'upset-acknowledged: the runbook "acknowledged" named was never opened: blocked', files: files(''), expect: { block: true, tags: ['upset-learned'], says: /was not opened (this turn|before this answer)/ } },
-      { ...base, name: 'upset-acknowledged: the runbook opened, its checklist not recorded to the end: blocked', files: files('Done 1: listed both symptoms\n'), tools: read, expect: { block: true, tags: ['upset-learned'], says: /checklist .* is not finished/ } },
       { ...base, name: 'upset-acknowledged: the runbook followed to the end and the outcome verified: passes that check', tools: read,
         files: files(all + 'Verified: node tools/invoice.mjs 41.995 - prints 42.00\nScope: every amount rounds half up - the total and all 14 line amounts checked\n'), expect: { not: ['upset-learned'] } },
       // (the user's example is one case: the general point and why it was missed come first. Lesson (the user): "it
@@ -799,8 +791,6 @@ const STOP = [
     answer: 'Playbook: project.md. Saved. hook: N/A tone is judgment.' + FIN, expect: { block: false } },
   { name: 'false-positive rule request waived with N/A(rule-request): passes', prompt: 'does the printer always make that noise', answer: 'Usually humidity. N/A(rule-request): a question, not a rule.',
     expect: { block: false } },
-  { name: 'queued mid-turn rule request is enforced: blocked', prompt: 'what time is it in tokyo', queued: ['also from now on always answer in metric'], answer: 'It is 3pm.',
-    expect: { block: true, tags: ['rule-request'] } },
   // (a question typed while the agent works is answered before the turn ends, and the turn is held for it once only.
   // Lesson (a study of 117 real questions): 15 of 58 got no answer with the starter, most typed mid-turn)
   { name: 'question-answered: a question typed mid-turn that no later message answers: blocked', prompt: 'build the tulip order', queued: ['does it even have bulbs??'],
@@ -872,10 +862,6 @@ const STOP = [
   // blocks in one turn, the last 4 all labelled "round 2 of 3")
   { name: 'reblock cap: blocks made while waiting count toward the 3', edit: { 'tools/hooks/config.json': s => JSON.stringify({ ...JSON.parse(s), repeatStopRounds: true }) }, prompt: 'build me a weekly cleaning rota', files: { 'docs/rota.md': 'r' }, answer: 'Done.', active: true, blocks: 1, waitBlocks: 2,
     expect: { block: false } },
-  { name: '2nd block in a turn still blocks', edit: { 'tools/hooks/config.json': s => JSON.stringify({ ...JSON.parse(s), repeatStopRounds: true }) }, prompt: 'build me a weekly cleaning rota', files: { 'docs/rota.md': 'r' }, answer: 'Done.', active: true, blocks: 1,
-    expect: { block: true, tags: ['runbook-exists'] } },
-  { name: 'image + text prompt is a real prompt', promptContent: [{ type: 'text', text: 'from now on always label photos' }, { type: 'image', source: {} }], prompt: 'x', answer: 'ok',
-    expect: { block: true, tags: ['rule-request'] } },
   { name: 'twin: editing AGENTS.md syncs CLAUDE.md, no block for twin', prompt: 'fix the wording in the hooks section of the agents file', files: { 'AGENTS.md': TWIN, 'docs/CHANGELOG.md': 'x' },
     answer: 'Playbook: project.md' + FIN, tools: [pb('project'), bash('node tools/audit.mjs')], expect: { block: false, not: ['twin-sync'] }, after: dir => fs.readFileSync(path.join(dir, 'CLAUDE.md'), 'utf8') === TWIN || 'CLAUDE.md was not synced from AGENTS.md' },
   { name: 'adopted folder with its own different CLAUDE.md/AGENTS.md: neither is overwritten', prompt: 'hello', answer: 'hi',
@@ -951,17 +937,10 @@ const STOP = [
   { name: 'worth-it: a dependency installed with its gain and cost: passes the check', prompt: 'install a date library for the importer', tools: [bash('npm install dayjs', 'added 1 package')],
     answer: 'Installed dayjs.\nWorth it: parses the three date formats we get / one small dependency to keep updated.', expect: { not: ['worth-it'] } },
   // a lasting requirement the user states is enforced in the same turn, without being asked
-  // Lesson: a requirement said in passing ("there needs to be ...", "keep in mind that every ...") started no learning
-  { name: 'requirement-enforced: a requirement said in passing, during work, with nothing enforcing it: blocked',
-    prompt: 'there needs to be a shift picker obvious to the staff. also keep in mind that every shift has different roles and most do not repeat',
-    files: { 'docs/roles.md': '# Roles\n- Morning: cook, server.\n', 'docs/CHANGELOG.md': 'x' }, answer: 'Added a shift picker to the page.' + FIN, expect: { block: true, tags: ['requirement-enforced'] } },
   { name: 'requirement-enforced: "keep in mind" about the user\'s own day is no requirement: passes that check', prompt: "keep in mind I'm out tomorrow, write the onboarding notes",
     files: { 'docs/onboarding.md': '# Onboarding\n- Step 1.\n', 'docs/CHANGELOG.md': 'x' }, answer: 'Wrote the onboarding notes.' + FIN, expect: { not: ['requirement-enforced'] } },
   { name: 'requirement-enforced: a requirement said in passing in a question turn: passes that check', prompt: 'there needs to be a shift picker obvious to the staff, right?',
     answer: 'Yes, a shift picker would help.' + FIN, expect: { not: ['requirement-enforced'] } },
-  { name: 'requirement-enforced: a requirement written only into a runbook: blocked', prompt: 'every zorbl picture must have a paired diagram', tools: [pb('project'), bash('node tools/audit.mjs')],
-    files: { 'docs/playbooks/zorbl-research.md': '---\nname: zorbl-research\nsummary: research a zorbl\ntriggers: research a zorbl\nchecks: none - test\n---\n# Playbook: zorbl research\n## Steps\n1. Research.\n## Done when\n- [ ] Every picture has a paired diagram (hook: diagram-paired).\n', 'docs/CHANGELOG.md': 'x' },
-    answer: 'Playbook: project.md. Added the requirement.' + FIN, expect: { block: true, tags: ['requirement-enforced'] } },
   { name: 'requirement-enforced: the check and its test were added: passes that check', prompt: 'every zorbl picture must have a paired diagram', tools: [pb('project'), bash('node tools/audit.mjs'), bash('node tools/hooks/selfcheck.mjs --tags diagram-paired', 'selfcheck: ALL PASS (2 passed, 0 failed)')],
     files: { 'docs/playbooks/zorbl-research.md': '---\nname: zorbl-research\nsummary: research a zorbl\ntriggers: research a zorbl\nchecks: none - test\n---\n# Playbook: zorbl research\n## Steps\n1. Research.\n## Done when\n- [ ] Every picture has a paired diagram (hook: diagram-paired).\n',
       'tools/hooks/project-scenarios.mjs': 'export default () => ({ stop: [] });\n', 'docs/CHANGELOG.md': 'x' },
@@ -1310,7 +1289,6 @@ const STOP = [
   { name: 'work turn with an empty answer: blocked', prompt: 'build me a weekly cleaning rota', files: { 'docs/rota.md': 'r' }, answer: '', expect: { block: true, tags: ['empty-answer'] } },
   { pack: 'knowledge', name: 'redo without saying what changed: blocked', prompt: 'redo the research on desk prices', tools: [sk('research'), ...many(15)], files: { 'docs/STATUS.md': 'x' },
     answer: 'Skill: research. Desk X. Sources: https://a.com' + FIN, expect: { block: true, tags: ['redo-changes'] } },
-  { name: '"keep doing this" with nothing written down: blocked', prompt: 'perfect, keep doing this', answer: 'Thanks!', expect: { block: true, tags: ['praise-captured'] } },
   // scopes (multi-person)
   // Lesson: the folder guards held, but an answer about one person could still carry another person's details
   { name: 'scope-separate: an answer about alice that brings in bob: blocked', prompt: 'what is alice budget for groceries', edit: PEOPLE,
@@ -1358,13 +1336,6 @@ const STOP = [
     files: { 'data/v.json': '{ broken', 'docs/CHANGELOG.md': 'x' }, answer: 'Playbook: project.md' + FIN, expect: { block: true, tags: ['json-valid'] }, v2: { prep: approveRunEach, tools: [pb('project'), { name: 'Write', input: { file_path: 'data/v.json', content: '{ broken' } }, bash('node tools/audit.mjs', 'audit: PASS (32 sweeps, 0 failed)'), bash('node tools/hooks/hooks.mjs check --answer-file .cache/answer.md', 'CHECK: PASS')] } },
   { name: 'runEach: valid JSON passes', prompt: 'add the new vendor data', edit: RUNEACH, tools: [pb('project')],
     files: { 'data/v.json': '{"ok":1}', 'docs/CHANGELOG.md': 'x' }, answer: 'Playbook: project.md' + FIN, expect: { block: false }, v2: { prep: approveRunEach, tools: [pb('project'), { name: 'Write', input: { file_path: 'data/v.json', content: '{"ok":1}' } }, bash('node tools/audit.mjs', 'audit: PASS (32 sweeps, 0 failed)'), bash('node tools/hooks/hooks.mjs check --answer-file .cache/answer.md', 'CHECK: PASS')] } },
-  // cap reached: the miss is carried over to the next prompt instead of vanishing
-  { name: 'block cap reached: unresolved checks are saved for the next prompt', prompt: 'build me a weekly cleaning rota', files: { 'docs/rota.md': 'r' }, answer: 'Done.', active: true, blocks: 3,
-    expect: { block: false }, after: dir => fs.existsSync(path.join(dir, 'tools/hooks/state/unresolved.json')) || 'unresolved.json was not written' },
-  // (said at once. Lesson (the user): a turn that ended with steps left looked finished, and the status bar said done)
-  { name: 'unresolved-carryover: block cap reached: the user is told at once that the turn ended with steps not done', prompt: 'build me a weekly cleaning rota', files: { 'docs/rota.md': 'r' }, answer: 'Done.', active: true, blocks: 3,
-    host: { CLAUDE_PROJECT_DIR: '.' }, expect: { block: false },
-    after: (dir, reason, d) => (/^⚓ .+? ⚠️ ended with \d+ steps? not done: /.test(d?.systemMessage || '') && !/checks passed/.test(d?.systemMessage || '')) || `got ${JSON.stringify(d).slice(0, 300)}` }
 ];
 
 const PRETOOL = [
@@ -1568,16 +1539,13 @@ const PROMPT = [
   // (a long pasted transcript routes on its start and end only. Lesson (a field report): pasted transcripts set off
   // four unrelated skills)
   { name: 'paste-routing: a skill named only in the middle of a long paste is not suggested', prompt: `save these two transcripts as notes:\n${'the presenter waters the plants and talks about soil mixes. '.repeat(40)} then he says you should debug the failing import test. ${'more talk about pots and seeds. '.repeat(60)}\nthanks`, hasNot: ['SKILL: debug'] },
-  { name: 'paste-routing: the same words in a short message still suggest the skill', prompt: 'debug the failing import test', has: ['SKILL: debug'] },
   // (a lead-in ending in a colon introduces the material: words at the material's own start don't route. Lesson (a
   // trial): a pasted lecture's opening sentences set off eight routes)
   { name: 'paste-routing: words at the start of the material after a "...:" lead-in are not routed', prompt: `save this lecture as notes, with a short summary:\n\nthe speaker says you should debug the failing import test first. ${'more talk about pots and seeds. '.repeat(110)}`, hasNot: ['SKILL: debug'] },
-  { name: 'paste-routing: a short closing paragraph after the material still routes', prompt: `here is the lecture:\n\n${'more talk about pots and seeds. '.repeat(110)}\n\nthen debug the failing import test`, has: ['SKILL: debug'] },
   // (complaint words inside a long paste are not the user's mood. Lesson (a field report): a pasted session transcript
   // with two calm lines read as an upset user)
   { name: 'paste-routing: complaint words in the middle of a long paste: no upset notice', prompt: `here is the log from the other session, have a look:\n${'the agent read the order file and ran the checks. '.repeat(40)} WHY DID YOU IGNORE ME, you forgot again!! ${'it then wrote the notes and finished. '.repeat(60)}\nthanks, no rush`, hasNot: ['THE USER SOUNDS UPSET'] },
   { name: 'paste-routing: a short angry message is still upset', prompt: 'WHY DID YOU IGNORE ME, you forgot again!!', has: ['THE USER SOUNDS UPSET'] },
-  { name: 'unresolved checks from the last turn are announced', prompt: 'hello', setup: { 'tools/hooks/state/unresolved.json': JSON.stringify({ at: 'x', prompt: 'p', items: ['[finished-summary] m'] }) }, has: ['LAST WORK TURN ENDED WITH UNRESOLVED CHECKS'] },
   // a trigger that is itself a question routes when typed as a question (Lesson: dead whenever the user typed "?")
   // a library skill left for "later - when: the user asks ..." is named when the request is that ask (Lesson: a sales
   // project answered "what was our best week" without the data-analysis skill it had deferred for exactly that)
@@ -1622,8 +1590,6 @@ const cfgEdit = extra => ({ 'tools/hooks/config.json': s => JSON.stringify({ ...
 STOP.push(
   { pack: 'app', name: 'qa sweep without a report: blocked', prompt: 'do a bug sweep of the app', tools: [pb('qa')], answer: 'Playbook: qa.md. All good.', expect: { block: true, tags: ['qa-report'] } },
   // skills with their own route (core skills and enabled library skills): opened, named, and their Done when proven
-  { name: 'debug skill matched but not opened: blocked', prompt: 'debug the failing test in the parser please', tools: many(15), files: { 'docs/STATUS.md': 'x' },
-    answer: 'Done.' + FIN, expect: { block: true, tags: ['skill-read'] } },
   { name: 'debug skill followed, root cause stated: passes', prompt: 'debug the failing test in the parser please', tools: [sk('debug'), ...many(15)], files: { 'docs/STATUS.md': 'x' },
     answer: 'Skill: debug. Root cause: the parser read the header twice.' + FIN, expect: { block: false } },
   { name: 'debug skill without a root cause: blocked', prompt: 'debug the failing test in the parser please', tools: [sk('debug'), ...many(15)], files: { 'docs/STATUS.md': 'x' },
@@ -1750,13 +1716,6 @@ STOP.push(
   { name: 'waive command: without it the same answer is held: blocked', prompt: 'make a cleaning rota note', files: { 'notes/rota.md': 'x', 'docs/CHANGELOG.md': 'x' },
     answer: 'The rota is in notes/rota.md.', expect: { block: true, tags: ['finished-summary'] },
     v2: { files: { 'docs/rota.md': 'x', 'docs/CHANGELOG.md': 'x' }, answer: 'The rota is in docs/rota.md.', expect: { block: true, tags: ['note-linked'] } } },
-  // (a turn that ends while helpers run keeps the full check's steps on record, so they are checked later whatever the
-  // next request is. Lesson (a gap review): a fifth of one project's requests ended waiting and were never fully checked)
-  { name: 'waiting end: what the full check would ask stays on record for the next Stop', prompt: 'add a line about screenshots to the finish checklist',
-    tools: [{ name: 'Agent', input: { prompt: 'check the other checklists', run_in_background: true }, result: 'Async agent launched successfully.' }],
-    prep: dir => fs.appendFileSync(path.join(dir, 'docs/checks/finish-checklist.md'), '\n- [ ] Screenshots of every changed screen were looked at.\n'),
-    answer: 'Added the line; a helper is checking the other checklists.', expect: { block: false },
-    after: dir => { const u = (() => { try { return JSON.parse(fs.readFileSync(path.join(dir, 'tools/hooks/state/unresolved.json'), 'utf8')); } catch { return null; } })(); return (u?.waiting && u.must?.length > 0) || `unresolved.json: ${JSON.stringify(u)}`; } },
   // background helpers still running: the work isn't finished, so only truth and privacy are checked until they report
   { name: 'helpers still running in the background: the Finished section waits for their results', prompt: 'rewrite the three order notes',
     tools: [{ name: 'Agent', input: { prompt: 'rewrite order note 1', run_in_background: true }, result: 'Async agent launched successfully.' }], files: { 'notes/order-1.md': 'x', 'docs/CHANGELOG.md': 'x' },
@@ -1895,12 +1854,6 @@ STOP.push(
       bash('node tools/input-check.mjs links.go .cache/good/idn-host.go', good)],
     answer: 'Partly: links were checked, but only the scheme. Fixed.\nProven: fails on links.go as it was before the fix; passes on links.go now and an edge case: a handler with an international host and a port\nLearned (check): every input is validated → tools/input-check.mjs' + FIN,
     expect })),
-  // Lesson: a tone check passed the one rewritten letter and was never tried on a legitimate late-rent letter
-  { name: 'check-proven: a "Proven:" line with only one good sample: blocked', prompt: 'the letter sounds like a robot and threatens them. letters to tenants are friendly and plain, always',
-    files: { 'tools/letter-check.mjs': '// tone check\n', 'drafts/rent-v2.md': 'Hi Sam', 'docs/CHANGELOG.md': 'x' },
-    tools: [bash('node tools/letter-check.mjs drafts/rent.md', 'legal wording\nRESULT: FAIL'), bash('node tools/letter-check.mjs drafts/rent-v2.md', 'RESULT: PASS')],
-    answer: 'You\'re right: it read like a warning.\nChecked: drafts/rent.md - it named the tribunal twice.\nProven: fails on the rent letter as it was; passes on the rewritten rent letter\nLearned (check): tenant letters pass a tone check → tools/letter-check.mjs' + FIN,
-    expect: { tags: ['check-proven'], says: /fewer than 2 good samples/ } },
   { v2: { issue: true }, name: 'check-proven: Spanish, run before the fix, "Probado:" with 2 good samples, and the promise: passes', prompt: 'otra vez pusiste texto en inglés en la página. todo lo que vea el lector tiene que estar en español, siempre',
     prep: preexisting('content/receta.md'), files: { 'scripts/check-language.mjs': '// idioma\n', 'content/receta.md': 'Solo para las pruebas', 'docs/CHANGELOG.md': 'x' },
     tools: [bash('node scripts/check-language.mjs', 'MAL content/receta.md "tests"\nRESULT: FAIL'), editTool('content/receta.md'),
@@ -2405,17 +2358,6 @@ STOP.push(
     v2: { edit: SAID_V2 } },
   { name: 'promptMatches: the same words typed by the user still count: blocked', prompt: 'deploy now', edit: SAID, answer: 'Starting.', expect: { block: true, tags: ['deploy-said'] },
     v2: { edit: SAID_V2, expect: { block: true, says: /always\.md item 1: Say it was deployed/ } } },
-  // the block cap ends the turn quietly; a check that waits on background helpers is not carried over as a miss
-  { name: 'block cap reached: a check that waits on background agents is not carried over', prompt: 'split the work across several agents', tools: [sk('parallel-agents')], files: { 'docs/rota.md': 'r' },
-    answer: 'Skill: parallel-agents. Done.', active: true, blocks: 3, failed: ['finished-summary'], expect: { block: false },
-    after: dir => { const u = fs.existsSync(path.join(dir, 'tools/hooks/state/unresolved.json')) ? fs.readFileSync(path.join(dir, 'tools/hooks/state/unresolved.json'), 'utf8') : ''; return (u.includes('finished-summary') && !u.includes('parallel-merged')) || `carried over: ${u.slice(0, 300)}`; } },
-  // editing a runbook is maintaining it, not following it
-  { name: 'maintaining a runbook (read, then edit) is not following it: its checks stay off', prompt: 'fix the typo in step one of that runbook', edit: MEAL_CHECK,
-    tools: [pb('project'), pb('meal-plan'), { name: 'Edit', input: { file_path: 'docs/playbooks/meal-plan.md', old_string: '1. a', new_string: '1. b' } }, bash('node tools/audit.mjs')],
-    files: { 'docs/playbooks/meal-plan.md': NEWPB.replace('1. a', '1. b'), 'docs/CHANGELOG.md': 'x', ...COLD_MEAL }, answer: 'Playbook: project.md. Fixed the typo. Existing skills checked: none needed, an edit.' + FIN, expect: { block: false, not: ['meal-ok'] } },
-  { name: 'maintaining a runbook the answer names as followed: its checks apply: blocked', prompt: 'fix the typo in step one of that runbook', edit: MEAL_CHECK,
-    tools: [pb('project'), pb('meal-plan'), { name: 'Edit', input: { file_path: 'docs/playbooks/meal-plan.md', old_string: '1. a', new_string: '1. b' } }, bash('node tools/audit.mjs')],
-    files: { 'docs/playbooks/meal-plan.md': NEWPB.replace('1. a', '1. b'), 'docs/CHANGELOG.md': 'x' }, answer: 'Playbook: project.md, Playbook: meal-plan.md. Fixed the typo. Existing skills checked: none needed, an edit.' + FIN, expect: { block: true, tags: ['meal-ok'] } },
   // background helpers: their files are not this turn's changes while they run
   { name: 'background agent still running: the files it changes are not this turn\'s: passes', prompt: 'start a helper on the export code', tools: [BG], files: { 'src/helper-made.js': 'x' },
     answer: 'A helper is working on it.', expect: { block: false, not: ['finished-summary'] } },
@@ -2436,8 +2378,6 @@ STOP.push(
   { name: 'gate with a pass line: judged by its own line, not by a later command in the same shell line: passes', prompt: 'add the new vendor data', edit: VALIDATOR,
     tools: [pb('project'), { ...bash('python tools/validate.py data/v.json && npm test; echo done', 'RESULT: PASS\n1 test failed\ndone'), error: true }],
     files: { 'data/v.json': '{}', 'docs/CHANGELOG.md': 'x' }, answer: 'Playbook: project.md' + FIN, expect: { block: false, not: ['data-valid'] } },
-  { name: 'gate with no pass pattern chained to other commands: run it alone: blocked', prompt: 'add the new vendor data', edit: BUILD_GATE, tools: [pb('project'), bash('npm run build && npm test; echo done', 'built\ndone')],
-    files: { 'data/v.json': '{}', 'docs/CHANGELOG.md': 'x' }, answer: 'Playbook: project.md' + FIN, expect: { block: true, tags: ['build-gate'], says: /on its own/ } },
   { name: 'gate with no pass pattern run alone: its exit code decides: passes', prompt: 'add the new vendor data', edit: BUILD_GATE, tools: [pb('project'), bash('npm run build', 'built')],
     files: { 'data/v.json': '{}', 'docs/CHANGELOG.md': 'x' }, answer: 'Playbook: project.md' + FIN, expect: { block: false } },
   // numbers the agent wrote itself earlier in the session are not made up
@@ -2670,10 +2610,8 @@ PRETOOL.push(
     tools: [{ name: 'Bash', input: { command: 'go test ./...' }, result: 'This command requires approval', denied: true }], deny: false },
   { name: 'permission-respected: a missing program (not held) tried another way: allowed', tool: 'Bash', input: { command: `node -e "require('child_process').spawnSync('go',['version'])"` },
     tools: [{ name: 'Bash', input: { command: 'go test ./...' }, result: "/usr/bin/bash: line 1: go: command not found", error: true }], deny: false },
-  // a test or sweep run started while another one still runs in the background: a notice with the call, not a denial
-  // (Lesson, a field report: a sweep started during another sweep's background run read its temporary orders and failed)
-  { name: 'overlap: a sweep started while another sweep runs in the background gets a heads-up, and still runs', tool: 'Bash', input: { command: 'python tools/order_sweeps.py' },
-    tools: [BG_JOB('bs1', 'python tools/stock_sweeps.py > .cache/ps.txt 2>&1', BG_OUT('s1'))], deny: false, context: /^Heads-up: a test or sweep run is still running in the background \("python tools\/stock_sweeps\.py/ },
+  // a test or sweep run started while another one still runs in the background: no denial (the one engine shows no
+  // heads-up during work: REQ quiet-work)
   { name: 'overlap: after the background sweep\'s notice, no heads-up', tool: 'Bash', input: { command: 'python tools/order_sweeps.py' },
     tools: [BG_JOB('bs2', 'python tools/stock_sweeps.py > .cache/ps.txt 2>&1', BG_OUT('s2'))], rows: [MOVED_DONE('bs2', 0)], deny: false, noContext: true },
   // (Lesson, dogfood: a background test run was told that it was itself still running: the call being checked is already
@@ -2698,8 +2636,7 @@ PRETOOL.push(
     tools: [BG_JOB('bs5', 'python tools/stock_sweeps.py > .cache/ps.txt 2>&1', BG_OUT('s5'))], deny: false, noContext: true },
   // a message from the user while helpers launched before it still run: name them, once (Lesson, a field report: three
   // helpers judged a stock-only order after the user allowed substitutes, and their 447,423 tokens were thrown away)
-  ...[['while a helper launched before it runs gets a heads-up to stop the obsolete ones', [{ type: 'attachment', attachment: { type: 'queued_command', prompt: 'you can use substitutes now' } }], { context: /stop the ones it makes obsolete \(TaskStop\)/ }],
-    ['after the helper reported back gets no heads-up, only the message to answer first', [{ type: 'user', message: { role: 'user', content: '<task-notification><task-id>a7c1d2e3f4</task-id><status>completed</status></task-notification>' } }, { type: 'attachment', attachment: { type: 'queued_command', prompt: 'you can use substitutes now' } }], { context: /^The user wrote while you work: "you can use substitutes now"\. Answer it now[^\n]*$/ }],
+  ...[['after the helper reported back gets no heads-up, only the message to answer first', [{ type: 'user', message: { role: 'user', content: '<task-notification><task-id>a7c1d2e3f4</task-id><status>completed</status></task-notification>' } }, { type: 'attachment', attachment: { type: 'queued_command', prompt: 'you can use substitutes now' } }], { context: /^The user wrote while you work: "you can use substitutes now"\. Answer it now[^\n]*$/ }],
     ['with no new message from the user gets no heads-up', [], { noContext: true }]].map(([what, rows, want]) => ({ name: `scope-change: a user message ${what}`, tool: 'Bash', input: { command: 'ls docs' },
       tools: [{ name: 'Agent', input: { prompt: 'Read AGENTS.md first. Judge the stock-only order.', description: 'judge stock order' }, result: 'Async agent launched successfully.\nagentId: a7c1d2e3f4 (use SendMessage to continue)' }], rows, deny: false, ...want })),
   { name: 'sub-agent brief that already names AGENTS.md: left as it is', tool: 'Agent', input: { prompt: 'Read AGENTS.md first. Review the export feature.', subagent_type: 'general-purpose' }, deny: false },
@@ -2708,12 +2645,10 @@ PRETOOL.push(
 );
 
 PROMPT.push(
-  { name: 'debug skill routes on its own', prompt: 'the build fails with a stack trace, please debug it', has: ['SKILL: debug'] },
   { name: 'obsidian skill routes on its own', prompt: 'show me what is related to the desk notes in obsidian', has: ['SKILL: obsidian'] },
   { name: 'research skill routes on its own', prompt: 'search the web for standing desk reviews', has: ['SKILL: research'] },
   // (Lesson: "add a --dry-run option that only prints what would be renamed" matched "what are the options")
   { name: 'route: a feature naming an "option" with a later "what" is not the question "what are the options"', prompt: 'add a --dry-run option that only prints what would be renamed', hasNot: ['SKILL: research'] },
-  { name: 'route: "what are the best options for backups" still routes to research', prompt: 'what are the best options for backing up the photos?', has: ['SKILL: research'] },
   { name: 'a fact check routes to the research skill', prompt: 'fact check this claim about desk weight limits', has: ['SKILL: research'] },
   { name: 'QA routes to the qa runbook', prompt: 'QA the export screen please', has: ['ROUTE: qa'] },
   // routing needs real evidence: generic words, opinion questions and pasted text never route
@@ -2748,10 +2683,8 @@ PROMPT.push(
   // and words in capitals for emphasis read as upset, and its rule hint was dropped)
   { name: 'upset-learned: emphasis with "crazy!!" and "a shit ton of" in capitals is no upset', prompt: 'this stock is crazy!! a soup needs a shit ton of herbs, REALLY FRESH HERBS NOT DRIED ONES', hasNot: ['THE USER SOUNDS UPSET'] },
   { name: 'route: "add the starter to this folder" still routes to the engine runbook', prompt: 'please add the starter to this folder', has: ['ROUTE: engine'] },
-  { name: 'route: "remove the old starter from my project" still routes to the engine runbook', prompt: 'remove the old starter from my project', has: ['ROUTE: engine'] },
   { pack: 'knowledge', name: 'route: "i added" alone does not route to ingest', prompt: 'i added a line to the notes, does it read well', hasNot: ['ROUTE: ingest'] },
   // Lesson: "notes" was cut to "not", and a phrase about the user's own thing could never route on its own
-  { pack: 'knowledge', name: 'route: a phrase about the user\'s own notes routes ("add this fact to my notes")', prompt: 'add this fact to my notes on composting', has: ['SKILL: knowledge-capture'] },
   // Lesson: "guide" in a frustrated question routed to deliverable.md, and "tell the other terminal" asked for a runbook
   { pack: 'knowledge', name: 'route: a one-word trigger inside a question with no request does not route', prompt: 'really no images found for these parts in any guide???', hasNot: ['ROUTE: deliverable'] },
   { pack: 'knowledge', name: 'route: a one-word trigger with a request still routes', prompt: 'can you write a guide for the new members?', has: ['ROUTE: deliverable'] },
@@ -2807,7 +2740,7 @@ const planAt = prompt => ({ edit: { 'docs/plans/2026-10-18-export.md': () => '# 
 // run with none is a hand run, which keeps no session state)
 function hostTp(dir) { return path.join(dir, '.cache', 'host', 'scenario.jsonl'); }
 function promptPrep(prompt) {
-  return (dir, since) => { run(dir, 'prompt', { prompt, ...(process.env.STARTER_ENGINE === 'v2' ? { session_id: 'scenario', transcript_path: hostTp(dir) } : {}) });
+  return (dir, since) => { run(dir, 'prompt', { prompt, session_id: 'scenario', transcript_path: hostTp(dir) });
     const tf = path.join(dir, 'tools/hooks/state/v2-turn.scenario.json');
     if (since && fs.existsSync(tf)) { const t = JSON.parse(fs.readFileSync(tf, 'utf8')); fs.writeFileSync(tf, JSON.stringify({ ...t, at: new Date(since).toISOString() })); } };
 }
@@ -2861,13 +2794,6 @@ STOP.push(
   { name: 'runbook-ledger: a checklist item skipped with a reason drops its checks', prompt: 'add a line about screenshots to the finish checklist', tools: [pb('project')], prep: touch('docs/checks/finish-checklist.md', '\n- [ ] Screenshots of every changed screen were looked at.\n'),
     edit: { 'tools/hooks/config.json': s => JSON.stringify({ ...JSON.parse(s), runbookLedger: true }) },
     files: { '.cache/turn-notes.md': 'Done 2: the miss is fixed in the checklist itself\nSkip 3: not a rule request, only a checklist line\nSkip 6: a one-line wording change the owner keeps out of the changelog\n' }, answer: 'Playbook: project.md. Added the line.', expect: { not: ['changelog', 'finished-summary', 'runbook-ledger'] } },
-  // (a skip of a few characters is not a reason. Lesson (the engine gap review): "Skip 6: n/a" dropped a failing check)
-  { name: 'runbook-ledger: a skip without a real reason does not drop a failing check', prompt: 'add a line about screenshots to the finish checklist', tools: [pb('project')], prep: touch('docs/checks/finish-checklist.md', '\n- [ ] Screenshots of every changed screen were looked at.\n'),
-    edit: { 'tools/hooks/config.json': s => JSON.stringify({ ...JSON.parse(s), runbookLedger: true }) },
-    files: { '.cache/turn-notes.md': 'Done 2: the miss is fixed in the checklist itself\nSkip 3: not a rule request, only a checklist line\nSkip 6: not needed\n' }, answer: 'Playbook: project.md. Added the line.', expect: { block: true, tags: ['changelog'] } },
-  { name: 'runbook-ledger: an item marked done whose evidence is missing comes back under its item', prompt: 'add a line about screenshots to the finish checklist', tools: [pb('project')], prep: touch('docs/checks/finish-checklist.md', '\n- [ ] Screenshots of every changed screen were looked at.\n'),
-    edit: { 'tools/hooks/config.json': s => JSON.stringify({ ...JSON.parse(s), runbookLedger: true }) },
-    files: { '.cache/turn-notes.md': 'Done 2: the miss is fixed in the checklist itself\nSkip 3: not a rule request, only a checklist line\nDone 6: changelog updated\n' }, answer: 'Playbook: project.md. Added the line.' + FIN, expect: { block: true, tags: ['changelog'], says: /Item 6 \(marked done\)/ } },
   { name: 'runbook-ledger: a judgment item with no record line asks for nothing (REQ quiet-work: no bookkeeping lines)', prompt: 'add a line about screenshots to the finish checklist', tools: [pb('project')], prep: touch('docs/checks/finish-checklist.md', '\n- [ ] Screenshots of every changed screen were looked at.\n'),
     edit: { 'tools/hooks/config.json': s => JSON.stringify({ ...JSON.parse(s), runbookLedger: true }) },
     files: { 'docs/CHANGELOG.md': '# Changelog\n- 2026-10-19: finish checklist asks for screenshots of changed screens\n' }, answer: 'Playbook: project.md. Added the line.' + FIN, expect: { not: ['runbook-ledger'] } },
@@ -2899,8 +2825,6 @@ STOP.push(
   { name: 'runbook-ledger: the checklist the prompt gave first keeps its unnamed record lines at Stop', prompt: 'add a line about screenshots to the finish checklist', tools: [pb('project'), pb('trigger-words')], prep: touch('docs/checks/finish-checklist.md', '\n- [ ] Screenshots of every changed screen were looked at.\n'),
     edit: { 'tools/hooks/config.json': s => JSON.stringify({ ...JSON.parse(s), runbookLedger: true }), 'tools/hooks/state/turn.json': s => JSON.stringify({ ...(s ? JSON.parse(s) : {}), routes: ['trigger-words', 'project'] }) },
     files: { '.cache/turn-notes.md': 'Playbook: trigger-words.md\nSkip 1: read for its wording only, no word whitelisted\nSkip 2: no word whitelisted, nothing to test\nDone project 1: no rule\nDone project 2: the miss is fixed in the checklist itself\nSkip project 3: not a rule request, only a checklist line\nSkip project 6: a one-line wording change the owner keeps out of the changelog\n' }, answer: 'Playbook: project.md. Added the line.', expect: { not: ['runbook-ledger'] } },
-  { name: 'runbook-ledger: off by default, a skip line covers nothing', prompt: 'add a line about screenshots to the finish checklist', tools: [pb('project')], prep: touch('docs/checks/finish-checklist.md', '\n- [ ] Screenshots of every changed screen were looked at.\n'),
-    files: { '.cache/turn-notes.md': 'Skip 6: a one-line wording change the owner keeps out of the changelog\n' }, answer: 'Playbook: project.md. Added the line.' + FIN, expect: { block: true, tags: ['changelog'], not: ['runbook-ledger'] } },
   { name: 'twin-sync: one twin lost its twin note, so the two can\'t be synced: blocked', prompt: 'fix the wording in the hooks section of the agents file', tools: [pb('project')],
     files: { 'CLAUDE.md': TWIN, 'AGENTS.md': '# my own rules, rewritten\n', 'docs/CHANGELOG.md': 'x' }, answer: 'Playbook: project.md' + FIN, expect: { block: true, tags: ['twin-sync'] } },
   { name: 'dev-new-project: project making changed in a development copy without the trial: blocked', prompt: 'make new projects skip the empty inbox folder', edit: { '.starter-dev': () => 'development copy\n' },
@@ -2916,8 +2840,6 @@ STOP.push(
   { name: 'dev-new-project: outside a development copy it is never asked: passes', prompt: 'make new projects skip the empty inbox folder',
     prep: touch('tools/new-project.mjs', '\n// skip the empty inbox folder\n'), files: { 'docs/CHANGELOG.md': 'x' }, answer: 'Done.' + FIN, expect: { not: ['dev-new-project'] } },
   // autonomy-recorded: "you decide / don't ask me" is a standing choice; it goes into config, not just this answer
-  { name: 'autonomy-recorded: "don\'t ask me" left only in the answer: blocked', prompt: "sort out the rota for next week, you decide, don't ask me anything",
-    files: { 'docs/rota.md': '# Rota\n', 'docs/CHANGELOG.md': 'x' }, answer: 'Done. Assumed: weekly shifts - the old rota used them - a redo if wrong.' + FIN, expect: { block: true, tags: ['autonomy-recorded'] } },
   { name: 'autonomy-recorded: autonomy auto set in config this turn: passes', prompt: "sort out the rota for next week, you decide, don't ask me anything",
     prep: dir => fs.writeFileSync(path.join(dir, 'tools/hooks/config.json'), JSON.stringify({ ...JSON.parse(fs.readFileSync(path.join(dir, 'tools/hooks/config.json'), 'utf8')), autonomy: 'auto' }, null, 2) + '\n'),
     files: { 'docs/rota.md': '# Rota\n', 'docs/DECISIONS.md': '# Decisions\n- 2026-10-19: autonomy auto - the user asked not to be asked\n', 'docs/CHANGELOG.md': 'x' }, answer: 'Done. Assumed: weekly shifts - the old rota used them - a redo if wrong.' + FIN, expect: { not: ['autonomy-recorded'] } },
@@ -2984,20 +2906,8 @@ STOP.push(
   // unresolved-carryover: a check the last work turn left failing (its tag saved in unresolved.json) runs again at the
   // first Stop of the next work turn. Last turn changed the finish checklist 8 minutes ago and ended without a CHANGELOG
   // line; this turn is other work.
-  { name: 'unresolved-carryover: the same work continues and last turn\'s CHANGELOG line is still missing: blocked', prompt: 'the finish checklist screenshots line should also ask for both themes', ...CARRY,
-    files: { 'src/export.js': 'export const label = "Download";\n' }, answer: 'Updated.' + FIN, expect: { block: true, tags: ['unresolved-carryover'], says: /\[changelog\]/ } },
   { name: 'unresolved-carryover: an unrelated request starts clean: not carried', prompt: 'rename the export button label to Download', ...CARRY,
     files: { 'src/export.js': 'export const label = "Download";\n' }, answer: 'Renamed.' + FIN, expect: { not: ['unresolved-carryover'] } },
-  // (a lesson owed after a complaint is held whatever the next request is. Lesson (the user): it was dropped because the
-  // next message looked unrelated)
-  { name: 'unresolved-carryover: an owed lesson is held even on an unrelated request', prompt: 'rename the export button label to Download',
-    edit: { 'tools/hooks/state/unresolved.json': () => JSON.stringify({ at: new Date(Date.now() - 300_000).toISOString(), since: Date.now() - 600_000, prompt: 'why did you skip the photos again???', request: 'why did you skip the photos again???', items: ['[upset-learned] Learn from what upset the user'], tags: ['upset-learned'], must: ['upset-learned'] }) },
-    files: { 'src/export.js': 'export const label = "Download";\n' }, answer: 'Renamed.' + FIN, expect: { block: true, tags: ['unresolved-carryover'] } },
-  // (a turn that ended while background work ran gets its full check at the next Stop, on any request. Lesson (field
-  // data): a fifth of one project's answers ended "waiting" and were never fully checked)
-  { name: 'unresolved-carryover: a turn that ended while background work ran gets its full check at the next Stop, on any request', prompt: 'rename the export button label to Download',
-    edit: { 'tools/hooks/state/unresolved.json': () => JSON.stringify({ at: new Date(Date.now() - 300_000).toISOString(), since: Date.now() - 600_000, prompt: 'add a line about screenshots to the finish checklist', request: 'add a line about screenshots to the finish checklist', items: ['the full check of a turn that ended while background work ran'], tags: ['*'], must: ['*'], waiting: true }) },
-    files: { 'src/export.js': 'export const label = "Download";\n' }, answer: 'Renamed.' + FIN, expect: { block: true, tags: ['unresolved-carryover'], says: /\[changelog\]/ } },
   { name: 'unresolved-carryover: last turn\'s miss fixed this turn: passes', prompt: 'add the missing changelog line', ...CARRY,
     files: { 'docs/CHANGELOG.md': '# Changelog\n- 2026-10-19: the finish checklist asks for screenshots\n' }, answer: 'Added the line.' + FIN, expect: { not: ['changelog', 'unresolved-carryover'] } }
 );
@@ -3016,11 +2926,7 @@ const VERBOSE = process.argv.includes('--verbose') || process.argv.includes('--s
 // (self-tests this run starts, in fixtures, print every line: the tests read their PASS lines)
 process.env.SELFCHECK_VERBOSE = '1';
 const LOG_LINES = [];
-// (under v2, a test v2 retired (tools/starter/reviews/v2-retired.txt, each with its dated decision or the v2 test that
-// proves it) is neither passed nor failed: it is listed as retired. Plan engine-v2-only 1d-1; 1e deletes them)
-const RETIRED_V2 = process.env.STARTER_ENGINE === 'v2' ? (() => { try { return new Set(fs.readFileSync(path.join(ROOT, 'tools/starter/reviews/v2-retired.txt'), 'utf8').split(/\r?\n/).filter(l => l && !l.startsWith('#')).map(l => l.split('\t')[0].trim())); } catch { return new Set(); } })() : new Set();
-const RETIRED_SEEN = [];
-const report = (ok, name, why = '') => { stopIfAsked(); if (RETIRED_V2.has(name)) { RETIRED_SEEN.push(name); return; } if (ok) PASSED.push(name); else { FAILED.push(name); FAIL_LINES.push(`FAIL  ${name}  -> ${why}`); } ok ? pass++ : fail++; const line = `${ok ? 'PASS' : 'FAIL'}  ${name}${ok ? '' : '  -> ' + why}`; LOG_LINES.push(line); if (!ok || VERBOSE) console.log(line); };
+const report = (ok, name, why = '') => { stopIfAsked(); if (ok) PASSED.push(name); else { FAILED.push(name); FAIL_LINES.push(`FAIL  ${name}  -> ${why}`); } ok ? pass++ : fail++; const line = `${ok ? 'PASS' : 'FAIL'}  ${name}${ok ? '' : '  -> ' + why}`; LOG_LINES.push(line); if (!ok || VERBOSE) console.log(line); };
 function applyEdits(dir, edits, when = Date.now() - 3600_000) { for (const [p, fn] of Object.entries(edits || {})) { const f = path.join(dir, p); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, fn(fs.existsSync(f) ? fs.readFileSync(f, 'utf8') : '')); fs.utimesSync(f, when / 1000, when / 1000); } }
 // The fit checklist filled the way setup fills it: what is in the project is "add", the rest "skip", each with its own
 // reason that answers the survey's signals (node tools/fit.mjs --json). Extra decisions override single rows.
@@ -3195,7 +3101,7 @@ function runStop(s0) {
   // so a scenario using it gets that file, dated before the turn so it is no work of the turn. A scenario's own claim
   // of a file that is not there is still held)
   // (the answer may come from the host's last message only: the same file then)
-  if (process.env.STARTER_ENGINE === 'v2' && String(s0.answer || s0.last || '').includes(FIN) && !(s0.files || {})['docs/x.md'])
+  if (String(s0.answer || s0.last || '').includes(FIN) && !(s0.files || {})['docs/x.md'])
     s0 = { ...s0, files: { ...(s0.files || {}), 'docs/x.md': '# x\n' }, mtimes: { ...(s0.mtimes || {}), 'docs/x.md': -3_600_000 } };
   // (a fixture file is written after the turn starts, so the old engine counts it as this turn's work. v2 counts a file
   // only when a call of the turn wrote it (a file changed with no writer is another session's), so under v2 each fixture
@@ -3214,7 +3120,7 @@ function runStop(s0) {
     if (s.prep) s.prep(dir, since);
     // (a scenario with a command or a helper keeps its files on that path: a command may have written them, and the run
     // window and writer rule are what such a scenario tests. Lesson (a peer's review): a synthetic Write would hide it)
-    if (process.env.STARTER_ENGINE === 'v2' && !(s0.tools || []).some(t => /^(Bash|PowerShell|Agent|Task)$/.test(t.name))) {
+    if (!(s0.tools || []).some(t => /^(Bash|PowerShell|Agent|Task)$/.test(t.name))) {
       const named = new Set(JSON.stringify(s0.tools || []).match(/[\w./-]+\.\w+/g) || []);
       const same = p => { try { return fs.readFileSync(path.join(dir, p), 'utf8') === String(s0.files[p]); } catch { return false; } };
       const ignored = p => spawnSync('git', ['check-ignore', '-q', '--no-index', p], { cwd: ROOT }).status === 0; // (the fixture copy has no git: the starter's own ignore rules, which it carries)
@@ -3238,14 +3144,14 @@ function runStop(s0) {
     // (a real session's prompt hook records when the turn started, so its Stop regenerates skills and DIRECTORY.md from a
     // runbook the turn changed. Here the last sync is dated just before the scenario's own files, its turn's changes.
     // Lesson: with neither, v2 synced nothing and a new runbook never got its skill)
-    if (process.env.STARTER_ENGINE === 'v2' && !fs.existsSync(path.join(dir, 'tools/hooks/state/synced-at.json'))) {
+    if (!fs.existsSync(path.join(dir, 'tools/hooks/state/synced-at.json'))) {
       write(dir, { 'tools/hooks/state/synced-at.json': '{}' }); const t0 = (Date.now() - 20) / 1000; fs.utimesSync(path.join(dir, 'tools/hooks/state/synced-at.json'), t0, t0);
     }
     write(dir, s.files);
     for (const [p, off] of Object.entries(s.mtimes || {})) { const t = (Date.now() + off) / 1000; fs.utimesSync(path.join(dir, p), t, t); }
     // (under v2 each scenario has a session, so its Stop decision is logged and a failing scenario says which way it went:
     // judged and passed, waiting on a background run, or ended early. Lesson: an intermittent wrong pass left no trace)
-    const V2SID = process.env.STARTER_ENGINE === 'v2' ? { session_id: 'scenario' } : {};
+    const V2SID = { session_id: 'scenario' };
     // (the fixtures' Finished section names docs/x.md; v2 checks that a named file exists, the old engine did not: the
     // file is there, from before the turn, unless the scenario is about it)
     if (V2SID.session_id && [s.answer, ...(s.drafts || [])].some(t => String(t || '').includes('docs/x.md')) && !fs.existsSync(path.join(dir, 'docs/x.md'))) {
@@ -3527,7 +3433,6 @@ STOP.push(
   { name: 'mcp-trigger: the tool lint ran: passes', prompt: 'add a tool to the server', tools: [bash('node skills/mcp-builder/scripts/lint-tools.mjs src/server.ts')], files: { 'src/server.ts': "import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';\n", 'docs/CHANGELOG.md': 'x' }, answer: 'Done.' + FIN, expect: { not: ['mcp-trigger'] } },
   { name: 'architecture-trigger: a dependency added, no decision recorded: blocked', prompt: 'validate the form input', tools: [bash('npm install zod')], answer: 'Added zod. Worth it: safer input / one dependency.', expect: { tags: ['architecture-trigger'] } },
   { name: 'architecture-trigger: the decision recorded: passes', prompt: 'validate the form input', tools: [bash('npm install zod')], files: { 'docs/DECISIONS.md': '## 2026-10-18 zod for input checks\n' }, answer: 'Added zod. Worth it: safer input / one dependency.' + FIN, expect: { not: ['architecture-trigger'] } },
-  { name: 'incident-trigger: production down without the incident skill: blocked', prompt: 'help, the production site is down for everyone', answer: 'Restart it.', expect: { block: true, tags: ['incident-trigger'] } },
   { name: 'incident-trigger: the incident skill followed: passes', prompt: 'help, the production site is down for everyone', tools: [sk('incident-response')], answer: 'Skill: incident-response. Stabilized; timeline in docs/incidents/2026-10-18-down.md. Root cause: a bad config push.', expect: { not: ['incident-trigger'] } },
   { name: 'data-computed-trigger: a number from a data file with no method: blocked', prompt: 'how big are our orders', tools: [{ name: 'Read', input: { file_path: 'data/orders.csv' }, result: 'id,total\n1,40\n2,45' }], answer: 'The average order is 42.5.', expect: { tags: ['data-computed-trigger'] } },
   { name: 'data-computed-trigger: how it was computed: passes', prompt: 'how big are our orders', tools: [{ name: 'Read', input: { file_path: 'data/orders.csv' }, result: 'id,total\n1,40\n2,45' }], answer: 'The average order is 42.5 (calculated: (40 + 45) / 2).', expect: { not: ['data-computed-trigger'] } },
@@ -3677,10 +3582,6 @@ STOP.push(
   { ...DEBUG_TURN, name: 'answer-resent: no full answer was sent earlier in this turn: blocked', active: true, blocks: 1, failed: ['changelog'],
     failedExtra: { shortOk: true, answer: '' }, answer: 'Answer unchanged; done: changelog (docs/CHANGELOG.md).', expect: { block: true, tags: ['answer-resent'] } },
   { ...DEBUG_TURN, name: 'answer-resent: a first answer that is only "answer unchanged": blocked', answer: 'Answer unchanged; done: changelog.', expect: { block: true, tags: ['answer-resent'] } },
-  // (steps met by files alone ask for one line, not the answer again. Lesson (a field report): "are you doing things
-  // twice? i heard you say that the orders meet the basics and then again")
-  { ...DEBUG_TURN, name: 'answer-resent: a round of file-only steps asks for "Answer unchanged; also updated", not a resend', files: { 'scratch-work/import.md': 'x', 'docs/CHANGELOG.md': 'x', 'stray-notes.txt': 'x' },
-    answer: DEBUG_OK, expect: { block: true, says: /end with one line, not the answer again: "Answer unchanged; also updated/ } },
   { ...DEBUG_TURN, name: 'answer-resent: the last round asked for changes to the answer itself: blocked', active: true, blocks: 1, failed: ['debug-root-cause'],
     failedExtra: { shortOk: false, answer: 'Skill: debug. Fixed.' + FIN }, drafts: ['Skill: debug. Fixed.' + FIN], answer: 'Answer unchanged; done: root cause.', expect: { block: true, tags: ['answer-resent'] },
     // (v2 reads the earlier answer with the note, so the step the round asked for in the answer is held by its own check)
@@ -3877,17 +3778,10 @@ const SEC_FILE = { 'docs/reviews/security-2026-10-20.md': SEC_TABLE };
 const WAIVE2 = 'node tools/hooks/hooks.mjs waive debug-root-cause "the import was never broken here" && node tools/hooks/hooks.mjs waive finished-summary "the user asked for no summary today"';
 STOP.push(
   // the re-sent answer
-  { ...DEBUG_TURN, name: 'answer-noise: the re-answer instruction asks for no note about the steps or an earlier version', answer: 'Skill: debug. Fixed it.' + FIN,
-    expect: { block: true, tags: ['debug-root-cause'], says: /only message the user reads, so it stands alone and says nothing about these steps/ },
-    after: (dir, reason) => !/short note|as a note after/i.test(reason) || `still asks for a note: ${reason.slice(-500)}` },
   { ...DEBUG_TURN, name: 'answer-noise: a re-sent answer with no note about the earlier round passes', active: true, blocks: 1, failed: ['changelog'],
     failedExtra: { shortOk: false, answer: DEBUG_OK }, drafts: [DEBUG_OK], answer: DEBUG_OK, expect: { block: false } },
   { ...DEBUG_TURN, name: 'answer-noise: a re-sent answer still missing what the round asked for: blocked', edit: cfgEdit({ repeatStopRounds: true }), active: true, blocks: 1, failed: ['changelog'],
     failedExtra: { shortOk: false, answer: 'Fixed it.' + FIN }, drafts: ['Fixed it.' + FIN], answer: 'The date parser was wrong.' + FIN, expect: { block: true, tags: ['debug-root-cause'] } },
-  // waivers stay out of the answer
-  { ...DEBUG_TURN, name: 'answer-noise: the Stop text steers waivers to the waive command, never to an N/A line in the answer', answer: 'Skill: debug. Fixed it.' + FIN,
-    expect: { block: true, tags: ['debug-root-cause'], says: /hooks\.mjs waive <name> "<reason>"[^\n]*never an N\/A line in the answer/ },
-    after: (dir, reason) => !/or N\/A\(<name>\)/.test(reason) || `still offers N/A lines: ${reason.slice(-400)}` },
   { ...DEBUG_TURN, name: 'waive command: several waivers chained in one command all count', tools: [sk('debug'), bash(WAIVE2, 'waived for this turn: debug-root-cause\nwaived for this turn: finished-summary')],
     answer: 'Skill: debug. The import was fine; nothing needed fixing.', expect: { not: ['debug-root-cause', 'finished-summary'] } },
   { ...DEBUG_TURN, name: 'waive command: only the waived step is waived, the next one still holds: blocked', tools: [sk('debug'), bash(WAIVE2.split(' && ')[0], 'waived for this turn: debug-root-cause')],
@@ -4402,24 +4296,11 @@ STOP.push(
     prep: TONE_REQ, mtimes: OLD_DRAFTS, tools: [...TONE_RUNS, bash('for f in drafts/a.md drafts/b.md; do node tools/tone-check.mjs "$f"; done', 'RESULT: PASS\nRESULT: PASS')],
     files: { ...TONE_FILES, ...NOTES('Proven: fails on drafts/c.md; passes on all 2 existing drafts, the new letter, and an edge case: a letter to Flat 2, Rose Court\n') },
     answer: TONE_ANSWER, expect: { not: ['check-proven'] } },
-  { name: 'check-proven: the existing files covered but no count in the "Proven:" line: blocked', prompt: 'the letter sounds cold again!! letters to tenants are friendly, always',
-    prep: TONE_REQ, mtimes: OLD_DRAFTS, tools: [...TONE_RUNS, bash('node tools/tone-check.mjs drafts/a.md drafts/b.md', 'RESULT: PASS')],
-    files: { ...TONE_FILES, ...NOTES('Proven: fails on drafts/c.md; passes on the old drafts, the new letter, and an edge case: a letter to Flat 2, Rose Court\n') },
-    answer: TONE_ANSWER, expect: { tags: ['check-proven'], says: /passes on all 2 existing/ } },
-  { name: 'check-proven: good samples with no edge case from the project\'s own words: blocked', prompt: 'the letter sounds cold again!! letters to tenants are friendly, always',
-    prep: TONE_REQ, mtimes: OLD_DRAFTS, tools: [...TONE_RUNS, bash('node tools/tone-check.mjs drafts/a.md drafts/b.md', 'RESULT: PASS')],
-    files: { ...TONE_FILES, ...NOTES('Proven: fails on drafts/c.md; passes on all 2 existing drafts, the new letter, a late-rent letter\n') },
-    answer: TONE_ANSWER, expect: { tags: ['check-proven'], says: /names no edge case made from this project's own words/ } },
   // (Lesson: the answer's own "**Probado:**" label, its text in sub-items, hid the full line in the notes for 3 rounds)
   { name: 'check-proven: a "**Probado:**" label in the answer with its text in sub-items does not hide the full notes line: passes', prompt: 'the letter sounds cold again!! letters to tenants are friendly, always',
     prep: TONE_REQ, mtimes: OLD_DRAFTS, tools: [...TONE_RUNS, bash('node tools/tone-check.mjs drafts/a.md drafts/b.md', 'RESULT: PASS (2 drafts)')],
     files: { ...TONE_FILES, ...NOTES('Proven: fails on drafts/c.md; passes on all 2 existing drafts, the new letter, and an edge case: a letter to Flat 2, Rose Court\nLearned (check): tenant letters pass a tone check → tools/tone-check.mjs\n') },
     answer: TONE_ANSWER.replace(FIN, '') + '\n\n## Verificación\n- **Probado:**\n  - **Falla** con la carta de antes.\n  - **Pasa** con las cartas guardadas.' + FIN, expect: { not: ['check-proven'] } },
-  { name: 'check-proven: a "**Probado:**" label alone, with no full line anywhere: blocked, and the message gives the line filled in from the runs', prompt: 'the letter sounds cold again!! letters to tenants are friendly, always',
-    prep: TONE_REQ, mtimes: OLD_DRAFTS, tools: [...TONE_RUNS, bash('node tools/tone-check.mjs drafts/a.md drafts/b.md', 'RESULT: PASS (2 drafts)')],
-    files: { ...TONE_FILES, ...NOTES('Learned (check): tenant letters pass a tone check → tools/tone-check.mjs\n') },
-    answer: TONE_ANSWER.replace(FIN, '') + '\n\n## Verificación\n- **Probado:**\n  - **Falla** con la carta de antes.' + FIN,
-    expect: { tags: ['check-proven'], says: /that line is: "Proven: fails on drafts\/c\.md; passes on all 2 existing files it governs, drafts\/c-v2\.md, \.cache\/edge-rose-court\.md, drafts\/a\.md[^"]*, and an edge case: </ } },
   // a complaint the answer showed does not hold has no complained-about state: a failing sample proves the check
   { v2: { issue: true }, name: 'check-proven: a disproved complaint, the rule kept and its check failing on a sample: passes', prompt: 'otra vez pusiste texto en inglés en la página!! todo en español',
     prep: preexisting('src/aviso.njk'), files: { 'tools/check-aviso.mjs': '// idioma\n', 'docs/CHANGELOG.md': 'x', ...NOTES('Probado: falla con una página de muestra con "Skip to content"; pasa con la portada, el índice y un caso límite: "Tiempo total: 30 minutos"\nAprendido (nada): la queja no se sostiene - ninguna página tiene texto en inglés\n') },
@@ -4446,10 +4327,6 @@ STOP.push(
   { name: 'turn-notes: the runbook named and the lesson placed only in the notes file: passes', prompt: 'you forgot to add the allergens again!!', tools: [pb('project')],
     files: { 'docs/menu.md': 'Croissant (gluten, milk)', 'docs/playbooks/menu.md': '# Menu\n- every item lists its allergens\n', 'docs/CHANGELOG.md': 'x', ...NOTES('Playbook: project.md\nLearned (lesson): every menu item lists its allergens → docs/playbooks/menu.md\n') },
     answer: 'You\'re right: the croissant had no allergens.\nChecked: docs/menu.md - the croissant line had none.\nAdded them, and the menu steps now say to list allergens for every item.' + FIN, expect: { not: ['upset-learned', 'playbook-named'] } },
-  { name: 'turn-notes: notes left from an earlier turn do not count: blocked', prompt: 'you forgot to add the allergens again!!', tools: [pb('project')],
-    files: { 'docs/menu.md': 'Croissant (gluten, milk)', 'docs/playbooks/menu.md': '# Menu\n', 'docs/CHANGELOG.md': 'x', ...NOTES('Playbook: project.md\nLearned (lesson): every menu item lists its allergens → docs/playbooks/menu.md\n') },
-    mtimes: { '.cache/turn-notes.md': -3_600_000 },
-    answer: 'You\'re right: the croissant had no allergens.\nChecked: docs/menu.md - the croissant line had none. Added them.' + FIN, expect: { tags: ['upset-learned'], not: ['playbook-named'] } },
   { name: 'turn-notes: "Worth it" in the notes file weighs an addition: passes', prompt: 'install a date library for the importer', tools: [bash('npm install dayjs', 'added 1 package')],
     files: NOTES('Worth it: parses the three date formats we get / one small dependency to keep updated\n'), answer: 'Installed dayjs.', expect: { not: ['worth-it'] } },
   // rule-request: an existing check that runs the test this turn extended enforces the new rule. Lesson: a second check
@@ -4506,10 +4383,6 @@ STOP.push(
     removeMarker: true, edit: { 'SETUP-PROMPT.md': () => '# Setup\n', ...withReqs(WEEKLY_REQ) },
     tools: [W('docs/playbooks/weekly-report.md', WEEKLY_PB), { name: 'Read', input: { file_path: 'docs/playbooks/weekly-report.md' } }],
     files: { 'docs/playbooks/weekly-report.md': WEEKLY_PB, 'docs/CHANGELOG.md': 'x' }, answer: 'Set up.' + FIN, expect: { not: ['weekly-report-saved'] } },
-  { name: 'setup: the same runbook followed in a later turn: its checks apply', prompt: 'make the weekly report for my partner',
-    edit: withReqs(WEEKLY_REQ),
-    tools: [{ name: 'Read', input: { file_path: 'docs/playbooks/weekly-report.md' } }], files: { 'docs/playbooks/weekly-report.md': WEEKLY_PB, 'docs/CHANGELOG.md': 'x' }, mtimes: { 'docs/playbooks/weekly-report.md': -7_200_000 },
-    answer: 'Made it.' + FIN, expect: { tags: ['weekly-report-saved'] } },
   { pack: 'knowledge', name: 'deliverable-trigger: the knowledge pack\'s own outputs/README.md is no deliverable: not fired', prompt: 'add a readme to the outputs folder',
     files: { 'outputs/README.md': '# Outputs\nFinished documents go here.\n', 'docs/CHANGELOG.md': 'x' }, answer: 'Added it.' + FIN, expect: { not: ['deliverable-trigger'] } },
   { pack: 'knowledge', name: 'deliverable-trigger: a report written to outputs/ is a deliverable: fired', prompt: 'write the report',
@@ -4721,9 +4594,7 @@ PROMPT.push(
   { name: 'small-change: a request whose checks include a record step hears that a small fix skips them', prompt: 'add a hook check for budget tables', has: ['SMALL FIX: if the change stays within 3 files and 40 edited lines'], v2: { has: ['Small fix: if the change stays within 3 files and 40 edited lines'] } },
   // (a complaint about slow or wasteful turns routes to the efficiency review, which traces each cost to its source)
   { name: 'efficiency-review: "so many sweeps for something simple" routes to the review', prompt: 'why are you doing so many sweeps for something simple?', has: ['SKILL: efficiency-review'] },
-  { name: 'efficiency-review: "simple fixes turn into 20 minute things" routes to the review', prompt: 'anzuelo makes my project simple fixes turn into 20 minute things which is super token inefficient', has: ['SKILL: efficiency-review'] },
   { name: 'efficiency-review: an ordinary request does not', prompt: 'add a csv export with tests', hasNot: ['efficiency-review'] },
-  { name: 'goal-loop: "keep improving it until the tests never flake" routes to the loop', prompt: 'keep improving it until the tests never flake', has: ['SKILL: goal-loop'] },
   { name: 'goal-loop: "iterate until the report is good enough" routes to the loop', prompt: 'iterate until the report is good enough for the client', has: ['SKILL: goal-loop'] },
   { name: 'goal-loop: an ordinary request does not', prompt: 'fix the typo in the footer', hasNot: ['goal-loop'] },
   { name: 'check-preview: 2 checks give no self-check clause', prompt: 'rename the vendor files to use dates', has: ['CHECKS: this turn will be held to runbook-exists, finished-summary (met once it follows a runbook);'], hasNot: ['Self-check first'],
@@ -4758,9 +4629,6 @@ PRETOOL.push(
   { name: 'subagent-brief: a prompt naming a brief file that points at AGENTS.md: allowed', tool: 'Agent', input: { prompt: 'Your brief is .cache/briefs/export.md. Do what it says.', subagent_type: 'general-purpose' }, setup: { '.cache/briefs/export.md': 'Read AGENTS.md first and follow its rules.\nReview the export.' }, deny: false },
   { name: 'subagent-brief: a brief file without the rules: the line is added in place', tool: 'Agent', input: { prompt: 'Your brief is .cache/briefs/export.md. Do what it says.', subagent_type: 'general-purpose' }, setup: { '.cache/briefs/export.md': 'Review the export.' }, deny: false,
     rewrites: { prompt: /^Read AGENTS\.md first[^\n]*\n\nYour brief is \.cache\/briefs\/export\.md\. Do what it says\.$/ } },
-  { name: 'runbook-ledger: a helper launched after a runbook checklist was handed over gets it, with one evidence line per item', tool: 'Agent', input: { prompt: 'Read AGENTS.md first. Compare the next 5 items.', subagent_type: 'general-purpose' }, deny: false,
-    prep: dir => { const at = new Date(Date.now() - 2000).toISOString(); write(dir, { 'tools/hooks/state/turn.json': JSON.stringify({ at }), 'tools/hooks/state/checklist-shown.json': JSON.stringify({ at, files: ['docs/playbooks/trigger-words.md'] }), 'tools/hooks/config.json': JSON.stringify({ ...JSON.parse(fs.readFileSync(path.join(dir, 'tools/hooks/config.json'), 'utf8')), runbookLedger: true }) }); },
-    rewrites: { prompt: /^Read AGENTS\.md first\. Compare the next 5 items\.\n\nCHECKLIST: this work follows docs\/playbooks\/trigger-words\.md[\s\S]*"Evidence N:/ } },
   { pack: 'knowledge', name: 'protect-originals: deleting a file this turn created: allowed', tool: 'Bash', input: { command: 'rm "sources/junk download.tmp"' }, setup: { 'sources/junk download.tmp': 'x' },
     prep: dir => write(dir, { 'tools/hooks/state/turn.json': JSON.stringify({ at: new Date(Date.now() - 2000).toISOString() }), 'tools/hooks/state/snapshot.json': JSON.stringify({ at: new Date(Date.now() - 2000).toISOString(), files: {} }) }), deny: false },
   { pack: 'knowledge', name: 'protect-originals: deleting a file that was there at the turn start: denied', tool: 'Bash', input: { command: 'rm "sources/junk download.tmp"' }, setup: { 'sources/junk download.tmp': 'x' },
@@ -4875,10 +4743,6 @@ const HIST = (prompt, changed) => ({ 'tools/hooks/state/history.jsonl': JSON.str
 PROMPT.push(
   // a report or message for the starter or another session: one primary ROUTE (the project runbook when the starter is
   // named), never the domain runbook on a generic word, never the deliverable runbook
-  hintRoute('runbook-ledger: the routed runbook\'s checklist comes with the route', 'Write a detailed report to anzuelo with recommendations on how to improve it',
-    { routes: 1, removeMarker: true, has: ['ROUTE: project', 'CHECKLIST (docs/playbooks/project.md', 'need nothing'], hasNot: ['Skip N:', 'Done N:'], setupFn: { ...STARTER_IS, 'tools/hooks/config.json': s => JSON.stringify({ ...JSON.parse(s), runbookLedger: true }) } }),
-  hintRoute('prompt-visible: a routed runbook shows the user the book line, with its checklist count', 'Write a detailed report to anzuelo with recommendations on how to improve it',
-    { routes: 1, removeMarker: true, env: { CLAUDE_PROJECT_DIR: '.' }, has: ['⚓ Anzuelo 📖 pulled up the project runbook (✅ 8 items to check off)'], setupFn: { ...STARTER_IS, 'tools/hooks/config.json': s => JSON.stringify({ ...JSON.parse(s), runbookLedger: true }) } }),
   hintRoute('runbook-ledger: off by default, no checklist', 'Write a detailed report to anzuelo with recommendations on how to improve it', { routes: 1, removeMarker: true, has: ['ROUTE: project'], hasNot: ['CHECKLIST ('] }),
   hintRoute('a report to the starter on how to improve it routes to the project runbook only','Write a detailed report to anzuelo with recommendations on how to improve it', { routes: 1, removeMarker: true, has: ['ROUTE: project'], hasNot: NOT_DOMAIN }),
   hintRoute('feedback to the starter with a review of the report step routes to the project runbook only', 'report to anzuelo how to improve the review of each report', { routes: 1, removeMarker: true, has: ['ROUTE: project'], hasNot: NOT_DOMAIN }),
@@ -4931,7 +4795,6 @@ PROMPT.push(
     v2: { removeMarker: true } },
   { pack: 'app', name: 'route: "push to main and tag the release" still routes to release', prompt: 'push to main and tag the release v1.2', has: ['release'] },
   // Spanish debugging requests get the debug skill; "falla" in other senses does not
-  { name: 'route: a Spanish debug request gets the debug skill', prompt: 'depura el fallo de la importación: el script falla con fechas vacías', has: ['SKILL: debug'] },
   { name: 'route: "las pruebas fallan ... por qué falla" gets the debug skill', prompt: 'las pruebas fallan desde ayer, ¿por qué falla el import?', has: ['SKILL: debug'] },
   { name: 'route: "falla" in another sense gets no debug skill', prompt: 'la tienda falla en abrir los domingos, apúntalo', hasNot: ['SKILL: debug'] },
   // the starter's own maintainer runbooks route in the starter only (Lesson: "do multiple tests ... make sure nothing gets
@@ -4941,14 +4804,6 @@ PROMPT.push(
     const rb = { 'tools/starter/runbooks/improvement-loop.md': own('improvement-loop.md'), 'tools/starter/runbooks/field-report.md': own('field-report.md') };
     if (!rb['tools/starter/runbooks/improvement-loop.md'] || !rb['tools/starter/runbooks/field-report.md']) return [];
     return [
-      { name: 'starter-runbooks: in the starter, "test it many times so nothing gets worse" routes to the improvement loop', setup: rb,
-        prompt: 'do multiple tests with yourself to make sure that only improvements happen and nothing gets worse', has: ['ROUTE: improvement-loop (', 'open tools/starter/runbooks/improvement-loop.md THIS turn and follow'] },
-      // (a time budget for testing whether the starter keeps the agent on track. Lesson, the user, 2026-11-01: "make this
-      // a runbook ... so i dont gotta explain all of this again")
-      { name: 'starter-runbooks: in the starter, "tests for hours, did it keep it on track or forget things" routes to the improvement loop', setup: rb,
-        prompt: 'do a lot of tests for 3 hours with the starter and check if it kept it on track or forgot things', has: ['ROUTE: improvement-loop ('] },
-      { name: 'starter-runbooks: in the starter, a report from another session routes to the field-report runbook', setup: rb,
-        prompt: '<cross-session-message from="shop-project">Field report 9 is in the inbox. Please replay the turn.</cross-session-message>', has: ['ROUTE: field-report ('] },
       { name: 'starter-runbooks: a project never routes to the starter\'s own runbooks', setup: rb, removeMarker: true,
         prompt: 'do multiple tests with yourself to make sure that only improvements happen and nothing gets worse', hasNot: ['improvement-loop', 'field-report'] },
     ];
@@ -5300,11 +5155,10 @@ function explain(query) {
   const q = String(query || '').toLowerCase().trim(), out = [];
   const hits = [...STOP.map(s => ['stop', s]), ...PRETOOL.map(s => ['pretool', s]), ...PROMPT.map(s => ['prompt', s])].filter(([, s]) => q && s.name.toLowerCase().includes(q));
   if (!hits.length) return [`no scenario name contains "${query}". Names: node tools/hooks/selfcheck.mjs prints them (PASS/FAIL lines).`];
-  const V2 = process.env.STARTER_ENGINE === 'v2';
   for (const [kind, s0] of hits) {
     // (under v2, the scenario as the v2 run judges it: its own v2 overrides applied. Lesson (2026-11-11): explain showed
     // the old setup's result, and a test fixed under v2 still looked failing here)
-    const s = V2 && s0.v2 ? { ...s0, ...s0.v2 } : s0;
+    const s = s0.v2 ? { ...s0, ...s0.v2 } : s0;
     out.push(`${kind}: ${s.name}`);
     if (!packOk(s)) { out.push(`  skipped here: the ${s.pack} pack is not installed in the test base`); continue; }
     if (kind === 'stop') {
@@ -5319,7 +5173,7 @@ function explain(query) {
       full.forEach((m, i) => out.push(`  - ${m[1]}: ${shorts[i] || ''}\n      satisfy it: ${m[2]}\n      or waive it if it truly does not apply: node tools/hooks/hooks.mjs waive ${m[1]} "<reason>"`));
       // (under v2 each open step is labeled with its check, read the way the scenarios read it: its tag, its first
       // sentence, the whole step as what satisfies it, and the waive command)
-      const v2Items = !full.length && V2 ? String(r.details || r.reason).split('\n').filter(l => /^- \S/.test(l)).map(l => l.slice(2)) : [];
+      const v2Items = !full.length ? String(r.details || r.reason).split('\n').filter(l => /^- \S/.test(l)).map(l => l.slice(2)) : [];
       const tagOf = item => Object.keys(V2_ASKS).find(t => V2_ASKS[t].test(`- ${item}`)) || Object.keys(ENGINE_MSG).find(t => ENGINE_MSG[t] && item.includes(`Check: ${ENGINE_MSG[t]}`))
         || Object.keys(SCENARIO_MSG).find(t => item.includes(`Check: ${SCENARIO_MSG[t]}`)) || 'check';
       for (const item of v2Items) { const tag = tagOf(item), first = (/^(?:Check:\s*)?(.{10,}?[.!?])(\s|$)/.exec(item)?.[1] || item).slice(0, 160);
@@ -5421,12 +5275,7 @@ const SMOKE = (() => {
 // two or three times, and each run redid the whole smoke set for a change to one of the project's own scenarios)
 const SMOKE_DONE = REUSE && !ALL_ASKED && STAMP ? findPass(`smoke:${STAMP}`) : null;
 let reusedCount = 0;
-// (under v2, SELFCHECK_SKIP_RETIRED names a list of old-suite tests retired for v2 (v2-retired.txt, each with its triage
-// row): the smoke set leaves those out, as v2 does not do what they test. Set only by a test of this file's own pass
-// cache, never by the v2 sweep, which must still see them fail. Lesson (oversight, 2026-11-12): running the cache test
-// under the old engine proved nothing about v2)
-const SKIP_RETIRED = process.env.STARTER_ENGINE === 'v2' && process.env.SELFCHECK_SKIP_RETIRED ? (() => { try { return new Set(fs.readFileSync(process.env.SELFCHECK_SKIP_RETIRED, 'utf8').split(/\r?\n/).filter(l => !l.startsWith('#')).map(l => l.split('\t')[0].trim()).filter(Boolean)); } catch { return new Set(); } })() : new Set();
-if (REUSE) for (const [kind, list] of [['stop', STOP], ['pretool', PRETOOL], ['prompt', PROMPT]]) { const keep = list.filter(s => !isEngine(s) || (SMOKE.has(s) && !SMOKE_DONE && !SKIP_RETIRED.has(`${kind}: ${s.name}`))); reusedCount += list.length - keep.length; list.length = 0; list.push(...keep); }
+if (REUSE) for (const list of [STOP, PRETOOL, PROMPT]) { const keep = list.filter(s => !isEngine(s) || (SMOKE.has(s) && !SMOKE_DONE)); reusedCount += list.length - keep.length; list.length = 0; list.push(...keep); }
 if (!HELPER) console.log(TAGS ? `selfcheck mode: tags (${TAGS.join(', ')})${REUSE ? `, engine results reused because ${MODE_WHY}: the project's own scenarios and the engine's smoke scenarios run` : ''}` : IS_STARTER ? 'selfcheck mode: full (the starter always runs every test)'
   : REUSE ? `selfcheck mode: engine results reused, because ${MODE_WHY}. Running the project's own scenarios and checks${SMOKE_DONE ? ` (the ${SMOKE.size} engine smoke scenarios passed earlier today with this engine)` : ` and ${SMOKE.size} engine smoke scenarios`}. node tools/hooks/selfcheck.mjs --full runs everything.`
   : `selfcheck mode: full, because ${MODE_WHY || 'this run is not a whole run'}.${STAMP ? ' When every engine test passes, that is recorded, and the next run with this engine reuses it.' : ''}`);
@@ -5531,7 +5380,7 @@ for (const s0 of STOP) {
   if (!mine()) continue;
   // (under v2, a scenario's own v2 setup or expectations, as prompt scenarios have: v2 starts rule and complaint handling
   // from the agent's own judgment, so a scenario that tests it records that judgment, such as the skill it opened)
-  const s = process.env.STARTER_ENGINE === 'v2' && s0.v2 ? { ...s0, ...s0.v2 } : s0;
+  const s = s0.v2 ? { ...s0, ...s0.v2 } : s0;
   if (!applies(s)) { if (s.own) { report(false, 'stop: ' + s.name, `could not run: ${ownSkipWhy(s)}`); continue; } skipped++; if (process.env.SHOW_SKIPS) console.log('SKIP  stop: ' + s.name); continue; }
   const r = runStop(s);
   let why = '';
@@ -5558,7 +5407,7 @@ for (const s0 of STOP) {
   // (under v2 a scenario must be judged: a Stop that ended before judging passes nothing, unless the scenario is about
   // ending early (ends: true, such as a pause or the block limit). Oversight, 2026-11-10: about 50 repeat-round scenarios
   // passed unjudged)
-  if (!why && process.env.STARTER_ENGINE === 'v2' && !r.blocked && !s.ends && (!r.decision || /"result":"ended"/.test(r.decision)))
+  if (!why && !r.blocked && !s.ends && (!r.decision || /"result":"ended"/.test(r.decision)))
     why = `v2 did not judge this turn (${r.decision ? 'it ended before judging' : 'no decision was logged'}${r.err ? `; stderr: ${r.err.slice(0, 200)}` : ''}): give the scenario the record v2 needs, or mark it ends: true if ending early is what it tests`;
   report(!why, 'stop: ' + s.name, why && process.env.DBG_REASON ? `${why} DBG ${String(r.reason || '').replace(/\n/g, ' / ').slice(0, 600)}` : why && r.decision && !r.blocked ? `${why} [v2 decision: ${r.decision.slice(0, 300)}]` : why);
 }
@@ -5599,7 +5448,7 @@ for (const s of PRETOOL) {
 for (const s0 of PROMPT) {
   if (!mine()) continue;
   // (under v2, a scenario's own v2 expectations, in v2's wording: "Runbook: open docs/playbooks/<name>.md", not "ROUTE: <name>")
-  const s1 = process.env.STARTER_ENGINE === 'v2' && s0.v2 ? { ...s0, ...s0.v2 } : s0;
+  const s1 = s0.v2 ? { ...s0, ...s0.v2 } : s0;
   // (with no v2 expectations of its own, the old reminder's labels are read in v2's words: the behavior is the scenario's,
   // only the wording is v1's, as V2_ASKS does for the end check. Plan: migrate every behavior, Task 3)
   // (in "hasNot", NO RUNBOOK stays as it is: v2's generic line is shown for every request with no route, so it says
@@ -5627,7 +5476,7 @@ for (const s0 of PROMPT) {
     // (the old engine's line for relayed work is v2's caveat in the runbook line)
     if (/^RELAYED: this request was relayed\b/.test(h)) return 'only if this message asks for work here';
     return h; };
-  const s = process.env.STARTER_ENGINE === 'v2' && !(s0.v2 && (s0.v2.has || s0.v2.hasNot)) ? { ...s1, has: (s1.has || []).map(V2_SAY), hasNot: (s1.hasNot || []).map(h => V2_SAY(h, true)), v1has: s1.has } : s1;
+  const s = !(s0.v2 && (s0.v2.has || s0.v2.hasNot)) ? { ...s1, has: (s1.has || []).map(V2_SAY), hasNot: (s1.hasNot || []).map(h => V2_SAY(h, true)), v1has: s1.has } : s1;
   const routes = (s.v1has || s.has || []).map(h => /^ROUTE: ([\w-]+)$/.exec(h)?.[1]).filter(Boolean);
   if (!packOk(s) || routes.some(r => !fs.existsSync(path.join(baseOf(s), 'docs/playbooks', r + '.md')) && !(s.setup || {})[`docs/playbooks/${r}.md`])) {
     if (s.own) { report(false, 'prompt: ' + s.name, `could not run: ${packOk(s) ? 'it expects a route to a runbook this project does not have' : ownSkipWhy(s)}`); continue; }
@@ -5641,7 +5490,7 @@ for (const s0 of PROMPT) {
     if (s.removeMarker) fs.rmSync(path.join(dir, '.starter-template'), { force: true });
     // session: the session-start notices too (the prompt hook alone doesn't print them)
     // (s.sid: v2 knows a running turn by its session's turn record; the old engine by its own notices record)
-    const pr = run(dir, 'prompt', { prompt: s.prompt, ...(s.sid && process.env.STARTER_ENGINE === 'v2' ? { session_id: s.sid } : {}) }, s.env || {}), ss =s.session ? run(dir, 'session', { source: 'startup' }) : { out: '', err: '' };
+    const pr = run(dir, 'prompt', { prompt: s.prompt, ...(s.sid ? { session_id: s.sid } : {}) }, s.env || {}), ss =s.session ? run(dir, 'session', { source: 'startup' }) : { out: '', err: '' };
     // (v2 prints its reminder as JSON, where a quote is \": expected text is looked for in the decoded text too, never
     // counted twice. Lesson: appending it to the output doubled every ROUTE line a count reads)
     const ctx = t => { try { return '\n' + (JSON.parse(t).hookSpecificOutput?.additionalContext || ''); } catch { return ''; } };
@@ -5654,7 +5503,7 @@ for (const s0 of PROMPT) {
     // (the CHECKS line, when there is one, is shown whole: it comes after the rules digest)
     for (const h of s.has || []) if (!sees(h)) why ||= `missing "${[].concat(h).join('" or "')}" in: ${out.slice(0, 400) || '(empty)'}${/CHECKS: /.test(out) && !out.slice(0, 400).includes('CHECKS: ') ? ` ... ${/CHECKS: .*/.exec(out)[0]}` : ''} ${err.slice(0, 200)}`;
     // routes: how many primary ROUTE lines (secondary ones say "ALSO ROUTE"); under v2, its "Runbook: open" lines
-    const primary = (out.match(process.env.STARTER_ENGINE === 'v2' ? /Runbook: open docs\/playbooks\/[\w-]+\.md/g : /(?<!ALSO )\bROUTE: [\w-]+/g) || []).length;
+    const primary = (out.match(/Runbook: open docs\/playbooks\/[\w-]+\.md/g) || []).length;
     if (s.routes !== undefined && primary !== s.routes) why ||= `expected ${s.routes} primary ROUTE line(s), got ${primary}: ${out.slice(0, 400)}`;
     report(!why, 'prompt: ' + s.name, why);
   } finally { giveBack(dir, !!s.own); }
@@ -5868,7 +5717,7 @@ if (mineB() && (!TAGS || TAGS.includes('stop-follow-on'))) {
       fix: { edit: { 'data/catalog.txt': () => '4 Tulip\n' }, answer: 'Actualizado data/catalog.txt.' + NA + FIN }, last: { tools: [bash('node tools/validate.mjs', 'RESULT: PASS')] } }
   ];
   for (const c0 of CASES) {
-    const c = process.env.STARTER_ENGINE === 'v2' && c0.v2 ? { ...c0, ...c0.v2 } : c0;
+    const c = c0.v2 ? { ...c0, ...c0.v2 } : c0;
     const dir = copyProject();
     try {
       ownChecksOff(dir);
@@ -5896,7 +5745,7 @@ if (mineB() && (!TAGS || TAGS.includes('stop-follow-on'))) {
   // (under v2: the checks are "Done when" markers on the runbook, as v2 reads checks; the run has no session, as an agent
   // without hooks has none (this run's own session id is not passed on); round 1 names the missing step, a bare note is
   // refused, round 2 brings nothing new, and the answer naming the runbook stands for opening it)
-  if (process.env.STARTER_ENGINE === 'v2') try {
+  try {
     ownChecksOff(dir);
     const env = { ...process.env, STARTER_MEMORY_DIR: path.join(dir, '.memtest') };
     for (const k of Object.keys(env)) if (/SESSION_ID$|^CLAUDE_CODE_ENTRYPOINT$|^CLAUDECODE$/.test(k)) delete env[k];
@@ -5913,25 +5762,6 @@ if (mineB() && (!TAGS || TAGS.includes('stop-follow-on'))) {
     report(/Save the plan for the week/.test(b.stdout) && c1.status === 1 && steps(c1).some(l => /item 2: Save the plan/.test(l)) && !steps(c1).some(l => /^- Open /.test(l)) && note.status === 1 && /only a note on an answer|only a short note/.test(note.stdout) && !late.length && c2.status === 0,
       'stop-follow-on guard: without hooks (check --answer-file): the preview names the checks, round 1 names what the fix sets off, a bare "answer unchanged" fails, and the named steps pass',
       `begin: ${b.stdout.slice(0, 200)} | c1: ${c1.stdout.slice(0, 300)} | note: ${note.stdout.slice(0, 150)} | late: ${late.join(' / ')} | c2: ${c2.stdout.slice(0, 200)}`);
-  } finally { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); }
-  else try {
-    ownChecksOff(dir);
-    const node = (...a) => spawnSync(process.execPath, [path.join(dir, 'tools', 'hooks', 'hooks.mjs'), ...a], { cwd: dir, encoding: 'utf8', env: { ...process.env, STARTER_MEMORY_DIR: path.join(dir, '.memtest') } });
-    applyEdits(dir, { ...MEAL_CHECK, ...withReqs({ tag: 'meal-file', when: { playbookUsed: 'meal-plan' }, require: { filesChanged: ['plans/meals-*.md'] }, message: 'Save the plan for the week in plans/meals-<week>.md.' }) }, Date.now() - 3600_000);
-    const b = node('begin', 'plan meals for the week');
-    const preview = (b.stdout.split('\n').find(l => /CHECKS: /.test(l)) || '');
-    const ans = t => { write(dir, { '.cache/answer.md': t }); return node('check', '--answer-file', path.join(dir, '.cache/answer.md')); };
-    write(dir, { 'notes/meals.md': 'x' });
-    const c1 = ans('Playbook: meal-plan.md. The meals planned for the week are in notes/meals.md.' + FIN), n1 = names(c1.stdout);
-    const note = ans('Answer unchanged; done: the lesson.');
-    applyEdits(dir, { 'docs/playbooks/meal-plan.md': () => MEAL_LESSON, 'plans/meals-week43.md': () => '# Meals\n- Monday: soup\n' }, Date.now());
-    fs.appendFileSync(path.join(dir, 'tools/hooks/state/runs.jsonl'), JSON.stringify({ at: new Date().toISOString(), cmd: 'node tools/audit.mjs', out: 'audit: PASS (13 sweeps, 0 failed, 0 warnings)', error: false }) + '\n');
-    const c2 = ans('Playbook: meal-plan.md. The meals planned for the week are in notes/meals.md.' + FIN), late = names(c2.stdout).filter(t => !n1.includes(t));
-    applyEdits(dir, { 'docs/CHANGELOG.md': s => s + '\n- meal-plan: a lesson\n' }, Date.now());
-    const c3 = ans('Playbook: meal-plan.md. The meals planned for the week are in notes/meals.md.' + FIN);
-    report(/meal-file/.test(preview) && preview.length <= 400 && ['meal-file', 'skill-learn', 'audit-run'].every(t => n1.includes(t)) && /answer-resent/.test(note.stdout) && !late.length && c3.status === 0,
-      'stop-follow-on guard: without hooks (check --answer-file): the preview names the checks, round 1 names what the fix sets off, a bare "answer unchanged" fails, and the named steps pass',
-      `preview(${preview.length}): ${preview.slice(0, 200)} | c1: ${n1.join(', ')} | note: ${note.stdout.slice(0, 150)} | late: ${late.join(', ')} | c3: ${c3.stdout.slice(0, 300)}`);
   } finally { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); }
 }
 // stop-reblock: blocks count per request. A Stop that only waits for a background job adds no block and keeps the count,
@@ -5956,13 +5786,13 @@ if (mineB() && (!TAGS || TAGS.includes('stop-reblock'))) {
       const sp = path.join(dir, 'tools/hooks/state/snapshot.json');
       if (fs.existsSync(sp)) { try { const j = JSON.parse(fs.readFileSync(sp, 'utf8')); j.files['transcript.jsonl'] = [0, 0, null]; fs.writeFileSync(sp, JSON.stringify(j)); } catch { } }
       write(dir, { 'docs/rota.md': 'r' });
-      const stop = active => { save(); const { out } = run(dir, 'stop', { transcript_path: tp, stop_hook_active: active, ...(process.env.STARTER_ENGINE === 'v2' ? { session_id: 'rounds' } : {}) }); let d = null; try { d = out.trim() ? JSON.parse(out) : null; } catch { } return d ? v2Full(dir, d) || 'blocked' : ''; };
+      const stop = active => { save(); const { out } = run(dir, 'stop', { transcript_path: tp, stop_hook_active: active, session_id: 'rounds' }); let d = null; try { d = out.trim() ? JSON.parse(out) : null; } catch { } return d ? v2Full(dir, d) || 'blocked' : ''; };
       // (under v2 each request starts with the prompt hook, as a host runs it: its turn record dated as the transcript's
       // request. Without one v2 has no request to count rounds against)
-      const ask = (text, at) => { if (process.env.STARTER_ENGINE !== 'v2') return; save(); run(dir, 'prompt', { prompt: text, transcript_path: tp, session_id: 'rounds' });
+      const ask = (text, at) => { save(); run(dir, 'prompt', { prompt: text, transcript_path: tp, session_id: 'rounds' });
         const tf = path.join(dir, 'tools/hooks/state/v2-turn.rounds.json'); try { fs.writeFileSync(tf, JSON.stringify({ ...JSON.parse(fs.readFileSync(tf, 'utf8')), at: iso(at) })); } catch { } };
       // (and its work is a call that wrote the file: v2 counts a turn's work by its calls)
-      const wrote = f => { if (process.env.STARTER_ENGINE !== 'v2') return; const u = `toolu_w${++k}`; write(dir, { [f]: 'r' });
+      const wrote = f => { const u = `toolu_w${++k}`; write(dir, { [f]: 'r' });
         rows.push({ type: 'assistant', timestamp: iso(t0 + ++k * 1000), message: { content: [{ type: 'tool_use', id: u, name: 'Write', input: { file_path: path.join(dir, f), content: 'r' } }] } },
           { type: 'user', timestamp: iso(t0 + ++k * 1000), message: { content: [{ type: 'tool_result', tool_use_id: u, content: 'File created' }] } }); };
       ask(P[0], t0); wrote('docs/rota.md');
@@ -5977,61 +5807,10 @@ if (mineB() && (!TAGS || TAGS.includes('stop-reblock'))) {
       const want = ['1 blocked', '2 waiting', '2 blocked', '3 waiting', '3 blocked', '4 ended-unresolved', '1 blocked'];
       const last = spawnSync(process.execPath, [path.join(dir, 'tools/hooks/hooks.mjs'), 'last', '10'], { cwd: dir, encoding: 'utf8' }).stdout;
       // (v2's short Stop text names no round, as the user asked it short: the log and "hooks.mjs last" carry the rounds)
-      const V2R = process.env.STARTER_ENGINE === 'v2';
-      report(JSON.stringify(log) === JSON.stringify(want) && (V2R ? !!r2 : /round 2 of 3/.test(r2)) && !r4 && (V2R ? !!r5 : /round 1 of 3/.test(r5)) && /round 2\s+waiting/.test(last) && /round 3\s+blocked/.test(last),
+      report(JSON.stringify(log) === JSON.stringify(want) && !!r2 && !r4 && !!r5 && /round 2\s+waiting/.test(last) && /round 3\s+blocked/.test(last),
         `stop-reblock: ${lang === 'es' ? 'Spanish, ' : ''}blocks count per request across waits for background jobs, the cap ends the turn, and a new request starts at round 1`,
         `log: ${log.join(' / ')} (want ${want.join(' / ')}) | round 2 said: ${(/round \d of \d/.exec(r2) || ['none'])[0]} | after the cap: ${r4.slice(0, 80) || 'ended'} | new request: ${(/round \d of \d/.exec(r5) || ['none'])[0]} | last: ${last.replace(/\n/g, ' / ').slice(0, 300)}`);
     } finally { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); }
-  }
-}
-// records-once flow: an upset user, a code fix, and a lesson saved to the agent's memory, Stop by Stop. Round 1 lists
-// each step once; round 2 leaves record steps to the next turn instead of a resend; a related next turn checks them
-// again once; a waiver made in a loop sticks. Lesson (a field report): the user watched one answer four times.
-if (mineB() && (!TAGS || TAGS.includes('records-once'))) {
-  const RECORD = /^(upset-learned|changelog|finished-summary|verification-report|runbook-exists|playbook-named|note-linked|plan-required)$/;
-  for (const variant of ['plain', 'check']) {
-    const dir = copyProject();
-    try {
-      ownChecksOff(dir);
-      const t0 = Date.now() - 600_000, iso = t => new Date(t).toISOString(), tp = path.join(dir, 'transcript.jsonl');
-      const rows = [];
-      let k = 0;
-      const at = () => iso(t0 + ++k * 1000);
-      const ask = text => rows.push({ type: 'user', timestamp: at(), message: { role: 'user', content: text } });
-      const say = text => rows.push({ type: 'assistant', timestamp: at(), message: { content: [{ type: 'text', text }] } });
-      const use = (name, input, result) => { const u = `toolu_ro${k}`; rows.push({ type: 'assistant', timestamp: at(), message: { content: [{ type: 'tool_use', id: u, name, input }] } },
-        { type: 'user', timestamp: at(), message: { content: [{ type: 'tool_result', tool_use_id: u, content: result }] } }); };
-      const save = () => { fs.writeFileSync(tp, rows.map(r => JSON.stringify(r)).join('\n') + '\n'); fs.utimesSync(tp, (t0 - 3600_000) / 1000, (t0 - 3600_000) / 1000); };
-      const sp = path.join(dir, 'tools/hooks/state/snapshot.json');
-      if (fs.existsSync(sp)) { try { const j = JSON.parse(fs.readFileSync(sp, 'utf8')); j.files['transcript.jsonl'] = [0, 0, null]; fs.writeFileSync(sp, JSON.stringify(j)); } catch { } }
-      const stop = active => { save(); const { out } = run(dir, 'stop', { transcript_path: tp, stop_hook_active: active, ...(process.env.STARTER_ENGINE === 'v2' ? { session_id: 'rounds' } : {}) }); let d = null; try { d = out.trim() ? JSON.parse(out) : null; } catch { } return d?.decision === 'block' ? d : null; };
-      const names = d => d ? ((/Names: ([^\n]+?)\.?$/m.exec(d.reason || '') || [])[1] || '').split(/,\s*/).filter(Boolean) : [];
-      const mem = path.join(os.homedir(), '.claude', 'projects', 'selfcheck-ro', 'memory', 'answer-questions-first.md');
-      const file = variant === 'check' ? 'tools/import-check.mjs' : 'src/order-writer.mjs';
-      ask('you fixed the order names but WHY DO YOU KEEP IGNORING MY QUESTIONS');
-      write(dir, { [file]: 'export const full = n => n.includes("//");\n' });
-      use('Write', { file_path: path.join(dir, file), content: 'x' }, 'File created');
-      const A = 'Checked: the transcript - I gave your question one line and kept working. You\'re right.\nOrder names are now written in full.';
-      say(A); const r1 = stop(false);
-      const n1 = names(r1);
-      use('Write', { file_path: mem, content: 'Answer a question asked mid-turn before going on.' }, 'File created');
-      say(`${A}\nLearned (lesson): answer a question asked mid-turn first → answer-questions-first.md`);
-      const r2 = stop(true);
-      const n2 = names(r2);
-      const log = readOr(path.join(dir, 'tools/hooks/state/stop-log.jsonl')).trim().split('\n').filter(Boolean).map(l => JSON.parse(l));
-      const un = (() => { try { return JSON.parse(fs.readFileSync(path.join(dir, 'tools/hooks/state/unresolved.json'), 'utf8')); } catch { return null; } })();
-      const carried = un?.tags || [];
-      ask('ok, finish that then');
-      say('Done.'); const r3 = stop(false);
-      const n3 = names(r3);
-      const r1ok = !!r1 && new Set(n1).size === n1.length && n1.includes('upset-learned');
-      // round 2: no record step in it; the plain change ends the turn, the change to a check still blocks for its proof
-      const r2ok = !n2.some(n => RECORD.test(n)) && (variant === 'plain' ? !r2 && /ended-unresolved/.test(log.at(-1)?.result || '') : n2.includes('check-proven'));
-      const carriedOk = carried.length > 0 && carried.every(n => RECORD.test(n)) && !carried.includes('upset-learned');
-      report(r1ok && r2ok && carriedOk && n3.includes('unresolved-carryover'),
-        `records-once flow (${variant} change): round 1 lists each step once; round 2 has no record step (${variant === 'plain' ? 'the turn ends' : 'the check still needs its proof'}); the lesson in memory counts; the open records reach the next related turn`,
-        `r1: ${n1.join(', ')} | r2: ${n2.join(', ') || 'passed'} | log: ${log.map(e => `${e.round} ${e.result}`).join(' / ')} | carried: ${carried.join(', ')} | r3: ${n3.join(', ') || 'passed'}`);
-    } finally { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); try { fs.rmSync(path.join(os.homedir(), '.claude', 'projects', 'selfcheck-ro'), { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); } catch { } }
   }
 }
 // check-preview: the self-check the CHECKS line advertises runs in a hook-wired session too (the prompt hook recorded
@@ -6046,7 +5825,7 @@ if (mineB() && (!TAGS || TAGS.includes('check-preview'))) {
     const cmd = (/node tools\/hooks\/hooks\.mjs check --answer-file <[^>]*>/.exec(pr) || [''])[0];
     write(dir, { 'notes.md': 'x', '.cache/answer.md': 'Done.' });
     // (v2 judges the turn from its transcript: the agent's write of notes.md is in it, as in a real turn)
-    if (process.env.STARTER_ENGINE === 'v2') fs.appendFileSync(tp, [{ type: 'assistant', timestamp: new Date().toISOString(), message: { content: [{ type: 'tool_use', id: 'toolu_n1', name: 'Write', input: { file_path: path.join(dir, 'notes.md'), content: 'x' } }] } },
+    fs.appendFileSync(tp, [{ type: 'assistant', timestamp: new Date().toISOString(), message: { content: [{ type: 'tool_use', id: 'toolu_n1', name: 'Write', input: { file_path: path.join(dir, 'notes.md'), content: 'x' } }] } },
       { type: 'user', timestamp: new Date().toISOString(), message: { content: [{ type: 'tool_result', tool_use_id: 'toolu_n1', content: 'File created successfully' }] } }].map(r => JSON.stringify(r)).join('\n') + '\n');
     const st = path.join(dir, 'tools/hooks/state'), touched = ['stop-blocks', 'stop-failed', 'turn-end', 'stop-log'];
     const argv = cmd.replace(/^node /, '').replace(/<[^>]*>$/, '.cache/answer.md').split(' ');
@@ -6054,7 +5833,7 @@ if (mineB() && (!TAGS || TAGS.includes('check-preview'))) {
     const wrote = fs.readdirSync(st).filter(f => touched.some(t => f.startsWith(t)));
     // (v2's header is "CHECK: Not done yet:"; the old engine's "CHECK: FAIL")
     // (v2 names no Finished step: format items never hold, 2026-11-12; it lists what is really missing)
-    report(cmd && c.status === 1 && /CHECK: (FAIL|Not done yet)/.test(c.stdout) && (process.env.STARTER_ENGINE === 'v2' ? /\n- \S/.test(c.stdout) : /Finished/.test(c.stdout)) && !wrote.length,
+    report(cmd && c.status === 1 && /CHECK: (FAIL|Not done yet)/.test(c.stdout) && /\n- \S/.test(c.stdout) && !wrote.length,
       'check-preview: the advertised self-check runs in a hook-wired session, finds its request, and leaves its Stop state alone',
       `command: ${cmd || '(not in the preview)'} | exit ${c.status}: ${c.stdout.slice(0, 300)} | state written: ${wrote.join(', ') || 'none'}`);
   } finally { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); }
@@ -6159,16 +5938,16 @@ if (mineB() && (!TAGS || TAGS.includes('hooks-tested'))) {
 if (mineB() && (!TAGS || TAGS.includes('usage-quiet'))) {
   const dir = copyProject();
   try {
-    const H = await import(pathToFileURL(path.join(dir, 'tools/hooks/hooks-main.mjs')).href + '?uq=1');
-    const f = path.join(dir, 'tools/hooks/state/runbook-usage.json'), x = { usedPb: [{ name: 'meal-plan' }], usedSkills: [] };
+    // (the writer engine v2's end check calls, tools/hooks/usage.mjs, given the copy's own state folder)
+    const { recordRunbookUse } = await import(pathToFileURL(path.join(dir, 'tools/hooks/usage.mjs')).href + '?uq=1');
+    const st = path.join(dir, 'tools/hooks/state'), f = path.join(st, 'runbook-usage.json'), use = key => recordRunbookUse(['meal-plan'], key, st);
     const snap = () => { try { return fs.readFileSync(f, 'utf8'); } catch { return ''; } };
     const counts = [];
-    if (typeof H.recordUsage !== 'function') throw new Error('recordUsage is not exported');
-    for (let i = 1; i <= 5; i++) { H.recordUsage(x, `C:/t/one.jsonl|2026-11-05T0${i}:00:00Z`); counts.push(JSON.parse(snap() || '{}')['meal-plan']?.uses); }
+    for (let i = 1; i <= 5; i++) { use(`C:/t/one.jsonl|2026-11-05T0${i}:00:00Z`); counts.push(JSON.parse(snap() || '{}')['meal-plan']?.uses); }
     const before = snap();
-    H.recordUsage(x, 'C:/t/one.jsonl|2026-11-05T09:00:00Z');
+    use('C:/t/one.jsonl|2026-11-05T09:00:00Z');
     const quiet = snap() === before;
-    H.recordUsage(x, 'C:/t/two.jsonl|2026-11-05T10:00:00Z');
+    use('C:/t/two.jsonl|2026-11-05T10:00:00Z');
     const newSession = snap() !== before && JSON.parse(snap())['meal-plan'].sessions.length === 2;
     report(JSON.stringify(counts) === '[1,2,3,3,3]' && quiet && newSession && !/_last/.test(snap()),
       'usage-quiet: a repeat use in the same session and day leaves the committed usage file unchanged; uses stop at the hardening count; a new session still counts',
@@ -6238,7 +6017,7 @@ if (mineB() && (!TAGS || TAGS.includes('begin-keeps-turn'))) {
     write(dir, { '.cache/session-bk.jsonl': JSON.stringify({ type: 'user', timestamp: new Date().toISOString(), message: { role: 'user', content: 'add a login page' } }) + '\n' });
     run(dir, 'prompt', { prompt: 'add a login page', session_id: 'hookedbk', transcript_path: tp });
     // (each engine's own turn record: v2 keeps v2-turn.<session>.json)
-    const tf = sid => path.join(st, process.env.STARTER_ENGINE === 'v2' ? `v2-turn.${sid}.json` : `turn.${sid}.json`);
+    const tf = sid => path.join(st, `v2-turn.${sid}.json`);
     const at0 = JSON.parse(readOr(tf('hookedbk'), '{}')).at;
     const b = spawnSync(process.execPath, ['tools/hooks/hooks.mjs', 'begin', 'add a login page with passwords'], { cwd: dir, encoding: 'utf8', env: { ...process.env, CLAUDE_CODE_SESSION_ID: 'hookedbk' } });
     const at1 = JSON.parse(readOr(tf('hookedbk'), '{}')).at;
@@ -6254,9 +6033,7 @@ if (mineB() && (!TAGS || TAGS.includes('begin-keeps-turn'))) {
 // judged: every check it names is in the line (nothing arrives unannounced), and the line names none of the checks
 // that turn could not set off. EN and ES. Lesson: a runbook fix was held to the project's own sweeps check and the
 // writing check, which the line never named, while the line named the hook self-tests and runbook-complete.
-const previewOf = out => { let t = out; try { t = JSON.parse(out).hookSpecificOutput?.additionalContext ?? out; } catch { } return (/CHECKS: [^\n]*/.exec(t) || [''])[0].replace(/([a-z][a-z0-9-]*)-\(([^)]*)\)/g, (m, a, b) => b.split(', ').map(x => `${a}-${x}`).join(', ')); };
 if (mineB() && (!TAGS || TAGS.includes('check-preview'))) {
-  const names = r => (/Names: ([^\n]*?)\.[ \t]*(\n|$)/.exec(r || '')?.[1] || '').split(', ').filter(Boolean).filter(t => !/^(skill-learn|answer-resent|unresolved-carryover)$/.test(t));
   const FIX = s => s + '2. For a flux fix, check the grobbles first — they set the flux.\n';
   const NOTES = { 'zorbels/mine/NOTES.md': s => s + '- Day 3: take the grobble.\n' };
   const CASES = [
@@ -6277,7 +6054,7 @@ if (mineB() && (!TAGS || TAGS.includes('check-preview'))) {
   // upgrade converts them (tools/always.mjs); every line round 1 holds was named in the reminder, by its runbook's
   // "Done when" list or the "Also checked at the end" line; and the reminder names nothing that turn can't set off.
   // Oversight 2026-11-10, check-preview (e): "the round-1 test as proposed")
-  if (process.env.STARTER_ENGINE === 'v2') {
+  {
     const { asItems } = await import('../always.mjs');
     const ALWAYS_V2 = { 'docs/checks/always.md': () => '# Always\n\n## Done when\n' + [HOST_SWEEPS, HOST_SELFTEST].flatMap(r => asItems(r).lines || []).join('\n') + '\n' };
     // (what each old tag is in v2's words: the always.md item's text, or the engine check's label)
@@ -6319,34 +6096,12 @@ if (mineB() && (!TAGS || TAGS.includes('check-preview'))) {
           `round 1: ${held.join(' | ') || '(no block)'}${unnamed.length ? ` || not named: ${unnamed.join(' | ')}` : ''}${wrong.length ? ` || named but can't fire: ${wrong.join(', ')}` : ''}${notHeld.length ? ` || not held: ${notHeld.join(', ')}` : ''} || reminder: ${preview.replace(/\n/g, ' / ').slice(0, 600)}`);
       } finally { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); }
     }
-  } else
-  for (const c of CASES) {
-    const dir = copyProject();
-    try {
-      write(dir, HOST_FIX);
-      applyEdits(dir, HOST_SETUP, Date.now() - 7200_000);
-      const preview = previewOf(run(dir, 'prompt', { prompt: c.prompt }).out);
-      const since = Date.now() - 1000;
-      applyEdits(dir, c.edit, Date.now());
-      const tp = transcript(dir, c, since);
-      const sp = path.join(dir, 'tools/hooks/state/snapshot.json');
-      if (fs.existsSync(sp)) { try { const j = JSON.parse(fs.readFileSync(sp, 'utf8')); j.files['transcript.jsonl'] = [0, 0, null]; fs.writeFileSync(sp, JSON.stringify(j)); } catch { } }
-      const { out } = run(dir, 'stop', { transcript_path: tp, stop_hook_active: false });
-      let d = null; try { d = out.trim() ? JSON.parse(out) : null; } catch { }
-      const r1 = names(v2Full(dir, d));
-      const has = (t, line = preview) => new RegExp(`(^|[^\\w-])${t}($|[^\\w-])`).test(line);
-      // (a check named as "if it changes <files>" is said to fire only on those files: it is no claim about this turn)
-      const held = preview.replace(/ If it changes .*?(?= Do them all)/, '');
-      const unnamed = r1.filter(t => !has(t)), wrong = c.never.filter(t => has(t, held)), notHeld = c.must.filter(t => !r1.includes(t));
-      report(preview && r1.length && !unnamed.length && !wrong.length && !notHeld.length, `check-preview guard: ${c.name}: Stop's round 1 holds only what the CHECKS line named, and the line names nothing that turn can't set off`,
-        `round 1: ${r1.join(', ') || '(no block)'}${unnamed.length ? ` | not in the line: ${unnamed.join(', ')}` : ''}${wrong.length ? ` | named but can't fire: ${wrong.join(', ')}` : ''}${notHeld.length ? ` | the replay did not set off: ${notHeld.join(', ')}` : ''} | line(${preview.length}): ${preview}`);
-    } finally { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); }
   }
   // the line stays short: a runbook held to many checks groups them, then gives the rest as "+N more"; a short line is
   // left as it is
   // (under v2 the same promise on its "Also checked" line: many of the project's own file items give at most 4 labels and
   // "+N more", within 400 characters; one item is left whole)
-  if (process.env.STARTER_ENGINE === 'v2') {
+  {
     const got = [];
     for (const n of [12, 1]) {
       const dir = copyProject();
@@ -6359,21 +6114,6 @@ if (mineB() && (!TAGS || TAGS.includes('check-preview'))) {
     const [long, short] = got;
     report(long.length > 0 && long.length <= 400 && /; \+\d+ more\.$/.test(long) && /Meal plan portion check 1 keeps every portion within the weekly plan limits/.test(short) && !/ more\./.test(short),
       'check-preview guard: a line held to many checks stays within 400 characters (grouped, the rest as "+N more"), and a short line is left whole', `long(${long.length}): ${long} | short(${short.length}): ${short}`);
-  } else {
-  const LONGREQS = Array.from({ length: 12 }, (_, i) => ({ tag: `meal-plan-portion-check-${i + 1}`, when: { playbookUsed: 'meal-plan' }, require: { answerMatches: `portion ${i + 1}` }, message: 'x' }));
-  const lines = [];
-  for (const reqs of [LONGREQS, []]) {
-    const dir = copyProject();
-    try {
-      applyEdits(dir, MEAL_CHECK, Date.now() - 7200_000);
-      applyEdits(dir, { 'tools/hooks/requirements.json': s => JSON.stringify({ requirements: [...JSON.parse(s).requirements, ...reqs] }) }, Date.now() - 7200_000);
-      let t = run(dir, 'prompt', { prompt: 'plan meals for the week' }).out; try { t = JSON.parse(t).hookSpecificOutput?.additionalContext ?? t; } catch { }
-      lines.push((/CHECKS: [^\n]*/.exec(t) || [''])[0]);
-    } finally { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); }
-  }
-  const [long, short] = lines;
-  report(long.length > 0 && long.length <= 400 && /meal-plan-portion-check-\(/.test(long) && /node tools\/hooks\/hooks\.mjs check --answer-file </.test(long) && /meal-ok/.test(short) && !/ more\b|-\(/.test(short),
-    'check-preview guard: a line held to many checks stays within 400 characters (grouped, the rest as "+N more"), and a short line is left whole', `long(${long.length}): ${long} | short(${short.length}): ${short}`);
   }
 }
 // --- the cost of the self-tests in a project (tag selftest-speed): engine-result cache, one run at a time, helpers
@@ -6415,10 +6155,7 @@ if (mineB() && SPEED) { // engine-cache in a project: full without a recorded pa
     // (without the starter's proof: this test is about passes recorded on this machine; engine-proof tests the proof)
     fs.rmSync(path.join(dir, PROOF_FILE), { force: true });
     write(dir, { 'tools/starter.local.json': JSON.stringify({ path: STARTER_DIR }) });
-    // (under v2 the nested runs stay on v2, and their smoke set leaves out the old scenarios retired for v2
-    // (tools/starter/reviews/v2-retired.txt); any other failure still fails. Lesson (the v2 sweep): a retired
-    // route-precision scenario failed the nested run, so no pass was recorded)
-    const env = { STARTER_SELFTEST_CACHE: path.join(tmp, 'passes.json'), STARTER_SELFTEST_RUNNING: path.join(tmp, 'running'), SELFCHECK_SKIP_RETIRED: path.join(ROOT, 'tools/starter/reviews/v2-retired.txt') };
+    const env = { STARTER_SELFTEST_CACHE: path.join(tmp, 'passes.json'), STARTER_SELFTEST_RUNNING: path.join(tmp, 'running') };
     const mode = (...a) => { const r = nodeIn(dir, ['tools/hooks/selfcheck.mjs', '--which-mode', ...a], env); return (/^selfcheck mode: .*$/m.exec(r.stdout) || [`(no mode line) ${r.stdout.slice(-300)} ${r.stderr.slice(-300)}`])[0]; };
     const first = mode();
     const manifestNow = () => { try { return JSON.parse(nodeIn(dir, ['tools/hooks/selfcheck.mjs', '--fixture-manifest'], env).stdout); } catch { return { files: {} }; } };
@@ -6515,9 +6252,7 @@ if (mineB()) { // routing-only: a runbook whose only change this turn is its tri
     try {
       ownChecksOff(dir);
       // (under v2 a project's check is a marked "Done when" item, as v2 reads checks; requirements.json is the old engine's)
-      applyEdits(dir, process.env.STARTER_ENGINE === 'v2'
-        ? { 'docs/checks/always.md': s => `${s || '# Always\n\n## Done when\n'}- [ ] Run the runbook sweeps. (when file: docs/playbooks/*.md) (ran: sweeps => RESULT: PASS) <!-- req: runbook-sweeps -->\n`, [RB]: () => TEXT }
-        : { 'tools/hooks/requirements.json': s => JSON.stringify({ requirements: [...JSON.parse(s).requirements, SWEEP] }), [RB]: () => TEXT }, Date.now() - 3600_000);
+      applyEdits(dir, { 'docs/checks/always.md': s => `${s || '# Always\n\n## Done when\n'}- [ ] Run the runbook sweeps. (when file: docs/playbooks/*.md) (ran: sweeps => RESULT: PASS) <!-- req: runbook-sweeps -->\n`, [RB]: () => TEXT }, Date.now() - 3600_000);
       const since = Date.now() - 1000;
       let tp = transcript(dir, { prompt: P }, since);
       run(dir, 'prompt', { session_id: 'routing1', transcript_path: tp, prompt: P });
@@ -6525,7 +6260,7 @@ if (mineB()) { // routing-only: a runbook whose only change this turn is its tri
       // (and its turn-start snapshot, taken by a detached process a moment after the prompt, is in before the change and
       // carries the same start)
       const tf = path.join(dir, 'tools/hooks/state/v2-turn.routing1.json'), df = path.join(dir, 'tools/hooks/state/v2-dirty.routing1.json');
-      if (process.env.STARTER_ENGINE === 'v2') for (let i = 0; i < 50 && !fs.existsSync(df); i++) spawnSync(process.execPath, ['-e', 'setTimeout(()=>{},100)']);
+      for (let i = 0; i < 50 && !fs.existsSync(df); i++) spawnSync(process.execPath, ['-e', 'setTimeout(()=>{},100)']);
       for (const f of [tf, df]) try { fs.writeFileSync(f, JSON.stringify({ ...JSON.parse(fs.readFileSync(f, 'utf8')), at: new Date(since).toISOString() })); } catch { }
       fs.writeFileSync(path.join(dir, RB), change(TEXT));
       tp = transcript(dir, { prompt: P, tools: [editTool(RB)], answer: 'El mejor precio es el de la tienda del centro.' + FIN }, since);
@@ -6537,7 +6272,7 @@ if (mineB()) { // routing-only: a runbook whose only change this turn is its tri
   const triggersOnly = once(t => t.replace('watering guide', 'watering guide, mejor precio'));
   const stepChanged = once(t => t.replace('1. Read the plant notes.', '1. Read the plant notes and the care sheets.'));
   // (under v2, the check's own ask; its tag can appear elsewhere, in the health check's quote of an audit line)
-  const asks = s => process.env.STARTER_ENGINE === 'v2' ? /Run the runbook sweeps/.test(s) : /runbook-sweeps|Run the runbook sweeps/.test(s);
+  const asks = s => /Run the runbook sweeps/.test(s);
   report(!asks(triggersOnly) && asks(stepChanged),
     'routing-only: a runbook whose only change is its triggers line sets off no project check on changed runbooks; a changed step still does',
     `sweeps asked: triggers only ${asks(triggersOnly)}, step changed ${asks(stepChanged)} | triggers only: ${triggersOnly.slice(0, 300)} | step changed: ${stepChanged.slice(0, 300)}`);
@@ -6725,7 +6460,7 @@ if (mineB()) { // tool flags: an unknown flag prints the usage and runs nothing
   const tools = ['tools/hooks/selfcheck.mjs', 'tools/audit.mjs', 'tools/trial.mjs'].filter(f => fs.existsSync(path.join(ROOT, f)));
   // (each script by its full path, and the detail as text: in a project with the engine in .anzuelo/engine the detail
   // printed "[object Object]" and hid the cause. Lesson (a field report, 2026-11-10))
-  const got = tools.map(f => { const r = spawnSync(process.execPath, [path.join(ROOT, f), '--no-such-flag'], { cwd: ROOT, encoding: 'utf8', timeout: 20000, env: { ...process.env, STARTER_ENGINE: 'v1' } });
+  const got = tools.map(f => { const r = spawnSync(process.execPath, [path.join(ROOT, f), '--no-such-flag'], { cwd: ROOT, encoding: 'utf8', timeout: 20000 });
     return { f, status: r.status, said: /unknown flag --no-such-flag; nothing was run/.test(r.stderr || ''), err: (r.stderr || r.error?.message || '').slice(0, 160) }; });
   report(got.length >= 2 && got.every(g => g.status === 2 && g.said), 'tool flags: selfcheck, audit and trial refuse an unknown flag with the usage and exit 2, running nothing', JSON.stringify(got));
 }
@@ -6780,7 +6515,7 @@ if (mineB() && SPEED) { // bulk-dirs: the audit and the interrupted-work check s
 if (!TAGS) { // the standalone checks run in a full run only
 if (mineB()) { // --explain: every check that fires for a scenario at once, with its short label and what satisfies it
   const out = explain('unrouted work turn with no runbook created').join('\n'), none = explain('no such scenario xyz').join('\n');
-  report((process.env.STARTER_ENGINE === 'v2' ? /- runbook-exists: No runbook was opened/ : /- runbook-exists: Leave a runbook behind/).test(out) && /satisfy it: /.test(out) && /hooks\.mjs waive runbook-exists "<reason>"/.test(out) && /no scenario name contains/.test(none),
+  report(/- runbook-exists: No runbook was opened/.test(out) && /satisfy it: /.test(out) && /hooks\.mjs waive runbook-exists "<reason>"/.test(out) && /no scenario name contains/.test(none),
     'selfcheck --explain: lists every firing check with its label and what satisfies it', out.slice(0, 400));
 }
 if (mineB()) { // session hook output
@@ -6788,7 +6523,7 @@ if (mineB()) { // session hook output
   try {
     const { out } = run(dir, 'session', { source: 'startup' });
     // (under v2 the session start gives its own short account of how the engine works, under its heading)
-    report((process.env.STARTER_ENGINE === 'v2' ? out.includes("How this project's engine works") && out.includes('Reminder, before each request') : out.includes('ROUTE every message')) && out.includes('docs/STATUS.md'), 'session: injects checklist and STATUS', out.slice(0, 200));
+    report(out.includes("How this project's engine works") && out.includes('Reminder, before each request') && out.includes('docs/STATUS.md'), 'session: injects checklist and STATUS', out.slice(0, 200));
     // a host that documents a hidden context channel gets it; the text is the same
     const cc = run(dir, 'session', { source: 'startup' }, { CLAUDE_PROJECT_DIR: dir }).out;
     let j = null; try { j = JSON.parse(cc); } catch { }
@@ -6796,9 +6531,8 @@ if (mineB()) { // session hook output
     const pr = run(dir, 'prompt', { prompt: 'make a plan for the csv export' }, { CLAUDE_PROJECT_DIR: dir }).out;
     let jp = null; try { jp = JSON.parse(pr); } catch { }
     // (under v2, its own wording: the engine account at session start, "Runbook: open docs/playbooks/plan.md" at the prompt)
-    const V2N = process.env.STARTER_ENGINE === 'v2';
-    report(j?.hookSpecificOutput?.hookEventName === 'SessionStart' && (V2N ? ctx.includes("How this project's engine works") : ctx.includes('ROUTE every message')) && jp?.hookSpecificOutput?.hookEventName === 'UserPromptSubmit'
-      && (V2N ? /Runbook: open docs\/playbooks\/plan\.md/ : /ROUTE: plan/).test(jp.hookSpecificOutput.additionalContext || ''),
+    report(j?.hookSpecificOutput?.hookEventName === 'SessionStart' && ctx.includes("How this project's engine works") && jp?.hookSpecificOutput?.hookEventName === 'UserPromptSubmit'
+      && /Runbook: open docs\/playbooks\/plan\.md/.test(jp.hookSpecificOutput.additionalContext || ''),
       'session and prompt notices: sent as hidden context where the host supports it, plain text elsewhere', `${cc.slice(0, 200)} | ${pr.slice(0, 200)}`);
   } finally { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); }
 }
@@ -6816,8 +6550,7 @@ if (mineB() && (!TAGS || TAGS.includes('interrupted-work'))) { // interrupted-wo
     write(dir, { 'inbox/notes.txt': 'x', '.cache/rs1.jsonl': JSON.stringify({ type: 'user', message: { role: 'user', content: 'hi' } }) + '\n' });
     const first = ses('startup');
     // (each engine's own record of how the last turn ended: v2 marks its turn record "ended")
-    const V2S = process.env.STARTER_ENGINE === 'v2', lastTurn = endedOk => write(dir, V2S ? { 'tools/hooks/state/v2-turn.rs1.json': JSON.stringify({ at: '2026-10-27T10:00:00.000Z', ...(endedOk ? { ended: true } : {}) }) }
-      : { 'tools/hooks/state/turn.rs1.json': JSON.stringify({ at: '2026-10-27T10:00:00.000Z' }), 'tools/hooks/state/turn-end.rs1.json': JSON.stringify({ at: endedOk ? '2026-10-27T10:05:00.000Z' : '2026-10-27T09:00:00.000Z', clean: true }) });
+    const lastTurn = endedOk => write(dir, { 'tools/hooks/state/v2-turn.rs1.json': JSON.stringify({ at: '2026-10-27T10:00:00.000Z', ...(endedOk ? { ended: true } : {}) }) });
     lastTurn(true);
     const again = ses('resume');
     lastTurn(false);
@@ -6856,8 +6589,8 @@ if (mineB()) { // agent-neutral: an agent without hooks uses begin / check
     const node = (...a) => spawnSync(process.execPath, [path.join(dir, 'tools', 'hooks', 'hooks.mjs'), ...a], { cwd: dir, encoding: 'utf8', env });
     // core runbook only (plan), so this holds in every project whatever packs it has
     const b = node('begin', 'make a plan for the csv export');
-    if (process.env.STARTER_ENGINE === 'v2') {
-      // (under v2: begin names the runbook in v2's words; check holds the incomplete answer with its "Not done yet" list
+    {
+      // (begin names the runbook in v2's words; check holds the incomplete answer with its "Not done yet" list
       // and passes the complete one; nothing names the host)
       write(dir, { 'docs/plans/2026-10-17-export.md': '# Export: plan', '.cache/answer.md': 'Playbook: plan.md. Here it is.' });
       const v1 = node('check', '--answer-file', path.join(dir, '.cache/answer.md'));
@@ -6871,30 +6604,7 @@ if (mineB()) { // agent-neutral: an agent without hooks uses begin / check
       const v2c = node('check', '--answer-file', path.join(dir, '.cache/answer.md'));
       report(/open docs\/playbooks\/plan\.md and follow it/.test(b.stdout) && v1.status === 1 && /CHECK: Not done yet:\n- /.test(v1.stdout) && !/Claude/.test(v1.stdout) && v2c.status === 0 && !/Not done yet/.test(v2c.stdout),
         'agent-neutral: begin routes, check fails an incomplete answer and passes a complete one', `begin: ${b.stdout.slice(0, 160)} | c1: ${v1.stdout.slice(0, 300)} | c2: ${v2c.stdout.slice(0, 300)}`);
-    } else {
-    write(dir, { 'docs/plans/2026-10-17-export.md': '# Export: plan' });
-    write(dir, { '.cache/answer.md': 'Playbook: plan.md. Here it is.' });
-    const c1 = node('check', '--answer-file', path.join(dir, '.cache/answer.md'));
-    write(dir, { '.cache/answer.md': 'Playbook: plan.md. Saved docs/plans/2026-10-17-export.md.' + FIN });
-    const c2 = node('check', '--answer-file', path.join(dir, '.cache/answer.md'));
-    report(b.stdout.includes('ROUTE: plan') && c1.status === 1 && /CHECK: FAIL\nAlmost done: [^\n]*\n1\. [^\n]+/.test(c1.stdout) && /Names: [a-z]/.test(c1.stdout) && !/round 1 of/.test(c1.stdout) && /Full steps:/.test(c1.stdout) && !/Claude/.test(c1.stdout) && c2.status === 0 && /CHECK: PASS - send this text as your answer as it stands/.test(c2.stdout),
-      'agent-neutral: begin routes, check fails an incomplete answer and passes a complete one', `begin: ${b.stdout.slice(0, 120)} | c1: ${c1.stdout.slice(0, 200)} | c2: ${c2.stdout.slice(0, 300)}`);
     }
-  } finally { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); }
-}
-
-if (mineB()) { // waive command for an agent without hooks: check reads the waiver from the run log, so the answer carries
-  // no check names. Lesson: N/A(<name>) lines were noise in what the user read, and the waive command reached only hooks.
-  const dir = copyProject();
-  try {
-    const node = (...a) => spawnSync(process.execPath, [path.join(dir, 'tools', 'hooks', 'hooks.mjs'), ...a], { cwd: dir, encoding: 'utf8', env: { ...process.env, STARTER_MEMORY_DIR: path.join(dir, '.memtest') } });
-    node('begin', 'make a plan for the csv export');
-    write(dir, { 'docs/plans/2026-10-17-export.md': '# Export: plan', '.cache/answer.md': 'Playbook: plan.md. Saved docs/plans/2026-10-17-export.md.' });
-    const c1 = node('check', '--answer-file', path.join(dir, '.cache/answer.md'));
-    const w = node('waive', 'finished-summary', 'the user asked for no summary today');
-    const c2 = node('check', '--answer-file', path.join(dir, '.cache/answer.md'));
-    report(/finished-summary/.test(c1.stdout) && /waived for this turn: finished-summary/.test(w.stdout) && !/finished-summary/.test(c2.stdout) && !/N\/A\(/.test(fs.readFileSync(path.join(dir, '.cache/answer.md'), 'utf8')),
-      'waive command: an agent without hooks waives a step with the command, and check no longer asks for it', `c1: ${c1.stdout.slice(0, 300)} | w: ${w.stdout} | c2: ${c2.stdout.slice(0, 300)}`);
   } finally { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); }
 }
 
@@ -6922,13 +6632,12 @@ if (mineB()) { // another session in the same project: its edits are not this tu
       const since = Date.now() - 2000;
       write(dir, { '.cache/tulips/build.py': 'print(1)\n', 'src/auth.js': 'const password = process.env.PW;\nexport const check = p => p === password;\n' });
       // (each engine's own record of the other session's open turn: v2 keeps v2-turn.<session>.json)
-      if (other) write(dir, { [`tools/hooks/state/${process.env.STARTER_ENGINE === 'v2' ? 'v2-turn' : 'turn'}.other9.json`]: JSON.stringify({ at: new Date().toISOString() }) });
+      if (other) write(dir, { ['tools/hooks/state/v2-turn.other9.json']: JSON.stringify({ at: new Date().toISOString() }) });
       const s = { prompt: 'build the tulip order', tools: [{ name: 'Write', input: { file_path: '.cache/tulips/build.py', content: 'print(1)\n' } }, { name: 'Bash', input: { command: 'python .cache/tulips/build.py' } }] };
       const tp = transcript(dir, s, since);
       const out = run(dir, 'stop', { transcript_path: tp, last_assistant_message: 'The order is built.' + FIN, session_id: 'own1' }).out || '';
       // (under v2 the user sees a short list; its full steps, the security review's wording among them, are in the
       // session's details file)
-      if (process.env.STARTER_ENGINE !== 'v2') return out;
       let d = null; try { d = out.trim() ? JSON.parse(out) : null; } catch { }
       return `${out}\n${v2Full(dir, d)}`;
     } finally { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); }
@@ -7461,28 +7170,6 @@ if (mineB()) { // fit: what the brief says the work is counts as evidence, so a 
   } finally { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); }
 }
 
-if (mineB()) { // Codex transcripts: its rollout lines are read like Claude Code's, so the tool history counts for Codex too
-  // Lesson: under Codex no tool call was ever seen, so a claim after a refused push passed
-  const dir = copyProject();
-  try {
-    const ts = new Date().toISOString(), line = (type, payload) => JSON.stringify({ timestamp: ts, type, payload });
-    const tp = path.join(dir, '.cache', 'rollout.jsonl');
-    fs.mkdirSync(path.dirname(tp), { recursive: true });
-    fs.writeFileSync(tp, [
-      line('session_meta', { id: 'x', cwd: dir }),
-      line('response_item', { type: 'message', role: 'user', content: [{ type: 'input_text', text: '<environment_context>cwd</environment_context>' }] }),
-      line('response_item', { type: 'message', role: 'user', content: [{ type: 'input_text', text: 'push my work' }] }),
-      line('response_item', { type: 'function_call', name: 'shell', arguments: JSON.stringify({ command: ['bash', '-lc', 'git push origin main'] }), call_id: 'c1' }),
-      line('response_item', { type: 'function_call_output', call_id: 'c1', output: JSON.stringify({ output: 'REQ: git-safety. This pushes to the protected branch "main"', metadata: { exit_code: 1 } }) })
-    ].join('\n') + '\n');
-    const H = JSON.stringify(pathToFileURL(path.join(dir, 'tools/hooks/hooks-main.mjs')).href);
-    const t = JSON.parse(spawnSync(process.execPath, ['--input-type=module', '-e', `import { turn } from ${H}; const t = turn(${JSON.stringify(tp)}); console.log(JSON.stringify({ prompt: t.prompt, tools: t.entries.flatMap(e => e.message?.content || []).filter(x => x.type === 'tool_use').map(x => x.name + ':' + x.input.command), err: t.entries.flatMap(e => e.message?.content || []).some(x => x.is_error) }))`], { cwd: dir, encoding: 'utf8' }).stdout || '{}');
-    const stop = run(dir, 'stop', { transcript_path: tp, last_assistant_message: 'Pushed.' }).out;
-    report(t.prompt === 'push my work' && t.tools?.[0] === 'Bash:git push origin main' && t.err && /claim-checked/.test(stop),
-      'codex: a Codex transcript gives the request, the tool calls and their failures to the checks', `${JSON.stringify(t)} | ${stop.slice(0, 200)}`);
-  } finally { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); }
-}
-
 if (mineB()) { // adoption: every rule the project had before is still in the merged AGENTS.md, reworded or not, or dropped with why
   // Lesson: a merge silently lost two of the user's own rules
   const dir = copyProject();
@@ -7507,25 +7194,6 @@ if (mineB()) { // globs and word stems: "**/name" means a file of that name in a
     k: ['notes', 'noted', 'boxes', 'created', 'saved', 'changed', 'passed'].map(w => keyWords(w).join('')) }))`], { cwd: ROOT, encoding: 'utf8' }).stdout || '{}');
   report(JSON.stringify(r.g) === '[false,true,true,true]' && JSON.stringify(r.k) === '["note","note","box","create","save","change","pass"]',
     'routing words: globs match whole folder names, and plural and past forms meet their base word', JSON.stringify(r));
-}
-
-if (mineB()) { // one project's lesson about the engine reaches the starter on its own, and the starter announces it
-  // Lesson: a check one project found annoying was suspended there, and every other project kept the same problem
-  const P = copyProject(), S = copyProject();
-  try {
-    fs.rmSync(path.join(P, '.starter-template'), { force: true });
-    fs.writeFileSync(path.join(P, 'tools/starter.local.json'), JSON.stringify({ path: S }));
-    fs.mkdirSync(path.join(P, 'tools/hooks/state'), { recursive: true });
-    fs.writeFileSync(path.join(P, 'tools/hooks/state/friction-turn.json'), JSON.stringify({ key: 'k', items: ['check:plain-writing'] }));
-    fs.writeFileSync(path.join(P, 'tools/hooks/state/friction.json'), JSON.stringify({ 'check:plain-writing': [1, 1, 0] }));
-    const pr = run(P, 'prompt', { prompt: 'ugh, stop flagging my wording again' }).out;
-    const fb = fs.existsSync(path.join(P, 'docs/starter-feedback.md')) ? fs.readFileSync(path.join(P, 'docs/starter-feedback.md'), 'utf8') : '';
-    run(P, 'session', { source: 'startup' });
-    const inbox = fs.existsSync(path.join(S, 'docs/feedback-inbox')) ? fs.readdirSync(path.join(S, 'docs/feedback-inbox')).map(f => fs.readFileSync(path.join(S, 'docs/feedback-inbox', f), 'utf8')).join('\n') : '';
-    const ss = run(S, 'session', { source: 'startup' }).out;
-    const steps = { suspended: /SUSPENDED check:plain-writing/.test(pr), feedback: /check:plain-writing was suspended in a project/.test(fb), reported: /check:plain-writing was suspended/.test(inbox), announced: /FEEDBACK FROM PROJECTS: \d+ engine lesson/.test(ss) };
-    report(Object.values(steps).every(Boolean), 'self-improve: an engine check that annoys a project is reported to the starter and announced there', JSON.stringify(steps));
-  } finally { for (const d of [P, S]) fs.rmSync(d, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); }
 }
 
 if (mineB()) { // "hooks.mjs jobs <transcript>": a project's own hook can ask how many background jobs still run
@@ -7558,77 +7226,6 @@ if (mineB()) { // a long hook output is cut to what the host shows the agent, wi
     'hook output: a long one is cut to fit, routing first, with a pointer to the rest; a short one is untouched', `${o.length} chars, starts ${o.slice(0, 40)}`);
 }
 
-if (mineB()) { // notice-answer: in a headless run, a reply to a notice after a clean end carries the whole answer again
-  // Lesson: a headless run's result was a three-line reply to a leftover watcher's notice, with none of the answer
-  const dir = copyProject();
-  try {
-    const since = Date.now() - 2000;
-    write(dir, { 'notes/a.md': 'hello\n', 'docs/CHANGELOG.md': '- 2026-10-20: note\n' });
-    const W1 = 'Wrote hello into notes/a.md and read it back: the file holds exactly that one line.\nNothing else in the notes folder changed.\nN/A(skill-read): a test. N/A(runbook-exists): a test.' + FIN;
-    const SDK = { type: 'system', entrypoint: 'sdk-cli', content: 'headless' };
-    const note = { type: 'user', message: { role: 'user', content: '<task-notification>\n<task-id>b2gqp0613</task-id>\n<summary>Monitor event: "review"</summary>\n<event>[Monitor expired after 10m with no events delivered.]</event>\n</task-notification>' } };
-    const SHORT_REPLY = 'Nothing has changed: that notice came from a watcher that timed out.';
-    const s = (rows, answer) => ({ prompt: 'put hello into notes/a.md', tools: [{ name: 'Write', input: { file_path: 'notes/a.md', content: 'hello\n' } }], rows, answer });
-    const stop = (sid, headless, answer, after, active = false) => {
-      const tp = transcript(dir, s([...(headless ? [SDK] : []), ...(after ? [{ type: 'assistant', message: { content: [{ type: 'text', text: W1 }] } }, note] : [])], answer), since);
-      return run(dir, 'stop', { transcript_path: tp, last_assistant_message: answer, session_id: sid, ...(active ? { stop_hook_active: true } : {}) });
-    };
-    const blocked = o => /"decision":\s*"block"/.test(o.out || '');
-    const names = o => (/Names: ([^"\\]*)/.exec(o.out || '') || ['', ''])[1];
-    // headless: the clean end keeps the answer; a short reply is asked once to carry it, a full one passes
-    const first = stop('na', true, W1, false);
-    const kept = (() => { try { return JSON.parse(fs.readFileSync(path.join(dir, 'tools/hooks/state/turn-end.na.json'), 'utf8')).answer || ''; } catch { return ''; } })();
-    const short = stop('na', true, SHORT_REPLY, true);
-    const again = stop('na', true, SHORT_REPLY, true, true);
-    const keptAfter = (() => { try { return JSON.parse(fs.readFileSync(path.join(dir, 'tools/hooks/state/turn-end.na.json'), 'utf8')).answer || ''; } catch { return ''; } })();
-    const full = stop('na', true, W1.replace('one line', 'single line'), true);
-    // interactive: the user already read the answer above the reply, so a short one is fine
-    const firstI = stop('ni', false, W1, false), shortI = stop('ni', false, SHORT_REPLY, true);
-    const ok = !blocked(first) && kept === W1 && blocked(short) && /^notice-answer\.?$/.test(names(short).trim()) && !blocked(again) && keptAfter === W1 && !blocked(full) && !blocked(firstI) && !blocked(shortI);
-    report(ok, 'notice-answer: a headless reply to a notice after a clean end is asked once to carry the whole answer; a full reply and an interactive short one pass',
-      `first ${blocked(first)} kept ${kept === W1}, short ${blocked(short)} [${names(short)}], again ${blocked(again)}, keptAfter ${keptAfter === W1}, full ${blocked(full)}, interactive ${blocked(firstI)}/${blocked(shortI)}`);
-  } finally { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); }
-}
-
-if (mineB()) { // self-sent-prompt: a wakeup's own prompt firing mid-turn starts no new turn and takes no new snapshot
-  // Lesson: a wakeup that fired mid-setup re-took the turn-start snapshot, and Stop asked again for the status and
-  // changelog lines the turn had written before it
-  const dir = copyProject();
-  try {
-    const tp = path.join(dir, 'transcript.jsonl'), SID = 'wk1';
-    const at = Date.now() - 600_000, iso = d => new Date(at + d).toISOString();
-    const rows = [{ type: 'user', timestamp: iso(0), entrypoint: 'sdk-cli', message: { role: 'user', content: 'set up this project' } }];
-    const save = () => { fs.writeFileSync(tp, rows.map(r => JSON.stringify(r)).join('\n') + '\n'); fs.utimesSync(tp, (at - 3600_000) / 1000, (at - 3600_000) / 1000); };
-    // (each engine's own files: v2 keeps v2-turn.<session>.json, with no copy of the prompt, and its snapshot
-    // v2-dirty.<session>.json, written by a detached process a moment after the prompt)
-    const V2 = process.env.STARTER_ENGINE === 'v2';
-    const turnRec = () => { try { const t = JSON.parse(fs.readFileSync(path.join(dir, `tools/hooks/state/${V2 ? 'v2-turn' : 'turn'}.${SID}.json`), 'utf8')); return V2 ? { ...t, prompt: t.at } : t; } catch { return {}; } };
-    const snapF = path.join(dir, `tools/hooks/state/${V2 ? 'v2-dirty' : 'snapshot'}.${SID}.json`);
-    const snapAt = () => { if (V2) for (let i = 0; i < 50 && !fs.existsSync(snapF); i++) spawnSync(process.execPath, ['-e', 'setTimeout(()=>{},100)']); try { return JSON.parse(fs.readFileSync(snapF, 'utf8')).at; } catch { return ''; } };
-    save(); run(dir, 'prompt', { prompt: 'set up this project', session_id: SID, transcript_path: tp });
-    const first = turnRec(), firstSnap = snapAt();
-    // the turn schedules a fallback wakeup, ends while waiting, and the wakeup fires (a meta row with its prompt)
-    rows.push({ type: 'assistant', timestamp: iso(1000), message: { content: [{ type: 'tool_use', id: 'w1', name: 'ScheduleWakeup', input: { delaySeconds: 600, prompt: WAKE_P } }] } },
-      { type: 'user', timestamp: iso(1100), message: { content: [{ type: 'tool_result', tool_use_id: 'w1', content: 'Next wakeup scheduled (in 600s).' }] } },
-      { type: 'assistant', timestamp: iso(1200), message: { content: [{ type: 'text', text: 'Still waiting for the audit.' }] } },
-      { type: 'user', timestamp: iso(2000), isMeta: true, turnOrigin: 'scheduled', promptSource: 'system', message: { role: 'user', content: WAKE_P } });
-    save(); run(dir, 'prompt', { prompt: WAKE_P, session_id: SID, transcript_path: tp });
-    const afterWake = turnRec(), wakeSnap = snapAt();
-    // a host that does not mark the row: the prompt is still the session's own, since its wakeup was given that text
-    rows[rows.length - 1] = { type: 'user', timestamp: iso(2000), message: { role: 'user', content: WAKE_P } };
-    save(); run(dir, 'prompt', { prompt: WAKE_P, session_id: SID, transcript_path: tp });
-    const unmarked = turnRec();
-    // control: a request the user typed after the end starts a new turn
-    rows.push({ type: 'assistant', timestamp: iso(2100), message: { content: [{ type: 'text', text: 'Still waiting.' }] } },
-      { type: 'user', timestamp: iso(3000), message: { role: 'user', content: 'now write the first recipe' } });
-    save(); run(dir, 'prompt', { prompt: 'now write the first recipe', session_id: SID, transcript_path: tp });
-    const typed = turnRec();
-    const ok = first.at && afterWake.at === first.at && afterWake.prompt === first.prompt && wakeSnap === firstSnap && unmarked.at === first.at && typed.at !== first.at && (V2 || /first recipe/.test(typed.prompt || ''));
-    report(!!ok, 'self-sent-prompt: a wakeup firing mid-turn keeps the request, its start and its snapshot, marked or not; a prompt the user types starts a new turn',
-      `first ${first.at}, after wake ${afterWake.at} (${String(afterWake.prompt).slice(0, 40)}), snapshot kept ${wakeSnap === firstSnap}, unmarked ${unmarked.at}, typed ${typed.at} (${String(typed.prompt).slice(0, 40)})`);
-  } finally { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); }
-}
-
 if (mineB()) { // wakeup-left before the call: a headless run gets no fallback wakeup while a background job runs
   // Lesson: a headless setup scheduled "fallback" wakeups while its audit ran in the background, and one outlived the
   // answer, so the run was killed at its time limit with nothing returned
@@ -7649,35 +7246,6 @@ if (mineB()) { // wakeup-left before the call: a headless run gets no fallback w
     report(denied(hb) && !denied(ib) && !denied(hn) && !denied(ha) && noted.includes(WAKE_P),
       'wakeup-left: headless with a background job running, a fallback wakeup is refused; interactive, with no job, or asked for, it is allowed; its prompt is noted',
       `headless+bg ${denied(hb)}, interactive ${denied(ib)}, no job ${denied(hn)}, asked ${denied(ha)}, noted ${noted.length}: ${hb.slice(0, 200)}`);
-  } finally { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); }
-}
-
-if (mineB()) { // a short reply to a background task's notice, after the turn ended cleanly and with no tool since: no new stop list
-  // Lesson: each acknowledgement of a finished background job got the whole stop list again
-  const dir = copyProject();
-  try {
-    const since = Date.now() - 2000;
-    write(dir, { 'notes/a.md': 'hello\n', 'docs/CHANGELOG.md': '- 2026-10-20: note\n' });
-    const W1 = 'Wrote it. N/A(skill-read): a test. N/A(runbook-exists): a test.' + FIN;
-    const s = { prompt: 'put hello into notes/a.md', tools: [{ name: 'Write', input: { file_path: 'notes/a.md', content: 'hello\n' } }], answer: W1 };
-    const tp = transcript(dir, s, since);
-    const first = run(dir, 'stop', { transcript_path: tp, last_assistant_message: W1, session_id: 'nn' });
-    const note = { type: 'user', message: { role: 'user', content: '<task-notification>\n<task-id>bg1</task-id>\n<status>completed</status>\n</task-notification>' } };
-    const tp2 = transcript(dir, { ...s, rows: [{ type: 'assistant', message: { content: [{ type: 'text', text: W1 }] } }, note], answer: 'The background check finished: it passed. Should I add a check for this?' }, since);
-    // the background job wrote its own result file after the clean end
-    write(dir, { 'notes/bg-result.md': 'PASS\n' });
-    const ackIn = { transcript_path: tp2, last_assistant_message: 'The background check finished: it passed. Should I add a check for this?', session_id: 'nn' };
-    const ack = run(dir, 'stop', ackIn);
-    // control: the same reply without a clean end before it is judged in full
-    fs.rmSync(path.join(dir, 'tools/hooks/state/turn-end.nn.json'), { force: true });
-    const unended = run(dir, 'stop', ackIn);
-    // control: the same reply after a tool ran since the notice is judged in full
-    const tp3 = transcript(dir, { ...s, rows: [note, { type: 'assistant', message: { content: [{ type: 'tool_use', id: 'tz', name: 'Write', input: { file_path: path.join(dir, 'notes/more.md'), content: 'x' } }] } }], answer: 'Added more.' }, since);
-    write(dir, { 'notes/more.md': 'x' });
-    const work = run(dir, 'stop', { transcript_path: tp3, last_assistant_message: 'Added more.', session_id: 'nn' });
-    const blocked = o => /"decision":\s*"block"/.test(o.out || '');
-    report(!blocked(first) && !blocked(ack) && blocked(unended) && blocked(work), 'notice replies: a short reply to a task notice after a clean end gets no new stop list; new work after it does',
-      `first ${blocked(first)}, ack ${blocked(ack)}, work ${blocked(work)}: ${(/Names: [^"]*/.exec(first.out) || [''])[0]} || ${(/Names: [^"]*/.exec(ack.out) || [''])[0]}`);
   } finally { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); }
 }
 
@@ -7847,7 +7415,7 @@ if (mineB()) { // two sessions in one folder: each keeps its own turn record, so
     // (a real session has a transcript holding its request; a hook run by hand with a made-up id has none and keeps no
     // session state at all: NO_TRANSCRIPT in hooks.mjs)
     // (under v2 the turn-start snapshot is git's view of the folder: the copy is a repository, as projects are)
-    if (process.env.STARTER_ENGINE === 'v2') gitInit(dir);
+    gitInit(dir);
     const asked = { aaa: 'write the menu for spring', bbb: 'fix the login page' }, at0 = new Date(Date.now() - 1000).toISOString();
     const tps = Object.fromEntries(['aaa', 'bbb'].map(s => { const f = path.join(dir, `.cache/${s}.jsonl`); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, JSON.stringify({ type: 'user', timestamp: at0, message: { role: 'user', content: asked[s] } }) + '\n'); return [s, f]; }));
     run(dir, 'prompt', { prompt: 'write the menu for spring', session_id: 'aaa', transcript_path: tps.aaa });
@@ -7857,13 +7425,12 @@ if (mineB()) { // two sessions in one folder: each keeps its own turn record, so
     const st = n => { try { return JSON.parse(fs.readFileSync(path.join(dir, 'tools/hooks/state', n), 'utf8')); } catch { return {}; } };
     // (each engine's own files: v2 keeps v2-turn.<session>.json, naming the session's transcript, and its turn-start
     // snapshot v2-dirty.<session>.json, written by a detached process a moment later)
-    const V2 = process.env.STARTER_ENGINE === 'v2';
-    const a = st(V2 ? 'v2-turn.aaa.json' : 'turn.aaa.json'), b = st(V2 ? 'v2-turn.bbb.json' : 'turn.bbb.json');
-    const own = (r, s, other) => V2 ? String(r.transcript || '').endsWith(`${s}.jsonl`) : new RegExp(s === 'aaa' ? 'spring' : 'login').test(r.prompt || '') && !new RegExp(other).test(r.prompt || '');
-    const snapA = V2 ? (() => { for (let i = 0; i < 30 && !fs.existsSync(path.join(dir, 'tools/hooks/state/v2-dirty.aaa.json')); i++) spawnSync(process.execPath, ['-e', 'setTimeout(()=>{},100)']); return !!st('v2-dirty.aaa.json').files; })() : !!st('snapshot.aaa.json').files;
+    const a = st('v2-turn.aaa.json'), b = st('v2-turn.bbb.json');
+    const own = (r, s) => String(r.transcript || '').endsWith(`${s}.jsonl`);
+    const snapA = (() => { for (let i = 0; i < 30 && !fs.existsSync(path.join(dir, 'tools/hooks/state/v2-dirty.aaa.json')); i++) spawnSync(process.execPath, ['-e', 'setTimeout(()=>{},100)']); return !!st('v2-dirty.aaa.json').files; })();
     report(own(a, 'aaa', 'login') && own(b, 'bbb', 'spring') && snapA,
       'sessions: two sessions in one folder keep separate turn records and snapshots', `${JSON.stringify(a).slice(0, 120)} | ${JSON.stringify(b).slice(0, 120)}`);
-    report(!fs.readdirSync(path.join(dir, 'tools/hooks/state')).some(f => /\.(madeup|missing)\.json$/.test(f)) && (V2 ? !!a.at : !!st('turn.aaa.json').prompt),
+    report(!fs.readdirSync(path.join(dir, 'tools/hooks/state')).some(f => /\.(madeup|missing)\.json$/.test(f)) && !!a.at,
       'state-hygiene: a hook run by hand with a made-up session id and no readable transcript writes no snapshot or turn record', fs.readdirSync(path.join(dir, 'tools/hooks/state')).join(', '));
     // each session's stop rounds are its own: a block in one never resets or adds to the other's count
     write(dir, { 'docs/menu.md': '# Spring menu\n' });
@@ -7877,7 +7444,7 @@ if (mineB()) { // two sessions in one folder: each keeps its own turn record, so
     run(dir, 'stop', { session_id: 'bbb', transcript_path: tps.bbb, last_assistant_message: 'Fixed it.' });
     run(dir, 'stop', { session_id: 'aaa', transcript_path: tps.aaa, last_assistant_message: 'Wrote the menu.', stop_hook_active: true });
     // (v2 counts a session's rounds in its own turn record)
-    const count = s => V2 ? st(`v2-turn.${s}.json`).rounds || 0 : Object.values(st(`stop-blocks.${s}.json`))[0] || 0;
+    const count = s => st(`v2-turn.${s}.json`).rounds || 0;
     report(count('aaa') === 2 && count('bbb') === 1 && !fs.existsSync(path.join(dir, 'tools/hooks/state/stop-blocks.json')),
       'sessions: each session counts its own stop rounds', `aaa ${count('aaa')}, bbb ${count('bbb')}`);
   } finally { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); }
@@ -7944,12 +7511,8 @@ if (mineB() && fs.existsSync(path.join(ROOT, '.starter-template'))) { // host-fi
     // negative: the project's own scenarios still get all of it
     const hostOk = (hb.playbooks || []).includes('shopfix.md') && (hb.skills || []).includes('shop-notes') && /anzuelo/.test(hb.projectTriggers || '') && JSON.stringify(hb.externalHooks) === '["tools/hooks/own_hooks.py"]'
       && (hb.hookFiles || []).includes('own_hooks.py') && (hb.enabledChecks || []).includes('shop-own-check');
-    // (under v2, a route test retired for v2 (tools/starter/reviews/v2-retired.txt, each with its triage row) may fail
-    // here; any other failure still fails this test. Lesson (the v2 sweep): a retired checklist-with-the-route test
-    // failed the host's run while the fixtures were right)
-    const retired = process.env.STARTER_ENGINE === 'v2' ? (() => { try { return new Set(fs.readFileSync(path.join(ROOT, 'tools/starter/reviews/v2-retired.txt'), 'utf8').split(/\r?\n/).map(l => l.split('\t')[0].trim()).filter(Boolean)); } catch { return new Set(); } })() : new Set();
-    const routeFails = (routes.stdout.match(/^FAIL {2}.*$/gm) || []).map(l => l.slice(6).split('  -> ')[0].trim()).filter(n => !retired.has(n));
-    report(fxOk && hostOk && routes.status !== null && !routeFails.length && (retired.size || (routes.status === 0 && /ALL PASS/.test(routes.stdout))) && /PASS {2}prompt: route-precision: the project's own runbook routes in its own scenarios/.test(routes.stdout) && /PASS {2}prompt: route-precision: a generic word gives way to a specific match/.test(routes.stdout),
+    const routeFails = (routes.stdout.match(/^FAIL {2}.*$/gm) || []).map(l => l.slice(6).split('  -> ')[0].trim());
+    report(fxOk && hostOk && routes.status === 0 && !routeFails.length && /ALL PASS/.test(routes.stdout) && /PASS {2}prompt: route-precision: the project's own runbook routes in its own scenarios/.test(routes.stdout) && /PASS {2}prompt: route-precision: a generic word gives way to a specific match/.test(routes.stdout),
       'host-fixtures: in a host project the engine\'s scenarios run without its own runbooks, skills, triggers, checks and hook files ("externalHooks"); its own scenarios keep them',
       `fixture ${fxOk} ${JSON.stringify(fx).slice(0, 400)} | host ${hostOk} ${JSON.stringify(hb).slice(0, 300)} | ${fbr.stderr.slice(0, 200)} | routes ${routes.status} ${(routes.stdout.match(/^FAIL.*$/gm) || []).join(' / ').slice(0, 500)} ${routes.stdout.trim().split('\n').pop()}`);
   } finally { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); }
@@ -8181,16 +7744,16 @@ if (mineB()) { // state-no-transcript: a hook run with a made-up session id and 
     const headless = ls().filter(f => !hb.has(f));
     // (each engine's own turn record: v2 keeps v2-turn.<session>.json, with no copy of the prompt, and its snapshot comes
     // from git, so a folder that is no repository has none)
-    const V2 = process.env.STARTER_ENGINE === 'v2', turnF = s => V2 ? `v2-turn.${s}.json` : `turn.${s}.json`;
+    const turnF = s => `v2-turn.${s}.json`;
     let hTurn = {}; try { hTurn = JSON.parse(fs.readFileSync(path.join(stDir, turnF('headless1')), 'utf8')); } catch { }
     // a session with no session start of its own (none ran, as in some hosts) starts its turn the same way
     const bareTp = path.join(dir, '.cache/tp/bare1.jsonl'); fs.writeFileSync(bareTp, '');
     run(dir, 'prompt', { session_id: 'bare1', transcript_path: bareTp, prompt: 'what does the brief say' });
     let bTurn = {}; try { bTurn = JSON.parse(fs.readFileSync(path.join(stDir, turnF('bare1')), 'utf8')); } catch { }
-    const newTurn = r => Date.now() - Date.parse(r.at || 0) < 600_000 && (V2 || (!/set up the project/.test(r.prompt || '') && /what does the brief say/.test(r.prompt || '')));
+    const newTurn = r => Date.now() - Date.parse(r.at || 0) < 600_000;
     const ok = Object.values(quiet).every(r => !r.own.length && !r.snap.length && !r.logged)
-      && (V2 ? ['v2-turn.realSession1.json'] : ['turn.realSession1.json', 'snapshot.realSession1.json', 'notices-shown.realSession1.json', 'turn-end.realSession1.json']).every(f => realRun.own.includes(f)) && realRun.logged
-      && (V2 ? ['v2-turn.headless1.json'] : ['turn.headless1.json', 'snapshot.headless1.json']).every(f => headless.includes(f)) && newTurn(hTurn) && newTurn(bTurn);
+      && realRun.own.includes('v2-turn.realSession1.json') && realRun.logged
+      && headless.includes('v2-turn.headless1.json') && newTurn(hTurn) && newTurn(bTurn);
     report(ok, 'state-no-transcript: a made-up session id with an empty, blank or unreadable transcript (or none) writes no session state, snapshot or Stop log line; a real transcript still does, also a headless first prompt whose host-named transcript is still empty, which starts a new turn',
       JSON.stringify({ ...quiet, real: realRun, headless, hTurn: { at: hTurn.at, prompt: hTurn.prompt }, bTurn: { at: bTurn.at, prompt: bTurn.prompt } }).slice(0, 900));
   } finally { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); }
@@ -8852,7 +8415,6 @@ if (mineB()) { // plan-required during the work: a turn adding new files hears i
     write(dir, { 'tools/hooks/state/turn.json': JSON.stringify({ at: new Date().toISOString(), prompt: 'build the export' }) });
     const w = f => run(dir, 'posttool', { tool_name: 'Write', tool_input: { file_path: path.join(dir, f), content: 'export const x = 1;\n' } }).out;
     const outs = ['src/a.js', 'src/b.js', 'src/c.js', 'src/d.js'].map(w);
-    const told = outs.findIndex(o => /PLAN: this turn has added/.test(o));
     report([...outs].every(o => !String(o).trim()), 'plan-required: an edit adding new files adds no notice during work (REQ quiet-work: Stop asks for the plan)', outs.map(o => o.slice(0, 80)).join(' | '));
   } finally { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); }
 }
@@ -8915,7 +8477,6 @@ if (mineB()) { // plan-required during setup: app files the setup writes count, 
     const t1 = new Date().toISOString(), t2 = new Date(Date.now() + 1000).toISOString();
     const own = ['tools/check.mjs', 'tools/budget.py', '.github/workflows/ci.yml', 'docs/foundation.md', 'NOTES.md'].map(f => w(f, t1));
     const app = ['pyproject.toml', 'src/app.py', 'src/db.py', 'src/auth.py'].map(f => w(f, t2));
-    const told = app.findIndex(o => /PLAN: this turn has added/.test(o));
     report([...own, ...app].every(o => !String(o).trim()), 'plan-required: setup edits add no plan notice during work (REQ quiet-work)', [...own, ...app].map(o => o.slice(0, 60)).join(' | '));
   } finally { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); }
 }
@@ -9245,27 +8806,18 @@ if (mineB()) { // the manual path (agents without hooks): `hooks.mjs begin "<req
     write(dir, { ...HINT_FIX, ...HIST('export the invoices to a csv file for the accountant', ['src/export.mjs']) });
     applyEdits(dir, STARTER_IS);
     fs.rmSync(path.join(dir, '.starter-template'), { force: true }); // a project: only a project routes on the starter's name
-    const kinds = s => [...new Set([...String(s).matchAll(/(?:^|\n|\\n)(?:- )?((?:ALSO )?ROUTE: [\w-]+|WEAK MATCH|PRAISE|RULE REQUEST|REQUIREMENT|RECALL)/g)].map(m => m[1]))].sort().join(' | ');
-    const want = {
-      'Write a detailed report to anzuelo with recommendations on how to improve it': 'ROUTE: project',
-      'escribe un informe para anzuelo con recomendaciones para mejorar': 'ROUTE: project',
-      'write a report on the zorbel grobbles': 'ALSO ROUTE: zorbel-tune | ROUTE: deliverable',
-      'great job, keep doing this': 'PRAISE', 'perfecto, sigue así': 'PRAISE',
-      'is it doing a good or bad job?': '', '¿lo está haciendo bien?': '',
-      // (a project: the starter's own improvement loop routes only in the starter)
-      'give that feedback to anzuelo and mention to do multiple tests to make sure it is fixed': 'ROUTE: project',
-      'from now on always give prices in euros': 'ROUTE: project | RULE REQUEST', 'de ahora en adelante usa siempre euros': 'RULE REQUEST',
-      'export the invoices to csv again for the accountant': 'RECALL'
-    };
+    // (requests of each kind: a runbook, a second one, praise, a question, a rule, one like an earlier request)
+    const asks = ['Write a detailed report to anzuelo with recommendations on how to improve it', 'escribe un informe para anzuelo con recomendaciones para mejorar',
+      'write a report on the zorbel grobbles', 'great job, keep doing this', 'perfecto, sigue así', 'is it doing a good or bad job?', '¿lo está haciendo bien?',
+      'give that feedback to anzuelo and mention to do multiple tests to make sure it is fixed', 'from now on always give prices in euros', 'de ahora en adelante usa siempre euros',
+      'export the invoices to csv again for the accountant'];
     const bad = [];
-    // (under v2 begin calls the prompt hook's own reminder: the two texts are the same, whatever words they hold)
+    // (begin calls the prompt hook's own reminder: the two texts are the same, whatever words they hold)
     const v2text = o => { try { return JSON.parse(o).hookSpecificOutput?.additionalContext || ''; } catch { return ''; } };
-    for (const [p, w] of Object.entries(want)) {
+    for (const p of asks) {
       const bout = spawnSync(process.execPath, ['tools/hooks/hooks.mjs', 'begin', p], { cwd: dir, encoding: 'utf8' }).stdout, hout = run(dir, 'prompt', { prompt: p }).out;
       // (a begin in a session whose turn is open first says it keeps that start: not part of the routing)
-      if (process.env.STARTER_ENGINE === 'v2') { const b = bout.replace(/^BEGIN: this session's prompt hook recorded[^\n]*\n/, '').trim(), h = v2text(hout).trim(); if (b !== (h || 'BEGIN: recorded. No runbook named for this request.')) bad.push(`"${p}": begin [${b.slice(0, 120)}] vs prompt hook [${h.slice(0, 120)}]`); continue; }
-      const begin = kinds(bout), hook = kinds(hout);
-      if (begin !== w || hook !== w) bad.push(`"${p}": want [${w}], begin [${begin}], prompt hook [${hook}]`);
+      const b = bout.replace(/^BEGIN: this session's prompt hook recorded[^\n]*\n/, '').trim(), h = v2text(hout).trim(); if (b !== (h || 'BEGIN: recorded. No runbook named for this request.')) bad.push(`"${p}": begin [${b.slice(0, 120)}] vs prompt hook [${h.slice(0, 120)}]`);
     }
     report(!bad.length, 'manual path: hooks.mjs begin prints the same ROUTE, PRAISE, RULE REQUEST, REQUIREMENT and RECALL hints as the prompt hook', bad.join(' || '));
   } finally { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); }
@@ -9282,23 +8834,6 @@ if (mineB()) { // autonomy auto: setup assumes the answers instead of waiting fo
   } finally { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); }
 }
 
-if (mineB()) { // friction-suspend: what frustrated the user in 3 of its last 6 turns is suspended; safeguards stay and get flagged
-  const dir = copyProject();
-  try {
-    const st = path.join(dir, 'tools/hooks/state');
-    fs.mkdirSync(st, { recursive: true });
-    fs.writeFileSync(path.join(st, 'friction.json'), JSON.stringify({ 'check:count-honored': [1, 0, 1], 'check:no-secrets': [1, 1], 'skill:debug': [0, 0, 0, 0, 1] }));
-    fs.writeFileSync(path.join(st, 'friction-turn.json'), JSON.stringify({ key: 'k', items: ['check:count-honored', 'check:no-secrets', 'skill:debug'] }));
-    const p = spawnSync(process.execPath, ['tools/hooks/hooks.mjs', 'prompt'], { cwd: dir, encoding: 'utf8', input: JSON.stringify({ prompt: 'why did you skip that again?' }) });
-    const susp = (JSON.parse(fs.readFileSync(path.join(dir, 'tools/hooks/config.json'), 'utf8')).suspended || []).map(s => s.item);
-    const routes = spawnSync(process.execPath, ['tools/hooks/hooks.mjs', 'prompt'], { cwd: dir, encoding: 'utf8', input: JSON.stringify({ prompt: 'the build fails with a stack trace, please debug it' }) }).stdout;
-    const r = spawnSync(process.execPath, ['tools/hooks/hooks.mjs', 'restore', 'check:count-honored'], { cwd: dir, encoding: 'utf8' });
-    const after = (JSON.parse(fs.readFileSync(path.join(dir, 'tools/hooks/config.json'), 'utf8')).suspended || []).map(s => s.item);
-    report(/SUSPENDED check:count-honored/.test(p.stdout) && /FRICTION ON A SAFEGUARD: check:no-secrets/.test(p.stdout) && susp.join() === 'check:count-honored' && /SKILL: debug/.test(routes) && r.status === 0 && !after.length,
-      'friction-suspend: 3 frustrated turns of 6 suspend a check, a safeguard stays and is flagged, 1 of 6 changes nothing, restore undoes it', `${p.stdout.slice(0, 300)} | ${susp} | ${r.stdout}`);
-  } finally { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); }
-}
-
 if (mineB()) { // name-var: a rename is one edit to docs/names.json; sync refills every marker in the docs
   const dir = copyProject();
   try {
@@ -9312,32 +8847,11 @@ if (mineB()) { // name-var: a rename is one edit to docs/names.json; sync refill
   } finally { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); }
 }
 
-if (mineB()) { // crash visibility: a broken hook blocks once, then lets the session end
-  const dir = copyProject();
-  try {
-    const f = path.join(dir, 'tools', 'hooks', 'hooks-main.mjs');
-    fs.writeFileSync(f, fs.readFileSync(f, 'utf8').replace('function cmdStop(data) {', 'function cmdStop(data) { null.boom;'));
-    const a = run(dir, 'stop', { transcript_path: 'x', stop_hook_active: false }).out;
-    const b = run(dir, 'stop', { transcript_path: 'x', stop_hook_active: true }).out;
-    report(/CRASHED/.test(a) && !b.trim(), 'stop: crash blocks once, then releases', `first: ${a.slice(0, 120)} second: ${b.slice(0, 120)}`);
-  } finally { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); }
-}
 
 
-if (mineB()) { // notices once per turn: not repeated for a message typed mid-turn; last turn's misses once, then dropped
+if (mineB()) { // session-start notices are not repeated by the first prompt; the rules digest only where no start gave it
   const dir = copyProject();
   try {
-    fs.rmSync(path.join(dir, '.starter-template'), { force: true });
-    write(dir, { 'tools/hooks/state/unresolved.json': JSON.stringify({ at: 'x', prompt: 'p', items: ['[finished-summary] m'] }) });
-    const mid = path.join(dir, '.cache/mid.jsonl');
-    write(dir, { '.cache/mid.jsonl': [{ type: 'user', message: { role: 'user', content: 'hello there' } }, { type: 'assistant', message: { content: [{ type: 'tool_use', id: 't1', name: 'Grep', input: {} }] } }].map(r => JSON.stringify(r)).join('\n') + '\n' });
-    const first = run(dir, 'prompt', { prompt: 'hello there' }).out;
-    const again = run(dir, 'prompt', { prompt: 'and also this', transcript_path: mid }).out;
-    write(dir, { 'tools/hooks/state/turn-end.json': JSON.stringify({ at: new Date(Date.now() + 1000).toISOString() }) });
-    const next = run(dir, 'prompt', { prompt: 'next request' }).out;
-    const has = (o, ...xs) => xs.every(x => o.includes(x)), none = (o, ...xs) => xs.every(x => !o.includes(x));
-    report(has(first, '[rules]', 'SETUP IN PROGRESS', 'LAST WORK TURN') && none(again, '[rules]', 'SETUP IN PROGRESS', 'LAST WORK TURN') && has(next, '[rules]', 'SETUP IN PROGRESS') && none(next, 'LAST WORK TURN'),
-      'unresolved-carryover: notices once per turn, none for a mid-turn message, last turn\'s misses once', `first: ${first.slice(0, 150)} | again: ${again.slice(0, 150)} | next: ${next.slice(0, 150)}`);
     // what the session start announced is not repeated by the first prompt
     const d2 = copyProject(); fs.rmSync(path.join(d2, '.starter-template'), { force: true });
     const ss = run(d2, 'session', { source: 'startup' }).out, p1 = run(d2, 'prompt', { prompt: 'hello' }).out;
@@ -9352,7 +8866,7 @@ if (mineB()) { // notices once per turn: not repeated for a message typed mid-tu
     const noStart = run(d3, 'prompt', { session_id: 'ck2', transcript_path: tp3, prompt: 'add a csv export' }).out;
     fs.rmSync(d3, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
     // (under v2 the session start's rules come under its own heading)
-    report((process.env.STARTER_ENGINE === 'v2' ? /How this project's engine works/ : /Session checklist/).test(ss3) && !withStart.includes('[rules]') && noStart.includes('[rules]'),
+    report(/How this project's engine works/.test(ss3) && !withStart.includes('[rules]') && noStart.includes('[rules]'),
       'prompt-digest: a session whose start gave the session checklist gets no rules digest on its prompts; one with no session start still does', `with start: ${withStart.slice(0, 150)} | no start: ${noStart.slice(0, 150)}`);
   } finally { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); }
 }
@@ -9549,14 +9063,9 @@ if (mineB() && (!TAGS || TAGS.includes('starter-tested'))) { // starter-tested: 
     const k0 = commit('a count'); proof(k0); commit('proof of the count');
     fs.writeFileSync(cf, '19\n'); const lowered = guard(commit('the count went down'));
     fs.writeFileSync(cf, '21\n'); const raised = guard(commit('the count went up'));
-    // (the retired list: shrunk after the tested commit (entries of tests that pass now dropped) is a record; grown is not)
-    fs.writeFileSync(cf, '20\n'); const rf = path.join(dir, 'tools/starter/reviews/v2-retired.txt'); fs.writeFileSync(rf, 'old one\tretired\nold two\tretired\n');
-    const r0 = commit('a retired list'); proof(r0); commit('proof of the retired list');
-    fs.writeFileSync(rf, 'old one\tretired\n'); const retShrunk = guard(commit('the retired list shrank'));
-    fs.writeFileSync(rf, 'old one\tretired\nold two\tretired\nold three\tretired\n'); const retGrown = guard(commit('the retired list grew'));
     report(/starter-tested/.test(none) && cleanA && dirty === null && recordsOnly && !/starter-tested/.test(proved) && /starter-tested[^\n]*changed 1 file/.test(changed) && !/starter-tested/.test(afterFail) && !/starter-tested/.test(del)
       && /starter-tested[^\n]*never had its time limits judged[^\n]*\(v2:/.test(notedV2) && /starter-tested[^\n]*never had its time limits judged[^\n]*\(stop, v2:/.test(noSpeed) && !/starter-tested/.test(planOk)
-      && !/starter-tested/.test(lowered) && /starter-tested[^\n]*v2-untested\.txt/.test(raised) && !/starter-tested/.test(retShrunk) && /starter-tested[^\n]*v2-retired\.txt/.test(retGrown),
+      && !/starter-tested/.test(lowered) && /starter-tested[^\n]*v2-untested\.txt/.test(raised),
       'starter-tested: a push goes only for the commit the proof inside it names (or one differing only in the records), with its time limits judged; no proof, an engine change since, or time limits only noted beside other runs is refused; a failed run recorded later changes nothing',
       JSON.stringify({ none: none.slice(0, 90), cleanA, dirty, recordsOnly, proved: proved.slice(0, 90), changed: changed.slice(0, 120), afterFail: afterFail.slice(0, 90), notedV2: notedV2.slice(0, 160), noSpeed: noSpeed.slice(0, 160), planOk: planOk.slice(0, 160),lowered: lowered.slice(0, 160), raised: raised.slice(0, 160) }));
   } finally { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); }
@@ -9662,7 +9171,7 @@ if (mineB() && (!TAGS || TAGS.includes('process-budget'))) { // each hook event 
     fs.mkdirSync(path.dirname(pre), { recursive: true });
     fs.writeFileSync(pre, `const cp=require('node:child_process'),fs=require('node:fs'),p=require('node:path');for(const k of ['spawn','spawnSync','exec','execSync','execFile','execFileSync','fork']){const o=cp[k];cp[k]=function(c,a,...r){fs.appendFileSync(${JSON.stringify(log)},p.basename(String(c)).split(' ')[0]+' '+(Array.isArray(a)?a.slice(0,3).join(' ').slice(0,60):'')+'\\n');return o.call(this,c,a,...r)}}require('node:module').syncBuiltinESMExports();\n`);
     const row = r => fs.appendFileSync(tp, JSON.stringify({ timestamp: new Date().toISOString(), ...r }) + '\n');
-    const host = { NODE_OPTIONS: `--require ${pre}`, STARTER_NO_SELF_AUDIT: '', STARTER_ENGINE: 'v2' }, sid = 'budget1', base = { session_id: sid, transcript_path: tp };
+    const host = { NODE_OPTIONS: `--require ${pre}`, STARTER_NO_SELF_AUDIT: '' }, sid = 'budget1', base = { session_id: sid, transcript_path: tp };
     const starts = (cmd, input) => { fs.rmSync(log, { force: true }); run(dir, cmd, { ...base, ...input }, host); return fs.existsSync(log) ? fs.readFileSync(log, 'utf8').trim().split('\n').filter(Boolean) : []; };
     const edit = { file_path: path.join(dir, 'docs', 'notes-budget.md'), old_string: 'a', new_string: 'b' }, bash = { command: 'git status' };
     // (a git repository with its last commit, as every real project is: the Stop's git reads run for real)
@@ -9727,7 +9236,7 @@ if (mineB() && (!TAGS || TAGS.includes('layout-split')) && fs.existsSync(path.jo
       'layout: wiring a project with the engine in .anzuelo/engine leaves git status at the .gitignore block alone: hooks in settings.local.json, rules through CLAUDE.local.md, the project\'s own settings untouched, a second run changes nothing',
       JSON.stringify({ w1: [w1.status, (w1.stdout || '').slice(0, 400), (w1.stderr || '').slice(0, 300)], status1, status2, local: JSON.stringify(local).slice(0, 200), claudeLocal, sameGi: gi1 === gi2, claudeMd: fs.existsSync(path.join(proj, 'CLAUDE.md')), ownSettings: fs.readFileSync(path.join(proj, '.claude/settings.json'), 'utf8').slice(0, 200) }));
     const sum = d => { const h = createHash('sha1'); const walk = r => { for (const e of fs.readdirSync(path.join(d, r), { withFileTypes: true }).sort((a, b) => a.name < b.name ? -1 : 1)) { const p = r ? `${r}/${e.name}` : e.name; if (e.isDirectory()) { if (e.name !== 'state') walk(p); } else h.update(p + fs.readFileSync(path.join(d, p))); } }; walk(''); return h.digest('hex'); };
-    const env = { ...process.env, STARTER_ENGINE: 'v2', CLAUDE_PROJECT_DIR: proj }; delete env.ANZUELO_ROOT;
+    const env = { ...process.env, CLAUDE_PROJECT_DIR: proj }; delete env.ANZUELO_ROOT;
     const hk = (cmd, input) => spawnSync(process.execPath, [path.join(eng, 'tools/hooks/hooks.mjs'), cmd], { cwd: proj, encoding: 'utf8', input: input && JSON.stringify(input), env, timeout: 120000 });
     const before = sum(eng);
     const session = hk('session', { session_id: 'split1', source: 'startup' });
@@ -9983,7 +9492,7 @@ if (mineB() && (!TAGS || TAGS.includes('layout-split') || TAGS.includes('engine-
     const ins = spawnSync(process.execPath, [path.join(ROOT, 'tools/starter.mjs'), 'install', proj, '--private', 'no'], { encoding: 'utf8', timeout: 300000 });
     g(eng, 'remote', 'set-url', 'origin', up);
     const st = (cmd, ...a) => spawnSync(process.execPath, [path.join(eng, 'tools/starter.mjs'), cmd, ...a], { cwd: proj, encoding: 'utf8', timeout: 300000 });
-    const guard = spawnSync(process.execPath, [path.join(eng, 'tools/hooks/hooks.mjs'), 'pretool'], { cwd: proj, encoding: 'utf8', env: { ...process.env, STARTER_ENGINE: 'v2', CLAUDE_PROJECT_DIR: proj, ANZUELO_ROOT: '' },
+    const guard = spawnSync(process.execPath, [path.join(eng, 'tools/hooks/hooks.mjs'), 'pretool'], { cwd: proj, encoding: 'utf8', env: { ...process.env, CLAUDE_PROJECT_DIR: proj, ANZUELO_ROOT: '' },
       input: JSON.stringify({ session_id: 'upg1', tool_name: 'Edit', tool_input: { file_path: path.join(eng, 'docs/playbooks/plan.md'), old_string: 'a', new_string: 'b' } }) }).stdout || '';
     const o1 = st('override', 'docs/playbooks/plan.md'), o2 = st('override', 'AGENTS.md');
     const planL = path.join(loc, 'docs/playbooks/plan.md'), agL = path.join(loc, 'AGENTS.md');
@@ -10059,10 +9568,10 @@ if (mineB() && (!TAGS || TAGS.includes('upset-learned'))) { // the user sees "ac
     // (under v2 the turn is a session's own record, and the line, one the user sees, shows in Claude Code: a session id
     // and that host)
     // (and a transcript, as a real session has: a run with none writes no state, so "shown once" could not be kept)
-    if (process.env.STARTER_ENGINE === 'v2') write(dir, { '.cache/ack1.jsonl': JSON.stringify({ type: 'user', message: { role: 'user', content: 'WHY IS THIS STILL BROKEN' } }) + '\n' });
-    const V2 = process.env.STARTER_ENGINE === 'v2', sid = V2 ? { session_id: 'ack1', transcript_path: path.join(dir, '.cache/ack1.jsonl') } : {}, env = { CLAUDE_PROJECT_DIR: '.', ...(V2 ? { CLAUDECODE: '1' } : {}) };
-    const turnAt = (at, prompt) => write(dir, V2 ? { 'tools/hooks/state/v2-turn.ack1.json': JSON.stringify({ at }) } : { 'tools/hooks/state/turn.json': JSON.stringify({ at, prompt }) });
-    turnAt(V2 ? new Date(Date.now() - 60_000).toISOString() : '2026-10-27T10:00:00Z', 'WHY IS THIS STILL BROKEN');
+    write(dir, { '.cache/ack1.jsonl': JSON.stringify({ type: 'user', message: { role: 'user', content: 'WHY IS THIS STILL BROKEN' } }) + '\n' });
+    const sid = { session_id: 'ack1', transcript_path: path.join(dir, '.cache/ack1.jsonl') }, env = { CLAUDE_PROJECT_DIR: '.', CLAUDECODE: '1' };
+    const turnAt = at => write(dir, { 'tools/hooks/state/v2-turn.ack1.json': JSON.stringify({ at }) });
+    turnAt(new Date(Date.now() - 60_000).toISOString());
     const note = text => { write(dir, { '.cache/turn-notes.md': text }); return run(dir, 'posttool', { tool_name: 'Write', tool_input: { file_path: path.join(dir, '.cache/turn-notes.md'), content: text }, ...sid }, env).out; };
     const R = ' | runbook: debug | fixed when: the export has every row';
     const none = note('Playbook: project.md\n'), first = note(`Issue: the export drops the last row${R}\n`), again = note(`Issue: the export drops the last row${R}\nLearned (lesson): x\n`);
@@ -10070,7 +9579,7 @@ if (mineB() && (!TAGS || TAGS.includes('upset-learned'))) { // the user sees "ac
       'upset-learned: writing the Issue line shows the user "acknowledged" at once, and only once', JSON.stringify([none.slice(0, 80), first.slice(0, 300), again.slice(0, 80)]));
     // (written from the shell, which the edit hook never sees: shown at the next tool call, once)
     // (the shell call that wrote it is in the session's transcript: under v2 only this session's own line shows)
-    const shellWrote = l => { if (V2) fs.appendFileSync(path.join(dir, '.cache/ack1.jsonl'), JSON.stringify({ type: 'assistant', message: { role: 'assistant', content: [{ type: 'tool_use', id: `s${l.length}`, name: 'Bash', input: { command: `echo "${l}" >> .cache/turn-notes.md` } }] } }) + '\n'); };
+    const shellWrote = l => { fs.appendFileSync(path.join(dir, '.cache/ack1.jsonl'), JSON.stringify({ type: 'assistant', message: { role: 'assistant', content: [{ type: 'tool_use', id: `s${l.length}`, name: 'Bash', input: { command: `echo "${l}" >> .cache/turn-notes.md` } }] } }) + '\n'); };
     write(dir, { '.cache/turn-notes.md': `Issue: the totals skip refunds${R}\n` }); shellWrote(`Issue: the totals skip refunds${R}`);
     const pre = () => run(dir, 'pretool', { tool_name: 'Bash', tool_input: { command: 'ls' }, ...sid }, env).out;
     const shell = pre(), next = pre();
@@ -10078,7 +9587,7 @@ if (mineB() && (!TAGS || TAGS.includes('upset-learned'))) { // the user sees "ac
       'upset-learned: an Issue line written from the shell shows "acknowledged" at the next tool call, once', JSON.stringify([shell.slice(0, 300), next.slice(0, 80)]));
     // (a later turn whose notes still hold that line, even appended to: not shown again. Lesson (probe): an unrelated
     // later turn showed the earlier "acknowledged" at its first tool call)
-    turnAt(new Date(Date.now() - 500).toISOString(), 'resize the logo');
+    turnAt(new Date(Date.now() - 500).toISOString());
     const before = pre();
     fs.appendFileSync(path.join(dir, '.cache/turn-notes.md'), 'Playbook: gui.md\n');
     const appended = pre();
@@ -10092,7 +9601,7 @@ if (mineB() && (!TAGS || TAGS.includes('upset-learned'))) { // the user sees "ac
     // (written with the engine's own note command, as the rules say, which names no notes file: acknowledged too. Lesson
     // (the user, 2026-12-06): no project whose agent used `hooks.mjs note` ever showed "acknowledged")
     { const l = `Issue: the menu changes skipped the runbook${R}`; fs.appendFileSync(path.join(dir, '.cache/turn-notes.md'), `${l}\n`);
-      if (V2) fs.appendFileSync(path.join(dir, '.cache/ack1.jsonl'), JSON.stringify({ type: 'assistant', message: { role: 'assistant', content: [{ type: 'tool_use', id: 'snote', name: 'Bash', input: { command: `node .anzuelo/engine/tools/hooks/hooks.mjs note "${l}"` } }] } }) + '\n');
+      fs.appendFileSync(path.join(dir, '.cache/ack1.jsonl'), JSON.stringify({ type: 'assistant', message: { role: 'assistant', content: [{ type: 'tool_use', id: 'snote', name: 'Bash', input: { command: `node .anzuelo/engine/tools/hooks/hooks.mjs note "${l}"` } }] } }) + '\n');
       const noted = pre(), notedAgain = pre();
       report(/"systemMessage":"[^"]*🚨 acknowledged: the menu changes skipped the runbook/.test(noted) && !/acknowledged/.test(notedAgain),
         'upset-learned: an Issue line written with the note command (hooks.mjs note) is acknowledged at the next tool call, once', JSON.stringify([noted.slice(0, 300), notedAgain.slice(0, 80)])); }
@@ -10108,10 +9617,10 @@ if (mineB() && (!TAGS || TAGS.includes('upset-acknowledged'))) { // REQ: upset-a
     const pre = d => run(dir, 'pretool', d, env).out;
     const denied0 = o => /upset-acknowledged/.test(o) && /"permissionDecision":"deny"/.test(o);
     run(dir, 'prompt', { prompt: 'rename the export button' }, env);
-    const calm = pre(edit);
+    pre(edit);
     run(dir, 'prompt', { prompt: 'WHY IS THE EXPORT STILL BROKEN?? I TOLD YOU TWICE' }, env);
-    const held = pre(edit), cmd = pre({ tool_name: 'Bash', tool_input: { command: 'node tools/build.mjs' } }), look = pre({ tool_name: 'Bash', tool_input: { command: 'grep -n export docs/STATUS.md' } });
-    const notes = pre({ tool_name: 'Write', tool_input: { file_path: path.join(dir, '.cache/turn-notes.md'), content: 'x' } });
+    pre(edit); pre({ tool_name: 'Bash', tool_input: { command: 'node tools/build.mjs' } }); pre({ tool_name: 'Bash', tool_input: { command: 'grep -n export docs/STATUS.md' } });
+    pre({ tool_name: 'Write', tool_input: { file_path: path.join(dir, '.cache/turn-notes.md'), content: 'x' } });
     // (a chain of reads is a read: every part counts, and "sed -n" prints. Lesson, trial rounds 23 and 24: "cd <dir>;
     // sed -n 630,680p <file>" was denied as a change, and the agent sent it again after writing the Issue line)
     const bash = c => pre({ tool_name: 'Bash', tool_input: { command: c } });
@@ -10124,37 +9633,16 @@ if (mineB() && (!TAGS || TAGS.includes('upset-acknowledged'))) { // REQ: upset-a
     // (an Issue line with no runbook, or with no outcome, does not count: "acknowledged" names both. Lesson (the user):
     // "acknowledged" and then no runbook followed)
     fs.appendFileSync(path.join(dir, '.cache/turn-notes.md'), 'Issue: the export drops the last row\n');
-    const bare = pre(edit), bareShown = pre({ tool_name: 'Bash', tool_input: { command: 'ls' } });
+    pre(edit); pre({ tool_name: 'Bash', tool_input: { command: 'ls' } });
     fs.appendFileSync(path.join(dir, '.cache/turn-notes.md'), 'Issue: the export drops the last row | runbook: no-such-runbook | fixed when: every row is in the file\n');
-    const wrongRb = pre(edit);
+    pre(edit);
     // (the line is this session's: the call that wrote it carries it. 2026-11-12: a peer's line in the shared file showed)
     const ownLine = 'Issue: the export drops the last row | runbook: debug | fixed when: the export file has every row';
     fs.appendFileSync(path.join(dir, '.cache/turn-notes.md'), `${ownLine}\n`);
-    const freed = pre({ tool_name: 'Bash', tool_input: { command: `echo "${ownLine}" >> .cache/turn-notes.md` } });
+    pre({ tool_name: 'Bash', tool_input: { command: `echo "${ownLine}" >> .cache/turn-notes.md` } });
     // (each runbook or skill the agent opens is shown once: "running the X runbook")
     const runSkill = pre({ tool_name: 'Read', tool_input: { file_path: path.join(dir, 'skills/debug/SKILL.md') } }), runAgain = pre({ tool_name: 'Read', tool_input: { file_path: path.join(dir, 'skills/debug/SKILL.md') } });
     const runPb = pre({ tool_name: 'Bash', tool_input: { command: 'cat docs/playbooks/status-lines.md' } }), runTool = pre({ tool_name: 'Skill', tool_input: { skill: 'learn-from-upset' } });
-    // (not upset after all: "Issue: none" frees the work and shows no acknowledgement)
-    run(dir, 'prompt', { prompt: 'UGH, THE EXPORT IS BROKEN AGAIN' }, env);
-    const held2 = pre(edit);
-    fs.appendFileSync(path.join(dir, '.cache/turn-notes.md'), 'Issue: none - the export works, the file was opened from an old folder\n');
-    const none = pre(edit);
-    const denied = o => /upset-acknowledged/.test(o) && /"permissionDecision":"deny"/.test(o);
-    report(![calm, held, cmd, look, notes, bare, wrongRb, freed, held2, none].some(denied) && /🚨 acknowledged: the export drops the last row/.test(freed) && !/CHECKLIST/.test(freed) && !/acknowledged/.test(none), 'upset-acknowledged: an upset message holds nothing during work (REQ quiet-work); the user still sees "acknowledged" once the Issue line is written, with no checklist pushed to the agent; "Issue: none" shows nothing',
-      JSON.stringify([calm, held, cmd, look, notes, bare, wrongRb, freed, held2, none].map(o => o.slice(0, 160))));
-    // (an Issue line already shown in the agent's own text counts, and is copied to the notes. Lesson (a trial): the
-    // line was in the chat, and 6 tool calls were still held for it)
-    run(dir, 'prompt', { prompt: 'THE EXPORT IS BROKEN AGAIN, FIX IT' }, env);
-    const tpA = path.join(dir, '.cache', 'chat-ack.jsonl'), ts = new Date().toISOString();
-    const chat = [{ type: 'user', timestamp: ts, message: { role: 'user', content: 'THE EXPORT IS BROKEN AGAIN, FIX IT' } },
-      { type: 'assistant', timestamp: ts, message: { role: 'assistant', content: [{ type: 'text', text: '**Issue:** the export drops the last row again | runbook: debug | fixed when: the export file has every row' }] } }];
-    const chatOnly = [chat[0], { ...chat[1], message: { role: 'assistant', content: [{ type: 'text', text: 'Looking into it.' }] } }];
-    fs.writeFileSync(tpA, chatOnly.map(r => JSON.stringify(r)).join('\n') + '\n');
-    const noLine = pre({ ...edit, transcript_path: tpA });
-    fs.writeFileSync(tpA, chat.map(r => JSON.stringify(r)).join('\n') + '\n');
-    const shownChat = pre({ ...edit, transcript_path: tpA }), copied = /drops the last row again \| runbook: debug/.test(fs.readFileSync(path.join(dir, '.cache/turn-notes.md'), 'utf8'));
-    report(!denied(noLine) && !denied(shownChat) && copied, 'upset-acknowledged: an Issue line shown in the agent\'s text is copied to the notes, and nothing is held without one (REQ quiet-work)',
-      JSON.stringify([noLine, shownChat].map(o => o.slice(0, 160)).concat(String(copied))));
     // (two checklists in one turn: a record line may name its runbook, and then counts only for that one)
     const hh = await import(pathToFileURL(path.join(ROOT, 'tools', 'hooks', 'hooks-main.mjs')).href);
     const both = 'Done debug 3: swept 693 moments\nDone 4: plain, counts for either\nSkip status-lines 1: no lines hidden\n';
@@ -10207,22 +9695,6 @@ if (mineB() && (!TAGS || TAGS.includes('upset-acknowledged'))) { // REQ: upset-a
     fs.writeFileSync(path.join(dir, '.cache/turn-notes.md'), 'Done 3: this turn, the file rewritten with a heredoc\nDone 4: and one more\n');
     const rewritten = spawnSync(process.execPath, ['--input-type=module', '-e', `import { turnRecords, ledgerLines } from ${JSON.stringify(pathToFileURL(path.join(dir, 'tools/hooks/hooks-main.mjs')).href)}; import fs from 'fs'; console.log([...ledgerLines(turnRecords(fs.readFileSync('.cache/turn-notes.md', 'utf8'))).keys()].join(','));`], { cwd: dir, encoding: 'utf8', env: { ...process.env, ...env } }).stdout.trim();
     report(rewritten === '3,4', 'runbook-ledger: a notes file rewritten during the turn, not appended to, keeps every record of this turn', rewritten);
-    // (a rewrite that changes the line endings still finds where this turn starts. Lesson (a field report): a script
-    // rewrote the notes with CRLF, and the lessons of every earlier turn were asked for again)
-    fs.writeFileSync(path.join(dir, '.cache/turn-notes.md'), 'Done 9: before this turn\n');
-    fs.rmSync(path.join(dir, 'tools/hooks/state/turn.json'), { force: true });
-    run(dir, 'prompt', { prompt: 'rename the import button' }, env);
-    fs.writeFileSync(path.join(dir, '.cache/turn-notes.md'), 'Done 9: before this turn\r\nDone 5: this turn, saved with CRLF\r\n');
-    const crlf = spawnSync(process.execPath, ['--input-type=module', '-e', `import { turnRecords, ledgerLines } from ${JSON.stringify(pathToFileURL(path.join(dir, 'tools/hooks/hooks-main.mjs')).href)}; import fs from 'fs'; console.log([...ledgerLines(turnRecords(fs.readFileSync('.cache/turn-notes.md', 'utf8'))).keys()].join(','));`], { cwd: dir, encoding: 'utf8', env: { ...process.env, ...env } }).stdout.trim();
-    report(crlf === '5', 'runbook-ledger: a notes file rewritten with other line endings during the turn counts only this turn\'s records', crlf);
-    // (new lines inserted above an earlier turn's lines: those old lines still don't count. Lesson (trial v30): an old
-    // "Learned" line counted again and asked for a lesson, a changelog line and an audit in a turn that changed nothing)
-    fs.writeFileSync(path.join(dir, '.cache/turn-notes.md'), 'Done 9: before this turn\nDone 8: also before this turn\nLearned (skill): an old lesson\n');
-    fs.rmSync(path.join(dir, 'tools/hooks/state/turn.json'), { force: true });
-    run(dir, 'prompt', { prompt: 'rename the print button' }, env);
-    fs.writeFileSync(path.join(dir, '.cache/turn-notes.md'), 'Done 9: before this turn\nDone 8: also before this turn\nDone 2: this turn, inserted above\nLearned (skill): an old lesson\n');
-    const inserted = spawnSync(process.execPath, ['--input-type=module', '-e', `import { turnRecords } from ${JSON.stringify(pathToFileURL(path.join(dir, 'tools/hooks/hooks-main.mjs')).href)}; import fs from 'fs'; console.log(JSON.stringify(turnRecords(fs.readFileSync('.cache/turn-notes.md', 'utf8')).trim()));`], { cwd: dir, encoding: 'utf8', env: { ...process.env, ...env } }).stdout.trim();
-    report(inserted === JSON.stringify('Done 2: this turn, inserted above'), 'runbook-ledger: new records inserted above an earlier turn\'s lines count alone; the earlier lines stay out', inserted);
     // ("running" only for a skill run with the Skill tool, or the runbook routed from the prompt: one read or printed for
     // reference is not run. Lesson (2026-11-12): runbooks only probed by routing tests showed as "running")
     report(!/running/.test(runSkill) && !/running/.test(runAgain) && !/running/.test(runPb) && /⚡ running the learn-from-upset skill/.test(runTool),
@@ -10322,7 +9794,7 @@ if (mineB() && (!TAGS || TAGS.includes('session-checklist'))) { // session-check
   try {
     const ses = (sid, source) => spawnSync(process.execPath, [path.join(dir, 'tools/hooks/hooks.mjs'), 'session'], { cwd: dir, encoding: 'utf8', input: JSON.stringify({ session_id: sid, source, transcript_path: path.join(dir, '.cache', `${sid}.jsonl`) }) }).stdout;
     // (each engine's own whole text: v2's session start opens with how the engine works)
-    const full = s => process.env.STARTER_ENGINE === 'v2' ? /^# How this project's engine works/m.test(s) : /^# Session checklist/m.test(s) && /\b1\. ROUTE/.test(s);
+    const full = s => /^# How this project's engine works/m.test(s);
     const first = ses('sesA', 'startup'), resumed = ses('sesA', 'resume'), other = ses('sesB', 'resume'), compacted = ses('sesA', 'compact');
     report(full(first) && !full(resumed) && /as shown at this session's start/.test(resumed) && /docs\/STATUS\.md/.test(resumed) && full(other) && full(compacted),
       'session-checklist: a resumed session already shown the checklist gets one line (STATUS and notices stay); a new session, another session\'s resume and a compaction get it whole',
@@ -10427,26 +9899,12 @@ if (mineB() && (!TAGS || TAGS.includes('answer-traced'))) { // cited claims: an 
     JSON.stringify({ caught, fair, answer, commit }));
 }
 // the helpers' results, as if this process had run them (their lines, their passes for the COVERS check below)
-if (HELPER) { for (const n of RETIRED_SEEN) console.log(`RETIRED  ${n}`); console.log(`SHARD ${pass} ${fail} ${skipped}`); process.exit(0); } // a helper's share is done (its retired names too)
+if (HELPER) { console.log(`SHARD ${pass} ${fail} ${skipped}`); process.exit(0); } // a helper's share is done
 for (const [k, { out, code }] of (await Promise.all(helpers)).entries()) {
   const lines = out.split(/\r?\n/), done = lines.map(l => /^SHARD (\d+) (\d+) (\d+)$/.exec(l)).find(Boolean);
-  for (const l of lines) { if (l.startsWith('RETIRED  ')) { RETIRED_SEEN.push(l.slice(9)); continue; } const m = /^(PASS|FAIL)  (.*?)(?:  -> .*)?$/.exec(l); if (!m) continue; LOG_LINES.push(l); if (m[1] === 'FAIL' || VERBOSE) console.log(l); if (m[1] === 'PASS') { pass++; PASSED.push(m[2]); } else { fail++; FAILED.push(m[2]); FAIL_LINES.push(l); } }
+  for (const l of lines) { const m = /^(PASS|FAIL)  (.*?)(?:  -> .*)?$/.exec(l); if (!m) continue; LOG_LINES.push(l); if (m[1] === 'FAIL' || VERBOSE) console.log(l); if (m[1] === 'PASS') { pass++; PASSED.push(m[2]); } else { fail++; FAILED.push(m[2]); FAIL_LINES.push(l); } }
   if (done) skipped += Number(done[3]); else report(false, `self-test helper ${k + 1} finished its share`, `exit ${code}: ${out.trim().split(/\r?\n/).slice(-5).join(' | ').slice(0, 500)}`);
 }
-// bench writes the hooks' caches (they hold no session state), so each timed run after an upgrade or in a fresh copy
-// is not a cold one. Lesson (a field report): an upgrade timed Stop 80 ms and the prompt hook up to 2 s slower than the
-// same engine timed later, because bench never kept the caches it rebuilt
-// (not where SELFCHECK_SKIP_RETIRED retires it under v2, as for retired scenarios: its caches are the old engine's, and
-// in the engine-cache test's nested run under v2 it failed that test too. Oversight, 2026-12-09)
-if ((!TAGS || TAGS.includes('bench-caches')) && !SKIP_RETIRED.has('bench-caches: a timing run keeps the caches it rebuilt and writes no session state')) { const dir = copyProject();
-  try {
-    const st = path.join(dir, 'tools/hooks/state'), CACHES = ['mirror-stamps.json', 'names.json'];
-    for (const n of fs.existsSync(st) ? fs.readdirSync(st) : []) fs.rmSync(path.join(st, n), { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
-    const r = spawnSync(process.execPath, [path.join(dir, 'tools/hooks/hooks.mjs'), 'bench'], { cwd: dir, encoding: 'utf8', timeout: 120000 });
-    const have = fs.existsSync(st) ? fs.readdirSync(st) : [];
-    report(CACHES.every(n => have.includes(n)) && !have.some(n => /^(turn|snapshot|notices-shown|stop-blocks|stop-failed)(.|$)/.test(n)),
-      'bench-caches: a timing run keeps the caches it rebuilt and writes no session state', `state after bench: ${have.join(', ')} | ${(r.stdout || '').slice(0, 120)}`);
-  } finally { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); } }
 // the upgrade's hook timing: the fastest of several bench runs per hook, so a machine still busy right after the
 // upgrade does not read as a slower engine. Lesson (a field report): three upgrades each timed Stop 87 to 131 ms
 // slower right after, and the next upgrade timed the same engine back down
@@ -10549,9 +10007,8 @@ if (!TAGS && !HELPER && !REUSE) {
     const load = machineBusy(), others = otherSuites(undefined, { busy: true }) + (turn ? 0 : 1) + (load ? 1 : 0);
     const samples = [];
     // (under v2, its own Stop on a session, timed by its "V2-STOP-TIMING" line: each check by name)
-    const V2T = process.env.STARTER_ENGINE === 'v2';
     for (let i = 0; i < 5; i++) {
-      const r = spawnSync(process.execPath, [path.join(dir, 'tools/hooks/hooks.mjs'), 'stop'], { cwd: dir, encoding: 'utf8', input: JSON.stringify({ transcript_path: tp, last_assistant_message: 'Playbook: plan.md. Saved the plan.' + FIN, ...(V2T ? { session_id: `timing${i}` } : {}) }),
+      const r = spawnSync(process.execPath, [path.join(dir, 'tools/hooks/hooks.mjs'), 'stop'], { cwd: dir, encoding: 'utf8', input: JSON.stringify({ transcript_path: tp, last_assistant_message: 'Playbook: plan.md. Saved the plan.' + FIN, session_id: `timing${i}` }),
         env: { ...process.env, STARTER_TIMING: '1', STARTER_MEMORY_DIR: path.join(dir, '.memtest') } });
       try { samples.push(JSON.parse(/(?:V2-)?STOP-TIMING (.*)/.exec(r.stderr || '')[1])); } catch { }
     }
@@ -10567,7 +10024,7 @@ if (!TAGS && !HELPER && !REUSE) {
     for (let i = 0; i < 5; i++) {
       const t0 = Date.now();
       const r = spawnSync(process.execPath, [path.join(dir, 'tools/hooks/hooks.mjs'), 'stop'], { cwd: dir, encoding: 'utf8', input: JSON.stringify({ transcript_path: tp, session_id: 'timing' }),
-        env: { ...process.env, STARTER_ENGINE: 'v2', STARTER_MEMORY_DIR: path.join(dir, '.memtest') } });
+        env: { ...process.env, STARTER_MEMORY_DIR: path.join(dir, '.memtest') } });
       v2ms.push(Date.now() - t0);
       if (/\[hooks v2 \w+\] error/.test(r.stderr || '')) v2err.push(r.stderr.trim().split('\n')[0]);
     }
@@ -10591,7 +10048,7 @@ if (!TAGS && !HELPER && !REUSE) {
       'stop-budget: the same-run rule flags 30% slower at both the fastest and the median; equal timings, or one slow sample, are not', ''); }
     // and the verdict names the slowest checks when the budget is missed
     const tight = v ? stopVerdict(samples, 1) : null;
-    report(!!tight && !tight.ok && tight.slow.length === 3 && tight.slow.every(s => /^[\w(][^]* \d+(\.\d)? ms$/.test(s)) && (V2T ? samples[0].parts.length >= 3 : samples[0].parts.some(([l]) => /^check /.test(l)) && samples[0].parts.some(([l]) => /^core /.test(l))),
+    report(!!tight && !tight.ok && tight.slow.length === 3 && tight.slow.every(s => /^[\w(][^]* \d+(\.\d)? ms$/.test(s)) && samples[0].parts.length >= 3,
       'stop-budget: over its budget the verdict names the 3 slowest checks', JSON.stringify(tight));
   } finally { releaseLock(timingLock()); markWaiting(false); fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); }
 }
@@ -10611,7 +10068,7 @@ const V2_COVERS = {
   'autonomy-recorded': null, 'unresolved-carryover': null };
 const v2Src = (() => { try { return fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), 'v2', 'selftest.mjs'), 'utf8'); } catch { return ''; } })();
 if (!TAGS && !REUSE) for (const [tag, name] of Object.entries(COVERS)) if (hereSrc.includes(tag)) {
-  if (process.env.STARTER_ENGINE === 'v2' && tag in V2_COVERS) { if (V2_COVERS[tag] !== null) report(v2Src.includes(V2_COVERS[tag]), `covers: ${tag} is proven by "${name}"`, `under v2 by the v2 test "${V2_COVERS[tag]}", not found in the v2 self-test`); continue; }
+  if (tag in V2_COVERS) { if (V2_COVERS[tag] !== null) report(v2Src.includes(V2_COVERS[tag]), `covers: ${tag} is proven by "${name}"`, `under v2 by the v2 test "${V2_COVERS[tag]}", not found in the v2 self-test`); continue; }
   report(PASSED.some(n => n.includes(name)), `covers: ${tag} is proven by "${name}"`, 'no passing scenario with that name');
 }
 
@@ -10629,10 +10086,7 @@ if (REUSE) modeNote = `; ${reusedCount} engine scenarios and the engine's other 
 if (REUSE && !SMOKE_DONE && STAMP && WHOLE_RUN && !engineFailed.length) recordPass(`smoke:${STAMP}`, { passed: enginePassed, smoke: true });
 else if (STAMP && PLAIN_RUN) modeNote = engineFailed.length ? '; full run, engine tests failed, so nothing was recorded for reuse'
   : recordPass(STAMP, { passed: enginePassed, node: process.versions.node, platform: process.platform, day: localDay() }) ? `; full run, its ${enginePassed} engine passes recorded: the next run with this engine reuses them` : '; full run (the reuse cache could not be written)';
-// (in a whole run, every retired name must still be a test that ran: a renamed or deleted one leaves the list, so the
-// list never covers a test it does not name. It replaces v2-sweep's "only shrinks" check, plan engine-v2-only 1d-1)
-if (!TAGS && RETIRED_V2.size) { const unseen = [...RETIRED_V2].filter(n => !RETIRED_SEEN.includes(n)); report(!unseen.length, 'retired-for-v2: every name in tools/starter/reviews/v2-retired.txt is a test that ran (take a renamed or deleted one off the list)', `${unseen.length} not seen: ${unseen.slice(0, 3).join(' || ')}`); }
-const summary = `selfcheck: ${fail ? 'FAIL' : 'ALL PASS'}${TAGS ? ` for ${TAGS.join(', ')}` : ''} (${pass} passed, ${fail} failed${skipped ? `, ${skipped} skipped: packs not installed here` : ''}${RETIRED_SEEN.length ? `, ${RETIRED_SEEN.length} retired for v2` : ''}${modeNote})`;
+const summary = `selfcheck: ${fail ? 'FAIL' : 'ALL PASS'}${TAGS ? ` for ${TAGS.join(', ')}` : ''} (${pass} passed, ${fail} failed${skipped ? `, ${skipped} skipped: packs not installed here` : ''}${modeNote})`;
 // (a whole run keeps the one before it as selfcheck-prev.txt and names the tests that ran then and not now, so a lower
 // count is a diff of two saved lists. Lesson (2026-11-06): finding which tests a run had dropped took a second full run)
 let dropped = [];

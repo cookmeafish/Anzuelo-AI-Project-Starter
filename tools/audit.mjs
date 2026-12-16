@@ -44,7 +44,7 @@ const V2_UNTESTED = (() => { try { const n = parseInt(fs.readFileSync(path.join(
 const PROMPT_ONLY_RETIRED = { 'incident-trigger': '2026-11-07, v2-only plan, Spec line: the agent picks, no keyword forcing',
   'decision-logged': '2026-11-07, v2-only plan, Spec line: the agent picks; a decision is logged when the agent follows project-rule or the plan',
   'praise-captured': '2026-11-07, v2-only plan, Spec line: the agent picks; praise to repeat goes through project-rule, whose items hold once opened',
-  'friction-suspend': '2026-11-10, v2-retired.txt row 33 (oversight), and user-requirements row 46 (2026-11-07: a check that is on runs every time without exception): no automatic suspension; v2 reports and offers instead (friction-reported)' };
+  'friction-suspend': '2026-11-10, retired by oversight (the old suite\'s retired list, removed 2026-12-16), and user-requirements row 46 (2026-11-07: a check that is on runs every time without exception): no automatic suspension; v2 reports and offers instead (friction-reported)' };
 const V2_KEYS_TO_PORT = [];
 const v2Eval = await import('./hooks/v2/lib.mjs');
 const alwaysPending = () => alwaysPendingIn(f => read(abs(f)), d => { try { return listAll(d); } catch { return []; } });

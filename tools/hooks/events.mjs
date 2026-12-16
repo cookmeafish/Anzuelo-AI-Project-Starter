@@ -27,9 +27,9 @@ export function startEvent(cmd, data) {
 }
 
 // Engine v2 (docs/plans/2026-11-05-engine-v2.md): the start reminder and the end check come from tools/hooks/v2/; the
-// tool hooks stay v1's, which refuse only for safety. (the engine is v2 unless config.json says "v1"; STARTER_ENGINE
-// overrides both, so the old engine's own tests pin v1. The user, 2026-11-05: the whole project lets the agent work
-// freely, reminded before and verified after)
+// tool hooks stay v1's, which refuse only for safety. (the one engine since 1e-1: an "engine" setting in config.json
+// or STARTER_ENGINE is ignored. The user, 2026-11-05: the whole project lets the agent work freely, reminded before
+// and verified after)
 export const isV2Event = cmd => cmd === 'prompt' || cmd === 'stop'; // (one engine since 1e-1: any "engine" setting is ignored)
 
 export async function v2Event(cmd, data, host) {

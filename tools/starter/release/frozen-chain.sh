@@ -1,6 +1,6 @@
 #!/bin/sh
-# Frozen release chain for one commit: a worktree on a branch, wire, begin, then v2 selftest, selfcheck (under v2 since
-# plan engine-v2-only 1d, with the tests v2 retired skipped by name), real turns, trial
+# Frozen release chain for one commit: a worktree on a branch, wire, begin, then v2 selftest, selfcheck (on the one
+# engine; its tests v2 retired were deleted in plan engine-v2-only 1e-1b), real turns, trial
 # and audit, each gated on its exit code, then the leak check. Prints PASS/FAIL per step; stops at the first failure.
 # Usage (from a checkout of the starter): sh tools/starter/release/frozen-chain.sh <commit> [rerun name]
 # Starter-only. The release steps: tools/starter/runbooks/improvement-loop.md, step 1.

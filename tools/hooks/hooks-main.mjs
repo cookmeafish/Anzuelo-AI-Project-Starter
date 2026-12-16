@@ -4,7 +4,7 @@
 // Project-specific checks belong in requirements.json (data), not here. Core checks carry a "REQ: <tag>" comment that
 // docs/checks/rule-enforcement.md and tools/audit.mjs refer to. "Lesson:" marks a failure seen in an earlier project.
 import './hidewin.mjs'; // child processes start hidden (no console windows)
-import { appendHistory, recallMatchesIn, recallLine } from './history.mjs';
+import { recallLine } from './history.mjs';
 import { expandMenuOf } from './menu.mjs';
 import { ROOT_TOOLCHAINS } from './rootfiles.mjs';
 import { FIT_FEATURES, FIT_FILE, FIT_WHEN_TAIL, STARTER_LINK, SURVEY_KINDS, SURVEY_STARTER, findLibrary, findPack, fitBoilerplate, fitCandidates, fitDecision, fitDueByRequest, fitMetric, fitProblems, fitReasonNamesItem, fitReasonProblem, fitRows, fitSignals, fitToolListed, fitWhen, fitWhenOf, frontmatter, projectSurvey, splitList, starterLink, starterSources } from './fit.mjs'; // (the fit checklist and survey: shared with engine v2)
@@ -2170,46 +2170,9 @@ const needsHistory = c => !!c && (HISTORY_KEYS.some(k => c[k]) || (c.anyOf || []
 // takes one only with a real reason of a few words. Lesson: a waiver in round 1 was asked for again in round 3.
 export const waived = (tag, text, specific = false) => re(specific ? `N/?A\\s*\\(\\s*${esc(tag)}\\s*\\)[ \\t]*:[ \\t]*\\S+([ \\t]+\\S+){3,}` :`N/?A\\s*\\(\\s*${esc(tag)}\\s*\\)|N/?A:\\s*${esc(tag)}\\b`).test(text || '');
 
-// ---------- recall: the project never forgets how it solved a problem (REQ: recall-hint) ----------
-// Every finished work turn leaves one line in tools/hooks/state/history.jsonl: the request, what was followed, what
-// changed, and the answer's opening. A new request like an old one gets a hint; node tools/recall.mjs searches it all.
+// recall (REQ: recall-hint): engine v2 writes tools/hooks/state/history.jsonl (v2/end.mjs); the RECALL line and the
+// matcher are in tools/hooks/history.mjs, and node tools/recall.mjs searches it all
 const HISTORY = path.join(STATE, 'history.jsonl');
-function recordHistory(x, key) {
-  if (!x.workTurn || envOf('BENCH') || DRY_STATE) return;
-  const answer = x.answer.split(EN_COPIES)[0].split(/^#{1,6}\s*\**finished\b/im)[0].replace(/\s+/g, ' ').trim().slice(0, 400);
-  appendHistory(HISTORY, { key, at: today(), prompt: x.prompt.replace(/\s+/g, ' ').slice(0, 300), said: String(x.prompt).slice(0, 8000),used: [...x.usedPb, ...x.usedSkills].map(p => p.name), changed: x.changed.slice(0, 12), answer });
-}
-// (the matcher and the RECALL line: tools/hooks/history.mjs, shared with engine v2; moved whole 2026-11-10)
-export const recallMatches = (text, limit = 3) => recallMatchesIn(HISTORY, text, limit);
-
-const USAGE_SEEN = 'usage-seen.json';
-export function recordUsage(x, key) {
-  recordHistory(x, key);
-  if (!x.usedPb.length && !x.usedSkills.length) return;
-  // runbook-usage.json is committed: the key (transcript path + time) holds the user's home folder, so only its hash is
-  // kept (Lesson: an adopted project's publish-safety sweep found the user's folder path in it)
-  const u = usage(), k = createHash('sha1').update(String(key)).digest('hex').slice(0, 16);
-  // (the turn already counted is kept beside it in a state file git ignores, and the committed file changes only when
-  // what its readers use changes: a use while under the hardening count, a new day, a new session. Lesson (a field
-  // report): it changed on every turn, and one project made 15 commits of it alone)
-  const seen = readJSON(stateFile(USAGE_SEEN), {});
-  if (u._last === key || u._last === k || seen.k === k) return;
-  writeState(USAGE_SEEN, { k });
-  // the sessions it was used in, too (a short hash of the transcript): hardening waits for use in more than one
-  const ses = createHash('sha1').update(String(key).split('|')[0]).digest('hex').slice(0, 8);
-  const cap = Math.max(config().promoteAfterUses || 3, 1);
-  let changed = false;
-  for (const n of new Set([...x.usedPb, ...x.usedSkills].map(p => p.name))) {
-    const e = u[n] || { uses: 0 }, sessions = [...new Set([...(e.sessions || []), ses])].slice(-5);
-    if (e.uses < cap) { e.uses++; changed = true; }
-    if (e.last !== today()) { e.last = today(); changed = true; }
-    if (sessions.length !== (e.sessions || []).length) { e.sessions = sessions; changed = true; }
-    u[n] = e;
-  }
-  if (!changed) return;
-  delete u._last;
-  writeState('runbook-usage.json', u);
-}
 
 // REQ: unresolved-carryover. Checks left failing when the last work turn hit the block cap are announced once, then
 // re-run at the first Stop of the next work turn, against that turn's request and everything done since it began. Those

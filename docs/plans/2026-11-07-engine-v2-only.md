@@ -482,8 +482,16 @@ Steps, each its own commit, each with v2, the old suite, the audit and the trial
       - Checking each commit of a reorder: a scratch clone checked out detached fails 7 of the old suite's `.anzuelo`
         upgrade tests (they pull from a branch); the released e910e197a fails the same way. Check out on a branch
         (now a step in tools/starter/runbooks/improvement-loop.md).
-- [ ] 1e-1b The test suites: the old suite's v1 branches (about 50 sites) and its 68 retired scenarios with
+- [x] 1e-1b The test suites: the old suite's v1 branches (about 50 sites) and its 68 retired scenarios with
       tools/starter/reviews/v2-retired.txt; the v2 self-test's remaining pins. No behavior changes.
+      Done 2026-12-16: the 68 retired tests are gone (no name from the list is left in selfcheck.mjs), with the code
+      that skipped them and the list file. Its other readers changed with it: push-release.sh (a git add of the missing
+      file would stop a release), its check, the starter-tested allowance in selftest-cache.mjs, the audit's citation.
+      The old stop's recordUsage (no caller) is removed; its usage-quiet test runs on usage.mjs. The publish-safe
+      "request stored in full" check reads v2/end.mjs. The v2 self-test's two remaining pins test that an old setting
+      is ignored, so they stay; its timing check now looks for the stop call, not the env pin. Old suite: 1683 counted
+      (1684 before; the one gone is the retired-list check). A test that copies the starter fails in a worktree with
+      uncommitted engine edits (its engine matches no commit), and passes once committed (proven in a scratch clone).
 - [ ] 1e-2 Words (small). AGENTS.md rule text stops advertising `"engine": "v1"` (and `CLAUDE.md` with it);
       docs/playbooks/engine.md and the docs that link session-checklist.md drop those mentions. The D1 grep is empty.
 - [ ] 1e-3 The upgrade removes what the starter no longer ships (data safety; oversight puts it to the owner before

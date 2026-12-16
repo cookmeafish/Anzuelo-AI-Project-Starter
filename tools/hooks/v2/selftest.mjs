@@ -334,7 +334,7 @@ report(r.book?.name === 'export' && /^Runbook: open docs\/playbooks\/export\.md/
       report(/Must follow: zz-invoices \(the request mentions \\"invoices\\"\)/.test(t1) && !/zz-invoices/.test(t2), 'start: event-hint: a request that will set off a check making a runbook mandatory is told to follow it from the start; a question about it is not', JSON.stringify({ t1: t1.slice(0, 300), t2: t2.slice(0, 200) }));
     } finally { if (was === null) fs.rmSync(rq, { force: true }); else fs.writeFileSync(rq, was); fs.rmSync(pb, { force: true }); } }
   // (REQ: autonomy-hint and REQ: autonomy-recorded, which v2 keeps at the request only (its end-of-turn hold was retired
-  // 2026-11-07, v2-retired.txt, the v2-only plan's Spec line): a request that hands the work over is told to set
+  // 2026-11-07, the v2-only plan's Spec line): a request that hands the work over is told to set
   // "autonomy": "auto" and record it; a plain request, or a project already on auto, is not)
   { const cf = path.join(dir, 'tools/hooks/config.json'), cfWas = fs.existsSync(cf) ? fs.readFileSync(cf, 'utf8') : null, said = s => JSON.stringify(s || '');
     try { const handed = said(onPrompt({ session_id: 'auto1', prompt: "sort out the rota for next week, you decide, don't ask me anything" })), plain = said(onPrompt({ session_id: 'auto2', prompt: 'sort out the rota for next week' }));
@@ -5491,7 +5491,7 @@ report(!printed.length && logged.length === 2 && /Runbook: open docs\/playbooks\
   // module is scanned, since such reads move out of hooks-main with the code that makes them (plan engine-v2-only 1b))
   const besides = [...fs.readdirSync(path.join(repo, 'tools/hooks')).filter(n => n.endsWith('.mjs')).map(n => fs.readFileSync(path.join(repo, 'tools/hooks', n), 'utf8')).join('\n').matchAll(/new URL\('\.\/([\w.-]+)', import\.meta\.url\)/g)].map(m => `tools/hooks/${m[1]}`);
   report(besides.length && besides.every(f => np.includes(`'${f}'`)), 'upgrade: every file hooks.mjs reads next to itself is in the engine list new projects and upgrades copy', besides);
-  report(/selfcheck\.mjs'\)\][^\n]*STARTER_NO_TIMING_WAIT: '1'/.test(np) && /selfcheck\.mjs'\), \.\.\.args\][^\n]*STARTER_NO_TIMING_WAIT: '1'/.test(au) && /STARTER_NO_TIMING_WAIT \? 0 : 600_000/.test(sc) && /STARTER_ENGINE: 'v2'[\s\S]{0,1200}stop-budget: engine v2/.test(sc.slice(sc.indexOf('const v2ms'))),
+  report(/selfcheck\.mjs'\)\][^\n]*STARTER_NO_TIMING_WAIT: '1'/.test(np) && /selfcheck\.mjs'\), \.\.\.args\][^\n]*STARTER_NO_TIMING_WAIT: '1'/.test(au) && /STARTER_NO_TIMING_WAIT \? 0 : 600_000/.test(sc) && /hooks\.mjs'\), 'stop'\][\s\S]{0,1200}stop-budget: engine v2/.test(sc.slice(sc.indexOf('const v2ms'))), // (one engine since 1e-1: the timed stop is v2's, no pin)
     'simple: an upgrade\'s or setup audit\'s self-test does not wait for other runs to time Stop, and the full self-test times v2\'s Stop');
   if (STARTER_REPO) report(!RECORD.test(V2_SESSION) && files.length > 20 && !asks.length,
     `simple: the session text and ${files.length} rule, runbook and skill files ask for no record lines`, JSON.stringify({ asks: asks.slice(0, 8) }));
