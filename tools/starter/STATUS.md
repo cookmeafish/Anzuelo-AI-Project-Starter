@@ -637,7 +637,8 @@ oversight (commit, open count, next batch).
 - (2026-12-16, oversight) Watch: the prompt hook measures 72-73 ms over a bare node start against an absolute limit of
   75 (chains on 92ad29aff and 1db81d643): a thin margin, whatever the warm-up. Cut by about 12 ms in 58ca8a375 (a
   locale date call) and f8dfb5188 (stop-only modules off the prompt path); the next chain pair confirms the new margin.
-  Left: lib.mjs's end-only imports (about 3-4 ms, needs a split).
+  Not planned (oversight, 2026-12-16: the margin is ample after the cuts): splitting lib.mjs's end-only imports (about
+  3-4 ms).
 - (2026-12-16, oversight) The chain's fast-set warm-up (tried in 1db81d643, reverted in c54c1a7b6): the next time a
   pair runs for another reason, run it with the fast warm-up (two-chains now keeps chain B's speed lines). Adopt it if
   the mean of A and B on each speed test is within 2 ms of 92ad29aff (prompt 72, pretool 61) and the prompt keeps at
