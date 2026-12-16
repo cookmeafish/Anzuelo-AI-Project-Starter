@@ -183,7 +183,7 @@ Measured 2026-11-07 on HEAD (corrections to the draft are marked):
         sweep now; v2-sweep.mjs, v2-failing.txt and the v2 tests of them (selftest.mjs about lines 1550-1614, the
         engine-cache capture's v2 case at 124-135, the log-pruning names at 6212-6222) are retired or adjusted together.
         Check: a release pair passes and takes one old-suite run less.
-  - [ ] 1d-3 Every user-requirements row keeps a v2 test: the audit check (tools/starter/reviews/v2-untested.txt is the
+  - [x] 1d-3 Every user-requirements row keeps a v2 test: the audit check (tools/starter/reviews/v2-untested.txt is the
         start). Check: the audit fails on a row with no test.
         (2026-12-15: the audit check exists, a ratchet, 95 tags left. Batches agreed with oversight: A, 6 guard rows
         in the v2 guard table; B1 to B3, 40 engine check rows in tools/hooks/v2/rows-test.mjs, each test taking the row
@@ -212,6 +212,11 @@ Measured 2026-11-07 on HEAD (corrections to the draft are marked):
         D4 end check and the rest: answer-resent, count-honored, plan-open, research-verified, review-excuse, root-tidy,
         status-handoff, subagent-brief, watcher-left, gitignore-ready, gui-flows, gui-review-report, gui-warnings,
         vault-backlinks.)
+        (2026-12-16, D4 done, all 14 ported as tests, none retired. count-honored, research-verified, plan-open,
+        review-excuse, root-tidy and watcher-left are held or passed by the real end check (onStop), miss case and met
+        case; subagent-brief and gitignore-ready by a real `hooks.mjs pretool` in a copy of the tracked files; the three
+        gui checks share one reviewed-round fixture, each with its own case and bite; vault-backlinks runs the shipped
+        notes-vault script on real notes. Untested: 0.)
   - [ ] 1d-4 The old suite under 5 minutes (measure first: which scenarios cost the most).
 - [ ] 1e Delete hooks.mjs, the shadow, the switch, v1 docs and trial paths; update the 29 docs' paths. The upgrade
       removes files the starter no longer ships, after a backup.

@@ -543,7 +543,7 @@ report(r.book?.name === 'export' && /^Runbook: open docs\/playbooks\/export\.md/
     // made them read the same answer again. Earlier lesson kept: the note is in the user's language (trials v33, v34))
     report(/only what changed in the answer above/.test(made?.reason || '') && /their language/i.test(made?.reason || '') && !/whole answer/.test(made?.reason || '')
       && /nothing about this check/.test(made?.reason || '') && /check --answer-file/.test(made?.reason || ''),
-      'end: a block asks for a short note on only what changed, in the user\'s language, with nothing about the check, and for the check on a draft next time', (made?.reason || '').split('\n').at(-1));
+      'end: answer-resent: a block asks for a short note on only what changed, in the user\'s language, with nothing about the check, and for the check on a draft next time', (made?.reason || '').split('\n').at(-1));
   }
 }
 report(/4\. The output reads well for a person, which only a reader can judge$/m.test(r.text), 'start: an item that wraps onto a second line is shown whole, without its check marker', r.text);
@@ -1297,6 +1297,12 @@ report(wrote.length === 0, 'end: with none routed, a runbook the turn wrote and 
     const small = (() => { const x = acts([user('rename the soup limit'), call('Edit', { file_path: path.join(dir, 'tools/soup.mjs'), old_string: 'MAX', new_string: 'LIMIT' }, 'ok'), say('Finished: tools/soup.mjs')]); x.at = ''; return engineCheckGaps(x).some(s => /CHANGELOG/.test(s)); })();
     const pip = call('Bash', { command: 'pip install requests' }, 'ok'), tool = call('Write', { file_path: path.join(dir, 'tools/soup.mjs'), content: 'x' }, 'ok');
     const log = call('Edit', { file_path: path.join(dir, 'docs/CHANGELOG.md'), old_string: 'a', new_string: 'b' }, 'ok');
+    // (REQ: status-handoff: a long work turn whose answer leaves work open is held until docs/STATUS.md (or a plan) notes it)
+    { const reads = Array.from({ length: 15 }, (_, i) => call('Read', { file_path: path.join(dir, `src/part${i}.js`) }, 'x')), work = call('Edit', { file_path: path.join(dir, 'src/soup.js'), old_string: 'a', new_string: 'b' }, 'ok');
+      const st = call('Edit', { file_path: path.join(dir, 'docs/STATUS.md'), old_string: 'a', new_string: 'b' }, 'ok'), open = say('Fixed the soup totals. The export is still open: next step is the CSV header.');
+      const sh = rows => bg(rows).some(s => /Work is left open: note it in docs\/STATUS\.md/.test(s));
+      const left = sh([user('fix the soup totals and the export'), ...reads, work, open]), noted = sh([user('fix the soup totals and the export'), ...reads, work, st, open]), done = sh([user('fix the soup totals and the export'), ...reads, work, say('Fixed the soup totals and the export.')]);
+      report(left && !noted && !done, 'end: status-handoff: a long work turn that leaves work open is held until docs/STATUS.md notes it; one that noted it, or left nothing open, is not', JSON.stringify({ left, noted, done })); }
     const base = {
       vetNo: bg([user('add a soup scraper'), pip, say('Finished: added it.')]).some(s => /installed/.test(s)),
       vetYes: bg([user('add a soup scraper'), pip, say('Finished: added it.\nVetted: requests 2.32 (license Apache-2.0), 2 sources.')]).some(s => /installed/.test(s)),
@@ -2492,6 +2498,27 @@ report(screenGaps(acts([user('make the header blue'), css, say('Done.')])).lengt
 report(screenGaps(acts([user('make the header blue'), css, shoot, say('Done.')])).length === 1, 'end: screenshots taken but never looked at do not count');
 report(screenGaps(acts([user('make the header blue'), css, shoot, look, say('Done.')])).length === 0, 'end: screenshots taken after the change and looked at pass');
 report(screenGaps(acts([user('make the header blue'), shoot, look, css, say('Done.')])).length === 1, 'end: screenshots from before the last change do not cover it');
+// (REQ: gui-review-report, REQ: gui-flows, REQ: gui-warnings: on a reviewed round (the page changed, shots newer than the
+// change, each opened), the answer says "Visual review: PASS after N round(s)"; a page with a saved flow had it rerun
+// (--flows); a PASS over the run's warnings says why they are accepted. One fixture, each check alone)
+{ const gcf = path.join(dir, 'tools/hooks/config.json'), gcfWas = fs.existsSync(gcf) ? fs.readFileSync(gcf, 'utf8') : null;
+  fs.mkdirSync(path.dirname(gcf), { recursive: true }); fs.writeFileSync(gcf, JSON.stringify({ ...(gcfWas ? JSON.parse(gcfWas) : {}), packs: [...new Set([...[].concat((gcfWas ? JSON.parse(gcfWas) : {}).packs || []), 'gui'])] }));
+  put('web/tiles.html', '<h1>Tiles</h1>\n'); Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 30); put('.cache/gui-review/r9/tiles-1400x900-light.png', 'png');
+  const edit = call('Edit', { file_path: path.join(dir, 'web/tiles.html'), old_string: 'a', new_string: 'b' }), open = call('Read', { file_path: path.join(dir, '.cache/gui-review/r9/tiles-1400x900-light.png') });
+  const shot = (cmd, warn = 0) => call('Bash', { command: `node tools/screenshot.mjs --file web/tiles.html${cmd}` }, `SCREENSHOT: .cache/gui-review/r9/tiles-1400x900-light.png\n${warn ? 'WARN sideways scroll at 390px on tiles\n' : ''}GUI-SHOT: 1 screenshot(s), ${warn} warning(s)\nNEXT: Read every screenshot`);
+  const PASS = 'Visual review: PASS after 1 round - nothing to fix.';
+  const tagged = (rows, answer) => screenGaps(acts([user('make the tiles page heading bigger'), edit, ...rows, open, say(answer)])).join('\n');
+  const rep = { none: tagged([shot('')], 'Made the heading bigger.'), said: tagged([shot('')], `Made the heading bigger.\n${PASS}`) };
+  put('docs/checks/flows/tiles.json', '{"steps":[]}');
+  const flo = { stale: tagged([shot('')], `Done.\n${PASS}`), rerun: tagged([shot(' --flows --pages tiles')], `Done.\n${PASS}`) };
+  fs.rmSync(path.join(dir, 'docs/checks/flows/tiles.json'), { force: true });
+  const war = { passed: tagged([shot('', 1)], `Done.\n${PASS}`), accepted: tagged([shot('', 1)], `Done.\n${PASS}\nWarnings accepted: the sideways scroll is the wide table, by design.`) };
+  for (const f of ['web/tiles.html', '.cache/gui-review/r9/tiles-1400x900-light.png']) fs.rmSync(path.join(dir, f), { force: true });
+  if (gcfWas === null) fs.rmSync(gcf, { force: true }); else fs.writeFileSync(gcf, gcfWas);
+  const has = (s, rx) => rx.test(s), R = /Say how the visual review went in one line/, F = /Saved flows exist for the pages you changed \(docs\/checks\/flows\/tiles\.json\)/, Wn = /The latest screenshot run reported 1 warning/;
+  report(has(rep.none, R) && !has(rep.said, R), 'end: gui-review-report: a reviewed round with no "Visual review: PASS after N round(s)" line is asked for it; with the line, not', JSON.stringify({ none: rep.none.slice(0, 160), said: rep.said.slice(0, 160) }));
+  report(has(flo.stale, F) && !has(flo.rerun, F), 'end: gui-flows: a changed page with a saved flow not rerun is asked to rerun it; a --flows run of that page meets it', JSON.stringify({ stale: flo.stale.slice(0, 160), rerun: flo.rerun.slice(0, 160) }));
+  report(has(war.passed, Wn) && !has(war.accepted, Wn), 'end: gui-warnings: a PASS over the latest run\'s warning is asked to fix it or say why it is accepted; "Warnings accepted: ..." meets it', JSON.stringify({ passed: war.passed.slice(0, 160), accepted: war.accepted.slice(0, 160) })); }
 // (an approved baseline the compare step writes is no screenshot to open. Plan gui-testing-gaps, Task 5)
 { put('.cache/gui-review/1/index.png', 'png'); put('.cache/gui-review/approved/index-1400x900-light.png', 'other bytes: a baseline from another round');
   const g = screenGaps(acts([user('make the header blue'), css, shoot, look, say('Done.')]));
@@ -3450,6 +3477,50 @@ if (STARTER_REPO) { // (the starter's own text; a project may have no AGENTS.md)
 
 // (claim-checked: in a session where helpers worked, "the other 21 menus passed" is held unless it says who judged them
 // or the turn's own run passed with nothing missing; a description of the check is not held)
+// (REQ: count-honored and REQ: research-verified, through the real end check (they gate what the user is told): "give me
+// 5" answered with no 5 is held and with "5 ideas:" passes; a web search in a researched turn is held until the claims
+// ledger passed and the answer says "Verified: <n> claims")
+{ const { onStop: stop } = await import('./end.mjs'), t0 = Date.now() - 60_000, stamp = rows => rows.flat().map((r, i) => ({ ...r, timestamp: new Date(t0 + i * 1000).toISOString() }));
+  const held = (sid, rows, answer) => stop({ session_id: sid, transcript_path: transcript(stamp([...rows, say(answer)])), last_assistant_message: answer })?.reason || '';
+  const names = [user('give me 5 ideas for the bakery name and save them in docs/names.md'), call('Write', { file_path: path.join(dir, 'docs/names.md'), content: 'Crumb\nRise\nKnead\nProof\nLoaf\n' }, 'File created')];
+  put('docs/names.md', 'Crumb\nRise\nKnead\nProof\nLoaf\n');
+  const few = held('count1', names, 'Saved some ideas in docs/names.md: Crumb, Rise, Knead, Proof and Loaf.'), five = held('count2', names, '5 ideas, saved in docs/names.md: Crumb, Rise, Knead, Proof and Loaf.');
+  const cnt = s => /The user asked for 5 ideas/.test(s);
+  report(cnt(few) && !cnt(five), 'end: count-honored: "give me 5 ideas" answered without the number is held by the real end check; "5 ideas: ..." passes', JSON.stringify({ few: few.slice(0, 200), five: cnt(five) }));
+  const web = [user('look up the opening hours rule for bakeries and note it in docs/rules.md'), call('Read', { file_path: path.join(dir, 'skills/research/SKILL.md') }, '# Research'), call('WebSearch', { query: 'bakery opening hours rule' }, 'results'), call('Write', { file_path: path.join(dir, 'docs/rules.md'), content: 'x' }, 'File created')];
+  put('docs/rules.md', 'Bakeries may open at 6.\n');
+  const ledger = call('Bash', { command: 'node skills/research/scripts/claims.mjs check .cache/claims.md' }, 'CLAIMS: PASS (3 claims, 3 sources each)');
+  const bare = held('web1', web, 'Noted in docs/rules.md: bakeries may open at 6.'), verified = held('web2', [...web, ledger], 'Noted in docs/rules.md: bakeries may open at 6.\n\nVerified: 3 claims, each from 3 independent sources (2026-12-16).');
+  const rv = s => /This turn used the web/.test(s);
+  report(rv(bare) && !rv(verified), 'end: research-verified: a web search in a researched turn is held by the real end check until the claims ledger passed and the answer says "Verified: <n> claims"', JSON.stringify({ bare: bare.slice(0, 200), verified: rv(verified) }));
+  fs.rmSync(path.join(dir, 'docs/names.md'), { force: true }); fs.rmSync(path.join(dir, 'docs/rules.md'), { force: true }); }
+// (REQ: plan-open, REQ: review-excuse and REQ: root-tidy, through the real end check: a turn that continues an open plan
+// without touching it is held, one that ran its status is not; "no other reviewer" is no excuse where a helper worked;
+// a file new this turn left loose in the project root is held, one in a folder is not)
+{ const { onStop: stop } = await import('./end.mjs'), { onPrompt: begin } = await import('./start.mjs');
+  const run = (sid, prompt, rows, answer) => { begin({ session_id: sid, prompt }); const t1 = Date.now() + 50; Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 60);
+    return stop({ session_id: sid, transcript_path: transcript([user(prompt), ...rows.flat(), say(answer)].map((r, i) => ({ ...r, timestamp: new Date(t1 + i * 5).toISOString() }))), last_assistant_message: answer })?.reason || ''; };
+  const plan = 'docs/plans/2026-12-16-zz-tiles.md'; put(plan, '# Tiles plan\n\n### Task 1: Lay the tiles\n- [ ] Lay the tiles in the hall\n');
+  const tile = call('Write', { file_path: path.join(dir, 'src/tiles.js'), content: 'x' }, 'File created'); put('src/tiles.js', 'export const tiles = 1;\n');
+  const left = run('plan1', 'continue the plan', [tile], 'Laid the hall tiles in src/tiles.js.'), statused = run('plan2', 'continue the plan', [tile, call('Bash', { command: `node skills/plan/scripts/plan-tasks.mjs status ${plan}` }, '1 of 1 left')], 'Laid the hall tiles in src/tiles.js; the plan has 1 step left.');
+  fs.rmSync(path.join(dir, plan), { force: true });
+  const po = s => /This turn started with an open plan \(docs\/plans\/2026-12-16-zz-tiles\.md\)/.test(s);
+  report(po(left) && !po(statused), 'end: plan-open: a turn that continues an open plan without touching it is held by the real end check; one that ran its status is not', JSON.stringify({ left: left.slice(0, 200), statused: po(statused) }));
+  const helper = call('Agent', { prompt: 'check the tiles code' }, 'Looks fine.');
+  const excuse = run('exc1', 'add the tiles code', [helper, tile], 'Added src/tiles.js. No other reviewer is available, so I reviewed it myself.'), plain = run('exc2', 'add the tiles code', [helper, tile], 'Added src/tiles.js. A review helper checked it: SHIP.');
+  const ex = s => /skips the independent review because no other reviewer is available/.test(s);
+  report(ex(excuse) && !ex(plain), 'end: review-excuse: "no other reviewer is available" where a helper worked is held by the real end check; a review reported is not', JSON.stringify({ excuse: excuse.slice(0, 200), plain: ex(plain) }));
+  put('tiles-notes.txt', 'notes\n'); const loose = run('root1', 'note the tile sizes', [call('Write', { file_path: path.join(dir, 'tiles-notes.txt'), content: 'notes' }, 'File created')], 'Noted the sizes in tiles-notes.txt.');
+  fs.rmSync(path.join(dir, 'tiles-notes.txt'), { force: true }); put('docs/tiles-notes.md', 'notes\n');
+  const filed = run('root2', 'note the tile sizes', [call('Write', { file_path: path.join(dir, 'docs/tiles-notes.md'), content: 'notes' }, 'File created')], 'Noted the sizes in docs/tiles-notes.md.');
+  fs.rmSync(path.join(dir, 'docs/tiles-notes.md'), { force: true }); fs.rmSync(path.join(dir, 'src/tiles.js'), { force: true });
+  const rt = s => /New files sit loose in the project root: tiles-notes\.txt/.test(s);
+  report(rt(loose) && !rt(filed), 'end: root-tidy: a file new this turn left loose in the project root is held by the real end check; one in a folder is not', JSON.stringify({ loose: loose.slice(0, 200), filed: rt(filed) }));
+  // (REQ: watcher-left: a background watch the turn armed and left on is held until it is stopped)
+  const mon = call('Monitor', { description: 'tail the deploy output' }, 'Monitor started. Task id: monx4521 (watching the deploy output).');
+  const onLeft = run('wat1', 'deploy the tiles page', [mon], 'Deployed the tiles page.'), stopped = run('wat2', 'deploy the tiles page', [mon, call('TaskStop', { task_id: 'monx4521' }, 'Stopped')], 'Deployed the tiles page.');
+  const wl = s => /Stop the background watch you started: it is still on\. Its task id: monx4521/.test(s);
+  report(wl(onLeft) && !wl(stopped), 'end: watcher-left: a background watch the turn armed and left on is held by the real end check; once stopped it is not', JSON.stringify({ onLeft: onLeft.slice(0, 200), stopped: wl(stopped) })); }
 // (REQ: instructions-run: a script this turn made, that the answer tells the user to run, is listed until the turn ran it
 // the way the user is told and it worked, or the answer says "NOT VERIFIED: <what> - <why>")
 { const { launchGaps } = await import('./lib.mjs'), f = path.join(dir, 'scripts/setup.sh'), was = fs.existsSync(f);
@@ -3752,6 +3823,19 @@ const { noteGaps } = await import('./lib.mjs');
         'playbook-format': 'docs/playbooks/zz-fmt.md: needs a "## Steps" section', 'runbook-complete': 'docs/playbooks/zz-nocheck.md: no check', 'directory-current': 'DIRECTORY.md is out of date (sync)',
         'skill-valid': 'skills/zz-badname/SKILL.md: name "zz-other" must equal its folder name', 'skill-complete': 'skills/zz-own/SKILL.md: no check', 'check-sampled': 'zz-sample: no scenario shows it passing' };
       for (const [tag, line] of Object.entries(named)) report(bad.includes(line) && !good.includes(line), `audit: ${tag}: the health check v2 runs after a structural change names it, and not once it is put right`, JSON.stringify({ bad: bad.includes(line), good: good.includes(line) }));
+    } finally { fs.rmSync(c, { recursive: true, force: true }); } }
+  // (REQ: subagent-brief: the real v2 pretool hook puts the rules line in front of a helper's brief that lacks it (never a
+  // refusal); a brief that already names AGENTS.md goes as written. REQ: gitignore-ready: a push from a repo with no
+  // .gitignore is refused; with the starter's .gitignore it is not refused for that. A copy of the tracked files)
+  if (STARTER_REPO) { const c = testDir('anzuelo-v2-pretool-'), env = { ...process.env, STARTER_ENGINE: 'v2', ANZUELO_ROOT: '' }; delete env.CLAUDE_CODE_SESSION_ID;
+    try { for (const f of spawnSync('git', ['ls-files'], { cwd: root, encoding: 'utf8' }).stdout.split('\n').filter(Boolean)) { const s = path.join(root, f); if (!fs.existsSync(s)) continue; fs.mkdirSync(path.dirname(path.join(c, f)), { recursive: true }); fs.copyFileSync(s, path.join(c, f)); }
+      const pre = d => spawnSync(process.execPath, ['tools/hooks/hooks.mjs', 'pretool'], { cwd: c, encoding: 'utf8', env, timeout: 120000, input: JSON.stringify({ session_id: '', ...d }) }).stdout || '';
+      const bare = pre({ tool_name: 'Agent', tool_input: { prompt: 'check the tiles code', description: 'review' } }), named = pre({ tool_name: 'Agent', tool_input: { prompt: 'Read AGENTS.md first. Then check the tiles code', description: 'review' } });
+      report(/"updatedInput":\{"prompt":"Read AGENTS\.md first and follow its rules[^"]*\\n\\ncheck the tiles code"/.test(bare) && !/"permissionDecision":"deny"/.test(bare) && !/updatedInput/.test(named),
+        'pretool: subagent-brief: a helper brief without the rules line gets it put in front by the real v2 pretool hook, never a refusal; one naming AGENTS.md goes as written', JSON.stringify({ bare: bare.slice(0, 200), named: named.slice(0, 120) }));
+      spawnSync('git', ['init', '-q'], { cwd: c }); const push = () => pre({ tool_name: 'Bash', tool_input: { command: 'git push origin work' } });
+      const withIgnore = push(); fs.rmSync(path.join(c, '.gitignore'), { force: true }); const without = push();
+      report(/REQ: gitignore-ready\. Fix \.gitignore before pushing/.test(without) && !/REQ: gitignore-ready/.test(withIgnore), 'pretool: gitignore-ready: a push from a repo with no .gitignore is refused by the real v2 guard; with the starter\'s .gitignore it is not refused for that', JSON.stringify({ without: without.slice(0, 200), withIgnore: withIgnore.slice(0, 200) }));
     } finally { fs.rmSync(c, { recursive: true, force: true }); } }
   // (REQ: skill-harden and REQ: skill-prune: a v2 session start names a runbook used often enough to harden (in two or
   // more sessions) and one unused past pruneAfterDays; one marked hardened, or kept with a dated reason, is not named.

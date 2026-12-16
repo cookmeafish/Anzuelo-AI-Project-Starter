@@ -150,5 +150,14 @@ export async function rowTests(t) {
     { const ask = user('add a weekly backup reminder'), w = wrote('docs/routines.md');
       both('routines-checked', 'the routines file changed is listed until the routines check ran and passed',
         [ask, w, say('Added.')], [ask, w, sh('node skills/routines/scripts/routines.mjs check', 'RESULT: PASS'), say('Added.')]); }
+    // (vault-backlinks runs the shipped library script on a real note: a note that newly links to one that does not link
+    // back is listed; once that note links back, not. The script's own folder is the project, so it is copied in)
+    { const vault = path.join(dir, 'skills/notes-vault/scripts/vault.mjs'), had = fs.existsSync(vault);
+      fs.mkdirSync(path.dirname(vault), { recursive: true }); fs.copyFileSync(new URL('../../../library/skills/notes-vault/scripts/vault.mjs', import.meta.url), vault);
+      put('notes/Tiles.md', '# Tiles\n\nSee [[Grout]].\n'); put('notes/Grout.md', '# Grout\n\nMix it thin.\n');
+      const turn = [user('add a note on tiles that points to the grout note'), skillRead('notes-vault'), call('Write', { file_path: path.join(dir, 'notes/Tiles.md'), content: 'x' }), say('Added notes/Tiles.md.')];
+      const a = listed('vault-backlinks', turn); put('notes/Grout.md', '# Grout\n\nMix it thin.\n\nRelated: [[Tiles]]\n'); const b = listed('vault-backlinks', turn);
+      for (const f of ['notes/Tiles.md', 'notes/Grout.md']) fs.rmSync(path.join(dir, f), { force: true }); if (!had) fs.rmSync(path.join(dir, 'skills/notes-vault'), { recursive: true, force: true });
+      report(a === true && b === false, 'vault-backlinks: the shipped vault script on a real note lists a new link the other note does not return; once it links back, not', JSON.stringify({ unmet: a, met: b })); }
   } finally { files.forEach((f, i) => kept[i] === null ? fs.rmSync(f, { force: true }) : fs.writeFileSync(f, kept[i])); }
 }
