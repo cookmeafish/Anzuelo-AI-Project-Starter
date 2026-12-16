@@ -5661,6 +5661,16 @@ if (STARTER_REPO) { // (it makes a project with the starter's new-project.mjs)
       cx('1'); const j = JSON.parse(fs.readFileSync(cf, 'utf8')); j.hooks.Stop.push({ hooks: [{ type: 'command', command: 'python own_codex.py' }] }); fs.writeFileSync(cf, JSON.stringify(j, null, 2));
       cx('0'); c.ownKept = fs.existsSync(cf) && fs.readFileSync(cf, 'utf8').includes('own_codex.py'); fs.rmSync(at('.codex'), { recursive: true, force: true });
       report(Object.keys(c).length === 3 && Object.values(c).every(Boolean), 'wiring: Codex is wired only where it is installed; without it an engine-only .codex/hooks.json is removed and nothing says Codex, a file with the project\'s own Codex hook stays', JSON.stringify(c)); }
+    // (an existing project's engine PreToolUse entry gets today's matcher at a rewire, the project's own entries are left
+    // as they are. Lesson (2026-10-29): wire only added missing hooks, so projects kept a matcher without "Skill" until
+    // rewired by hand; the refresh had no test. Oversight, 2026-12-16)
+    { const j = JSON.parse(fs.readFileSync(sp, 'utf8')), eng = j.hooks.PreToolUse.find(m => JSON.stringify(m).includes('hooks.mjs')), want = eng?.matcher;
+      eng.matcher = 'Write|Edit|MultiEdit|Bash|Read'; j.hooks.PreToolUse.push({ matcher: 'Bash', hooks: [{ type: 'command', command: 'python own_pre.py' }] }); fs.writeFileSync(sp, JSON.stringify(j, null, 2));
+      node('tools/hooks/wire.mjs'); const after = JSON.parse(fs.readFileSync(sp, 'utf8')).hooks.PreToolUse;
+      const engAfter = after.find(m => JSON.stringify(m).includes('hooks.mjs'))?.matcher, own = after.filter(m => JSON.stringify(m).includes('own_pre.py'));
+      report(/\bSkill\b/.test(want || '') && engAfter === want && own.length === 1 && own[0].matcher === 'Bash',
+        'wiring: a rewire gives an existing project\'s engine PreToolUse entry today\'s matcher (an old one without Skill included), and leaves the project\'s own entries as they are', JSON.stringify({ want, engAfter, own }));
+      fs.writeFileSync(sp, JSON.stringify(s, null, 2)); }
     fs.rmSync(at('.githooks'), { recursive: true, force: true }); g('config', '--unset', 'core.hooksPath'); node('tools/hooks/wire.mjs');
     report(check.status === 1 && /\.anzuelo\/engine\/\.githooks" points at a folder that does not exist/.test(check.stdout) && /gone\.mjs, which does not exist/.test(check.stdout) && !/own_check/.test(check.stdout)
       && /WIRING BROKEN: git's hooks path/.test(session.stdout) && probed.some(e => /^wiring: git's hooks path/.test(e))

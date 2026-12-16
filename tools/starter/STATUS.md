@@ -657,12 +657,17 @@ oversight (commit, open count, next batch).
     word from a title passes (3227).
   - A printable HTML handout outside docs/ counts as a screen: guiFiles has **/*.html (defaults.json:36), so a
     project without the gui pack is asked for it (v2/lib.mjs:853). Read, not reproduced; no test either way.
-  - No runbook for false alarms that happen only in the starter (0ec270928 fixed the cases of the time in code).
-  - wire.mjs does not write the statusLine setting: a project gets the bar only by hand (docs/playbooks/
-    status-lines.md). Under rule 18 it would be offered at setup or upgrade, not forced.
-  - wire.mjs:133 refreshes an existing project's PreToolUse matcher (the "Skill" case), but no test pins it.
-  - The media-group list in skills/research/scripts/claims.mjs is mostly games and tech outlets: a judgment call,
-    not a bug (its test: selfcheck.mjs:7296).
+  Oversight's rulings (2026-12-16): the HEAD case next, as a class, measured on the starter's own scratch sessions
+  before a fix; then the handout case, reproduced first in a scratch install without the gui pack, or marked stale.
+  Done: wire.mjs:133's PreToolUse matcher refresh (the "Skill" case) now has its test (v2 selftest "wiring: a rewire
+  gives an existing project's engine PreToolUse entry today's matcher"; it failed with the refresh turned off).
+  Not planned (oversight, 2026-12-16):
+  - A runbook for false alarms only the starter has: the cases are fixed in code (0ec270928); a runbook would add
+    upkeep with no gain.
+  - wire.mjs writing the statusLine setting: the status bar is a display, not a check, and the status-lines skill
+    already turns it on (docs/playbooks/status-lines.md).
+  - The media-group list in skills/research/scripts/claims.mjs leaning to games and tech: a tested judgment call
+    (selfcheck.mjs:7296), left as it is.
   Done: the trial and push of 0793661 (in main as 26a8543e6, with v20's base 4e83937 as edd74d7d9; trials and rounds
   ran since); the zorbel routing case (selfcheck.mjs:1473); the obedience round (o4, 2026-11-04); a Stop round
   asking for the whole answer again (v2 selftest "end: answer-resent", selftest.mjs:551); Stop rounds spent while
