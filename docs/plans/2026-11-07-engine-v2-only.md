@@ -472,6 +472,13 @@ Steps, each its own commit, each with v2, the old suite, the audit and the trial
       ones); the parity test read the current file as "the old engine" (it reads the last commit that had it).
       Lesson for name-based dead-code sweeps: a comment or a same-named function in another file hides a dead one, so
       finish with a linter's unused-name pass.
+      Two more lessons, from the review of 1e-1a (2026-12-16):
+      - A declaration behind a `//` comment, inside a try that returns '' on error, failed silently for every turn with
+        a peer session open (fixed in its own commit). The test only proved the peer's line was left out, which an
+        empty result also passes. A test that proves something is left out also proves something is kept.
+      - A function left with no caller is not dead until its readers are checked. The old stop's recordUsage was the
+        only writer of runbook-usage.json, so the harden notice and the 60-day cleanup list had read stale counts
+        since v2 became the default. That is a port (parity), not a deletion.
 - [ ] 1e-1b The test suites: the old suite's v1 branches (about 50 sites) and its 68 retired scenarios with
       tools/starter/reviews/v2-retired.txt; the v2 self-test's remaining pins. No behavior changes.
 - [ ] 1e-2 Words (small). AGENTS.md rule text stops advertising `"engine": "v1"` (and `CLAUDE.md` with it);
