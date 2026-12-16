@@ -91,5 +91,7 @@ tools/hooks/v2/selftest.mjs.
       end check is at its size cap. Decided with oversight.)
 
 ### Task 4: records and release
-- [ ] user-requirements rows (dated 2026-12-15, generic wording), rule-enforcement rows, the starter changelog line.
+- [x] user-requirements rows (dated 2026-12-15, generic wording), rule-enforcement rows, the starter changelog line.
+      (rows 61 to 63; rule-enforcement rows for handoff-checked, measured-gains and data-conversion; one changelog line
+      per task)
 - [ ] Old suite and v2 self-test in a throwaway clone, audit PASS, then a release pair.
