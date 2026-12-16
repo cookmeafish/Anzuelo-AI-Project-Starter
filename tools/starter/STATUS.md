@@ -631,6 +631,14 @@ oversight (commit, open count, next batch).
 - 2026-10-31 night: the unfinished-work exits closed (plan docs/plans/2026-10-31-unfinished-work-exits.md, done but item 8, per-item proof). Upgrade sent to both projects; open: confirm each passed --full.
 
 ## Next
+- (2026-12-16, oversight's ruling) Clean-exit plan (docs/plans/2026-11-08-clean-exit.md), reproduced in scratch:
+  items 2, 3, 6, 7, 9, 10 still true, 4 partly, 8 fixed without a test, 1 and 5 do not reproduce. Fix order, one
+  commit each, fail-first: B the move refuses before its backup and names project files that call engine scripts by
+  path (today --apply fails and rolls back); A tools/ paths resolve project-first only for files the engine does not
+  ship plus a named project-owned list (project-scenarios.mjs, keepInProject), never shadowing engine code (test: a
+  project tools/hooks guard file never shadows the engine's; two reviewers), and knownCheck reads externalHooks;
+  C retire turns an engine runbook off for a split project; D the screen check judges the net change, read only when
+  a screen file was edited; E --remove names an edited engine script; F tests pinning items 1, 5, 8.
 - (2026-12-16, oversight) After the first release with the runbook menu (Task 3 step b, plan engine-v2-only) reaches
   projects: run `node tools/starter/routing-replay.mjs --watch <watch file>` on sessions after that upgrade; if the
   real opened-share is below today's (30% recent, 53% older history), revert (b).
