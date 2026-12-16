@@ -7243,12 +7243,14 @@ if (mineB()) { // wakeup-left before the call: a headless run gets no fallback w
       fs.writeFileSync(tp, rows.map(r => JSON.stringify(r)).join('\n') + '\n');
       return run(dir, 'pretool', { tool_name: 'ScheduleWakeup', tool_input: WAKE().input, transcript_path: tp, session_id: 'pw1' }).out;
     };
-    const denied = o => /"permissionDecision":"deny"/.test(o) && /REQ: wakeup-left/.test(o);
+    // (a reminder beside the call, not a refusal, since 2026-12-16 (plan engine-v2-only, Task 3 step c; oversight's go):
+    // the end check still asks to cancel a wakeup left at the end, the "wakeup-left" scenarios above)
+    const denied = o => /"permissionDecision":"deny"/.test(o), told = o => /"additionalContext":"[^"]*This run is headless/.test(o);
     const hb = mk(true, 'set up this project', true), ib = mk(false, 'set up this project', true), hn = mk(true, 'set up this project', false), ha = mk(true, 'set up the project and remind me every 30 minutes how the audit is going', true);
     let noted = []; try { noted = JSON.parse(fs.readFileSync(path.join(dir, 'tools/hooks/state/wakeups.pw1.json'), 'utf8')).prompts || []; } catch { }
-    report(denied(hb) && !denied(ib) && !denied(hn) && !denied(ha) && noted.includes(WAKE_P),
-      'wakeup-left: headless with a background job running, a fallback wakeup is refused; interactive, with no job, or asked for, it is allowed; its prompt is noted',
-      `headless+bg ${denied(hb)}, interactive ${denied(ib)}, no job ${denied(hn)}, asked ${denied(ha)}, noted ${noted.length}: ${hb.slice(0, 200)}`);
+    report(told(hb) && !denied(hb) && ![ib, hn, ha].some(o => denied(o) || told(o)) && noted.includes(WAKE_P),
+      'wakeup-left: headless with a background job running, a fallback wakeup goes through with a reminder that none is needed; interactive, with no job, or asked for, nothing is said; its prompt is noted',
+      `headless+bg denied ${denied(hb)} told ${told(hb)}, interactive ${told(ib)}, no job ${told(hn)}, asked ${told(ha)}, noted ${noted.length}: ${hb.slice(0, 300)}`);
   } finally { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); }
 }
 

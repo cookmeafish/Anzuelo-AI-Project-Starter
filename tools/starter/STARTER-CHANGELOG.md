@@ -44,6 +44,10 @@ hooks:**, and an upgrade lists each one as its own review item.
 - 2026-12-16 (the session checklist says what it is now): `docs/checks/session-checklist.md` and its DIRECTORY.md row
   no longer claim the file is injected at session start: nothing reads it since the old engine went (each session
   starts with how the engine works instead). Its heading says it is reference only; its items are unchanged.
+- 2026-12-16 (a wakeup is no longer refused): in a headless run with a background job still running, scheduling a
+  fallback wakeup now goes through with a reminder that none is needed, instead of being refused; the end check still
+  asks to cancel a wakeup left pending at the end. Decided with every other word match in
+  tools/starter/reviews/2026-12-16-word-match-decisions.md.
 - 2026-12-16 (a menu of runbooks instead of one guess): a request no runbook phrase routes now gets the 3 runbooks
   most likely to fit, in place of the one "Closest runbook" guess; the end check holds the work to the one opened from
   it, and asks "open one or say why none fits" once a turn at most, never on a question, a short reply or an upset

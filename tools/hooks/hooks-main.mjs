@@ -55,7 +55,7 @@ import { NOT_IN_GIT, gitHolds as sharedGitHolds, namedPaths as sharedNamedPaths,
 export { ROOT, bulkDir, today, usageOf, read, readJSON, abs, exists, list, walkStat, esc, config, re, secretRes, secretHit, privateTermsPath, privateTermsListFile, forbiddenTerms, forbiddenRe, testInputsHash, aiAttributedCommits, gitignoreProblems, people, personOf, peopleIn, peopleFor, pathsPeople, LABELS_ES, WORTH_IT, plainLabel, EN_COPIES, inEnglish, BASE_REQUIREMENTS };
 // (the safety guard is v2/guard.mjs, loaded by the pretool hook itself: a guard that cannot load is then reported, not
 // a hook that cannot start)
-let pretoolDecision = null;
+let pretoolDecision = null, guardNotes = () => []; // (the guard's notes: lines beside an allowed call, v2/guard.mjs NOTE_ONLY)
 import * as SELF from './hooks-main.mjs';
 import { doneWhenItems, DONE_LABEL, ledgerItems } from './donewhen.mjs';
 import { externalStopSteps as extStop } from './extstop.mjs';
@@ -1625,7 +1625,7 @@ function cmdPretool(data) {
     const say = r.say.filter(claim); if (say.length) { try { const fl = fs.readdirSync(cd); if (fl.length > 200) fl.map(f => [f, fs.statSync(path.join(cd, f)).mtimeMs]).sort((a, b) => a[1] - b[1]).slice(0, fl.length - 200).forEach(([f]) => fs.rmSync(path.join(cd, f), { force: true })); } catch { } } // (the newest 200 claims kept: no leftovers)
     return say.length ? MIDTURN.lateNote(say, r.again) : ''; } catch { return ''; } })() : '';
   const img = MIDTURN ? (() => { try { const m = MIDTURN.missingImages(data); return m && fresh('images-told.json', [m], x => `${data.agent_id}|${x.at}|${x.nums.join(',')}`).length ? MIDTURN.imagesNote(m) : ''; } catch { return ''; } })() : '';
-  const notes = [late, img, ...(data.agent_id || V2_PRETOOL ? [] : [overlapNotice(data), (() => { try { return scopeNotice(data); } catch { return null; } })()])].filter(Boolean).join('\n');
+  const notes = [...guardNotes(), late, img, ...(data.agent_id || V2_PRETOOL ? [] : [overlapNotice(data), (() => { try { return scopeNotice(data); } catch { return null; } })()])].filter(Boolean).join('\n');
   // (no 💬 line: the user sees their own message and the answer to it. Lesson (2026-11-12): four such lines in two minutes)
   const ack = HOST === 'claude-code' ? [acked, runningLine(d, V2_TURN)].filter(Boolean).map(l => visibleLines(l)).filter(Boolean).join('\n') : '';
   if (brief || bare || notes || ack) process.stdout.write(JSON.stringify({ ...(brief || bare || notes ? { hookSpecificOutput: { hookEventName: 'PreToolUse', ...(brief || bare ? { updatedInput: d.tool_input } : {}), ...(notes ? { additionalContext: notes } : {}) } } : {}), ...(ack ? { systemMessage: ack } : {}) }));
@@ -2451,7 +2451,7 @@ export async function runEvent(cmd, data) {
   // (the background-run notice comes from the runs this session started, never from command text)
   if (cmd === 'pretool') V2_PRETOOL = true;
   // REQ: crash-visible, for the guard: one that cannot load is told to the agent once per session, and the call goes on
-  if (cmd === 'pretool') try { const G = await import('./v2/guard.mjs'); G.use(SELF); await G.prepare(data); pretoolDecision = G.pretoolDecision; } catch (e) {
+  if (cmd === 'pretool') try { const G = await import('./v2/guard.mjs'); G.use(SELF); await G.prepare(data); pretoolDecision = G.pretoolDecision; guardNotes = () => G.lastNotes; } catch (e) {
     process.stderr.write(`[hooks guard] error: ${e && e.stack || e}\n`);
     const seen = path.join(STATE, `guard-crash.${String(SID || 'x').replace(/[^\w-]/g, '').slice(0, 64)}.json`);
     if (!fs.existsSync(seen)) {

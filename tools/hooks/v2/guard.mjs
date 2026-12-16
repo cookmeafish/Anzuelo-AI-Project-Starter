@@ -46,8 +46,14 @@ export const wildRx = g => new RegExp(`(^|/)${String(g).split('**/').map(a => a.
 export const BROWSER_CODE =/executablePath\s*[:=]|channel\s*:\s*['"](chrome|msedge|chrome-beta|msedge-beta)['"]|CHROME_BIN|(?<!chrome-win(64)?[\\/])(chrome|msedge)\.exe|Google[\\/]+Chrome[\\/]+Application|Microsoft[\\/]+Edge[\\/]+Application/i;
 // One denial names every rule the call breaks, numbered, at most PRETOOL_MAX (a retry was once denied rule by rule).
 const PRETOOL_MAX = 6;
+// (a note, not a refusal: the call goes through with the line beside it. REQ: wakeup-left since 2026-12-16 (plan
+// engine-v2-only, Task 3 step c; oversight's go): a wakeup left in a headless run only waits, and the end check still
+// asks to cancel one left at the end)
+export const NOTE_ONLY = /^REQ: wakeup-left\b/;
+export let lastNotes = [];
 export function pretoolDecision(data, cfg = config()) {
-  const hits = pretoolHits(data, cfg).filter(h => IN_WORK_GUARDS.test(h));
+  const all = pretoolHits(data, cfg); lastNotes = all.filter(h => NOTE_ONLY.test(h)).map(h => h.replace(/^REQ: [\w-]+\. /, ''));
+  const hits = all.filter(h => IN_WORK_GUARDS.test(h) && !NOTE_ONLY.test(h));
   // (each shell-edit refusal is counted per session; the next reminder after the second carries the file-edit rule once. Plan quiet-screen, Task 4b)
   if (SID && !process.env.V2_NO_STATE && hits.some(h => /^REQ: shell-hygiene\b/.test(h))) try { fs.mkdirSync(abs('tools/hooks/state'), { recursive: true }); fs.appendFileSync(abs(`tools/hooks/state/v2-hygiene.${String(SID).replace(/[^\w-]/g, '').slice(0, 64)}`), '1'); } catch { }
   // (each refusal is tallied for the next day's one-line summary. Plan quiet-screen, Task 4b)
