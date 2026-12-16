@@ -1932,6 +1932,22 @@ report(onStop({ stop_hook_active: true, transcript_path: transcript([user('add a
     const same = ask(); fs.writeFileSync(path.join(r0, 'tools/x.mjs'), 'export const a = 2;\n'); const edited = ask();
     fs.rmSync(r0, { recursive: true, force: true });
     report(same === 'true' && edited === 'false' && none === 'false', 'end: a release proof naming the commit of the turn\'s engine files meets the self-test ask; an edit after it, or no proof, does not', JSON.stringify({ none, same, edited })); }
+  // (REQ: check-proven: in a complaint turn, a check written now is held until it failed on the version from git (what
+  // the user complained about) and passed on the fixed file and a good sample; one tried only on made-up junk is held.
+  // A throwaway git repo, lib.mjs in a child process rooted there)
+  { const r0 = fs.mkdtempSync(path.join(os.tmpdir(), 'proven-chk-')), gq = (...a) => spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', ...a], { cwd: r0, encoding: 'utf8' });
+    fs.writeFileSync(path.join(r0, 'links.go'), 'package main\nfunc validateURL(s string) bool { return true }\n'); gq('init', '-q'); gq('add', '-A'); gq('commit', '-qm', 'project');
+    const at0 = new Date(Date.now() - 3000).toISOString(); Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 1100);
+    fs.writeFileSync(path.join(r0, 'links.go'), 'package main\nfunc validateURL(s string) bool { return strict(s) }\n'); fs.mkdirSync(path.join(r0, 'tools')); fs.writeFileSync(path.join(r0, 'tools/input-check.mjs'), '// fails a handler that skips validation\n');
+    const base = [{ name: 'Edit', input: { file_path: path.join(r0, 'links.go'), old_string: 'true', new_string: 'strict(s)' }, out: 'ok' }, { name: 'Write', input: { file_path: path.join(r0, 'tools/input-check.mjs'), content: 'x' }, out: 'ok' }];
+    const b = (command, out) => ({ name: 'Bash', input: { command }, out });
+    const junk = [...base, b('node tools/input-check.mjs .cache/ic/h.go', 'h.go: reads input with no validate call\nRESULT: FAIL'), b('node tools/input-check.mjs links.go', 'RESULT: PASS')];
+    const proved = [...base, b('git show HEAD:links.go > .cache/before-links.go', 'ok'), b('node tools/input-check.mjs .cache/before-links.go', 'before-links.go: javascript: URL accepted\nRESULT: FAIL'), b('node tools/input-check.mjs links.go .cache/good/idn-host.go', 'RESULT: PASS')];
+    const lib = new URL(`file:///${path.join(path.dirname(fileURLToPath(import.meta.url)), 'lib.mjs').replace(/\\/g, '/').replace(/^\//, '')}`).href;
+    const ask = calls => (spawnSync(process.execPath, ['--input-type=module', '-e', `const L = await import(${JSON.stringify(lib)}); console.log(JSON.stringify(L.proofGaps(${JSON.stringify({ at: at0, calls, complaint: true, answer: 'Fixed the link check.' })})))`], { cwd: r0, encoding: 'utf8', env: { ...process.env, ANZUELO_ROOT: r0, V2_NO_STATE: '1' } }).stdout || '').trim();
+    const held = ask(junk), passed = ask(proved);
+    fs.rmSync(r0, { recursive: true, force: true });
+    report(/The new check \(tools\/input-check\.mjs\) is not proven/.test(held) && passed === '[]', 'end: check-proven: after a complaint, a new check tried only on made-up junk is held; one that failed on the version from git and passed on the fix and a good sample is not', JSON.stringify({ held: held.slice(0, 240), passed: passed.slice(0, 240) })); }
   // (routing guesses: filler words never count, and a project never sees the starter's own runbooks. Oversight's review,
   // 2026-11-15: "every, trans", "test, multi, time" and "rule, being" sent requests to unrelated runbooks)
   { const { closestRunbook } = await import('../near.mjs'), { runbooks: rbs } = await import('./lib.mjs'), core = () => false;
@@ -2524,6 +2540,16 @@ report(healthGaps(acts([user('fix the export'), code, say('Fixed.')])).length ==
 const hFail = healthGaps(acts([user('add a step'), rule, say('Added.')]));
 report(hFail.length === 1 && /health check .*fails.*runbook steps/.test(hFail[0]) && ranCount() === 1, 'end: a structural change runs the health check, and a failure is named', hFail);
 report(healthGaps(acts([user('add another step'), rule, say('Added.')])).length === 0, 'end: a failure already reported on an earlier turn is not asked about again');
+// (REQ: skill-reuse: a runbook this turn created is listed until an existing skill was looked for (skill-finder opened,
+// or "Existing skills checked: ..."), or its frontmatter says it is project-specific)
+{ const { skillReuseGaps } = await import('./lib.mjs'), f = 'docs/playbooks/zz-invoices.md', fp = path.join(dir, f);
+  fs.rmSync(fp, { force: true }); put(f, '---\nname: zz-invoices\nsummary: Invoices.\ntriggers: zz invoices\n---\n# Invoices\n');
+  const made = call('Write', { file_path: fp, content: 'x' }), ask = user('add a runbook for invoices'), finder = call('Read', { file_path: path.join(dir, 'skills/skill-finder/SKILL.md') }, '# Skill finder');
+  const bare = skillReuseGaps(acts([ask, made, say('Added the invoices runbook.')])), searched = skillReuseGaps(acts([ask, finder, made, say('Added the invoices runbook.')])), told = skillReuseGaps(acts([ask, made, say('Existing skills checked: the installed skills and the official repo - none fits.')]));
+  put(f, '---\nname: zz-invoices\nsummary: Invoices.\ntriggers: zz invoices\nreuse: none - project-specific: our own invoice format\n---\n# Invoices\n');
+  const own = skillReuseGaps(acts([ask, made, say('Added the invoices runbook.')]));
+  fs.rmSync(fp, { force: true });
+  report(bare.length === 1 && bare[0].includes(f) && !searched.length && !told.length && !own.length, 'end: skill-reuse: a new runbook is listed until an existing skill was looked for, or it says it is project-specific', JSON.stringify({ bare: bare.length, searched: searched.length, told: told.length, own: own.length })); }
 put('tools/fail.txt', 'skill mirror');
 report(healthGaps(acts([user('add a third step'), rule, say('Added.')])).length === 1, 'end: a new failure is asked about');
 put('tools/fail.txt', 'publish safety\n        - library/other.md: a private term');
@@ -3664,6 +3690,57 @@ const { noteGaps } = await import('./lib.mjs');
       const c2 = node('check', '--answer-file', path.join(c, '.cache/answer.md'));
       report(/open docs\/playbooks\/plan\.md and follow it/.test(b.stdout) && c1.status === 1 && /CHECK: Not done yet:\n- /.test(c1.stdout) && !/Claude/.test(c1.stdout) && c2.status === 0 && !/Not done yet/.test(c2.stdout),
         'begin: agent-neutral: without hooks, begin names the runbook, check holds an answer the work does not meet and passes the finished one', `begin: ${b.stdout.slice(0, 160)} | c1: ${c1.status} ${c1.stdout.slice(0, 240)} | c2: ${c2.status} ${c2.stdout.slice(0, 240)}`);
+    } finally { fs.rmSync(c, { recursive: true, force: true }); } }
+  // (v2 holds these through its health check (healthGaps runs the audit after a structural change): the audit names a
+  // runbook without Steps (REQ: playbook-format) or without a check (REQ: runbook-complete), a stale DIRECTORY.md
+  // (REQ: directory-current), a skill whose name is not its folder (REQ: skill-valid), a hand-written skill with no
+  // check (REQ: skill-complete) and a project check no scenario shows passing (REQ: check-sampled); the same files
+  // put right, then synced, are not named. A copy of the tracked files)
+  if (STARTER_REPO) { const c = testDir('anzuelo-v2-sweeps-'), env = { ...process.env, STARTER_ENGINE: 'v2', ANZUELO_ROOT: '' }; delete env.CLAUDE_CODE_SESSION_ID;
+    try { for (const f of spawnSync('git', ['ls-files'], { cwd: root, encoding: 'utf8' }).stdout.split('\n').filter(Boolean)) { const s = path.join(root, f); if (!fs.existsSync(s)) continue; fs.mkdirSync(path.dirname(path.join(c, f)), { recursive: true }); fs.copyFileSync(s, path.join(c, f)); }
+      const w = (f, s) => { fs.mkdirSync(path.dirname(path.join(c, f)), { recursive: true }); fs.writeFileSync(path.join(c, f), s); }, audit = () => spawnSync(process.execPath, ['tools/audit.mjs'], { cwd: c, encoding: 'utf8', env, timeout: 120000 }).stdout || '';
+      const pb = (name, extra, body) => `---\nname: ${name}\nsummary: A fixture runbook.\ntriggers: ${name.replace(/-/g, ' ')} fixture\n${extra}---\n# ${name}\n${body}`, steps = '\n## Steps\n1. Do it.\n\n## Done when\n1. It is done.\n';
+      const sk = (dirName, name, extra) => `---\nname: ${name}\ndescription: A fixture skill. Use when the fixture asks.\ntriggers: ${dirName.replace(/-/g, ' ')} fixture\n${extra}---\n# ${name}\n`;
+      // (through v2 itself first: a turn that writes a runbook with no check, then a real Stop, names it)
+      w('docs/playbooks/zz-nocheck.md', pb('zz-nocheck', '', steps));
+      const tf = path.join(c, '.cache/zz-turn.jsonl'); w('.cache/zz-turn.jsonl', [user('add a runbook for the zz fixture'), call('Write', { file_path: path.join(c, 'docs/playbooks/zz-nocheck.md'), content: pb('zz-nocheck', '', steps) }, 'File created'), say('Added docs/playbooks/zz-nocheck.md.')].flat().map(r => JSON.stringify(r)).join('\n') + '\n');
+      const st = spawnSync(process.execPath, ['tools/hooks/hooks.mjs', 'stop'], { cwd: c, encoding: 'utf8', env, timeout: 120000, input: JSON.stringify({ session_id: 'zzsweep', transcript_path: tf, last_assistant_message: 'Added docs/playbooks/zz-nocheck.md.' }) }).stdout || '';
+      const sd = path.join(c, 'tools/hooks/state'), full = (() => { try { return fs.readdirSync(sd).filter(n => /^stop-details/.test(n)).map(n => fs.readFileSync(path.join(sd, n), 'utf8')).join('\n'); } catch { return ''; } })(); // (the full steps behind the short lines: hooks.mjs why)
+      report(/"decision":"block"/.test(st) && /health check \(node tools\/audit\.mjs\) fails/.test(st) && /health check \(node tools\/audit\.mjs\) fails[^\n]*docs\/playbooks\/zz-nocheck\.md: no check/.test(full), 'end: runbook-complete: a turn that writes a runbook with no check is held by v2\'s own Stop, its health check step naming it', JSON.stringify({ st: st.slice(0, 200), full: full.slice(0, 400) }));
+      fs.rmSync(path.join(c, 'tools/hooks/state'), { recursive: true, force: true });
+      const rq = JSON.parse(fs.readFileSync(path.join(c, 'tools/hooks/requirements.json'), 'utf8'));
+      rq.requirements = [...(rq.requirements || []), { tag: 'zz-sample', when: { filesChanged: ['zz/**'] }, require: { playbookUsed: 'zz-nocheck' }, message: 'A zz file changed: follow zz-nocheck.' }];
+      w('tools/hooks/requirements.json', JSON.stringify(rq, null, 2));
+      w('docs/playbooks/zz-fmt.md', pb('zz-fmt', 'checks: none - a fixture\n', 'No sections.\n')); w('docs/playbooks/zz-nocheck.md', pb('zz-nocheck', '', steps));
+      w('skills/zz-badname/SKILL.md', sk('zz-badname', 'zz-other', 'checks: none - a fixture\n')); w('skills/zz-own/SKILL.md', sk('zz-own', 'zz-own', ''));
+      const bad = audit();
+      w('docs/playbooks/zz-fmt.md', pb('zz-fmt', 'checks: none - a fixture\n', steps)); w('docs/playbooks/zz-nocheck.md', pb('zz-nocheck', 'checks: none - a fixture\n', steps));
+      w('skills/zz-badname/SKILL.md', sk('zz-badname', 'zz-badname', 'checks: none - a fixture\n')); w('skills/zz-own/SKILL.md', sk('zz-own', 'zz-own', 'checks: none - a fixture\n'));
+      w('tools/hooks/project-scenarios.mjs', "export default () => ({ stop: [{ name: 'zz-sample: a plain edit passes', prompt: 'x', tools: [], expect: { not: ['zz-sample'] } }], pretool: [], prompt: [] });\n");
+      spawnSync(process.execPath, ['tools/hooks/hooks.mjs', 'sync'], { cwd: c, encoding: 'utf8', env, timeout: 120000 });
+      const good = audit();
+      const named = {
+        'playbook-format': 'docs/playbooks/zz-fmt.md: needs a "## Steps" section', 'runbook-complete': 'docs/playbooks/zz-nocheck.md: no check', 'directory-current': 'DIRECTORY.md is out of date (sync)',
+        'skill-valid': 'skills/zz-badname/SKILL.md: name "zz-other" must equal its folder name', 'skill-complete': 'skills/zz-own/SKILL.md: no check', 'check-sampled': 'zz-sample: no scenario shows it passing' };
+      for (const [tag, line] of Object.entries(named)) report(bad.includes(line) && !good.includes(line), `audit: ${tag}: the health check v2 runs after a structural change names it, and not once it is put right`, JSON.stringify({ bad: bad.includes(line), good: good.includes(line) }));
+    } finally { fs.rmSync(c, { recursive: true, force: true }); } }
+  // (REQ: skill-harden and REQ: skill-prune: a v2 session start names a runbook used often enough to harden (in two or
+  // more sessions) and one unused past pruneAfterDays; one marked hardened, or kept with a dated reason, is not named.
+  // A copy of the tracked files as a project (no template marker), a real `hooks.mjs session`)
+  if (STARTER_REPO) { const c = testDir('anzuelo-v2-upkeep-'), env = { ...process.env, STARTER_ENGINE: 'v2', ANZUELO_ROOT: '' }; delete env.CLAUDE_CODE_SESSION_ID;
+    try { for (const f of spawnSync('git', ['ls-files'], { cwd: root, encoding: 'utf8' }).stdout.split('\n').filter(Boolean)) { const s = path.join(root, f); if (!fs.existsSync(s)) continue; fs.mkdirSync(path.dirname(path.join(c, f)), { recursive: true }); fs.copyFileSync(s, path.join(c, f)); }
+      fs.rmSync(path.join(c, '.starter-template'), { force: true });
+      const w = (f, s) => { fs.mkdirSync(path.dirname(path.join(c, f)), { recursive: true }); fs.writeFileSync(path.join(c, f), s); }, day = new Date().toISOString().slice(0, 10);
+      const pb = (name, extra) => `---\nname: ${name}\nsummary: A fixture runbook.\ntriggers: ${name.replace(/-/g, ' ')} fixture\nchecks: none - a fixture\n${extra}---\n# ${name}\n\n## Steps\n1. Do it.\n\n## Done when\n1. It is done.\n`;
+      const session = sid => { w('tools/hooks/state/runbook-usage.json', JSON.stringify({ 'zz-used': { uses: 5, sessions: ['s1', 's2'], last: day, seen: day }, 'zz-idle': { uses: 1, seen: '2025-01-01', last: '2025-01-01' } }));
+        return spawnSync(process.execPath, ['tools/hooks/hooks.mjs', 'session'], { cwd: c, encoding: 'utf8', env, timeout: 120000, input: JSON.stringify({ session_id: sid, source: 'startup' }) }).stdout || ''; };
+      w('docs/playbooks/zz-used.md', pb('zz-used', '')); w('docs/playbooks/zz-idle.md', pb('zz-idle', ''));
+      const due = session('zzup1');
+      w('docs/playbooks/zz-used.md', pb('zz-used', 'hardened: true\n')); w('docs/playbooks/zz-idle.md', pb('zz-idle', `keep: ${day} - a fixture\n`));
+      const kept = session('zzup2');
+      const h = s => /SKILL HARDENING DUE: [^"]*docs\/playbooks\/zz-used\.md/.test(s), p = s => /SKILL CLEANUP DUE: [^"]*zz-idle \(unused \d+ days\)/.test(s);
+      report(h(due) && !h(kept), 'session: skill-harden: a v2 session start names a runbook due for hardening; one marked hardened is not named', JSON.stringify({ due: h(due), kept: h(kept), out: due.slice(0, 300) }));
+      report(p(due) && !p(kept), 'session: skill-prune: a v2 session start names a runbook unused past its limit; one kept with a dated reason is not named', JSON.stringify({ due: p(due), kept: p(kept) }));
     } finally { fs.rmSync(c, { recursive: true, force: true }); } }
   // (`hooks.mjs begin` records a live run (state/last-session.json) as a session start does, so a project installed
   // mid-session or set up in a helper can pass its setup check. A project's first .anzuelo install, 2026-11-25)

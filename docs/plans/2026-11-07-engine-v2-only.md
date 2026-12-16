@@ -205,7 +205,8 @@ Measured 2026-11-07 on HEAD (corrections to the draft are marked):
         skill-reuse, skill-prune, playbook-format, directory-current, pack-purity, check-proven, check-sampled.
         D3 setup and autonomy: autonomy-decide, autonomy-hint, autonomy-recorded, grant-decided, setup-complete,
         setup-gate, setup-interview, fit-checklist, self-install, engine-change, instructions-run, friction-suspend,
-        rule-memory.
+        rule-memory, and pack-purity (moved from D2: its enforcement is setup-complete's "installed but the answers
+        don't call for it", setupinfo.mjs).
         D4 end check and the rest: answer-resent, count-honored, plan-open, research-verified, review-excuse, root-tidy,
         status-handoff, subagent-brief, watcher-left, gitignore-ready, gui-flows, gui-review-report, gui-warnings,
         vault-backlinks.)
