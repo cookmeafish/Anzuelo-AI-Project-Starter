@@ -31,7 +31,7 @@ import { lostChecks, lostLine } from './checks-gap.mjs';
 import { starterOnly } from './template-files.mjs';
 import { importClosure } from './engine-graph.mjs';
 import { today as localToday, usageOf } from './hooks/settings.mjs';
-import { changelogSince, breakingItems, upgradeReport, withReviewBlock, fastestBench, probeEngine, noteEngineChange } from './hooks/upgrade.mjs';
+import { changelogSince, breakingItems, upgradeReport, withReviewBlock, fastestBench, probeEngine, noteEngineChange, ENGINE_RETIRED, choseOldEngine } from './hooks/upgrade.mjs';
 import { wire } from './hooks/wire.mjs';
 import { dataLikeDirs } from './hooks/datadirs.mjs';
 import { carryRunEach, carryLine } from './hooks/selfcmds.mjs';
@@ -843,6 +843,7 @@ if (flag('--upgrade') || (auto && madeFromStarter)) {
   const rulesOf = d => ['AGENTS.md', 'CLAUDE.md'].map(n => path.join(d, n)).filter(p => fs.existsSync(p)).map(p => fs.readFileSync(p, 'utf8')).join('\n');
   const mineRules = rulesOf(dest);
   for (const t of titles(rulesOf(STARTER))) if (!mineRules.includes(t) && !decided.includes(`- rule: ${t}:`)) items.push(`rule: ${t}`);
+  if (choseOldEngine(path.join(dest, 'tools', 'hooks', 'config.json')) && !decided.includes('- engine-retired:')) items.push(ENGINE_RETIRED);
   // a rule the project has, still worded as an older release shipped it, while the starter's wording changed since:
   // offered too. Lesson: old projects never got "never offer to add checks" or the message kinds, which were added to
   // existing rules, because only the titles were compared.

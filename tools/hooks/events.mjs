@@ -4,7 +4,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { ROOT, config } from './settings.mjs';
-import { STATE, SID, NO_TRANSCRIPT, setSession, transcriptState, pruneState, envOf, engineOf } from './state.mjs';
+import { STATE, SID, NO_TRANSCRIPT, setSession, transcriptState, pruneState, envOf } from './state.mjs';
 import { syncTwin } from './sync.mjs';
 import { hookHost, syncIfStale, v2StopForm } from './stopform.mjs';
 import { detailsFile } from './cli.mjs';
@@ -30,7 +30,7 @@ export function startEvent(cmd, data) {
 // tool hooks stay v1's, which refuse only for safety. (the engine is v2 unless config.json says "v1"; STARTER_ENGINE
 // overrides both, so the old engine's own tests pin v1. The user, 2026-11-05: the whole project lets the agent work
 // freely, reminded before and verified after)
-export const isV2Event = cmd => (cmd === 'prompt' || cmd === 'stop') && engineOf() === 'v2';
+export const isV2Event = cmd => cmd === 'prompt' || cmd === 'stop'; // (one engine since 1e-1: any "engine" setting is ignored)
 
 export async function v2Event(cmd, data, host) {
   try {

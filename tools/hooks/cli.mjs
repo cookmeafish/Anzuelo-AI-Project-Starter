@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { ROOT, DEFAULTS, abs, today, config, read, readJSON, CONFIG, exists, list, privateTermsPath, forbiddenTerms, esc, localDate } from './settings.mjs';
-import { STATE, setSession, stateName, writeState, pruneState, STATE_KEEP_DAYS, engineOf, envOf, absw, rel, pathKey } from './state.mjs';
+import { STATE, setSession, stateName, writeState, pruneState, STATE_KEEP_DAYS, absw, rel, pathKey } from './state.mjs';
 import { gitClaimContradicted } from './claims.mjs';
 import { syncAll, loadRequirements, syncTwin, isEngineCheck, writeIfChanged } from './sync.mjs';
 import { flushEngineWrites } from './enginewrites.mjs';
@@ -227,9 +227,7 @@ export async function cli(cmd, H) {
     process.exit(0);
   }
   // (engine v2, for agents without hooks: begin prints the same reminder, check runs the same one end check)
-  if ((cmd === 'begin' || cmd === 'check') && engineOf() === 'v2' && !envOf('BENCH')) process.exit(await v2Cli(cmd));
-  if (cmd === 'begin') { H.cmdBegin(); process.exit(0); }
-  if (cmd === 'check') H.cmdCheck();
+  if (cmd === 'begin' || cmd === 'check') process.exit(await v2Cli(cmd));
   if (cmd === 'cost') cmdCost();
   if (cmd === 'restore') {
     const item = process.argv[3] || '', own = readJSON(CONFIG(), {});

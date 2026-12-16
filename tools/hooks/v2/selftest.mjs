@@ -120,19 +120,19 @@ const report = (ok, name, detail = '') => { stopIfAsked(); if (ok) pass++; else 
   report(big > 36 << 20 && JSON.stringify(rows) === JSON.stringify(ref) && ms < full / 3,
     'stop-budget: a 40 MB session\'s turn rows are read back only to the turn\'s start (under a third of a full read\'s time), the same rows', JSON.stringify({ mb: Math.round(big / 1048576), n: rows.length, want: ref.length, ms: Math.round(ms), full: Math.round(full) }));
   fs.rmSync(d, { recursive: true, force: true }); }
-// (the engine-cache test's capture of a failed reused run goes to one file per engine and names the chain step: the
-// v2-sweep's expected v2 failure overwrote the v1 capture and read as the v1 flake. Lesson (two chains, 2026-12-09))
+// (the engine-cache test's capture of a failed reused run goes to one file per chain step and names it: the
+// v2-sweep's expected failure overwrote the other step's capture and read as its flake. Lesson (two chains, 2026-12-09))
 { const mod = await import('../selftest-cache.mjs'), rc = mod.reusedCapture;
-  const v1 = typeof rc === 'function' ? rc({ ANZUELO_CHAIN_STEP: 'selfcheck' }) : null, v2 = typeof rc === 'function' ? rc({ STARTER_ENGINE: 'v2', ANZUELO_CHAIN_STEP: 'v2-sweep' }) : null;
+  const v1 = typeof rc === 'function' ? rc({ ANZUELO_CHAIN_STEP: 'selfcheck' }) : null, v2 = typeof rc === 'function' ? rc({ ANZUELO_CHAIN_STEP: 'v2-sweep' }) : null;
   // (the release script and the old suite are the starter's own files: a project's copy of the engine may lack them, so
   // their source checks run only where they exist. Lesson (a trial in a release chain, 2026-12-09): reading them crashed
   // the self-test in every sample project)
   const src = u => { try { return fs.readFileSync(new URL(u, import.meta.url), 'utf8'); } catch { return null; } };
   const none = typeof rc === 'function' ? rc({}) : null, sc = src('../selfcheck.mjs'), fc = src('../../starter/release/frozen-chain.sh');
-  report(!!v1 && !!v2 && v1.file === '.cache/engine-cache-reused.v1.txt' && v2.file === '.cache/engine-cache-reused.v2.txt' && /engine v1/.test(v1.head) && /step selfcheck/.test(v1.head)
-    && /engine v2/.test(v2.head) && /step v2-sweep/.test(v2.head) && none.file === v1.file && /outside a release chain/.test(none.head)
+  report(!!v1 && !!v2 && v1.file === '.cache/engine-cache-reused.selfcheck.txt' && v2.file === '.cache/engine-cache-reused.v2-sweep.txt' && /step selfcheck/.test(v1.head)
+    && /step v2-sweep/.test(v2.head) && none.file === '.cache/engine-cache-reused.outside.txt' && /outside a release chain/.test(none.head)
     && (sc === null || /reusedCapture\(/.test(sc) && !/engine-cache-reused\.txt/.test(sc)) && (fc === null || /ANZUELO_CHAIN_STEP="?\$name/.test(fc)),
-  'engine-cache capture: one file per engine, naming the engine and the chain step, so a v2-sweep failure never poses as the v1 flake', JSON.stringify({ v1, v2, none })); }
+  'engine-cache capture: one file per chain step, naming the step, so a v2-sweep failure never poses as the other step\'s flake', JSON.stringify({ v1, v2, none })); }
 // (a load above the CPU count makes a timing void, not failed; the release's quiet-window wait waits for it to drop.
 // Lesson (2026-12-09): a local model's benchmark held the load near 35 on 28 CPUs and release chains failed speed tests)
 { const busy = typeof machineBusy === 'function' ? [machineBusy({ load: 40, cpus: 28 }), machineBusy({ load: 10, cpus: 28 }), machineBusy({ load: 0, cpus: 4 }), machineBusy({ load: 22, cpus: 28 }), machineBusy({ load: 20, cpus: 28 })] : null;
@@ -620,7 +620,7 @@ report(/learn-from-upset/.test(reminder('WHY DID YOU BREAK THE EXPORT AGAIN').te
   const pre = rows => { const t = path.join(c, `t${++id}.jsonl`); fs.writeFileSync(t, rows.flat().map(r => JSON.stringify(r)).join('\n') + '\n');
     return spawnSync(process.execPath, [path.join(c, 'tools/hooks/hooks.mjs'), 'pretool'], { cwd: c, encoding: 'utf8',
       input: JSON.stringify({ session_id: 'pushok', transcript_path: t, tool_name: 'Bash', tool_input: { command: 'git push origin HEAD:main' } }),
-      env: { ...process.env, STARTER_ENGINE: 'v2', ANZUELO_ROOT: c, CLAUDE_PROJECT_DIR: c } }).stdout || ''; };
+      env: { ...process.env, ANZUELO_ROOT: c, CLAUDE_PROJECT_DIR: c } }).stdout || ''; };
   const earlier = pre([user('when it all passes, commit and git push to main'), say('Will do.'), user('also fix the footer')]);
   const none = pre([user('fix the footer'), say('Done.'), user('and the header')]);
   // (speed: the prompt and pretool hooks, run as the host runs them, stay within budget over a bare node start, fastest
@@ -628,7 +628,7 @@ report(/learn-from-upset/.test(reminder('WHY DID YOU BREAK THE EXPORT AGAIN').te
   // project's upgrade): prompt went 131 -> 160 ms and pretool 86 -> 96 ms; 15 ms of each run compiled those patterns)
   {
     const tq = path.join(c, 'tq.jsonl'); fs.writeFileSync(tq, [user('fix the label on the builder page')].flat().map(r => JSON.stringify(r)).join('\n') + '\n');
-    const env = { ...process.env, STARTER_ENGINE: 'v2', ANZUELO_ROOT: c, CLAUDE_PROJECT_DIR: c };
+    const env = { ...process.env, ANZUELO_ROOT: c, CLAUDE_PROJECT_DIR: c };
     // (within the limit, or no slower than the release measured in the same rounds by more than noise: 8 ms or 10%)
     const speedGate = (n, rel, limit) => n < limit || (rel !== null && n - rel <= Math.max(8, 0.1 * rel));
     const ms = (args, input, at = c) => { const t0 = performance.now(); spawnSync(process.execPath, args, { cwd: at, encoding: 'utf8', input, env: { ...env, ANZUELO_ROOT: at, CLAUDE_PROJECT_DIR: at } }); return performance.now() - t0; };
@@ -3787,7 +3787,7 @@ const { noteGaps } = await import('./lib.mjs');
   // (REQ: agent-neutral: an agent without hooks uses begin, then check --answer-file. In a copy of the tracked files,
   // with no host session: begin names the runbook, check holds an answer the work does not meet (exit 1, its "Not
   // done yet" list, no host named) and passes the finished one (exit 0))
-  if (STARTER_REPO) { const c = testDir('anzuelo-v2-neutral-'), env = { ...process.env, STARTER_ENGINE: 'v2', ANZUELO_ROOT: '', STARTER_MEMORY_DIR: path.join(c, '.memtest') }; delete env.CLAUDE_CODE_SESSION_ID; delete env.CLAUDECODE;
+  if (STARTER_REPO) { const c = testDir('anzuelo-v2-neutral-'), env = { ...process.env, ANZUELO_ROOT: '', STARTER_MEMORY_DIR: path.join(c, '.memtest') }; delete env.CLAUDE_CODE_SESSION_ID; delete env.CLAUDECODE;
     try { for (const f of spawnSync('git', ['ls-files'], { cwd: root, encoding: 'utf8' }).stdout.split('\n').filter(Boolean)) { const s = path.join(root, f); if (!fs.existsSync(s)) continue; fs.mkdirSync(path.dirname(path.join(c, f)), { recursive: true }); fs.copyFileSync(s, path.join(c, f)); }
       const node = (...a) => spawnSync(process.execPath, [path.join(c, 'tools/hooks/hooks.mjs'), ...a], { cwd: c, encoding: 'utf8', env, timeout: 120000 }), w = (f, s) => { fs.mkdirSync(path.dirname(path.join(c, f)), { recursive: true }); fs.writeFileSync(path.join(c, f), s); };
       const b = node('begin', 'make a plan for the csv export');
@@ -3806,7 +3806,7 @@ const { noteGaps } = await import('./lib.mjs');
   // (REQ: directory-current), a skill whose name is not its folder (REQ: skill-valid), a hand-written skill with no
   // check (REQ: skill-complete) and a project check no scenario shows passing (REQ: check-sampled); the same files
   // put right, then synced, are not named. A copy of the tracked files)
-  if (STARTER_REPO) { const c = testDir('anzuelo-v2-sweeps-'), env = { ...process.env, STARTER_ENGINE: 'v2', ANZUELO_ROOT: '' }; delete env.CLAUDE_CODE_SESSION_ID;
+  if (STARTER_REPO) { const c = testDir('anzuelo-v2-sweeps-'), env = { ...process.env, ANZUELO_ROOT: '' }; delete env.CLAUDE_CODE_SESSION_ID;
     try { for (const f of spawnSync('git', ['ls-files'], { cwd: root, encoding: 'utf8' }).stdout.split('\n').filter(Boolean)) { const s = path.join(root, f); if (!fs.existsSync(s)) continue; fs.mkdirSync(path.dirname(path.join(c, f)), { recursive: true }); fs.copyFileSync(s, path.join(c, f)); }
       const w = (f, s) => { fs.mkdirSync(path.dirname(path.join(c, f)), { recursive: true }); fs.writeFileSync(path.join(c, f), s); }, audit = () => spawnSync(process.execPath, ['tools/audit.mjs'], { cwd: c, encoding: 'utf8', env, timeout: 120000 }).stdout || '';
       const pb = (name, extra, body) => `---\nname: ${name}\nsummary: A fixture runbook.\ntriggers: ${name.replace(/-/g, ' ')} fixture\n${extra}---\n# ${name}\n${body}`, steps = '\n## Steps\n1. Do it.\n\n## Done when\n1. It is done.\n';
@@ -3837,7 +3837,7 @@ const { noteGaps } = await import('./lib.mjs');
   // (REQ: subagent-brief: the real v2 pretool hook puts the rules line in front of a helper's brief that lacks it (never a
   // refusal); a brief that already names AGENTS.md goes as written. REQ: gitignore-ready: a push from a repo with no
   // .gitignore is refused; with the starter's .gitignore it is not refused for that. A copy of the tracked files)
-  if (STARTER_REPO) { const c = testDir('anzuelo-v2-pretool-'), env = { ...process.env, STARTER_ENGINE: 'v2', ANZUELO_ROOT: '' }; delete env.CLAUDE_CODE_SESSION_ID;
+  if (STARTER_REPO) { const c = testDir('anzuelo-v2-pretool-'), env = { ...process.env, ANZUELO_ROOT: '' }; delete env.CLAUDE_CODE_SESSION_ID;
     try { for (const f of spawnSync('git', ['ls-files'], { cwd: root, encoding: 'utf8' }).stdout.split('\n').filter(Boolean)) { const s = path.join(root, f); if (!fs.existsSync(s)) continue; fs.mkdirSync(path.dirname(path.join(c, f)), { recursive: true }); fs.copyFileSync(s, path.join(c, f)); }
       const pre = d => spawnSync(process.execPath, ['tools/hooks/hooks.mjs', 'pretool'], { cwd: c, encoding: 'utf8', env, timeout: 120000, input: JSON.stringify({ session_id: '', ...d }) }).stdout || '';
       const bare = pre({ tool_name: 'Agent', tool_input: { prompt: 'check the tiles code', description: 'review' } }), named = pre({ tool_name: 'Agent', tool_input: { prompt: 'Read AGENTS.md first. Then check the tiles code', description: 'review' } });
@@ -3850,7 +3850,7 @@ const { noteGaps } = await import('./lib.mjs');
   // (REQ: skill-harden and REQ: skill-prune: a v2 session start names a runbook used often enough to harden (in two or
   // more sessions) and one unused past pruneAfterDays; one marked hardened, or kept with a dated reason, is not named.
   // A copy of the tracked files as a project (no template marker), a real `hooks.mjs session`)
-  if (STARTER_REPO) { const c = testDir('anzuelo-v2-upkeep-'), env = { ...process.env, STARTER_ENGINE: 'v2', ANZUELO_ROOT: '' }; delete env.CLAUDE_CODE_SESSION_ID;
+  if (STARTER_REPO) { const c = testDir('anzuelo-v2-upkeep-'), env = { ...process.env, ANZUELO_ROOT: '' }; delete env.CLAUDE_CODE_SESSION_ID;
     try { for (const f of spawnSync('git', ['ls-files'], { cwd: root, encoding: 'utf8' }).stdout.split('\n').filter(Boolean)) { const s = path.join(root, f); if (!fs.existsSync(s)) continue; fs.mkdirSync(path.dirname(path.join(c, f)), { recursive: true }); fs.copyFileSync(s, path.join(c, f)); }
       fs.rmSync(path.join(c, '.starter-template'), { force: true });
       const w = (f, s) => { fs.mkdirSync(path.dirname(path.join(c, f)), { recursive: true }); fs.writeFileSync(path.join(c, f), s); }, day = new Date().toISOString().slice(0, 10);
@@ -4912,16 +4912,12 @@ report(!printed.length && logged.length === 2 && /Runbook: open docs\/playbooks\
     'runs: a background launch runs until its notice or a stop; output that quotes the launch line is not a run', { a: ids(launch), b: ids([...launch, notice]), c: ids([...launch, ...stop]), d: ids(quoted) });
 }
 
-// the whole project works the simple way (the user, 2026-11-05): v2 is the default engine, the old one only on request,
+// the whole project works the simple way (the user, 2026-11-05): one engine since 1e-1 (the old one is gone),
 // and the session text, rules, runbooks and skills ask for no record lines, waivers or turn notes (the Issue line that
 // shows the user "acknowledged" excepted)
 {
   const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
-  const saved = process.env.STARTER_ENGINE;
-  delete process.env.STARTER_ENGINE;
-  const { engineOf, V2_SESSION } = await import('../hooks-main.mjs');
-  const dflt = engineOf(); process.env.STARTER_ENGINE = 'v1'; const pinned = engineOf();
-  if (saved === undefined) delete process.env.STARTER_ENGINE; else process.env.STARTER_ENGINE = saved;
+  const { V2_SESSION } = await import('../hooks-main.mjs');
   const RECORD = /turn-notes|turn notes|hooks\.mjs waive|`(Playbook|Skill|Worth it|Proven|Learned|Sweep|Conflicts|Cold read|Done N|Skip N|Verified):/;
   const walk = d => { try { return fs.readdirSync(path.join(repo, d), { withFileTypes: true }).flatMap(e => e.isDirectory() ? walk(`${d}/${e.name}`) : e.name.endsWith('.md') ? [`${d}/${e.name}`] : []); } catch { return []; } };
   const files = ['AGENTS.md', 'README.md', ...walk('docs/playbooks'), ...walk('skills'), ...walk('tools/starter/runbooks'), 'docs/checks/writing-standards.md', 'docs/checks/finish-checklist.md'];
@@ -4996,7 +4992,7 @@ report(!printed.length && logged.length === 2 && /Runbook: open docs\/playbooks\
     fs.copyFileSync(path.join(repo, 'tools/integrity-check.mjs'), path.join(c, 'tools/integrity-check.mjs')); // (a check that cannot run proves nothing)
     const resume = ended => { const sid = ended ? 'resumedone' : 'resumeopen';
       fs.writeFileSync(path.join(c, `tools/hooks/state/v2-turn.${sid}.json`), JSON.stringify({ at: new Date().toISOString(), runbook: null, ...(ended ? { ended: true } : {}) }));
-      return spawnSync(process.execPath, [path.join(c, 'tools/hooks/hooks.mjs'), 'session'], { cwd: c, encoding: 'utf8', input: JSON.stringify({ session_id: sid, source: 'resume' }), env: { ...process.env, STARTER_ENGINE: 'v2', ANZUELO_ROOT: c } }).stdout || ''; };
+      return spawnSync(process.execPath, [path.join(c, 'tools/hooks/hooks.mjs'), 'session'], { cwd: c, encoding: 'utf8', input: JSON.stringify({ session_id: sid, source: 'resume' }), env: { ...process.env, ANZUELO_ROOT: c } }).stdout || ''; };
     const done = resume(true), open = resume(false);
     // (the starter's development copy alone gets the line about file changes at session start; a project never does)
     fs.writeFileSync(path.join(c, '.starter-dev'), 'dev copy\n'); const dev = resume(true); fs.rmSync(path.join(c, '.starter-dev'));
@@ -5025,9 +5021,9 @@ report(!printed.length && logged.length === 2 && /Runbook: open docs\/playbooks\
       ['rule', 'Never name the old vendor', '--why', 'the contract ended badly', '--forbid', 'zzvendor']];
     // (the fixture has no engine-checks.json on purpose, so the missing-file line, tested on its own, is left out here)
     const norm = (s, c, h) => s.replace(/^engine checks: no tools\/hooks\/engine-checks\.json under .*\n/m, '').split(c).join('<ROOT>').split(h).join('<HOME>').split(os.tmpdir()).join('<TMP>').replace(/\d{4}-\d\d-\d\dT[\d:.]+Z/g, '<TIME>').replace(/\b\d{4}-\d\d-\d\d\b/g, '<DATE>').replace(/\d+(\.\d+)? ?ms\b/g, 'N ms');
-    const shoot = c => { const home = testDir('anzuelo-v2-cli-home-'); return Object.fromEntries(RUNS.map(a => { const r = spawnSync(process.execPath, [path.join(c, 'tools/hooks/hooks.mjs'), ...a], { cwd: c, encoding: 'utf8', input: '', timeout: 60_000, env: { ...process.env, HOME: home, USERPROFILE: home, STARTER_ENGINE: 'v2', ANZUELO_ROOT: c, CLAUDE_CODE_SESSION_ID: a[0] === 'log' ? 'clilog' : '' } });
+    const shoot = c => { const home = testDir('anzuelo-v2-cli-home-'); return Object.fromEntries(RUNS.map(a => { const r = spawnSync(process.execPath, [path.join(c, 'tools/hooks/hooks.mjs'), ...a], { cwd: c, encoding: 'utf8', input: '', timeout: 60_000, env: { ...process.env, HOME: home, USERPROFILE: home, ANZUELO_ROOT: c, CLAUDE_CODE_SESSION_ID: a[0] === 'log' ? 'clilog' : '' } });
       return [a.join(' '), r.status + ':' + createHash('sha1').update(norm((r.stdout || '') + '\n--\n' + (r.stderr || ''), c, home)).digest('hex').slice(0, 10)]; })); };
-    const GOLDEN = {"why":"0:d5d2766d60","notices":"0:99b5d5d411","checks":"0:e0684fe173","contract":"0:a39c15c7ab","shown":"2:4fe9766c5b","shown k1 --session clis":"1:cc3a1ca21d","last":"0:7a265c50cb","own-checks":"0:a50d1fb206","setting":"2:e6fd9771ef","setting engine":"0:6ceeb50678","jobs":"0:99e44f0295","log":"1:55b18aa240","note":"1:0c9450e5ab","waive":"2:6406d9d8a0","ignore-word":"2:7c576deb37","rule":"2:c487eaaf7b","prove":"2:cc65562190","restore":"1:e540cc791b","self-allow":"2:bc344e7cdc","run":"1:6f317d52b4","prune":"0:b19c2d1d93","sync":"0:95e0fe8cb7","begin":"1:23d54891f7","check":"1:805264c91c","begin rename the total label in the export":"0:12180099ec","check --answer-file .cache/answer.md":"0:3024037380","note Issue: none - a test line":"0:a1f0a3f427","log add rename the total label":"0:1252489f0f","waive install-vetted nothing was installed in this turn":"0:8b7d73d35d","setting maxBlocksPerTurn 2":"0:8781bb13d6","setting maxBlocksPerTurn":"0:0f4707818f","ignore-word upset zzgrr":"0:1bda1076fe","ignore-word upset zzgrr --remove":"0:c4d2b99b31","run echo cli-run-ok":"0:b27fb5f687","rule Always run the probe before a release --why probes catch drift early --check {\"tag\":\"probe-first\",\"message\":\"Run the probe first.\",\"when\":{\"promptMatches\":\"release\"},\"require\":{\"toolRan\":\"probe\"}}":"0:4965036d76","rule Never name the old vendor --why the contract ended badly --forbid zzvendor":"0:5b85ce83ad"}; // (captured at 7b8a492, before the move, HOME pinned; "checks" retaken 2026-12-09, twice: text audit Task 3's group 1 gave three check messages shorter first sentences, and group 2 plain words, on purpose)
+    const GOLDEN = {"why":"0:d5d2766d60","notices":"0:99b5d5d411","checks":"0:e0684fe173","contract":"0:a39c15c7ab","shown":"2:4fe9766c5b","shown k1 --session clis":"1:cc3a1ca21d","last":"0:7a265c50cb","own-checks":"0:a50d1fb206","setting":"2:9e29da7655","setting engine":"2:1b5de80c88","jobs":"0:99e44f0295","log":"1:55b18aa240","note":"1:0c9450e5ab","waive":"2:6406d9d8a0","ignore-word":"2:7c576deb37","rule":"2:c487eaaf7b","prove":"2:cc65562190","restore":"1:e540cc791b","self-allow":"2:bc344e7cdc","run":"1:6f317d52b4","prune":"0:b19c2d1d93","sync":"0:95e0fe8cb7","begin":"1:23d54891f7","check":"1:805264c91c","begin rename the total label in the export":"0:12180099ec","check --answer-file .cache/answer.md":"0:3024037380","note Issue: none - a test line":"0:a1f0a3f427","log add rename the total label":"0:1252489f0f","waive install-vetted nothing was installed in this turn":"0:8b7d73d35d","setting maxBlocksPerTurn 2":"0:8781bb13d6","setting maxBlocksPerTurn":"0:0f4707818f","ignore-word upset zzgrr":"0:1bda1076fe","ignore-word upset zzgrr --remove":"0:c4d2b99b31","run echo cli-run-ok":"0:b27fb5f687","rule Always run the probe before a release --why probes catch drift early --check {\"tag\":\"probe-first\",\"message\":\"Run the probe first.\",\"when\":{\"promptMatches\":\"release\"},\"require\":{\"toolRan\":\"probe\"}}":"0:4965036d76","rule Never name the old vendor --why the contract ended badly --forbid zzvendor":"0:5b85ce83ad"}; // (captured at 7b8a492, before the move, HOME pinned; "checks" retaken 2026-12-09, twice: text audit Task 3's group 1 gave three check messages shorter first sentences, and group 2 plain words, on purpose)
     const now = shoot(copy()), diff = o => RUNS.map(a => a.join(' ')).filter(k => o[k] !== GOLDEN[k]);
     const bad = copy(), at = ['cli.mjs', 'hooks-main.mjs'].map(f => path.join(bad, 'tools/hooks', f)).find(f => fs.existsSync(f) && fs.readFileSync(f, 'utf8').includes('usage: node tools/hooks/hooks.mjs note '));
     if (at) fs.writeFileSync(at, fs.readFileSync(at, 'utf8').replace('usage: node tools/hooks/hooks.mjs note ', 'usage: node tools/hooks/hooks.mjs notes '));
@@ -5051,7 +5047,7 @@ report(!printed.length && logged.length === 2 && /Runbook: open docs\/playbooks\
       { type: 'user', timestamp: at, message: { role: 'user', content: 'also add the totals row' } },
     ].map(r => JSON.stringify(r)).join('\n') + '\n');
     const hook = (cmd, tool_name, tool_input) => spawnSync(process.execPath, [path.join(c, 'tools/hooks/hooks.mjs'), cmd], { cwd: c, encoding: 'utf8',
-      input: JSON.stringify({ session_id: 'quietwork', transcript_path: tp, tool_name, tool_input }), env: { ...process.env, STARTER_ENGINE: 'v2', ANZUELO_ROOT: c } }).stdout || '';
+      input: JSON.stringify({ session_id: 'quietwork', transcript_path: tp, tool_name, tool_input }), env: { ...process.env, ANZUELO_ROOT: c } }).stdout || '';
     const call = command => hook('pretool', 'Bash', { command });
     const outs = [call('node tools/run-tests.mjs --only export'), call('ls src'), call('git status'), hook('pretool', 'Edit', { file_path: path.join(c, 'src/export.js'), old_string: 'a', new_string: 'b' }),
       hook('posttool', 'Edit', { file_path: path.join(c, 'src/export.js'), old_string: 'a', new_string: 'b' })];
@@ -5068,7 +5064,7 @@ report(!printed.length && logged.length === 2 && /Runbook: open docs\/playbooks\
     for (const f of HOOK_FILES) fixtureCopy(repo, f, path.join(c, 'tools/hooks', f));
     fs.writeFileSync(path.join(c, 'docs/playbooks/export.md'), '---\nname: export\ntriggers: csv export\n---\n## Done when\n1. The answer says how it was checked (answer: How it was checked)\n');
     const tp = path.join(c, 't.jsonl'), at = new Date(Date.now() + 1000).toISOString();
-    const base = { ...process.env, STARTER_ENGINE: 'v2', ANZUELO_ROOT: c }; delete base.CLAUDE_PROJECT_DIR;
+    const base = { ...process.env, ANZUELO_ROOT: c }; delete base.CLAUDE_PROJECT_DIR;
     const cfgFile = path.join(c, 'tools/hooks/config.json'), cfg0 = fs.readFileSync(cfgFile, 'utf8');
     fs.writeFileSync(tp, [{ type: 'user', timestamp: at, message: { role: 'user', content: 'add a csv export' } },
       { type: 'assistant', timestamp: at, message: { role: 'assistant', content: [{ type: 'tool_use', id: 'mk1', name: 'Read', input: { file_path: path.join(c, 'docs/playbooks/export.md') } }, { type: 'tool_use', id: 'mk2', name: 'Write', input: { file_path: path.join(c, 'src/export.js'), content: 'x' } }] } },
@@ -5118,7 +5114,7 @@ report(!printed.length && logged.length === 2 && /Runbook: open docs\/playbooks\
     fs.copyFileSync(path.join(repo, 'skills/learn-from-upset/SKILL.md'), path.join(c, 'skills/learn-from-upset/SKILL.md'));
     const notes = path.join(c, '.cache/turn-notes.md'), old = new Date(Date.now() - 3600_000);
     fs.writeFileSync(notes, 'Issue: the export dropped rows with commas | runbook: learn-from-upset | fixed when: every row is in the export\n'); fs.utimesSync(notes, old, old);
-    const env = { ...process.env, STARTER_ENGINE: 'v2', ANZUELO_ROOT: c, CLAUDE_PROJECT_DIR: c };
+    const env = { ...process.env, ANZUELO_ROOT: c, CLAUDE_PROJECT_DIR: c };
     // (a real session's transcript: a hand run with no transcript keeps no session state)
     fs.writeFileSync(path.join(c, 't.jsonl'), JSON.stringify({ type: 'user', timestamp: new Date().toISOString(), message: { role: 'user', content: 'what does the setup runbook do' } }) + '\n');
     const run = (cmd, extra) => spawnSync(process.execPath, [path.join(c, 'tools/hooks/hooks.mjs'), cmd], { cwd: c, encoding: 'utf8', input: JSON.stringify({ session_id: 'freshack', transcript_path: path.join(c, 't.jsonl'), ...extra }), env }).stdout || '';
@@ -5163,7 +5159,7 @@ report(!printed.length && logged.length === 2 && /Runbook: open docs\/playbooks\
     fs.mkdirSync(path.join(c, 'tools/hooks/state'), { recursive: true }); fs.mkdirSync(path.join(c, '.cache/tp'), { recursive: true });
     fs.cpSync(path.join(repo, 'tools/hooks/v2'), path.join(c, 'tools/hooks/v2'), { recursive: true });
     for (const f of HOOK_FILES) fixtureCopy(repo, f, path.join(c, 'tools/hooks', f));
-    const env = { ...process.env, STARTER_ENGINE: 'v2', ANZUELO_ROOT: c, CLAUDE_PROJECT_DIR: c };
+    const env = { ...process.env, ANZUELO_ROOT: c, CLAUDE_PROJECT_DIR: c };
     const tp = n => path.join(c, '.cache/tp', n);
     fs.writeFileSync(tp('empty.jsonl'), ''); fs.writeFileSync(tp('blank.jsonl'), '\n  \n');
     fs.writeFileSync(tp('real.jsonl'), JSON.stringify({ type: 'user', timestamp: new Date().toISOString(), message: { role: 'user', content: 'what does the brief say' } }) + '\n');
@@ -5220,7 +5216,8 @@ report(!printed.length && logged.length === 2 && /Runbook: open docs\/playbooks\
     report(!a.real && !a.text && !b.real && !b.text && c2.real && /Run the tests/.test(c2.text) && !d.real && /really done/.test(d.text) && !e.real,
       'check preview: the health line alone passes on a first or a repeat check; a repeat\'s real item fails; a verify list alone does not', { a, b, c2, d });
   }
-  // (a helper gets the rules line but never the parent's runbook checklist under v2; v1 still hands it over)
+  // (a helper gets the rules line but never the parent's runbook checklist, also in a project still set to the old
+  // engine: the setting is ignored since 1e-1)
   {
     const { spawnSync } = await import('node:child_process'), c = testDir('anzuelo-v2-brief-');
     fs.mkdirSync(path.join(c, 'tools/hooks/state'), { recursive: true }); fs.mkdirSync(path.join(c, '.cache'), { recursive: true }); fs.mkdirSync(path.join(c, 'docs/playbooks'), { recursive: true });
@@ -5236,9 +5233,21 @@ report(!printed.length && logged.length === 2 && /Runbook: open docs\/playbooks\
         env: { ...process.env, STARTER_ENGINE: engine, ANZUELO_ROOT: c, CLAUDE_PROJECT_DIR: c } }).stdout || '';
     };
     const v2 = brief('v2'), v1 = brief('v1');
+    report(/AGENTS\.md/.test(v2) && !/CHECKLIST/.test(v2) && /AGENTS\.md/.test(v1) && !/CHECKLIST/.test(v1),
+      'subagent brief: a helper gets the rules line and no parent checklist, also where the old engine is still set', JSON.stringify({ v2: v2.slice(-300), v1: v1.slice(-300) }));
+    // (one engine (plan engine-v2-only 1e-1): a project whose config, or whose environment, still asks for the old engine
+    // runs prompt and stop on the one engine, with no error. The old prompt wrote turn.<id>.json and the old stop
+    // last-stop-input.json; the one engine writes v2-turn.<id>.json)
+    fs.writeFileSync(path.join(c, 'tools/hooks/config.json'), JSON.stringify({ engine: 'v1' }));
+    const st = path.join(c, 'tools/hooks/state'), tp = path.join(c, 'old.jsonl');
+    fs.writeFileSync(tp, JSON.stringify({ type: 'user', timestamp: new Date().toISOString(), message: { role: 'user', content: 'what does the brief say' } }) + '\n');
+    const ev = (e, extra) => spawnSync(process.execPath, [path.join(c, 'tools/hooks/hooks.mjs'), e], { cwd: c, encoding: 'utf8', timeout: 60000,
+      input: JSON.stringify({ session_id: 'oldset', transcript_path: tp, ...extra }), env: { ...process.env, STARTER_ENGINE: 'v1', ANZUELO_ROOT: c, CLAUDE_PROJECT_DIR: c } });
+    const pr = ev('prompt', { prompt: 'what does the brief say' }), sp = ev('stop', { last_assistant_message: 'It says what the project is for.' });
+    const made = fs.readdirSync(st);
+    report(pr.status === 0 && sp.status === 0 && !/error/i.test(pr.stderr + sp.stderr) && made.includes('v2-turn.oldset.json') && !made.includes('turn.oldset.json') && !made.includes('last-stop-input.json') && !/\[project hooks: obey these\]/.test(pr.stdout),
+      'one engine: a project still set to the old engine (config and environment) runs prompt and stop on the one engine, with no error', JSON.stringify({ pr: [pr.status, pr.stderr.slice(0, 200), pr.stdout.slice(0, 160)], sp: [sp.status, sp.stderr.slice(0, 200)], made }));
     fs.rmSync(c, { recursive: true, force: true });
-    report(/AGENTS\.md/.test(v2) && !/CHECKLIST/.test(v2) && /CHECKLIST/.test(v1),
-      'subagent brief: under v2 a helper gets the rules line and no parent checklist; v1 still hands it over', JSON.stringify({ v2: v2.slice(-300), v1: v1.slice(-300) }));
   }
   // (the checks a project wrote itself are listed for its upgrade to turn into "Done when" lines; shipped ones are not)
   {
@@ -5258,7 +5267,7 @@ report(!printed.length && logged.length === 2 && /Runbook: open docs\/playbooks\
     fs.mkdirSync(path.join(c, 'tools/hooks'), { recursive: true });
     for (const f of HOOK_FILES) fixtureCopy(repo, f, path.join(c, 'tools/hooks', f));
     const hook = (cmd, extra = {}) => (spawnSync(process.execPath, [path.join(c, 'tools/hooks/hooks.mjs'), cmd], { cwd: c, encoding: 'utf8',
-      input: JSON.stringify({ session_id: 'crashonce', prompt: 'add a recipe card', ...extra }), env: { ...process.env, STARTER_ENGINE: 'v2' } }).stdout || '').trim();
+      input: JSON.stringify({ session_id: 'crashonce', prompt: 'add a recipe card', ...extra }), env: { ...process.env } }).stdout || '').trim();
     const p1 = hook('prompt'), s1 = hook('stop'), s2 = hook('stop', { session_id: 'crashother', stop_hook_active: true });
     fs.rmSync(c, { recursive: true, force: true });
     report(/CRASHED/.test(p1) && /additionalContext/.test(p1) && s1 === '' && s2 === '',
@@ -5266,14 +5275,14 @@ report(!printed.length && logged.length === 2 && /Runbook: open docs\/playbooks\
     const c2 = testDir('anzuelo-v2-crash-');
     fs.mkdirSync(path.join(c2, 'tools/hooks'), { recursive: true });
     for (const f of HOOK_FILES) fixtureCopy(repo, f, path.join(c2, 'tools/hooks', f));
-    const st = (spawnSync(process.execPath, [path.join(c2, 'tools/hooks/hooks.mjs'), 'stop'], { cwd: c2, encoding: 'utf8', input: JSON.stringify({ session_id: 'crashstop' }), env: { ...process.env, STARTER_ENGINE: 'v2' } }).stdout || '');
+    const st = (spawnSync(process.execPath, [path.join(c2, 'tools/hooks/hooks.mjs'), 'stop'], { cwd: c2, encoding: 'utf8', input: JSON.stringify({ session_id: 'crashstop' }), env: { ...process.env } }).stdout || '');
     fs.rmSync(c2, { recursive: true, force: true });
     report(/"decision":"block"/.test(st) && /CRASHED/.test(st), 'crash: a v2 Stop hook that cannot load blocks once with the error', st.slice(0, 160));
     // (REQ: twin-sync: at a Stop, CLAUDE.md and AGENTS.md that both carry the twin note are made identical, the newer
     // winning, before the end check; a pair without the note is left alone. A whole copy of the hook files, so v2 loads)
     { const c3 = testDir('anzuelo-v2-twin-'), w = (f, s) => fs.writeFileSync(path.join(c3, f), s), r = f => fs.readFileSync(path.join(c3, f), 'utf8');
       fs.cpSync(path.join(repo, 'tools/hooks'), path.join(c3, 'tools/hooks'), { recursive: true, filter: f => !/[\\/](state|\.cache)$/.test(f) });
-      const stop = () => spawnSync(process.execPath, [path.join(c3, 'tools/hooks/hooks.mjs'), 'stop'], { cwd: c3, encoding: 'utf8', timeout: 120000, input: JSON.stringify({ session_id: '' }), env: { ...process.env, STARTER_ENGINE: 'v2', ANZUELO_ROOT: '' } });
+      const stop = () => spawnSync(process.execPath, [path.join(c3, 'tools/hooks/hooks.mjs'), 'stop'], { cwd: c3, encoding: 'utf8', timeout: 120000, input: JSON.stringify({ session_id: '' }), env: { ...process.env, ANZUELO_ROOT: '' } });
       const note = '> These two files are twins: keep the two identical.\n';
       w('CLAUDE.md', `${note}# Rules\nold\n`); Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 20); w('AGENTS.md', `${note}# Rules\nnew\n`); stop(); const synced = r('CLAUDE.md') === r('AGENTS.md') && r('CLAUDE.md').includes('new');
       w('CLAUDE.md', '# Mine\nold\n'); Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 20); w('AGENTS.md', '# Theirs\nnew\n'); stop(); const left = r('CLAUDE.md') === '# Mine\nold\n';
@@ -5291,7 +5300,11 @@ report(!printed.length && logged.length === 2 && /Runbook: open docs\/playbooks\
       // engines run ("tooltime: <text in turnlines or hooks-main>"), dropped with a date and a reason, or open. Oversight's
       // parity review, 2026-12-13: lines sharing an icon slipped through (the whitelist-change line, "requirement now
       // enforced", ", with a check", the "fixed" form of the upset line))
-      const oldSrc = fs.readFileSync(path.join(repo, 'tools/hooks/hooks-main.mjs'), 'utf8'), forms = new Set();
+      // (the old engine as it last was, before 1e-1 removed it: its forms are what the user saw. Where that commit is
+      // not in the history (a project's engine copy, a shallow clone) the form check has nothing to compare and is skipped)
+      const { spawnSync: sp0 } = await import('node:child_process');
+      const OLD_ENGINE_AT = 'e910e197aee1e742ff2f4488d90d3e42933565fb', oldGit = sp0('git', ['-C', repo, 'show', `${OLD_ENGINE_AT}:tools/hooks/hooks-main.mjs`], { encoding: 'utf8', maxBuffer: 64 << 20 });
+      const oldSrc = oldGit.status === 0 ? oldGit.stdout : '', forms = new Set();
       for (const m of oldSrc.matchAll(/`\$\{(?:A|brand\(\))\} /g)) {
         let i = m.index + m[0].length, depth = 0, text = '', inner = '';
         for (; i < oldSrc.length; i++) { const c = oldSrc[i]; if (!depth && c === '`') break;
@@ -5301,7 +5314,7 @@ report(!printed.length && logged.length === 2 && /Runbook: open docs\/playbooks\
         for (const q of inner.matchAll(/(['"`])((?:(?!\1)[^\\\n]){2,})\1/g)) { const v = q[2].replace(/\$\{[^}]*\}/g, '…').trim(); if (/\p{L}{2}/u.test(v) && (!/^[\w.]+$/.test(v) || /^(fixed|acknowledged)$/.test(v))) forms.add(`${base} {${v}}`); }
       }
       const v2Src = [...fs.readdirSync(path.join(repo, 'tools/hooks/v2')).filter(f => f.endsWith('.mjs') && f !== 'selftest.mjs').map(f => `tools/hooks/v2/${f}`), 'tools/hooks/userlines.mjs'].map(f => fs.readFileSync(path.join(repo, f), 'utf8').replace(/^\s*\/\/.*$/gm, '')).join('\n'); // (code only: a form named in a comment is not shown)
-      const toolSrc = ['tools/hooks/turnlines.mjs', 'tools/hooks/hooks-main.mjs'].map(f => fs.readFileSync(path.join(repo, f), 'utf8').replace(/^\s*\/\/.*$/gm, '')).join('\n'), toolRuns = /\(session\|pretool\|posttool\)\$\/\.test\(cmd\) && ENGINE === 'v2'/.test(oldSrc);
+      const toolSrc = ['tools/hooks/turnlines.mjs', 'tools/hooks/hooks-main.mjs'].map(f => fs.readFileSync(path.join(repo, f), 'utf8').replace(/^\s*\/\/.*$/gm, '')).join('\n'), toolRuns = /\(session\|pretool\|posttool\)\$\/\.test\(cmd\)\) try \{ V2_TURN/.test(toolSrc);
       const D = (date, why) => `dropped: ${date} ${why}`, RUN = 'tooltime: running the', NOT_FIT = D('2026-12-08', 'the answer itself says which runbook or skill did not fit and why (V2_SHOWS not-fit)');
       const FORMS = {
         '…': 'v2: ⏸️ paused', '… stopped an action: …': 'tooltime: stopped an action: ',
@@ -5318,7 +5331,7 @@ report(!printed.length && logged.length === 2 && /Runbook: open docs\/playbooks\
         '🚫 the … runbook didn\'t fit: …': NOT_FIT, '🚫 the … skill didn\'t fit: …': NOT_FIT,
         '🧠 "…" counts as … again': 'v2: " counts as ', '🧠 "…" won\'t count as … anymore': 'v2: " won\'t count as ' };
       const formBad = [...forms].filter(f => { const v = FORMS[f]; if (!v) return true; if (v.startsWith('v2: ')) return !v2Src.includes(v.slice(4)); if (v.startsWith('tooltime: ')) return !toolRuns || !toolSrc.includes(v.slice(10)); return !/^(dropped: \d{4}-\d\d-\d\d \S|open: \S)/.test(v); });
-      report(forms.size >= 19 && !formBad.length, 'parity: every distinct line form and variant of the old engine is shown by v2, shown by the tool-time lines both engines run, dropped with a date and reason, or open', JSON.stringify({ forms: forms.size, formBad }));
+      if (oldSrc) report(forms.size >= 19 && !formBad.length, 'parity: every distinct line form and variant of the old engine is shown by v2, shown by the tool-time lines both engines run, dropped with a date and reason, or open', JSON.stringify({ forms: forms.size, formBad }));
     }
     // (pictures pasted into a busy helper's chat reach it as text only: it is told the saved files, by number; a
     // message whose pictures arrived, and the main session, get nothing. Lesson (a field report): a helper asked four
@@ -5360,12 +5373,12 @@ report(!printed.length && logged.length === 2 && /Runbook: open docs\/playbooks\
     const t0 = Date.now(), ts = k => new Date(t0 + k * 1000).toISOString(), stamp = (rows, k0) => rows.flat().map((r, i) => ({ ...r, timestamp: ts(k0 + i) }));
     const tfile = (name, rows) => { const f = path.join(c4, `${name}.jsonl`); fs.writeFileSync(f, rows.map(r => JSON.stringify(r)).join('\n') + '\n'); return f; };
     const stop = (sid, f, last) => (spawnSync(process.execPath, [path.join(c4, 'tools/hooks/hooks.mjs'), 'stop'], { cwd: c4, encoding: 'utf8',
-      input: JSON.stringify({ session_id: sid, transcript_path: f, last_assistant_message: last }), env: { ...process.env, STARTER_ENGINE: 'v2', CLAUDE_PROJECT_DIR: c4, ANZUELO_ROOT: '' } }).stdout || '').trim();
+      input: JSON.stringify({ session_id: sid, transcript_path: f, last_assistant_message: last }), env: { ...process.env, CLAUDE_PROJECT_DIR: c4, ANZUELO_ROOT: '' } }).stdout || '').trim();
     // (each typed message is handed over once, told apart by its text too: two with the same time are two, and each
     // session keeps its own record. Lesson (a fresh review): the time alone merged them, and sessions shared one record)
     {
       const pre = (sid, f) => (spawnSync(process.execPath, [path.join(c4, 'tools/hooks/hooks.mjs'), 'pretool'], { cwd: c4, encoding: 'utf8',
-        input: JSON.stringify({ session_id: sid, transcript_path: f, tool_name: 'Bash', tool_input: { command: 'ls' } }), env: { ...process.env, STARTER_ENGINE: 'v2', CLAUDE_PROJECT_DIR: c4, ANZUELO_ROOT: '' } }).stdout || '');
+        input: JSON.stringify({ session_id: sid, transcript_path: f, tool_name: 'Bash', tool_input: { command: 'ls' } }), env: { ...process.env, CLAUDE_PROJECT_DIR: c4, ANZUELO_ROOT: '' } }).stdout || '');
       const q = text => ({ type: 'attachment', timestamp: '2026-01-01T00:00:00Z', attachment: { type: 'queued_command', prompt: text } });
       const fq = tfile('late-q', [q('first question'), q('second question')]);
       const one = pre('sq1', fq), again = pre('sq1', fq), other = pre('sq2', fq);
@@ -5382,7 +5395,7 @@ report(!printed.length && logged.length === 2 && /Runbook: open docs\/playbooks\
       // (parallel tool calls tell a message once between them: each read the record before any wrote it, and one message was
       // told three times in a minute. Oversight's review, 2026-11-15)
       const { spawn } = await import('node:child_process'), fp = tfile('late-par', [q('one parallel question')]);
-      const preA = () => new Promise(res => { const ch = spawn(process.execPath, [path.join(c4, 'tools/hooks/hooks.mjs'), 'pretool'], { cwd: c4, env: { ...process.env, STARTER_ENGINE: 'v2', CLAUDE_PROJECT_DIR: c4, ANZUELO_ROOT: '' } }); let o = ''; ch.stdout.on('data', d => o += d); ch.on('close', () => res(o)); ch.stdin.end(JSON.stringify({ session_id: 'spar', transcript_path: fp, tool_name: 'Bash', tool_input: { command: 'ls' } })); });
+      const preA = () => new Promise(res => { const ch = spawn(process.execPath, [path.join(c4, 'tools/hooks/hooks.mjs'), 'pretool'], { cwd: c4, env: { ...process.env, CLAUDE_PROJECT_DIR: c4, ANZUELO_ROOT: '' } }); let o = ''; ch.stdout.on('data', d => o += d); ch.on('close', () => res(o)); ch.stdin.end(JSON.stringify({ session_id: 'spar', transcript_path: fp, tool_name: 'Bash', tool_input: { command: 'ls' } })); });
       const outs = await Promise.all([preA(), preA(), preA(), preA()]), told = outs.filter(o => /"The user wrote while you work: \\"one parallel question/.test(o)).length;
       report(told === 1, 'late: parallel tool calls give a typed message its first telling once between them', JSON.stringify({ told, outs: outs.map(o => o.slice(0, 160)) }));
     }
@@ -5480,8 +5493,8 @@ report(!printed.length && logged.length === 2 && /Runbook: open docs\/playbooks\
   report(besides.length && besides.every(f => np.includes(`'${f}'`)), 'upgrade: every file hooks.mjs reads next to itself is in the engine list new projects and upgrades copy', besides);
   report(/selfcheck\.mjs'\)\][^\n]*STARTER_NO_TIMING_WAIT: '1'/.test(np) && /selfcheck\.mjs'\), \.\.\.args\][^\n]*STARTER_NO_TIMING_WAIT: '1'/.test(au) && /STARTER_NO_TIMING_WAIT \? 0 : 600_000/.test(sc) && /STARTER_ENGINE: 'v2'[\s\S]{0,1200}stop-budget: engine v2/.test(sc.slice(sc.indexOf('const v2ms'))),
     'simple: an upgrade\'s or setup audit\'s self-test does not wait for other runs to time Stop, and the full self-test times v2\'s Stop');
-  if (STARTER_REPO) report(dflt === 'v2' && pinned === 'v1' && !RECORD.test(V2_SESSION) && files.length > 20 && !asks.length,
-    `simple: v2 is the default engine (v1 only when pinned), and the session text and ${files.length} rule, runbook and skill files ask for no record lines`, JSON.stringify({ dflt, pinned, asks: asks.slice(0, 8) }));
+  if (STARTER_REPO) report(!RECORD.test(V2_SESSION) && files.length > 20 && !asks.length,
+    `simple: the session text and ${files.length} rule, runbook and skill files ask for no record lines`, JSON.stringify({ asks: asks.slice(0, 8) }));
 }
 
 // (leaving the engine keeps the project's own hooks, skills and scripts working: an engine file they use stays, with
@@ -5932,7 +5945,7 @@ if (STARTER_REPO) { // (the starter's install and uninstall)
   book(eng, 'invoice', 'send the invoice'); book(loc, 'harvest', 'plan the harvest');
   // (each with the host's transcript named after its session, not written yet: a hand run with no transcript keeps no state)
   const ask = (prompt, sid) => spawnSync(process.execPath, [path.join(eng, 'tools/hooks/hooks.mjs'), 'prompt'], { cwd: proj, encoding: 'utf8', input: JSON.stringify({ session_id: sid, prompt, transcript_path: path.join(proj, '.cache', `${sid}.jsonl`) }),
-    env: { ...process.env, STARTER_ENGINE: 'v2', ANZUELO_ROOT: proj, CLAUDE_PROJECT_DIR: proj } }).stdout || '';
+    env: { ...process.env, ANZUELO_ROOT: proj, CLAUDE_PROJECT_DIR: proj } }).stdout || '';
   const a = ask('plan the harvest for next week', 'splitone'), b = ask('send the invoice to the shop', 'splittwo');
   const state = d => { try { return fs.readdirSync(d).filter(f => f.startsWith('v2-turn.')); } catch { return []; } };
   report(/harvest item one/.test(a) && /invoice item one/.test(b) && state(path.join(loc, 'tools/hooks/state')).length === 2 && !state(path.join(proj, 'tools/hooks/state')).length && !state(path.join(eng, 'tools/hooks/state')).length,
@@ -5940,7 +5953,7 @@ if (STARTER_REPO) { // (the starter's install and uninstall)
   // REQ: engine-readonly. An edit inside the engine is refused and points at the project's own copy; an edit of that
   // copy in .anzuelo/local, or of the project's own files, goes through
   const edit = f => spawnSync(process.execPath, [path.join(eng, 'tools/hooks/hooks.mjs'), 'pretool'], { cwd: proj, encoding: 'utf8', input: JSON.stringify({ session_id: 'splitedit', tool_name: 'Edit', tool_input: { file_path: f, old_string: 'a', new_string: 'b' } }),
-    env: { ...process.env, STARTER_ENGINE: 'v2', ANZUELO_ROOT: proj, CLAUDE_PROJECT_DIR: proj } }).stdout || '';
+    env: { ...process.env, ANZUELO_ROOT: proj, CLAUDE_PROJECT_DIR: proj } }).stdout || '';
   const inEngine = edit(path.join(eng, 'docs/playbooks/invoice.md')), inLocal = edit(path.join(loc, 'docs/playbooks/harvest.md')), own = edit(path.join(proj, 'notes.md'));
   report(/engine-readonly/.test(inEngine) && /override docs\/playbooks\/invoice\.md/.test(inEngine) && !/engine-readonly/.test(inLocal) && !/engine-readonly/.test(own),
     'guard: with the engine in .anzuelo/engine, an edit inside it is refused (upgrades replace it) and names the override that makes the project\'s copy; the local copy and the project\'s own files are edited freely', JSON.stringify({ inEngine: inEngine.slice(0, 300), inLocal: inLocal.slice(0, 200), own: own.slice(0, 200) }));
@@ -5966,7 +5979,7 @@ if (STARTER_REPO) { // (the starter's install and uninstall)
     for (const d of ['tools', 'docs', 'skills', 'AGENTS.md']) if (fs.existsSync(path.join(repoRoot, d))) fs.cpSync(path.join(repoRoot, d), path.join(m, d), { recursive: true, filter: s => !/[\\/](state|\.cache)([\\/]|$)/.test(s) });
     fixtureCopy(repoRoot, 'config.json', path.join(m, 'tools/hooks/config.json')); // (the engine's settings, not the host project's)
     fs.writeFileSync(path.join(m, 'tools/hooks/requirements.json'), JSON.stringify({ requirements: [] }));
-    const env = { ...process.env, STARTER_ENGINE: 'v2', ANZUELO_SESSION_GATE: 'off', STARTER_MEMORY_DIR: path.join(m, '.memtest') };
+    const env = { ...process.env, ANZUELO_SESSION_GATE: 'off', STARTER_MEMORY_DIR: path.join(m, '.memtest') };
     delete env.CLAUDE_CODE_SESSION_ID; delete env.ANZUELO_ROOT; delete env.CLAUDE_PROJECT_DIR;
     const hk = (...a) => spawnSync(process.execPath, [path.join(m, 'tools/hooks/hooks.mjs'), ...a], { cwd: m, encoding: 'utf8', env });
     hk('begin', 'tune the hook messages');

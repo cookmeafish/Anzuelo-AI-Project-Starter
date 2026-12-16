@@ -310,6 +310,8 @@ export function onPrompt(data) {
   // its runbook. A turn ends when its Stop passes; one left open over 12 hours, as after a crash, does not hold.
   // Lesson (live): a mid-turn message moved the turn's start, and the end check lost the work done before it)
   const prev = loadTurn(data.session_id);
+  // (REQ: self-sent-prompt: a wakeup or job of this session firing mid-turn joins the open turn, keeping its start, and
+  // sets off no rule request (fired, below))
   // (after a Stop that went idle waiting on helpers, a typed prompt is a new turn; the helpers' notices are not. Lesson
   // (a project, 2026-11-12): one turn swallowed six hours of requests, its old runbook and upset flag with them)
   const open = !!(prev.at && !prev.ended && Date.now() - Date.parse(prev.at) < 12 * 3600_000 && !(prev.waited && !/^\s*<(task-notification|system-reminder)\b/.test(String(data.prompt || ''))));

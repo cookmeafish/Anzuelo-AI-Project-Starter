@@ -4,7 +4,7 @@
 // do not reach into v2.
 import fs from 'node:fs';
 import { ROOT, abs, read, readJSON, exists } from './settings.mjs';
-import { SID, stateFile, writeState, engineOf } from './state.mjs';
+import { SID, stateFile, writeState } from './state.mjs';
 import { transcriptRows, promptOf } from './transcript.mjs';
 import { isSpanish } from './labels.mjs';
 import { ledgerItems } from './donewhen.mjs';
@@ -83,9 +83,9 @@ export function acknowledgedLine(p, data = {}, loadTurn = null) {
   // (under v2 the turn's start is in v2's own record, and with none no note is this turn's. Lesson (the user, in the
   // desktop app): v2 writes no turn.json, so a new session read the whole shared notes file and showed another
   // session's old "acknowledged" line at its first tool call)
-  const v2at = engineOf() === 'v2' ? (loadTurn && SID ? loadTurn(SID)?.at : '') || '' : null;
-  if (v2at === '') return '';
-  const turn = v2at || readJSON(stateFile('turn.json'), {}).at || '', was = readJSON(stateFile(ACKED), {});
+  const turn = (loadTurn && SID ? loadTurn(SID)?.at : '') || '';
+  if (!turn) return '';
+  const was = readJSON(stateFile(ACKED), {});
   // (this turn's notes only, and an issue no earlier turn acknowledged: the notes file carries over between turns.
   // Lesson (probe): a later, unrelated turn showed the earlier turn's "acknowledged" at its first tool call)
   // (the problem, the runbook that will fix it, and what fixed means; shown only once all three are there)
@@ -96,7 +96,7 @@ export function acknowledgedLine(p, data = {}, loadTurn = null) {
   // every Issue line that quoted something showed nothing, in every write form)
   const bare = x => String(x).replace(/["'`\\]/g, ''), has = (o, s) => bare(JSON.stringify(o || {})).includes(bare(s));
   const own = s => !!s && (has(data.tool_input, s) || (() => { try { return transcriptRows(data.transcript_path || '').some(r => r.type === 'assistant' && (r.message?.content || []).some(b => b?.type === 'tool_use' && /turn-notes|hooks\.mjs["']?\s+note\b/.test(JSON.stringify(b.input || {})) && has(b.input, s))); } catch { return false;} })());
-  if (!issue || it.none || !it.ok || (v2at !== null && !own(it.problem.slice(0, 40))) || was.issue === issue || (was.past || []).includes(issue)) return '';
+  if (!issue || it.none || !it.ok || !own(it.problem.slice(0, 40)) || was.issue === issue || (was.past || []).includes(issue)) return '';
   writeState(ACKED, { turn, issue, past: [...(was.past || []), ...(was.issue && was.turn !== turn ? [was.issue] : [])].slice(-20) });
   return `${brand()} 🚨 acknowledged: ${issue}`;
 }

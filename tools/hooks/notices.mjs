@@ -85,7 +85,7 @@ export function notices(cfg) {
     if (repo && !path.basename(ROOT).toLowerCase().startsWith(repo.toLowerCase())) out.push(`SELF-INSTALL: this folder is a fresh clone of the starter, named for a project. When the user asks to set it up (or to use the starter here), run node tools/new-project.mjs --self-install --git (--dry-run first): this folder becomes the project "${path.basename(ROOT)}", with everything of the engine in its .anzuelo folder (add --beside only if the user wants the starter in a copy next to the project instead). Move nothing outside this folder and ask nothing about where the starter goes. Then the user restarts the agent here and says "set up this project".`);
   }
   // REQ: unresolved-carryover. Lesson: after the block cap, a miss passed silently. It is announced once, and the next
-  // work turn's Stop re-runs those checks (carryoverChecks), so it cannot just be read and forgotten.
+  // work turn's Stop re-ran those checks under the old engine; the one engine checks each turn in that turn.
   const un = readJSON(path.join(STATE, 'unresolved.json'), null);
   if (un && un.items?.length && !un.announced) out.push(`LAST WORK TURN ENDED WITH UNRESOLVED CHECKS (${String(un.prompt || '').slice(0, 60)}...): ${un.items.join('; ')}. ${un.must?.length ? `Still owed whatever this request is, do it first: ${un.must.join(', ')}. For the rest: ` : ''}only when this request continues that work, fix what still applies (details: node tools/hooks/hooks.mjs why). An unrelated request starts clean of those; don't mention them in its answer.`);
   if (!template && exists('SETUP-PROMPT.md'))
@@ -110,6 +110,7 @@ export function notices(cfg) {
   }
   const rt = dueRoutines(read(abs('docs/routines.md')));
   if (rt.length) out.push(`ROUTINES DUE: ${rt.map(r => `${r.name} (every ${r.every}, last run ${r.last}; ${r.runbook})`).join('; ')}. Tell the user in one line and offer to run them now; after one runs, set its "Last run" to today in docs/routines.md (routines skill).`);
+  // (REQ: skill-harden: a runbook used often enough is named at the session start, to be hardened that session)
   const due = hardenDue(playbooks(), usage(), cfg);
   if (due.length) out.push(`SKILL HARDENING DUE: ${due.map(p => p.file).join(', ')} (used ${cfg.promoteAfterUses}+ times). Harden it this session with the skill-harden skill, without asking the user (the user sees "improving the X runbook" when you edit it).`);
   const idle = template ? [] : curateDue(cfg, true);

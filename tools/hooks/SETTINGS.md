@@ -6,7 +6,6 @@ replacing it. Patterns are JavaScript regular expressions, written as JSON strin
 
 | Setting | What it does |
 |---|---|
-| engine | `v2`: a reminder before the work, one check after it, only safety during it. `v1` keeps the old engine. |
 | workToolCalls | A turn with this many tool calls counts as work even if no file changed. |
 | maxBlocksPerTurn | How many times the end check may ask again in one turn (one let a second miss through; unlimited can loop). |
 | runbookLedger | The routed runbook's "Done when" list is the turn's checklist, kept as a record. |

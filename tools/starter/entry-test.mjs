@@ -44,9 +44,10 @@ try {
   const odd = spawnSync(process.execPath, [path.join(hooks, 'hooks.mjs'), 'no-such-command'], { cwd: root, encoding: 'utf8', input: '' });
   check(odd.status === 1 && /usage: node tools\/hooks\/hooks\.mjs/.test(odd.stdout), 'a command that is not an event still gets the usage text from hooks-main.mjs', `${odd.status} ${odd.stdout.slice(0, 120)}`);
   // 5. a body that cannot load is never silent: an event exits 1 (the host shows the error), a stop blocks once with it
-  // (a module hook makes hooks-main.mjs throw as it loads. Lesson (review, 2026-12-14): the entry exited 0 and hid it)
-  const broken = `data:text/javascript,import { registerHooks } from "node:module"; registerHooks({ load(u, c, next) { return /hooks-main\\.mjs$/.test(u) ? { format: "module", source: "throw new Error('body-broken-on-purpose')", shortCircuit: true } : next(u, c); } });`;
-  const crash = (ev, extra = {}) => spawnSync(process.execPath, ['--import', broken, path.join(hooks, 'hooks.mjs'), ev], { cwd: root, encoding: 'utf8', input: JSON.stringify({ session_id: `${tag}c`, ...extra }), env: { ...process.env, CLAUDE_PROJECT_DIR: root, ANZUELO_NO_COMPILE_CACHE: '1', STARTER_ENGINE: 'v1' }, timeout: 120000 });
+  // (a module hook makes hooks-main.mjs, and the end check v2/end.mjs that a stop loads, throw as they load. Lesson
+  // (review, 2026-12-14): the entry exited 0 and hid it)
+  const broken = `data:text/javascript,import { registerHooks } from "node:module"; registerHooks({ load(u, c, next) { return /(hooks-main|v2\\/end)\\.mjs$/.test(u) ? { format: "module", source: "throw new Error('body-broken-on-purpose')", shortCircuit: true } : next(u, c); } });`;
+  const crash = (ev, extra = {}) => spawnSync(process.execPath, ['--import', broken, path.join(hooks, 'hooks.mjs'), ev], { cwd: root, encoding: 'utf8', input: JSON.stringify({ session_id: `${tag}c`, ...extra }), env: { ...process.env, CLAUDE_PROJECT_DIR: root, ANZUELO_NO_COMPILE_CACHE: '1' }, timeout: 120000 });
   const pre = crash('pretool'), st = crash('stop');
   check(pre.status === 1 && /body-broken-on-purpose/.test(pre.stderr), 'a hook event whose engine body cannot load exits 1 with the error (never a quiet 0)', `${pre.status} ${pre.stderr.slice(0, 200)}`);
   check(st.status === 0 && /"decision":"block"/.test(st.stdout) && /CRASHED \(body-broken-on-purpose\)/.test(st.stdout), 'a stop whose engine body cannot load blocks once, naming the error', `${st.status} ${st.stdout.slice(0, 200)}`);

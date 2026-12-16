@@ -8,7 +8,7 @@ import { ENGINE, split, kind } from '../paths.mjs';
 import { commitIds, cutIds } from '../claims.mjs';
 import { selfListGrows, selfCmdWrites } from '../selfcmds.mjs';
 import { ROOT, read, readJSON, abs, exists, list, walkStat, esc, config, re, secretHit, forbiddenRe, today, FORBID_EXEMPT, countRe, settingUp, isSuspended } from '../settings.mjs';
-import { stateFile, writeState, SNAPSHOT, rel, globRe, match, textOf, engineOf } from '../state.mjs';
+import { stateFile, writeState, SNAPSHOT, rel, globRe, match, textOf } from '../state.mjs';
 import { people, peopleIn, peopleFor, personOf, pathsPeople } from '../people.mjs';
 import { isWakeTool, WAKE_ASK, WAKE_STATE } from '../wakeups.mjs';
 import { namesIn } from '../names.mjs';
@@ -227,7 +227,6 @@ export function pretoolHits(data, cfg) {
     return out;
   }
   const name = data.tool_name || '', inp = data.tool_input || {};
-  if (engineOf() !== 'v2' && H) add(H.upsetUnacknowledged(name, inp, data.transcript_path || '')); // TODO(1e): v1 only, goes with v1
   // REQ: outward-gate (MCP tools): a service's tool that sends, posts, creates or deletes needs the user's OK.
   // (judged by destination: a two-way task to a server on this machine (config localMcpServers) sends nothing out; a one-way task keeps its ask-first rule. Owner's standing choice, 2026-12-08: local AI first)
   const localMcp = [].concat(config().localMcpServers || []).some(s => name.startsWith(`mcp__${s}__`)) && String(inp.mode || 'two_way') !== 'one_way';

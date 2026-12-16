@@ -35,8 +35,9 @@ export function manifest(dir) {
 // Where the engine-cache test keeps a failed reused run's output: one file per engine, its first line naming the engine
 // and the release chain's step (ANZUELO_CHAIN_STEP, set by frozen-chain.sh and inherited by the v2-sweep's suite).
 // Lesson (two chains, 2026-12-09): the v2-sweep's expected v2 failure overwrote the v1 capture and read as the v1 flake
-export const reusedCapture = (env = process.env) => { const engine = env.STARTER_ENGINE === 'v2' ? 'v2' : 'v1', step = String(env.ANZUELO_CHAIN_STEP || '').replace(/[^\w.-]/g, '') || 'outside a release chain';
-  return { file: `.cache/engine-cache-reused.${engine}.txt`, head: `engine ${engine} step ${step} at ${new Date().toISOString()}` }; };
+// (one engine since 1e-1: the file is per chain step, so the two steps' captures still never overwrite each other)
+export const reusedCapture = (env = process.env) => { const step = String(env.ANZUELO_CHAIN_STEP || '').replace(/[^\w.-]/g, '') || 'outside a release chain';
+  return { file: `.cache/engine-cache-reused.${step === 'outside a release chain' ? 'outside' : step}.txt`, head: `step ${step} at ${new Date().toISOString()}` }; };
 export const localDay = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 // extra: [name, text] pairs for what the engine's tests read outside the base (engine files of the real project)
 export function engineStamp(baseDir, extra = [], { day = localDay(), node = process.versions.node, platform = process.platform } = {}) {

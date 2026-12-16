@@ -880,7 +880,7 @@ export function screenGaps(acts) {
 }
 
 // Check 4: the structure changed (rules, runbooks, checks, skills, settings, DIRECTORY.md) and no passing health check
-// ran after it: the end check runs the audit itself and asks only when it fails (replay: real problems in 5 of 8 runs).
+// ran after it: the end check runs the audit itself and asks only when it fails (replay: real problems in 5 of 8 runs). It holds REQ: playbook-format and REQ: runbook-complete (sweep 8), REQ: skill-valid and REQ: skill-complete (sweep 13), REQ: directory-current (sweep 9)
 const STRUCTURE = /^(CLAUDE\.md|AGENTS\.md|DIRECTORY\.md|docs\/MENU\.md|docs\/playbooks\/|docs\/checks\/|skills\/|tools\/hooks\/(requirements|config)\.json$)/;
 export function healthGaps(acts, { run = true } = {}) {
   if (LAYOUT.split || !fs.existsSync(at('tools/audit.mjs'))) return []; // (an adopted app: the engine's audit is the starter's standard, never the app's health check. Field report, 2026-11-13: it judged the app's own rules and hit its 30 s limit at each Stop)

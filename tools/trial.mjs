@@ -7,8 +7,6 @@
 // Each promise answers a question the user would otherwise have to ask: "did it touch my files?", "are my rules
 // kept?", "are my secrets still out of git?", "do my own tests and git hooks still work?", "is it slower?", "does a
 // second upgrade change anything?", "did anything private from the starter leak in?".
-// (its hook promises were written for the old engine, v1, so it pins v1; the default engine, v2, has its own self-test)
-process.env.STARTER_ENGINE ||= 'v1';
 import { blockingStdio } from './hooks/hidewin.mjs'; // child processes start hidden (no console windows)
 blockingStdio(); // (stdout and stderr blocking: process.exit() never cuts long output; see hidewin.mjs)
 import { testDir, TEST_ROOT, cleanOld, cleanDead, watchStop, keepFailed } from './hooks/testtmp.mjs'; // fixtures under one temp root, removed at exit
@@ -419,7 +417,7 @@ for (const [name, s] of Object.entries(SAMPLES)) {
   {
     const hk = path.join(dir, '.anzuelo/engine/tools/hooks/hooks.mjs'), sid = 'splitack', tp = path.join(dir, '.anzuelo/local/.cache', `${sid}.jsonl`);
     fs.mkdirSync(path.dirname(tp), { recursive: true });
-    const henv = { ...genv, STARTER_ENGINE: 'v2', CLAUDE_PROJECT_DIR: dir }; delete henv.ANZUELO_ROOT;
+    const henv = { ...genv, CLAUDE_PROJECT_DIR: dir }; delete henv.ANZUELO_ROOT;
     const row = r => fs.appendFileSync(tp, JSON.stringify({ timestamp: new Date().toISOString(), ...r }) + '\n');
     const hook = (cmd, extra) => { const r = spawnSync(process.execPath, [hk, cmd], { cwd: dir, encoding: 'utf8', env: henv, input: JSON.stringify({ session_id: sid, transcript_path: tp, ...extra }) }); return (r.stdout || '') + (r.stderr || ''); };
     const session = hook('session', { source: 'startup' });
@@ -520,7 +518,7 @@ for (const [name, s] of Object.entries(SAMPLES)) {
   const list = d => { const out = {}; const walk = p => { for (const e of fs.readdirSync(p, { withFileTypes: true })) { const f = path.join(p, e.name); if (e.name === '.git') continue; if (e.isDirectory()) walk(f); else out[path.relative(dir, f)] = fs.statSync(f).mtimeMs; } }; walk(d); return out; };
   const before = list(dir), hk = path.join(dir, '.anzuelo/engine/tools/hooks/hooks.mjs'), sid = 'watched', tp = path.join(home, `${sid}.jsonl`);
   fs.writeFileSync(tp, JSON.stringify({ type: 'user', timestamp: new Date().toISOString(), message: { role: 'user', content: 'fix the label' } }) + '\n');
-  const henv = { ...genv, STARTER_ENGINE: 'v2', CLAUDE_PROJECT_DIR: dir }; delete henv.ANZUELO_ROOT;
+  const henv = { ...genv, CLAUDE_PROJECT_DIR: dir }; delete henv.ANZUELO_ROOT;
   const hook = (cmd, extra) => spawnSync(process.execPath, [hk, cmd], { cwd: dir, encoding: 'utf8', env: henv, input: JSON.stringify({ session_id: sid, transcript_path: tp, ...extra }) }).stdout || '';
   const session = hook('session', { source: 'startup' }); hook('prompt', { prompt: 'fix the label' }); hook('pretool', { tool_name: 'Bash', tool_input: { command: 'git status' } }); hook('posttool', { tool_name: 'Bash', tool_input: { command: 'git status' }, tool_response: {} }); hook('stop', {});
   const after = list(dir), changed = Object.keys(after).filter(f => after[f] !== before[f]);

@@ -144,8 +144,7 @@
 - Engine in `.anzuelo/engine/` (installed that way): the hooks sit in `.claude/settings.local.json` and the rules come
   in through `CLAUDE.local.md`. Commands above start with `.anzuelo/engine/`. Engine files are never edited: a
   project's change to a default runbook, skill or these rules goes in its copy (`starter.mjs override <path>`).
-- `"engine": "v1"` in `tools/hooks/config.json` brings back the old engine, which checked and asked more. A crashing
-  hook blocks once with the error, so it gets fixed.
+- A crashing hook blocks once with the error, so it gets fixed.
 
 ## The user's standing preferences
 <!-- Filled by project-bootstrap and project-rule: one principle per line, why, the date. -->

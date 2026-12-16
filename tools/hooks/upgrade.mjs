@@ -30,8 +30,9 @@ export function fastestBench(outputs) {
   for (const t of outputs) for (const m of String(t || '').matchAll(/\b(prompt|pretool|stop) (\d+) ms/g)) out[m[1]] = Math.min(out[m[1]] ?? Infinity, +m[2]);
   return out;
 }
+export const engineLogFile = dir => { const e = path.join(dir, '.anzuelo', 'engine'); return fs.existsSync(e) ? resolver({ ENGINE: e, PROJECT: dir, LOCAL: path.join(dir, '.anzuelo', 'local') }).whereWrite('docs/DECISIONS.md') : path.join(dir, 'docs', 'DECISIONS.md'); }; // (the record's place, .anzuelo/local in a project)
 export function noteEngineChange(dir, text) {
-  const e = path.join(dir, '.anzuelo', 'engine'), f = fs.existsSync(e) ? resolver({ ENGINE: e, PROJECT: dir, LOCAL: path.join(dir, '.anzuelo', 'local') }).whereWrite('docs/DECISIONS.md') : path.join(dir, 'docs', 'DECISIONS.md'); // (the record's place, .anzuelo/local in a project)
+  const f = engineLogFile(dir);
   // (the same line on the same day is written once. Lesson (a field report): three refused upgrades wrote three
   // identical rolled-back lines)
   try { fs.mkdirSync(path.dirname(f), { recursive: true }); const t = fs.existsSync(f) ? fs.readFileSync(f, 'utf8') : '# Decisions\n', line = `- ${today()}: engine ${text}`; if (t.split(/\r?\n/).includes(line)) return; fs.writeFileSync(f, `${t}${t.endsWith('\n') ? '' : '\n'}${line}\n`); } catch { }
@@ -62,6 +63,10 @@ export const TEST_GLOBS = ['**/*.test.*', '**/*.spec.*', '**/test/**', '**/tests
 // passed) replaces the last review in place when that one was also only the self-tests line; anything else is added.
 // Lesson: a project's DECISIONS.md, which the user reads, held 9 review blocks in a row that each said only "self-tests
 // passed".
+// A project whose config still chose the old engine ("engine": "v1") is told once, at its upgrade, that the option is
+// gone: projects no one can search for learn it this way (engine-v2-only 1e-1, 2026-12-16). Both upgrade paths use it.
+export const ENGINE_RETIRED = 'engine-retired: the old engine option is gone; this project now runs the one engine (its engine v1 setting is ignored)'; // (no ": " inside: the review parser splits on it)
+export const choseOldEngine = file => { try { return JSON.parse(fs.readFileSync(file, 'utf8')).engine === 'v1'; } catch { return false; } };
 export const SELF_ONLY_REVIEW = /\n## Upgrade review \(\d{4}-\d\d-\d\d\)[^\n]*\n<!--[^\n]*-->\n- self-tests: [^\n]*: passed [^\n]*\n?$/;
 // (the replaced review's engine commits stay named in the new heading, the last 6, so the record of which engines were
 // reviewed survives. Lesson (a field report): a second same-day upgrade rewrote the first one's heading, and its commit

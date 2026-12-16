@@ -417,6 +417,94 @@ pair.
 Not in this section: deleting the old engine's code (1d), audit.mjs's imports and the remaining re-exports (1d), and
 the CLI (1c).
 
+#### 1e: retiring the old engine (written 2026-12-16 for oversight's review, before any code)
+Inventory at c39ade1 (a read-only import graph over the 192 shipped files, each claim with file:line, key ones
+re-checked by hand). What it changes about 1e as written above:
+- `tools/hooks/hooks.mjs` is no longer the old engine: it is a 30-line entry that every hook setting runs
+  (`.claude/settings.json`, `.codex/hooks.json`, wire.mjs's local settings), handing the six events to `entry.mjs`.
+  `entry.mjs` sends prompt and stop to v2 and the other four events to `hooks-main.mjs` under both engines. So
+  hooks-main.mjs is shared too. Only 3 shipped files belong to the old engine alone: `tools/hooks/v2/shadow.mjs`,
+  `tools/hooks/trigger-cases.mjs`, and `docs/checks/session-checklist.md` (its only runtime reader is the v1 branch at
+  hooks-main.mjs:1385; v2 uses V2_SESSION). The rest of the old engine is code inside shared files.
+- The switch is read in one place, `state.mjs:76` `engineOf` (config `"engine"`, or env `STARTER_ENGINE`).
+- No project under /data/projects sets `"engine": "v1"` (read-only search of their config files, 2026-12-16).
+- Today's upgrade removes only a hand-kept list (`RETIRED_FILES`, new-project.mjs:76), each backed up first to
+  `.cache/upgrade-backup/<stamp>/<path>.orig` (new-project.mjs:738-758). In the `.anzuelo/engine` layout the engine is
+  a git clone fast-forwarded, so upstream deletions vanish with git history as the only copy.
+
+Decisions for oversight (two places where the plan above contradicts later decisions):
+- D1, keep the name `hooks.mjs` as the one entry (recommended). Renaming it would rewrite every project's hook
+  settings and the 514 references, and wire.mjs finds the engine's hooks by that name (the 1c decision). The Done-when
+  grep becomes `git grep -nE "STARTER_ENGINE|engineOf|cmdPrompt|cmdStop|v2shadow|shadow\.mjs|session-checklist"`
+  outside plans, changelogs and reviews: empty. The "29 docs' paths" item is dropped: the path stays.
+- D2, keep `selfcheck.mjs` as the one engine's second suite (recommended). It holds 1683 tests that pass under v2;
+  the upgrade passes only when it and the v2 self-test both pass (new-project.mjs:953-956); it alone writes
+  `engine-proof.json`, which the push gate reads. 1e deletes only its 68 retired scenarios and its v1-only parts (the
+  trigger-cases block). Merging it into the v2 self-test stays with Task 5.
+
+Steps, each its own commit, each with v2, the old suite, the audit and the trial; one release pair at the end:
+- [ ] 1e-1 One engine in code, no file removed (medium, about 300 to 500 lines deleted). `engineOf` returns v2
+      always, and the env override goes. Deleted: hooks-main.mjs `cmdPrompt`, `cmdStop`, `cmdBegin`, `cmdCheck`, the
+      shadow call and the non-v2 branches (1385, 1402, 2101); cli.mjs's old begin and check (also run under BENCH
+      today); v2/guard.mjs's `upsetUnacknowledged` (TODO(1e)); turnlines.mjs:86's branch; selftest-cache.mjs's engine
+      label; the 68 retired scenarios. trial.mjs and entry-test.mjs stop pinning v1. A project whose config still says
+      `"engine": "v1"` gets one plain line at its next upgrade review: "The old engine option is gone; this project
+      now runs the one engine." (oversight, 2026-12-16: projects outside /data/projects can't be searched, so this
+      line is how they learn it). Test: such a project (and one with `STARTER_ENGINE=v1`) runs prompt and stop on v2
+      with no error and no old-engine output, and its upgrade review has that line. Fail first: on today's code the
+      test sees the old engine and no line.
+      D1 and D2 approved by oversight (2026-12-16). 1e-3's removal waits for the owner's own OK, relayed; its tests
+      and backup machinery may be built behind a switch that stays off.
+      Found while building (2026-12-16): the 3 files stay in the starter until 1e-3. Deleting one from the starter is
+      already a removal from users' projects in the `.anzuelo/engine` layout (the upgrade fast-forwards the clone), so
+      it waits for the same OK. After the old prompt and stop went, 63 more functions and constants in hooks-main.mjs had
+      no user left anywhere in the repo (checked by name, dotted use and string mention, round by round) and went too:
+      1,650 lines. Split in two commits:
+- [ ] 1e-1a The runtime: the switch, the old prompt, stop, begin and check, the shadow call, the v1 branches, the dead
+      helpers, the `"engine"` default; the upgrade line; the entry and trial tests stop pinning v1; the fail-first tests.
+      Two reviewers given the code (2026-12-16) found, all fixed before the commit: 9 check tags whose only "REQ:"
+      markers were in the old code, so the audit failed and every project's upgrade would have been refused (each is
+      still enforced by v2, the triage's "another way": markers added there); the upgrade line held ": ", so the
+      review parser could never mark it decided (reworded, and the test now parses it); a heading edit made every
+      project's untouched session-checklist.md read as its own (reverted); the `.anzuelo` layout line repeated on every
+      upgrade and had no test (now once, noted in the engine log, tested); two functions with no caller still named
+      deleted helpers, and 19 names left unused (removed; ESLint no-unused-vars and no-undef clean but for two older
+      ones); the parity test read the current file as "the old engine" (it reads the last commit that had it).
+      Lesson for name-based dead-code sweeps: a comment or a same-named function in another file hides a dead one, so
+      finish with a linter's unused-name pass.
+- [ ] 1e-1b The test suites: the old suite's v1 branches (about 50 sites) and its 68 retired scenarios with
+      tools/starter/reviews/v2-retired.txt; the v2 self-test's remaining pins. No behavior changes.
+- [ ] 1e-2 Words (small). AGENTS.md rule text stops advertising `"engine": "v1"` (and `CLAUDE.md` with it);
+      docs/playbooks/engine.md and the docs that link session-checklist.md drop those mentions. The D1 grep is empty.
+- [ ] 1e-3 The upgrade removes what the starter no longer ships (data safety; oversight puts it to the owner before
+      it runs; rule 16, user-visible).
+      Removed from a user's project, each after a backup, nothing else:
+        1. `tools/hooks/v2/shadow.mjs`
+        2. `tools/hooks/trigger-cases.mjs`
+        3. `docs/checks/session-checklist.md`
+        4. the `"engine"` key in `tools/hooks/config.json` (or `.anzuelo/local` config), only when it says `"v1"`,
+           and `"v2shadow"` if set; the rest of the file is kept byte for byte.
+      Classic layout: the three files join `RETIRED_FILES`, backed up to `.cache/upgrade-backup/<stamp>/<path>.orig`
+      and then removed, as today. A project's own edited copy of a file (it differs from every shipped version) is
+      kept and listed in the upgrade review instead of removed. The config key is backed up the same way.
+      `.anzuelo/engine` layout: the fast-forward removes the files; the rollback (checkout of the previous engine
+      commit) restores them; the config key lives in the project's own `.anzuelo/local` and is handled as above.
+      The upgrade review lists each removal in one plain line ("Removed: the old engine's test file
+      tools/hooks/trigger-cases.mjs, backed up in .cache/upgrade-backup/...").
+      A guard against silent leftovers: a test that every file dropped from `--engine-files` since the last release
+      is in `RETIRED_FILES` or listed as kept on purpose.
+      Tests (in a scratch project made by the last release, never a real project):
+        - backup and restore: after the upgrade the 3 files are gone, each `.orig` is byte-identical to the file
+          before, and copying the backups back restores the project byte for byte (files and config);
+        - a project's own edited copy of session-checklist.md is kept and named in the review;
+        - a config with other keys keeps them unchanged, only `"engine": "v1"` and `"v2shadow"` go;
+        - `.anzuelo` layout: upgrade, then rollback, brings the 3 files back;
+        - an upgrade run twice removes nothing more and makes no second backup of the same file.
+      Reviews: two independent reviewers given the code (deletes files in users' projects).
+Done when: the D1 grep is empty; v2, the old suite, the audit and the trial pass; the backup and restore tests pass in
+both layouts; a release pair passes on the last 1e commit.
+Not in 1e: merging selfcheck.mjs into the v2 self-test (Task 5); renaming hooks.mjs (D1).
+
 ### Task 2: one place for each rule
 **Files:** `AGENTS.md`, `docs/checks/user-requirements.md` (generated), `tools/hooks/requirements.json` (retired), `skills/project-rule/SKILL.md`, `tools/audit.mjs`
 **Uses / provides:** uses Task 1

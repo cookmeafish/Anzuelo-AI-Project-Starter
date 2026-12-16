@@ -49,7 +49,7 @@ import { ROOT, usageOf } from './hooks/settings.mjs';
 import { STARTER_LINK, starterLink, starterSources } from './hooks/fit.mjs';
 import { syncAll, RULES_BLOCK, rulesIgnored, rulesMarks } from './hooks/sync.mjs';
 import { setupCompleteness } from './hooks/setupinfo.mjs';
-import { noteEngineChange } from './hooks/upgrade.mjs';
+import { noteEngineChange, engineLogFile, ENGINE_RETIRED, choseOldEngine } from './hooks/upgrade.mjs';
 import { registry } from './packs.mjs';
 import { behindUpstream } from './hooks/repo.mjs';
 import { where, whereWrite, split, kind, keepList, stateOutside, ENGINE, LOCAL, PROJECT } from './hooks/paths.mjs';
@@ -287,6 +287,10 @@ export function splitUpgrade(dry = false) {
   if (merged.length) console.log(`merged the default's changes into this project's copies: ${merged.join(', ')}`);
   if (clash.length) console.log(`for the user to decide (the project's change and the default's meet):\n- ${clash.join('\n- ')}`);
   for (const f of gone) console.log(`kept this project's copy in use, but it no longer follows a default: ${f}`);
+  // (once: the line is noted in the project's engine log, and an upgrade that finds it there says nothing again)
+  { const told = (() => { try { return fs.readFileSync(engineLogFile(PROJECT), 'utf8').toLowerCase().includes('the old engine option is gone'); } catch { return false; } })();
+    if (!told && [LOCAL, PROJECT].some(d => choseOldEngine(path.join(d, 'tools', 'hooks', 'config.json')))) {
+      const line = ENGINE_RETIRED.replace(/^engine-retired: t/, 'T'); console.log(`${line}.`); noteEngineChange(PROJECT, line); } }
   // (REQ: self-run: the project's committed runEach commands go onto the approved list, as in the plain layout's
   // upgrade, so no check it had stops running. The user, 2026-11-10)
   const own = fs.existsSync(path.join(LOCAL, 'tools', 'hooks', 'requirements.json')) ? LOCAL : PROJECT, carried = carryRunEach(own);

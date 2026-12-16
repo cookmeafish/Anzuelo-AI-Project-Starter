@@ -5218,7 +5218,9 @@ const B = base();
 // as "packs not installed here" until the covers test noticed)
 // (the engine's modules only: a project's own files there, like its scenarios, name checks it may not have. Lesson (a
 // release run): the scenario file named a missing check, so "no check named" was no longer said for it)
+// (the one engine's own folder too: since 1e-1 some checks are named only there, and their scenarios read as "not installed")
 const srcIn = b => [...fs.readdirSync(path.join(b, 'tools/hooks')).filter(f => f.endsWith('.mjs') && f !== 'selfcheck.mjs' && !/^project-/.test(f)).map(f => fs.readFileSync(path.join(b, 'tools/hooks', f), 'utf8')),
+  ...(() => { try { return fs.readdirSync(path.join(b, 'tools/hooks/v2')).filter(f => f.endsWith('.mjs') && !/^(selftest|rows-test)\.mjs$/.test(f)).map(f => fs.readFileSync(path.join(b, 'tools/hooks/v2', f), 'utf8')); } catch { return []; } })(),
   fs.readFileSync(path.join(b, 'tools/hooks/requirements.json'), 'utf8')].join('\n');
 const hereSrc = srcIn(B);
 const INSTALLED = (() => { try { return JSON.parse(fs.readFileSync(path.join(B, 'tools/hooks/config.json'), 'utf8')).packs || []; } catch { return []; } })();
@@ -8618,7 +8620,13 @@ if (mineB() && fs.existsSync(path.join(ROOT, '.starter-template'))) { // upgrade
     // (an older release's bare "build/" line hid a project skill named build: the upgrade anchors it to the top)
     spawnSync('git', ['init', '-q'], { cwd: proj }); fs.appendFileSync(path.join(proj, '.gitignore'), '\nbuild/\n');
     fs.mkdirSync(path.join(proj, 'skills/build'), { recursive: true }); fs.writeFileSync(path.join(proj, 'skills/build/SKILL.md'), '---\nname: build\n---\n# Build\n');
+    // (a project still set to the old engine is told at its upgrade that the option is gone: plan engine-v2-only 1e-1)
+    const cfgF = path.join(proj, 'tools/hooks/config.json'); fs.writeFileSync(cfgF, JSON.stringify({ ...JSON.parse(fs.readFileSync(cfgF, 'utf8')), engine: 'v1' }, null, 2) + '\n');
     const ok = np('--upgrade', '--no-selftest'), review = fs.readFileSync(path.join(proj, 'docs/DECISIONS.md'), 'utf8');
+    // (parsed as upkeep.mjs upgradeReview reads a line: the whole text is the item and "?" the decision, so it can be decided)
+    const retired = [...review.matchAll(/^- ([a-z-]+): (.+?): (.*)$/gm)].find(m => m[1] === 'engine-retired');
+    report(!!retired && /^the old engine option is gone; this project now runs the one engine \(its engine v1 setting is ignored\)$/.test(retired[2]) && retired[3].trim() === '?' && JSON.parse(fs.readFileSync(cfgF, 'utf8')).engine === 'v1',
+      'upgrade-review: a project still set to the old engine gets one plain line that the option is gone, readable as an item to decide (its setting is left as it was)', review.split('\n').filter(l => /engine/.test(l)).slice(0, 4).join(' | '));
     const giLines = fs.readFileSync(path.join(proj, '.gitignore'), 'utf8').split(/\r?\n/), seen = spawnSync('git', ['check-ignore', '-q', 'skills/build/SKILL.md'], { cwd: proj }).status;
     report(!giLines.includes('build/') && giLines.filter(l => l === '/build/').length === 1 && seen === 1,
       'upgrade: an old bare "build/" ignore line that hides a folder deeper down (a skill named build) is anchored to the top', `${giLines.filter(l => /build/.test(l)).join(' | ')} | check-ignore ${seen}`);
@@ -9932,7 +9940,14 @@ if (mineB() && (!TAGS || TAGS.includes('layout-split')) && fs.existsSync(path.jo
     for (const n of ['deliverable.md', 'ingest.md']) { const f = path.join(up, 'packs/knowledge/files/docs/playbooks', n), L = fs.readFileSync(f, 'utf8').split('\n'); L.splice(8, 0, `A line the default added to ${n}.`); fs.writeFileSync(f, L.join('\n')); }
     g(up, 'commit', '-qam', 'pack defaults changed');
     const st = (...a) => spawnSync(process.execPath, [path.join(eng, 'tools/starter.mjs'), ...a], { cwd: proj, encoding: 'utf8', timeout: 300000 });
+    // (a project still set to the old engine is told once that the option is gone: plan engine-v2-only 1e-1)
+    const lc = path.join(loc, 'tools/hooks/config.json'), lcWas = fs.existsSync(lc) ? JSON.parse(fs.readFileSync(lc, 'utf8')) : {};
+    fs.mkdirSync(path.dirname(lc), { recursive: true }); fs.writeFileSync(lc, JSON.stringify({ ...lcWas, engine: 'v1' }, null, 2) + '\n');
     const dry = st('upgrade', '--dry-run'), upg = st('upgrade'), d = fs.existsSync(dl) ? fs.readFileSync(dl, 'utf8') : '', i = fs.existsSync(ig) ? fs.readFileSync(ig, 'utf8') : '';
+    const told = s => (String(s || '').match(/The old engine option is gone; this project now runs the one engine/g) || []).length;
+    const again = st('upgrade');
+    report(upg.status === 0 && told(upg.stdout) === 1 && again.status === 0 && told(again.stdout) === 0,
+      'upgrade: with the engine in .anzuelo/engine, a project still set to the old engine is told once that the option is gone, and not again', JSON.stringify({ first: [upg.status, told(upg.stdout)], again: [again.status, told(again.stdout), (again.stdout || '').slice(0, 300)] }));
     report(ins.status === 0 && pk.status === 0 && /would merge the default's change into this project's copy: docs\/playbooks\/deliverable\.md/.test(dry.stdout) && /would merge the default's change into this project's copy: docs\/playbooks\/ingest\.md/.test(dry.stdout)
       && upg.status === 0 && /A line the default added to deliverable\.md\./.test(d) && /A line the default added to ingest\.md\./.test(i) && /own ingest lesson/.test(i),
       'upgrade: with the engine in .anzuelo/engine, a pack runbook copied into the project follows its pack\'s file: an untouched copy gets the default\'s change, an edited one has it merged in and keeps its own',
@@ -10150,14 +10165,7 @@ if (mineB() && (!TAGS || TAGS.includes('upset-acknowledged'))) { // REQ: upset-a
     const before = 'debug Done 2: swept\nstatus-lines Skip 5: none hidden\n', bDebug = hh.ledgerLines(before, 'debug'), bStatus = hh.ledgerLines(before, 'status-lines');
     report(bDebug.has(2) && !bDebug.has(5) && bStatus.has(5) && !bStatus.has(2) && bStatus.get(5).kind === 'skip',
       'upset-acknowledged: a record with the runbook name before the word ("debug Done 2:") counts only for that runbook', JSON.stringify([[...bDebug.keys()], [...bStatus.keys()]]));
-    // (each part of the upset check has its own round label. Lesson (a trial): two rounds repeated the one generic label
-    // over a dozen sub-checks, and the agent guessed which part was missing until the round cap)
-    const upsetMsgs = [...fs.readFileSync(path.join(ROOT, 'tools', 'hooks', 'hooks-main.mjs'), 'utf8').matchAll(/add\('upset-learned', (['"`])((?:(?!\1).){12,200})/g)]
-      .map(m => m[2].replace(/\$\{[^}]*\}/g, 'notes-vault').replace(/\\'/g, "'"));
-    const upsetLabels = upsetMsgs.map(msg => hh.shortStep({ tag: 'upset-learned', msg }));
-    const generic = upsetLabels.filter(l => /^Learn from what upset the user/.test(l));
-    report(upsetMsgs.length >= 12 && !generic.length && new Set(upsetLabels).size >= upsetMsgs.length - 2,
-      'upset-learned: every part of the upset check has its own round label, not the one generic line', JSON.stringify({ n: upsetMsgs.length, generic: upsetMsgs.filter((_, i) => /^Learn from/.test(upsetLabels[i])).map(s => s.slice(0, 50)) }));
+    // (the old engine's own upset round labels went with it in 1e-1; the one engine's upset check has its own tests)
     // REQ: helper-turn-checked. (a user message that reaches a helper is routed at its next tool call, and its hand-back
     // waits for the routed checklist. Lesson (a field report): an upgrade asked of a helper skipped its runbook's
     // research step: a helper gets no prompt hook and no Stop, and nothing held it)

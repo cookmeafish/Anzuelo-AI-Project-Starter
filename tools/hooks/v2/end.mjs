@@ -666,7 +666,7 @@ function judge(data, { shadow = false, since = '' } = {}) {
   // (the session, so a turn can tell when another session works in the same folder: touchedSince)
   acts.session = String(data.session_id || '');
   lap('acts (turn, helpers, start hashes)');
-  // (the final answer as the host hands it over: the transcript may not hold it yet when the Stop hook runs. Lesson
+  // (REQ: final-answer-source: the final answer as the host hands it over: the transcript may not hold it yet when the Stop hook runs. Lesson
   // (2026-11-07): an answer that ended with its Finished section was blocked for lacking one)
   const final = typeof data.last_assistant_message === 'string' ? data.last_assistant_message.trim() : '';
   if (final) { acts.answer = final; if (!String(acts.said || '').includes(final)) acts.said = `${acts.said || ''}${final}\n`; }
@@ -675,7 +675,7 @@ function judge(data, { shadow = false, since = '' } = {}) {
   const again = Boolean(turn.at && turn.blocked === turn.at), rounds = again ? turn.rounds || 1 : 0;
   const t0 = turn.at && new Date(Number.isNaN(+turn.at) ? turn.at : +turn.at);
   decided = { request: t0 && !Number.isNaN(+t0) ? t0.toISOString() : '', round: rounds + 1 };
-  // (the cap ends the turn with its last steps not done: logged as such, never as a pass)
+  // (REQ: stop-reblock: at most MAX_BLOCKS asks, then the cap ends the turn with its last steps not done: logged as such, never as a pass)
   if (rounds >= (projectConfig().light ? 1 : MAX_BLOCKS)) { decided.capped = true; decided.left = turn.lastItems || turn.firstItems || []; decided.es = isSpanish(acts.heard || '');
     const keep = decided.left, old = keep.length ? loadCarry(data.session_id) : null; // (one not checked yet joins it, from its earlier start)
     if (!shadow && keep.length && data.session_id && !process.env.V2_NO_STATE) try { fs.mkdirSync(path.dirname(carryFile(data.session_id)), { recursive: true }); fs.writeFileSync(carryFile(data.session_id), JSON.stringify({ at: old?.at || turn.at, items: [...new Set([...(old?.items || []), ...keep])] })); } catch { }

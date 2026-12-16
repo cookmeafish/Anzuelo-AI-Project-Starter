@@ -73,7 +73,6 @@ export function globRe(g) {
 export const match = (p, globs) => [].concat(globs || []).some(g => globRe(g).test(p));
 export const textOf = c => typeof c === 'string' ? c : Array.isArray(c) ? c.filter(x => x && x.type === 'text').map(x => x.text || '').join('\n') : '';
 export const SNAPSHOT = 'snapshot.json', HASH_MAX = 2 * 1024 * 1024;
-export const engineOf = () => envOf('ENGINE') || config().engine;
 // A sub-agent prompt that points at a brief file ("Your brief: .cache/briefs/export.md") passes on the rules when that
 // file tells the sub-agent to read AGENTS.md. Lesson: a short prompt naming a full brief that began "Read AGENTS.md
 // first" was denied, so the brief had to be pasted into the prompt.

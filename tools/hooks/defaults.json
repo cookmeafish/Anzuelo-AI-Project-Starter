@@ -1,5 +1,4 @@
 {
-  "engine": "v2",
   "workToolCalls": 15,
   "maxBlocksPerTurn": 3,
   "runbookLedger": true,
