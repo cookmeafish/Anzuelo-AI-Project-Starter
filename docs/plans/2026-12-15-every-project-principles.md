@@ -1,5 +1,5 @@
 ---
-status: open
+status: done
 ---
 # Plan: three working principles every project gets (saved data, cheaper models, proven speed-ups)
 
@@ -94,4 +94,6 @@ tools/hooks/v2/selftest.mjs.
 - [x] user-requirements rows (dated 2026-12-15, generic wording), rule-enforcement rows, the starter changelog line.
       (rows 61 to 63; rule-enforcement rows for handoff-checked, measured-gains and data-conversion; one changelog line
       per task)
-- [ ] Old suite and v2 self-test in a throwaway clone, audit PASS, then a release pair.
+- [x] Old suite and v2 self-test in a throwaway clone, audit PASS, then a release pair. (2026-12-16: on c39ade150, the
+      last commit of this plan's work: v2 692/692, old suite 1683, audit PASS, trial 173/173; both release chains PASS,
+      leaks none past the budget, load 2.86 at the start and 2.39 at the end)
