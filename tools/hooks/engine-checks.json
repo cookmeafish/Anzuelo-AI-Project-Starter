@@ -1943,6 +1943,19 @@
       "skill": "package-release"
     },
     {
+      "tag": "gain-measured",
+      "rule": "4",
+      "when": {
+        "answerMatches": "^(?!.*\\b(?:next|later|will|would|could|plan|option|or accept)\\b[^.\\n]{0,40}\\b(?:speed|faster|save|cut|reduce)).*?\\b(?:\\d+(?:\\.\\d+)?\\s?(?:x|×|times|%)\\s(?:faster|quicker|smaller|cheaper|less|fewer|lower|shorter)|(?:is|are|runs?|loads?|starts?|opens?|builds?|responds?|finishes|now)\\s(?:now\\s)?(?:much\\s|a lot\\s|slightly\\s|\\w+ly\\s)?(?:faster|quicker)(?!\\sto\\s(?:read|write|scan|type|say|follow))|faster than (?:before|it was)|(?<!\\bto\\s)(?:speeds|sped)\\s(?:it |this |the \\w+ )?up|(?<!\\bto\\s)(?:cuts|reduces|reduced|lowers|lowered|trims|trimmed|halves|halved|saves|saved)\\s(?:the\\s|its\\s|about\\s|roughly\\s)?(?:\\d[\\d.,]*\\s?%?\\s?)?(?:\\w+\\s)?(?:time|run ?time|latency|load time|startup|ms|milliseconds|seconds|minutes|tokens|memory use|RAM|disk space|size|cost|bytes|[KMG]B)\\b)"
+      },
+      "require": {
+        "answerMatches": "\\d[\\d.,]*\\s?(?:%|ms|s|seconds?|minutes?|min|tokens?|[KMG]B|bytes|lines|files)?\\s?(?:→|->|to|a|vs\\.?|versus|instead of|en lugar de|en vez de)\\s?\\d|\\b(?:before|antes)\\b[^\\n]{0,60}\\d[^\\n]{0,80}\\b(?:after|después)[^\\n]{0,40}\\d|\\bwas\\s\\d[^\\n]{0,60}\\bnow\\s\\d|\\bto\\s\\d[\\d.,]*\\s?(?:ms|s|seconds?|minutes?|tokens?|[KMG]B)\\b[^\\n]{0,20}\\(\\d[\\d.,]*\\s?%|\\d[\\d.,]*\\s?(?:ms|s|seconds?|minutes?|[KMG]B)\\sin\\b[^\\n]{0,60}\\d[\\d.,]*\\s?(?:ms|s|seconds?|minutes?|[KMG]B)\\b",
+        "answerFiguresComputed": true
+      },
+      "message": "Measured-gains skill: the answer says something is faster, smaller, cheaper or saves time or tokens. Give the before and after figures, measured the same way this turn in the user's real setup (or say where a figure another session measured came from), or drop the claim.",
+      "skill": "measured-gains"
+    },
+    {
       "tag": "routines-checked",
       "rule": "4",
       "when": {

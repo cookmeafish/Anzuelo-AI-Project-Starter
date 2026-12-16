@@ -1123,6 +1123,32 @@
       ]
     },
     {
+      "name": "measured-gains",
+      "plain": "Speed-ups kept only when measured",
+      "does": "Before a change meant to make things faster, cheaper or smaller, it measures; after the change, it measures again the same way in your real setup, and keeps the change only if it helped. A default (a model, a setting, a tool) changes only on a measured better result.",
+      "outcome": "Each claimed speed-up or saving comes with its before and after figures, and nothing slower or worse is kept because it sounded better.",
+      "good": "The project tunes speed, size, cost or model choices, where a guess can quietly make things worse.",
+      "costs": "One measurement before and one after each such change. The end check names a gain claimed without both figures: no false alarms on the sample of real answers it was tuned on, though it was tightened on that same sample, so it may still catch plain wording.",
+      "summary": "Measure before and after in the user's real setup, keep a change or a new default only on a measured better result, and report both figures; one check (gain-measured) on answers that claim a gain without a before-and-after pair traced to the turn.",
+      "for": "any",
+      "ask": "Will this project tune speed, size, cost or which model to use?",
+      "default": false,
+      "requirements": [
+        {
+          "tag": "gain-measured",
+          "rule": "4",
+          "when": {
+            "answerMatches": "^(?!.*\\b(?:next|later|will|would|could|plan|option|or accept)\\b[^.\\n]{0,40}\\b(?:speed|faster|save|cut|reduce)).*?\\b(?:\\d+(?:\\.\\d+)?\\s?(?:x|×|times|%)\\s(?:faster|quicker|smaller|cheaper|less|fewer|lower|shorter)|(?:is|are|runs?|loads?|starts?|opens?|builds?|responds?|finishes|now)\\s(?:now\\s)?(?:much\\s|a lot\\s|slightly\\s|\\w+ly\\s)?(?:faster|quicker)(?!\\sto\\s(?:read|write|scan|type|say|follow))|faster than (?:before|it was)|(?<!\\bto\\s)(?:speeds|sped)\\s(?:it |this |the \\w+ )?up|(?<!\\bto\\s)(?:cuts|reduces|reduced|lowers|lowered|trims|trimmed|halves|halved|saves|saved)\\s(?:the\\s|its\\s|about\\s|roughly\\s)?(?:\\d[\\d.,]*\\s?%?\\s?)?(?:\\w+\\s)?(?:time|run ?time|latency|load time|startup|ms|milliseconds|seconds|minutes|tokens|memory use|RAM|disk space|size|cost|bytes|[KMG]B)\\b)"
+          },
+          "require": {
+            "answerMatches": "\\d[\\d.,]*\\s?(?:%|ms|s|seconds?|minutes?|min|tokens?|[KMG]B|bytes|lines|files)?\\s?(?:→|->|to|a|vs\\.?|versus|instead of|en lugar de|en vez de)\\s?\\d|\\b(?:before|antes)\\b[^\\n]{0,60}\\d[^\\n]{0,80}\\b(?:after|después)[^\\n]{0,40}\\d|\\bwas\\s\\d[^\\n]{0,60}\\bnow\\s\\d|\\bto\\s\\d[\\d.,]*\\s?(?:ms|s|seconds?|minutes?|tokens?|[KMG]B)\\b[^\\n]{0,20}\\(\\d[\\d.,]*\\s?%|\\d[\\d.,]*\\s?(?:ms|s|seconds?|minutes?|[KMG]B)\\sin\\b[^\\n]{0,60}\\d[\\d.,]*\\s?(?:ms|s|seconds?|minutes?|[KMG]B)\\b",
+            "answerFiguresComputed": true
+          },
+          "message": "Measured-gains skill: the answer says something is faster, smaller, cheaper or saves time or tokens. Give the before and after figures, measured the same way this turn in the user's real setup (or say where a figure another session measured came from), or drop the claim."
+        }
+      ]
+    },
+    {
       "name": "routines",
       "plain": "Recurring jobs that come back",
       "does": "When you ask for something every Monday or every month, it writes the job down with its schedule, and the project brings it up when it is due.",

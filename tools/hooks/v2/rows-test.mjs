@@ -169,6 +169,18 @@ export async function rowTests(t) {
       const came = user(`<task-notification><tool-use-id>${bid}</tool-use-id><status>completed</status></task-notification>`);
       const early = listed('handoff-checked', [ask, bg, look, came, say('Three suppliers, two late.')]), later = listed('handoff-checked', [ask, bg, came, look, say('Three suppliers, two late.')]), waiting = listed('handoff-checked', [ask, bg, say('Started the summary; it reports back when done.')]);
       report(early === true && later === false && waiting === false, 'handoff-checked: a background model run is checked only after its notification came; a read before it does not count; one still running is not used yet', JSON.stringify({ early, later, waiting })); }
+    // (gain-measured, the measured-gains library skill's row: a gain claimed with no before-and-after figures is listed;
+    // figures from a run this turn, or from a message the turn received, meet it; plain wording claims nothing. Invented)
+    { const ask = user('make the start of the import tool faster'), edit = call('Edit', { file_path: path.join(dir, 'app/importer.mjs'), old_string: 'a', new_string: 'b' }, 'ok');
+      const before = sh('node app/importer.mjs --bench', 'startup 410 ms'), after = sh('node app/importer.mjs --bench', 'startup 260 ms');
+      both('gain-measured', 'a speed-up claimed with no figures is listed; with before and after figures from runs this turn, not',
+        [ask, edit, say('The importer is much faster now.')], [ask, before, edit, after, say('The importer starts faster: startup went from 410 to 260 ms (same machine).')]);
+      const untraced = listed('gain-measured', [ask, edit, say('The importer starts faster: startup went from 410 to 260 ms.')]);
+      report(untraced === true, 'gain-measured: a before-and-after pair that no run or message this turn produced is listed', JSON.stringify({ untraced }));
+      const relayed = listed('gain-measured', [user('Another Claude session sent a message:\n<cross-session-message from="x">Measured on the import tool: startup 410 ms before, 260 ms after.</cross-session-message>\nwhat did it change?'), say('Its startup went from 410 to 260 ms, as that session measured.')]);
+      const plain = ['It saves the file to docs/notes.md.', 'I used a smaller font for the footer.', 'The cheaper option is the monthly plan.', 'It is faster to read as a list.', 'I grouped them into one review, to save tokens.', 'I saved a memory note that points to the plan.', 'Next, the import step speeds up the copy, which is slow.']
+        .map(a => listed('gain-measured', [ask, edit, say(a)]));
+      report(relayed === false && plain.every(v => v === false), 'gain-measured: figures from a message the turn received meet it; plain wording ("saves the file", "a smaller font", "the cheaper option", "faster to read", "to save tokens", "saved a memory", a plan) is never listed', JSON.stringify({ relayed, plain })); }
     // (a project without the library or the skill has no script to run: the test runs where one ships. Lesson (the trial):
     // sample projects have no library/ folder, and the copy crashed their v2 self-test)
     const shipped = ['library/skills/notes-vault/scripts/vault.mjs', 'skills/notes-vault/scripts/vault.mjs'].map(f => new URL(`../../../${f}`, import.meta.url)).find(u => fs.existsSync(u));

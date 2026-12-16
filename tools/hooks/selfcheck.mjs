@@ -7177,7 +7177,8 @@ if (mineB()) {
     'marketing-sourced': 'Fuente: el informe anual.', 'user-research-counted': '7 de 12 personas lo pidieron.', 'correspondence-draft-saved': 'No se ha enviado nada.',
     'dependency-gates-compared': 'Antes/después: las pruebas pasan igual.', 'continuity-checked': 'Continuidad: Bram sigue siendo diestro.',
     'parallel': 'Pasé las pruebas completas sobre el resultado combinado.', 'install-vetted': 'Evaluado: marked - legítimo según npm y GitHub - gratis, licencia MIT - mantenido.',
-    'finished-summary': '## Terminado\n- docs/x.md', 'redo-changes': 'Qué cambió: el total ahora cuenta las devoluciones.'
+    'finished-summary': '## Terminado\n- docs/x.md', 'redo-changes': 'Qué cambió: el total ahora cuenta las devoluciones.',
+    'gain-measured': 'El arranque pasó de 410 a 260 ms (misma máquina, 5 pasadas).'
   };
   const sample = q => ES[q.tag] || (/root cause/.test(JSON.stringify(q.require)) ? ES['root cause'] : /not legal advice/.test(JSON.stringify(q.require)) ? ES['not legal advice'] : /^parallel-/.test(q.tag) ? ES.parallel : null);
   // (a branch met by a cited file read this turn, "answerCites", keeps that condition: a bare answer cites nothing)
@@ -7198,6 +7199,7 @@ if (mineB()) {
     'a11y-checked': 'Accesibilidad: revisé el teclado y el contraste de cada pantalla.',
     'install-vetted': 'Evaluado: pillow 11 (BSD), legítimo según PyPI y su repositorio, mantenido.',
     'correspondence-draft-saved': 'El borrador está guardado en outputs/drafts/ y queda sin enviar hasta que lo revises.',
+    'gain-measured': 'Antes tardaba 900 ms; después del cambio, 310 ms en la misma máquina.',
   };
   const wordList = p => [...String(p || '').matchAll(/\(([^()]+)\)/g)].some(m => m[1].split('|').filter(a => /^[a-z][a-z ]*[a-z]$/i.test(a)).length >= 4);
   for (const q of shipped) {

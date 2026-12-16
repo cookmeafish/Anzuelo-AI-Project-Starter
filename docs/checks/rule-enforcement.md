@@ -95,6 +95,7 @@ a file a trigger watches (once per trigger and turn).
 | notes-vault (library) | a note changed while the notes-vault skill was used: the link check ran, and every note a changed note newly links to links back | added | vault-links-checked, vault-backlinks |
 | package-release (library) | The skill was used and a version file or changelog changed: a package dry run ran this turn | added | package-dry-run |
 | routines (library) | docs/routines.md changed | added | routines-checked |
+| measured-gains (library, off until enabled) | the answer claims a speed-up or saving: before and after figures traced to the turn, or a run or message it came from | added | gain-measured |
 | web-app-patterns (library) | client code (.tsx, .jsx, .vue, .svelte, src/) changed while following the skill | added | client-verified |
 | worth-it (rule 16) | A pack, skill or dependency added | existing | worth-it |
 | data-change (app pack) | A migration, schema or data format file changed | added | data-change-trigger |

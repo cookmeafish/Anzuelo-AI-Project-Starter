@@ -57,17 +57,17 @@
    data (2026-10-28: one display was "fixed" six times, each tested only on the moment shown). "Always / never /
    remember / from now on / update the project", or praise to repeat, goes through **project-rule**: the principle,
    why and the date as a rule here, a `docs/checks/user-requirements.md` row, a checkable "Done when" line or a test
-   (or "hook: N/A <reason>"), a memory note, a test, the audit. Harden what would have surprised the user the same
-   way, unasked. A requirement with no check gets one now: never end by offering to add checks, runbooks, tests or
-   skills.
+   (or "hook: N/A <reason>"), a memory note, a test, the audit. Harden what would have surprised the user likewise,
+   unasked. A requirement with no check gets one now: never end by offering to add checks, runbooks, tests or skills.
 4. **Accuracy over confidence.** Never invent facts, sources, numbers, quotes, file contents or results. Verify before
    claiming anything works or is true; say plainly what was not verified; label uncertainty. Facts (web or project
    files) go through **research**: independent sources, paid and biased ones screened out, and a "did I make that up?"
    check tracing every fact to something read this turn. A proof runs in the user's real setup (the active mode's
    language and data, their provider), never the developer's defaults, and its output is judged as the user would get
-   it (language, length, tone), not only counted as passing (2026-11-15). A fix goes through **debug**: root cause,
-   the source fixed (not the one case shown), proven by a test that failed before and passes after (2026-12-08). A
-   cheaper or local model's output (code, facts, flags) is checked by the strongest model before use, never by itself.
+   it (language, length, tone), not only counted as passing (2026-11-15). A speed-up, a saving or a new default is
+   kept only on figures measured there before and after. A fix goes through **debug**: root cause, the source fixed
+   (not the one case shown), proven by a test that failed before and passes after (2026-12-08). A cheaper or local
+   model's output (code, facts, flags) is checked by the strongest model before use, never by itself.
 5. **Questions get answers, not edits.** Change files only when asked. Protected files (`protectedOriginals`) are
    never changed. Versioned files (`noOverwrite`) get a new version instead of an overwrite.
 6. **No outward actions without an explicit OK in this conversation:** sending or posting messages, emails or

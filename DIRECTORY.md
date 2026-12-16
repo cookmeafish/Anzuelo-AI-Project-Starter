@@ -79,6 +79,7 @@ others are the skill side of a runbook in §1. What each does and when: its SKIL
 | manuscript (library) | [manuscript/SKILL.md](library/skills/manuscript/SKILL.md) |
 | marketing (library) | [marketing/SKILL.md](library/skills/marketing/SKILL.md), [marketing/SOURCE.md](library/skills/marketing/SOURCE.md), [marketing/references.md](library/skills/marketing/references.md) |
 | mcp-builder (library) | [mcp-builder/SKILL.md](library/skills/mcp-builder/SKILL.md), [mcp-builder/SOURCE.md](library/skills/mcp-builder/SOURCE.md), [mcp-builder/references.md](library/skills/mcp-builder/references.md) |
+| measured-gains (library) | [measured-gains/SKILL.md](library/skills/measured-gains/SKILL.md) |
 | ml-experiments (library) | [ml-experiments/SKILL.md](library/skills/ml-experiments/SKILL.md), [ml-experiments/references.md](library/skills/ml-experiments/references.md) |
 | mobile-app (library) | [mobile-app/SKILL.md](library/skills/mobile-app/SKILL.md), [mobile-app/references.md](library/skills/mobile-app/references.md) |
 | notes-vault (library) | [notes-vault/SKILL.md](library/skills/notes-vault/SKILL.md) |

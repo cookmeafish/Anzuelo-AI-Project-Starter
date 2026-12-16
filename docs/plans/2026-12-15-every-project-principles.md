@@ -63,18 +63,22 @@ tools/hooks/v2/selftest.mjs.
 
 ### Task 3: speed-ups are kept only on a measured result (principle 14)
 **Files:** AGENTS.md (rule 4), engine-checks.json (one row), tools/hooks/v2/selftest.mjs.
-- [ ] Rule 4 gains: a change made to be faster, cheaper or smaller is kept only on a measurement before and after, in
+- [x] Rule 4 gains: a change made to be faster, cheaper or smaller is kept only on a measurement before and after, in
       the user's real setup, with the numbers in the answer; a default (a model, a setting, a tool) changes only on a
       measured better result.
-- [ ] One check row: an answer that claims a gain ("faster", "x% less", "saves") with no before and after figures read
+- [x] One check row: an answer that claims a gain ("faster", "x% less", "saves") with no before and after figures read
       this turn is listed (answerMatches plus the existing number-source check, no new evaluator). "Read this turn"
       includes figures in a message or report the turn received: a relayed measured result is sourced (review
       2026-12-15).
-- [ ] v2 tests: a claim with no figures is listed; with before and after figures from a run this turn it passes; with
+- [x] v2 tests: a claim with no figures is listed; with before and after figures from a run this turn it passes; with
       figures from a received message it passes; plain uses with no gain claimed are not listed ("saves the file",
       "a smaller font", "the cheaper option", "it is faster to read").
-- [ ] Before it is on: measure its false-alarm rate on a sample of real past answers (counts only, nothing private
+- [x] Before it is on: measure its false-alarm rate on a sample of real past answers (counts only, nothing private
       kept). Noisy: ship it as an optional check, off until the user turns it on (rule 18).
+      (2026-12-16: a read-only replay over about 1,900 real requests listed 20 with 8 false alarms; tightened on that
+      same sample, 12 listed with 0 false. Shipped off, as the measured-gains library skill with its check
+      gain-measured, offered at setup and upgrade; the engine has no switch for an engine check that is off, and the
+      end check is at its size cap. Decided with oversight.)
 
 ### Task 4: records and release
 - [ ] user-requirements rows (dated 2026-12-15, generic wording), rule-enforcement rows, the starter changelog line.
