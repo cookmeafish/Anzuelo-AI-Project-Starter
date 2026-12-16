@@ -634,6 +634,12 @@ oversight (commit, open count, next batch).
 - (2026-12-16, oversight) After the first release with the runbook menu (Task 3 step b, plan engine-v2-only) reaches
   projects: run `node tools/starter/routing-replay.mjs --watch <watch file>` on sessions after that upgrade; if the
   real opened-share is below today's (30% recent, 53% older history), revert (b).
+- (2026-12-16, oversight) Watch: the prompt hook measures 72-73 ms over a bare node start against an absolute limit of
+  75 (chains on 92ad29aff and 1db81d643): a thin margin, whatever the warm-up. Look for load-time cost before it fails.
+- (2026-12-16, oversight) The chain's fast-set warm-up (tried in 1db81d643, reverted in c54c1a7b6): the next time a
+  pair runs for another reason, run it with the fast warm-up (two-chains now keeps chain B's speed lines). Adopt it if
+  the mean of A and B on each speed test is within 2 ms of 92ad29aff (prompt 72, pretool 61) and the prompt keeps at
+  least the baseline's worst-sample margin under its absolute limit.
 0. Run the trial on 0793661, then push when the user names main. Open close calls: the zorbel-tune test shape and
    the gaming-heavy media-group list in skills/research/scripts/claims.mjs.
 1. Push this batch, then run round v21 to confirm v20's highs are gone. Then run an obedience round.

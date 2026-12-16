@@ -41,7 +41,7 @@ pool() { if ! command -v powershell.exe > /dev/null 2>&1; then echo "$(date +%H:
 # (no leaks: chain B's copy goes on any exit, passed, failed or stopped; only the newest 3 frozen copies stay)
 # (chain B's full sweep output, last self-check log and any capture files go to the logs before its copy is removed, on
 # any exit, a stopped one too: removing the copy took them, and a chain B regression could not be explained. 2026-12-09)
-keepB() { B="$HOME/.anzuelo-frozen/rel-$KEY-r2/.cache"; [ -d "$B" ] && mkdir -p "$L/chainB-$KEY-cache" && cp -p "$B"/engine-cache-reused.*.txt "$B"/selfcheck-last.txt "$L/chainB-$KEY-cache/" 2>/dev/null; return 0; }
+keepB() { B="$HOME/.anzuelo-frozen/rel-$KEY-r2/.cache"; [ -d "$B" ] && mkdir -p "$L/chainB-$KEY-cache" && cp -p "$B"/engine-cache-reused.*.txt "$B"/selfcheck-last.txt "$B"/chainB-selftest.mjs.txt "$L/chainB-$KEY-cache/" 2>/dev/null; return 0; }
 trap 'keepB; git -C "$REPO" worktree remove --force "$HOME/.anzuelo-frozen/rel-$KEY-r2" 2>/dev/null; git -C "$REPO" worktree prune; rm -rf "$TT"' EXIT
 for old in $(ls -dt "$HOME"/.anzuelo-frozen/rel-* 2>/dev/null | tail -n +4); do git -C "$REPO" worktree remove --force "$old" 2>/dev/null || rm -rf "$old"; done; git -C "$REPO" worktree prune
 # (the logs too: the newest 3 runs, an older failed one for 14 days. Plan no-leaks, Task 5)
@@ -63,6 +63,8 @@ if ! grep -q '^CHAIN PASS' "$L/chain-$KEY.log"; then echo "chain A failed: chain
 git -C "$REPO" worktree add -q --detach "$HOME/.anzuelo-frozen/rel-$KEY-r2" "$SHA" 2>> "$OUT"
 cd "$HOME/.anzuelo-frozen/rel-$KEY-r2" && node tools/hooks/wire.mjs > /dev/null 2>&1; mkdir -p .cache
 fail=0; for step in tools/hooks/v2/selftest.mjs tools/hooks/selfcheck.mjs tools/starter/real-turns/run.mjs tools/trial.mjs tools/audit.mjs; do [ -f "$TEMP/anzuelo-tests/STOP" ] && [ "$TEMP/anzuelo-tests/STOP" -nt "$OUT" ] && { echo "chain B stopped (stop-tests)" >> "$OUT"; fail=1; break; }; node "$PWD/$step" > ".cache/chainB-$(basename $step).txt" 2>&1 || { fail=1; echo "chain B FAIL $step" >> "$OUT"; cp ".cache/chainB-$(basename $step).txt" "$L/chainB-$KEY-$(basename $step).txt"; grep -m5 '^FAIL' ".cache/chainB-$(basename $step).txt" >> "$OUT"; }; done
+# (chain B's hook times too, so a speed verdict has two samples, not one. Oversight, 2026-12-16)
+grep -hE '^speed' .cache/chainB-selftest.mjs.txt 2>/dev/null | sed 's/^/chain B /' >> "$OUT"
 echo "chain B done (fail=$fail)" >> "$OUT"
 # (both chains together against the snapshot chain A took before it began; nothing else may run beside them: a suite
 # run alongside once left its test folders and failed this check, 2026-11-14)
