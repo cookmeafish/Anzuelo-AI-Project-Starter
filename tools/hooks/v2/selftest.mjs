@@ -314,11 +314,25 @@ report(r.book?.name === 'export' && /^Runbook: open docs\/playbooks\/export\.md/
   const { loadTurn } = await import('./lib.mjs');
   onPrompt({ session_id: 'notice', prompt: 'can you add a CSV export for the orders page' });
   const out = onPrompt({ session_id: 'notice', prompt: '<task-notification>\n<task-id>b1</task-id>\n<status>completed</status>\n</task-notification>' });
-  report(out === null && loadTurn('notice').runbook === 'docs/playbooks/export.md', 'start: a background-job notice mid-turn adds no reminder and keeps the runbook the turn was routed to', [out, loadTurn('notice').runbook]);
+  // (and in a session with no routed turn, in a project with a DIRECTORY.md, where a request would be told to pick a
+  // runbook: a notice is never a request)
+  const dmd = path.join(dir, 'DIRECTORY.md'), dmdWas = fs.existsSync(dmd); if (!dmdWas) fs.writeFileSync(dmd, '# Directory\n');
+  const lone = onPrompt({ session_id: 'notice-lone', prompt: '<task-notification>\n<task-id>b2</task-id>\n<status>completed</status>\n</task-notification>' });
+  if (!dmdWas) fs.rmSync(dmd, { force: true });
+  report(out === null && lone === null && loadTurn('notice').runbook === 'docs/playbooks/export.md', 'start: notification-not-prompt: a background-job notice adds no reminder, mid-turn (the turn keeps its runbook) or alone', [out, lone, loadTurn('notice').runbook]);
   const back = onPrompt({ session_id: 'notice', prompt: 'Another Claude session sent a message:\n<agent-message from="a1">\n[Subagent hand-back] The text below is the final report of a subagent.\n  Rule requests: none. The csv export review is written.\n</agent-message>' });
   report(back === null && loadTurn('notice').runbook === 'docs/playbooks/export.md', 'start: a helper\'s report back is not a request: no reminder, and the turn keeps its runbook', [back, loadTurn('notice').runbook]);
   const resumed = onPrompt({ session_id: 'notice', prompt: 'This session is being continued from a previous conversation that ran out of context. Build me a cleaning rota for the flat.' });
-  report(resumed === null && loadTurn('notice').runbook === 'docs/playbooks/export.md', 'start: the summary that resumes a session after its context ran out gets no reminder, and the turn keeps its runbook', [resumed, loadTurn('notice').runbook]);
+  report(resumed === null && loadTurn('notice').runbook === 'docs/playbooks/export.md', 'start: compaction-summary: the summary that resumes a session after its context ran out gets no reminder, and the turn keeps its runbook', [resumed, loadTurn('notice').runbook]);
+  // (REQ: event-hint: a check that makes a runbook mandatory when something happens ("forces", with a "hint" on the
+  // request's words) says so at the request, so the work follows it from the start; a question about it does not)
+  { const rq = path.join(dir, 'tools/hooks/requirements.json'), pb = path.join(dir, 'docs/playbooks/zz-invoices.md'), was = fs.existsSync(rq) ? fs.readFileSync(rq, 'utf8') : null;
+    try { fs.mkdirSync(path.dirname(rq), { recursive: true }); fs.writeFileSync(rq, JSON.stringify({ requirements: [{ tag: 'zz-invoice-hint', forces: 'zz-invoices', hint: '\\binvoices?\\b', when: { filesChanged: ['invoices/**'] }, require: { playbookUsed: 'zz-invoices' }, message: 'An invoice changed: follow the invoice runbook.' }] }));
+      fs.writeFileSync(pb, '# Playbook: invoices\n\n## Steps\n1. Check the totals.\n\n## Done when\n1. The totals add up.\n');
+      const say1 = onPrompt({ session_id: 'hint1', prompt: 'add the march invoices to the ledger' }), say2 = onPrompt({ session_id: 'hint2', prompt: 'what is an invoice?' });
+      const t1 = JSON.stringify(say1 || ''), t2 = JSON.stringify(say2 || '');
+      report(/Must follow: zz-invoices \(the request mentions \\"invoices\\"\)/.test(t1) && !/zz-invoices/.test(t2), 'start: event-hint: a request that will set off a check making a runbook mandatory is told to follow it from the start; a question about it is not', JSON.stringify({ t1: t1.slice(0, 300), t2: t2.slice(0, 200) }));
+    } finally { if (was === null) fs.rmSync(rq, { force: true }); else fs.writeFileSync(rq, was); fs.rmSync(pb, { force: true }); } }
   { // (REQ: prompt-digest: a session whose start gave no rules hears a one-line digest once; one whose start gave them, a
     // second prompt, or a prompt with no reminder hears none; with no session id, every reminder carries it)
     const tx = path.join(dir, '.cache/digest-tx.jsonl'); put('.cache/digest-tx.jsonl', '{}\n');
@@ -560,7 +574,7 @@ report(reminder('tidy the desk drawer tonight').text === '', 'start: a request n
   const later = reminder('Review the shop sessions every hour. If one went quiet, see what drove it and tell me.');
   report(/^Skill: open skills\/figures\/SKILL\.md and follow it\.$/m.test(alone.text) && !alone.book && beside.book?.name === 'export' && !/Skill:/.test(beside.text)
     && !/Skill:/.test(word.text) && !/Skill:/.test(later.text) && !/skills\/mirror/.test(alone.text) && !/Skill:/.test(reminder('what time is it').text),
-    'start: with no runbook routed, a skill whose trigger phrase of two or more words fits the first sentence is named; beside a runbook, on one word, later in the request, or a generated skill, not', [alone.text, beside.text, word.text, later.text]);
+    'start: skill-read: with no runbook routed, a skill whose trigger phrase of two or more words fits the first sentence is named; beside a runbook, on one word, later in the request, or a generated skill, not', [alone.text, beside.text, word.text, later.text]);
   fs.rmSync(path.join(dir, 'skills/figures'), { recursive: true }); fs.rmSync(path.join(dir, 'skills/mirror'), { recursive: true });
 }
 put('DIRECTORY.md', '# Directory\n'); put('skills/learn-from-upset/SKILL.md', '# Learn from upset\n');
@@ -776,7 +790,7 @@ report(missing(turn, acts(good)).length === 0, 'end: a turn that met every check
     'end: after a check on the draft, the real stop does not send the verify list back again; the draft check shows it', { real, preview: preview?.reason });
 }
 const noRead = missing(turn, acts([user('add a csv export'), edit, call('Bash', { command: 'npm test' }), log, say('How it was checked: tests.')]));
-report(noRead.length === 1 && /Open docs\/playbooks\/export\.md/.test(noRead[0]), 'end: work done without opening the runbook is named', noRead);
+report(noRead.length === 1 && /Open docs\/playbooks\/export\.md/.test(noRead[0]), 'end: runbook-read: work done without opening the runbook is named', noRead);
 const failed = missing(turn, acts([user('add a csv export'), read, edit, call('Bash', { command: 'npm test' }, 'Tests: 1 failed', true), log, say('How it was checked: tests.')]));
 report(failed.length === 1 && /item 1: The tests pass/.test(failed[0]), 'end: tests that ran and failed do not count as run', failed);
 const noLog = missing(turn, acts([user('add a csv export'), read, edit, call('Bash', { command: 'pytest -q' }), say('Shipped.')]));
@@ -3277,7 +3291,7 @@ if (STARTER_REPO) { // (the starter's own text; a project may have no AGENTS.md)
   const early = good.slice(0, -1), answer = 'Done. How it was checked: npm test, 4 pass.';
   onPrompt({ session_id: 'lastmsg1', prompt: 'add a csv export' }); onPrompt({ session_id: 'lastmsg2', prompt: 'add a csv export' });
   const without = onStop({ transcript_path: transcript(early), session_id: 'lastmsg1' }), handed = onStop({ transcript_path: transcript(early), session_id: 'lastmsg2', last_assistant_message: answer });
-  report(/item 3/.test(without?.reason || '') && !/item 3/.test(handed?.reason || ''), 'end: the final answer the host hands over meets an answer item the transcript does not hold yet', [without?.reason, handed?.reason]);
+  report(/item 3/.test(without?.reason || '') && !/item 3/.test(handed?.reason || ''), 'end: final-answer-source: the final answer the host hands over meets an answer item the transcript does not hold yet', [without?.reason, handed?.reason]);
 }
 
 // end: in the starter itself the starter's changelog meets a docs/CHANGELOG.md item (that file is the template)
@@ -3634,6 +3648,23 @@ const { noteGaps } = await import('./lib.mjs');
     const o = spawnSync(process.execPath, ['--preserve-symlinks', '--preserve-symlinks-main', path.join(D, '.anzuelo/engine/tools/packs.mjs'), 'install', 'knowledge'], { cwd: D, encoding: 'utf8', timeout: 120000 });
     const made = ['inbox', 'outputs', 'sources', 'docs/knowledge'].filter(d => fs.existsSync(path.join(D, d))), got = /added\s+docs\/playbooks\/ingest\.md/.test(o.stdout || '');
     report(o.status === 0 && !made.length && got && /later\s+inbox\/README\.md/.test(o.stdout || ''), 'packs: in the .anzuelo layout a pack makes no empty content folders (made on first use); its runbooks still arrive', JSON.stringify({ status: o.status, made, got, out: (o.stdout || o.stderr || '').slice(0, 160) })); } finally { fs.rmSync(D, { recursive: true, force: true }); } }
+  // (REQ: agent-neutral: an agent without hooks uses begin, then check --answer-file. In a copy of the tracked files,
+  // with no host session: begin names the runbook, check holds an answer the work does not meet (exit 1, its "Not
+  // done yet" list, no host named) and passes the finished one (exit 0))
+  if (STARTER_REPO) { const c = testDir('anzuelo-v2-neutral-'), env = { ...process.env, STARTER_ENGINE: 'v2', ANZUELO_ROOT: '', STARTER_MEMORY_DIR: path.join(c, '.memtest') }; delete env.CLAUDE_CODE_SESSION_ID; delete env.CLAUDECODE;
+    try { for (const f of spawnSync('git', ['ls-files'], { cwd: root, encoding: 'utf8' }).stdout.split('\n').filter(Boolean)) { const s = path.join(root, f); if (!fs.existsSync(s)) continue; fs.mkdirSync(path.dirname(path.join(c, f)), { recursive: true }); fs.copyFileSync(s, path.join(c, f)); }
+      const node = (...a) => spawnSync(process.execPath, [path.join(c, 'tools/hooks/hooks.mjs'), ...a], { cwd: c, encoding: 'utf8', env, timeout: 120000 }), w = (f, s) => { fs.mkdirSync(path.dirname(path.join(c, f)), { recursive: true }); fs.writeFileSync(path.join(c, f), s); };
+      const b = node('begin', 'make a plan for the csv export');
+      w('docs/plans/2026-10-17-export.md', '# Export: plan'); w('.cache/answer.md', 'Playbook: plan.md. Here it is.');
+      const c1 = node('check', '--answer-file', path.join(c, '.cache/answer.md'));
+      node('run', 'cat docs/playbooks/plan.md');
+      w('docs/plans/2026-10-17-export.md', '# Export: plan\n\n**Goal:** a csv export of the orders.\n**Approach:** one script that writes the file.\n**Spec:** the request itself.\n\n## Constraints for every task\n- Keep the export under src/.\n\n## Watch for\n- none found\n\n### Task 1: Write the export\n**Files:** src/export.mjs\n- [ ] Write the export, then run `node --test` and see it pass.\n');
+      node('run', 'node skills/plan/scripts/plan-tasks.mjs check docs/plans/2026-10-17-export.md');
+      w('.cache/answer.md', 'Saved the plan in docs/plans/2026-10-17-export.md.\n\n## Finished\n- Done. Files: docs/plans/2026-10-17-export.md\n');
+      const c2 = node('check', '--answer-file', path.join(c, '.cache/answer.md'));
+      report(/open docs\/playbooks\/plan\.md and follow it/.test(b.stdout) && c1.status === 1 && /CHECK: Not done yet:\n- /.test(c1.stdout) && !/Claude/.test(c1.stdout) && c2.status === 0 && !/Not done yet/.test(c2.stdout),
+        'begin: agent-neutral: without hooks, begin names the runbook, check holds an answer the work does not meet and passes the finished one', `begin: ${b.stdout.slice(0, 160)} | c1: ${c1.status} ${c1.stdout.slice(0, 240)} | c2: ${c2.status} ${c2.stdout.slice(0, 240)}`);
+    } finally { fs.rmSync(c, { recursive: true, force: true }); } }
   // (`hooks.mjs begin` records a live run (state/last-session.json) as a session start does, so a project installed
   // mid-session or set up in a helper can pass its setup check. A project's first .anzuelo install, 2026-11-25)
   if (STARTER_REPO) { const lsF = path.join(root, 'tools/hooks/state/last-session.json'), lsWas = fs.existsSync(lsF) ? fs.readFileSync(lsF, 'utf8') : null;
@@ -4722,7 +4753,7 @@ report(!printed.length && logged.length === 2 && /Runbook: open docs\/playbooks\
     fs.writeFileSync(path.join(c, '.starter-dev'), 'dev copy\n'); const dev = resume(true); fs.rmSync(path.join(c, '.starter-dev'));
     report(/Edit\/Write only; never sed, heredoc or shell redirection/.test(dev) && !/never sed, heredoc/.test(done), 'session: the starter\'s development copy is told at session start to change files with Edit/Write only; a project is not', [dev.slice(-200), done.slice(-120)]);
     fs.rmSync(c, { recursive: true, force: true });
-    report(!/RESUMED|INTERRUPTED/.test(done) && /RESUMED|INTERRUPTED/.test(open), 'session: a resume after a turn that ended says nothing about an interruption; after one that never ended it does', [done.slice(-160), open.slice(-160)]);
+    report(!/RESUMED|INTERRUPTED/.test(done) && /RESUMED|INTERRUPTED/.test(open), 'session: interrupted-work: a resume after a turn that ended says nothing about an interruption; after one that never ended it does', [done.slice(-160), open.slice(-160)]);
   }
   // (the CLI keeps every command's exit and output while it moves out of hooks-main.mjs (plan engine-v2-only, 1c-CLI):
   // each runs in a bare engine copy, output normalized (the copy's path, times, "N ms"), against a golden captured before
@@ -4982,13 +5013,23 @@ report(!printed.length && logged.length === 2 && /Runbook: open docs\/playbooks\
     const p1 = hook('prompt'), s1 = hook('stop'), s2 = hook('stop', { session_id: 'crashother', stop_hook_active: true });
     fs.rmSync(c, { recursive: true, force: true });
     report(/CRASHED/.test(p1) && /additionalContext/.test(p1) && s1 === '' && s2 === '',
-      'crash: a v2 hook that cannot load tells the agent once per session; a Stop already held lets the session end', [p1.slice(0, 120), s1.slice(0, 80), s2.slice(0, 80)]);
+      'crash: crash-visible: a v2 hook that cannot load tells the agent once per session; a Stop already held lets the session end', [p1.slice(0, 120), s1.slice(0, 80), s2.slice(0, 80)]);
     const c2 = testDir('anzuelo-v2-crash-');
     fs.mkdirSync(path.join(c2, 'tools/hooks'), { recursive: true });
     for (const f of HOOK_FILES) fixtureCopy(repo, f, path.join(c2, 'tools/hooks', f));
     const st = (spawnSync(process.execPath, [path.join(c2, 'tools/hooks/hooks.mjs'), 'stop'], { cwd: c2, encoding: 'utf8', input: JSON.stringify({ session_id: 'crashstop' }), env: { ...process.env, STARTER_ENGINE: 'v2' } }).stdout || '');
     fs.rmSync(c2, { recursive: true, force: true });
     report(/"decision":"block"/.test(st) && /CRASHED/.test(st), 'crash: a v2 Stop hook that cannot load blocks once with the error', st.slice(0, 160));
+    // (REQ: twin-sync: at a Stop, CLAUDE.md and AGENTS.md that both carry the twin note are made identical, the newer
+    // winning, before the end check; a pair without the note is left alone. A whole copy of the hook files, so v2 loads)
+    { const c3 = testDir('anzuelo-v2-twin-'), w = (f, s) => fs.writeFileSync(path.join(c3, f), s), r = f => fs.readFileSync(path.join(c3, f), 'utf8');
+      fs.cpSync(path.join(repo, 'tools/hooks'), path.join(c3, 'tools/hooks'), { recursive: true, filter: f => !/[\\/](state|\.cache)$/.test(f) });
+      const stop = () => spawnSync(process.execPath, [path.join(c3, 'tools/hooks/hooks.mjs'), 'stop'], { cwd: c3, encoding: 'utf8', timeout: 120000, input: JSON.stringify({ session_id: '' }), env: { ...process.env, STARTER_ENGINE: 'v2', ANZUELO_ROOT: '' } });
+      const note = '> These two files are twins: keep the two identical.\n';
+      w('CLAUDE.md', `${note}# Rules\nold\n`); Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 20); w('AGENTS.md', `${note}# Rules\nnew\n`); stop(); const synced = r('CLAUDE.md') === r('AGENTS.md') && r('CLAUDE.md').includes('new');
+      w('CLAUDE.md', '# Mine\nold\n'); Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 20); w('AGENTS.md', '# Theirs\nnew\n'); stop(); const left = r('CLAUDE.md') === '# Mine\nold\n';
+      fs.rmSync(c3, { recursive: true, force: true });
+      report(synced && left, 'stop: twin-sync: CLAUDE.md and AGENTS.md with the twin note are made identical at a Stop, the newer winning; a pair without the note is left alone', JSON.stringify({ synced, left })); }
     // (REQ: engine-parity. Every kind of line the old engine showed has a v2 entry: shown (by a function that exists),
     // dropped with a reason, or open. Lesson (the user): a move to v2 lost the end-of-turn lines and nobody saw it)
     {

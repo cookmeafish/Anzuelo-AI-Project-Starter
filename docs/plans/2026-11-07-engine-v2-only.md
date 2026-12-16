@@ -197,6 +197,18 @@ Measured 2026-11-07 on HEAD (corrections to the draft are marked):
         (2026-12-16: A done, 6 guard tests, each failing with its refusal taken out. unresolved-carryover ported, not
         retired: user-requirements row 3 names it; the steps a capped turn left come back once at the next working turn,
         inside its 3 blocks (oversight's design). Left: D.)
+        (2026-12-16, D split by area, 48 tags. Each tag first gets a verdict: v2 already does it (name the test that
+        bites), port it, or retire it with a recorded decision. Then tests, both bites, one commit per batch:
+        D1 turns and events: agent-neutral, compaction-summary, crash-visible, twin-sync, notification-not-prompt,
+        final-answer-source, interrupted-work, event-hint.
+        D2 runbooks and skills: runbook-read, runbook-complete, skill-read, skill-complete, skill-valid, skill-harden,
+        skill-reuse, skill-prune, playbook-format, directory-current, pack-purity, check-proven, check-sampled.
+        D3 setup and autonomy: autonomy-decide, autonomy-hint, autonomy-recorded, grant-decided, setup-complete,
+        setup-gate, setup-interview, fit-checklist, self-install, engine-change, instructions-run, friction-suspend,
+        rule-memory.
+        D4 end check and the rest: answer-resent, count-honored, plan-open, research-verified, review-excuse, root-tidy,
+        status-handoff, subagent-brief, watcher-left, gitignore-ready, gui-flows, gui-review-report, gui-warnings,
+        vault-backlinks.)
   - [ ] 1d-4 The old suite under 5 minutes (measure first: which scenarios cost the most).
 - [ ] 1e Delete hooks.mjs, the shadow, the switch, v1 docs and trial paths; update the 29 docs' paths. The upgrade
       removes files the starter no longer ships, after a backup.
