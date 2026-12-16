@@ -10156,7 +10156,7 @@ function releasedStopSameRun(dir, tpNow, mkTurn) {
   } finally { fs.rmSync(rel, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); }
 }
 // (whether the Stop limits were judged with the machine to itself, for the proof: see writeProof's speed)
-let STOP_JUDGED = false;
+let STOP_JUDGED = false, STOP_MS = null;
 if (!TAGS && !HELPER && !REUSE) {
   const dir = copyProject();
   try {
@@ -10219,6 +10219,7 @@ if (!TAGS && !HELPER && !REUSE) {
     if (v && (v.total > budget || process.env.STARTER_STOP_COMPARE)) { same = releasedStopSameRun(dir, tp, mkTurn); console.log(`stop vs release (old engine): ${same ? JSON.stringify(same) : 'no released copy here'}`);
       if (same) report(!same.slower, 'stop-budget: the old engine\'s Stop is no more than 15% slower than the released one timed in the same run, interleaved (fastest and median)', JSON.stringify(same)); }
     STOP_JUDGED = !!v && (v.total <= budget || (!!same && !same.slower)) && v2best <= budget;
+    if (STOP_JUDGED && !others) STOP_MS = v2best; // (kept in the proof beside prompt and pretool: a baseline from a real release run. Oversight, 2026-12-16)
     { const R = [480, 490, 500, 505, 510, 515, 520, 530, 540]; report(sameRunSlower(R, R.map(x => x * 1.3)) && !sameRunSlower(R, R) && !sameRunSlower(R, [...R.slice(0, 8), 2000]),
       'stop-budget: the same-run rule flags 30% slower at both the fastest and the median; equal timings, or one slow sample, are not', ''); }
     // and the verdict names the slowest checks when the budget is missed
@@ -10301,6 +10302,6 @@ if (WHOLE_RUN) try { fs.writeFileSync(LAST, JSON.stringify({ pid: process.pid, a
 // (the time limits proven: this run's Stop timing, and the v2 self-test's release run on the same commit, SPEED_RECORD)
 const TIME_PROOF = (() => { let r = null; try { r = JSON.parse(fs.readFileSync(path.join(ROOT, SPEED_RECORD), 'utf8')); } catch { } const v2ok = !!TESTED0 && r?.commit === TESTED0 && r?.judged === true;
   // (with the hooks' times from that judged run, so the next release is compared with this one: selftest-cache.mjs slowerThan)
-  return { stop: STOP_JUDGED, v2: v2ok, ...(v2ok && r?.times ? { times: r.times } : {}) }; })();
+  return { stop: STOP_JUDGED, v2: v2ok, ...(v2ok && r?.times ? { times: { ...r.times, ...(STOP_MS !== null ? { stop: STOP_MS } : {}) } } : {}) }; })();
 if (IS_STARTER && WHOLE_RUN && !fail) try { if (writeProof(ROOT, proofHash(B, CORE_SKILLS), pass, TESTED0, TIME_PROOF)) console.log(`proof: ${PROOF_FILE} now names this engine (${pass} tests passed${TESTED0 ? `, commit ${TESTED0.slice(0, 7)}` : ''}; time limits ${TIME_PROOF.stop && TIME_PROOF.v2 ? 'judged' : `NOT judged (${['stop', 'v2'].filter(k => !TIME_PROOF[k]).join(', ')}): a push of this commit will be refused`})`); } catch (e) { console.log(`proof: ${PROOF_FILE} could not be written (${e.message})`); }
 process.exit(fail ? 1 : 0);
