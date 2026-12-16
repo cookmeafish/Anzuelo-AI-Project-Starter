@@ -1,6 +1,6 @@
 # Quiet engine: a reminder before the work, one check after it, and only safety in between
 
-status: in progress
+status: done - superseded by [[2026-11-05-engine-v2]] and [[2026-11-07-engine-v2-only]]: this stage shipped in 52c348047 (in main), and the engine that replaced it ships with every release since (plan triage, oversight, 2026-12-16)
 
 The user's model of the engine: one hook reminds the agent what to do when a request arrives, one hook checks the work
 when the agent finishes. Everything else the engine did during the work (notices on tool calls, refusals for style or
@@ -55,4 +55,6 @@ added. So friction grew with every version and the loop never saw it.
   each round counts interruptions on real sessions, and any non-safety one is a finding.
 - [x] Project upgrades are batched (at most once a day, or for a real fix). The runbook usage file goes in v2, which drops it: no v1 change for it.
 ### Task 6: ship
-- [ ] Full chain, commit (never push), upgrade both projects, measure again on their next sessions.
+- [x] Full chain, commit (never push), upgrade both projects, measure again on their next sessions.
+      (Superseded, 2026-12-16 triage: committed as 52c348047, now in main; the projects moved on to engine v2, whose
+      own plans measured them, so this stage's measurement was never taken on its own.)

@@ -1,5 +1,5 @@
 ---
-status: active
+status: done - every step committed and in main (417d0c11f, 58da2fd67); plan triage, oversight, 2026-12-16
 ---
 # Only the simple engine: reminder, quiet work, a check that makes sure
 
@@ -43,4 +43,6 @@ the "Done when" lists, and asked for the three reported gaps fixed.
       item asks for the template every project gets, while the starter's own changelog is
       `tools/starter/STARTER-CHANGELOG.md` (seen live 2026-11-07, blocked twice after the change). The starter's
       changelog counts for that item in the starter.
-- [ ] 4. Chain, proof, commit; upgrade message for the projects at the next batch.
+- [x] 4. Chain, proof, commit; upgrade message for the projects at the next batch.
+      (2026-12-16 triage: committed as 417d0c11f and, for 3b, 58da2fd67, both in main; projects got them with the
+      releases since.)

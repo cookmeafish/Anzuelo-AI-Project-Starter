@@ -688,3 +688,6 @@ oversight (commit, open count, next batch).
 - Old-suite scenario "stop: answer-traced: a number found in nothing read this turn: blocked" failed once on
   2026-12-16 (expected BLOCK, got PASS): 1 in 6 runs, not reproduced (4 reruns passed). The release pair on 92ad29aff
   is its next sample. If it fails again in any run, it becomes a debug item.
+- For the owner, through oversight (2026-12-16, from the plan triage): should AGENTS.md be replaced by the 42-line
+  draft (docs/plans/2026-11-05-engine-v2-agents-draft.md), which drops rules the owner set (install vetting,
+  autonomy, the acknowledged line)? Until then a v2 self-test holds AGENTS.md at 151 lines, which can only shrink.
