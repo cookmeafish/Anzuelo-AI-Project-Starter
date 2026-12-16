@@ -922,6 +922,10 @@ report(noLog.length === 2 && noLog.some(s => /item 2/.test(s)) && noLog.some(s =
   const byPath = waived({ answer: 'docs/playbooks/project.md does not fit this work: it is for project rules and setup.' }, gaps);
   report(byName.length === 1 && byPath.length === 1 && /other\.md/.test(byName[0]) && waived({ answer: 'Followed the project runbook.' }, gaps).length === 3,
     'end: a not-fit line naming the runbook clears its Open ask and all its items, and only that runbook\'s', { byName, byPath });
+  // (the same when the turn's request is another session's message. Pins clean-exit item 5, which did not reproduce)
+  const peer = acts([user('<cross-session-message from="uds:/run/peer.sock" from-name="peer">Please run the routine status check.</cross-session-message>'), say('The project runbook doesn\'t fit a routine status check, so I didn\'t follow it.')]);
+  const left = waived(peer, gaps);
+  report(left.length === 1 && /other\.md/.test(left[0]), 'end: in a turn whose request is a peer session\'s message, a not-fit line still clears that runbook\'s Open ask and items', { left });
 }
 const earlier = missing(turn, acts([user('add a csv export'), read, edit, call('Bash', { command: 'npm test' }), log, say('How it was checked: tests.'), user('and the totals row?'), edit, say('Added.')]));
 report(earlier.some(s => /item 1/.test(s)) && earlier.some(s => /Open/.test(s)), 'end: only this turn counts, not what an earlier turn did', earlier);
@@ -3311,11 +3315,19 @@ if (STARTER_REPO && full('engine-outside installs: git-hygiene audit, move-to-an
   // (an engine-outside project whose root has a .cache of its own, as an adopted app may, and no .anzuelo/local/.cache:
   // the audit's git-hygiene sweep stats each root entry where it is, never through the layout's resolver. Lesson
   // (2026-12-13, building the move): it stat'ed .anzuelo/local/.cache and the sweep crashed)
-  let hygiene = 'not run';
+  let hygiene = 'not run', links = {};
   if (km.engine) { fs.rmSync(path.join(pm, '.anzuelo/local/.cache'), { recursive: true, force: true }); fs.mkdirSync(path.join(pm, '.cache/app'), { recursive: true });
-    const a = spawnSync(process.execPath, ['.anzuelo/engine/tools/audit.mjs'], { cwd: pm, encoding: 'utf8', timeout: 600000, env: envM });
-    hygiene = (`${a.stdout}`.split('\n').find(l => /git hygiene/.test(l)) || 'missing').trim(); }
+    fs.appendFileSync(path.join(pm, 'README.md'), '\nPlanning: [the plan runbook](docs/playbooks/plan.md).\n'); // (a link to an engine runbook the move took out of the project)
+    const a = spawnSync(process.execPath, ['.anzuelo/engine/tools/audit.mjs'], { cwd: pm, encoding: 'utf8', timeout: 600000, env: envM }), line = rx => (`${a.stdout}`.split('\n').find(l => rx.test(l)) || 'missing').trim();
+    hygiene = line(/git hygiene/);
+    links = { noRootCopy: !fs.existsSync(path.join(pm, 'docs/playbooks/plan.md')), menuNames: /\|\s*plan\.md\s*\|/.test(read(path.join(pm, 'docs/MENU.md'))), menu: line(/menu codes point at real runbooks/), rel: (`${a.stdout}`.match(/^\S+\s+\d+\. relative links resolve[^\n]*(\n\s+\S[^\n]*)*/m) || ['missing'])[0] }; }
   report(/^PASS|^WARN/.test(hygiene), 'audit: the git-hygiene sweep runs in an engine-outside project whose root has its own .cache and .anzuelo/local has none (no crash)', hygiene);
+  // (after a move, the menu and relative links naming an engine runbook the move took out still resolve, through the
+  // engine. Pins clean-exit item 1, which did not reproduce)
+  // (the rules a moved project's agents read say its engine commands start with .anzuelo/engine/: the runbooks keep the
+  // short paths. Pins clean-exit item 8, fixed by that note without a test)
+  report(!!pm && /Commands above start with `\.anzuelo\/engine\/`/.test(ag) && /Commands above start with `\.anzuelo\/engine\/`/.test(read(path.join(root, 'AGENTS.md'))), 'move-to-anzuelo: the rules the moved project\'s agents read say engine commands start with .anzuelo/engine/', ag.slice(0, 200));
+  report(links.noRootCopy && links.menuNames && /^PASS/.test(links.menu || '') && /^(PASS|WARN)/.test(links.rel || '') && !/plan\.md/.test(links.rel || ''), 'move-to-anzuelo: the menu code and a README link to an engine runbook the move took out still resolve', JSON.stringify(links));
   // (contrast: the two existing commands alone lose some of it)
   const pp = make('plain');
   if (pp) { spawnSync(process.execPath, [path.join(root, 'tools/new-project.mjs'), pp, '--remove'], { encoding: 'utf8', timeout: 300000, env: envM }); spawnSync(process.execPath, [path.join(root, 'tools/starter.mjs'), 'install', pp, '--private', 'no'], { encoding: 'utf8', timeout: 600000, env: envM }); }
