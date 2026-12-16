@@ -531,6 +531,24 @@ Steps, each its own commit, each with v2, the old suite, the audit and the trial
         - `.anzuelo` layout: upgrade, then rollback, brings the 3 files back;
         - an upgrade run twice removes nothing more and makes no second backup of the same file.
       Reviews: two independent reviewers given the code (deletes files in users' projects).
+      Machinery built 2026-12-16, switched off (oversight's go: the machinery first, the flip on the owner's OK):
+      tools/hooks/oldengine.mjs (`RETIRE_OLD_ENGINE = false`), called from both upgrades; with it off an upgrade
+      removes nothing (tested). Differences from the text above, each from the two reviews:
+        - the backups also go to `.cache/old-engine-backup/<stamp>/`, which no upgrade prunes, and the review line
+          names that copy: `.cache/upgrade-backup/` keeps only the newest 3 upgrades, so its copy would vanish;
+        - `.anzuelo` layout: the line says `git -C .anzuelo/engine show <old>:<file>` to get a file back; a checkout of
+          the old commit would leave the engine off its branch, and the next upgrade's pull would fail;
+        - a file is kept and named (never removed) when it can't be compared with a shipped version (no git history),
+          is not a plain file, isn't UTF-8, or its backup slot already holds something else; an error on one file keeps
+          it and goes on, so no half-done step stops the upgrade;
+        - the config is cut by its top-level members, as raw bytes, and written whole (temp file, then rename); a file
+          that isn't UTF-8, gives a key twice or doesn't parse is left as it is and the review asks for it by hand.
+      The flip (on the owner's OK, one commit): `RETIRE_OLD_ENGINE = true` and `git rm` of the 3 files, plus their
+      readers, found by the review: selfcheck.mjs (reads trigger-cases.mjs and session-checklist.md), settings.mjs
+      VERBATIM_ENGINE, audit.mjs TEST_FILES, selftest-cache.mjs PROOF_PATHS, new-project.mjs's ENGINE list (2 entries),
+      v2/selftest.mjs (imports shadow.mjs), v2cli.mjs (shadow mode), DIRECTORY.md's row. Then grep the 3 names again.
+      Lesson (2026-12-16): a test run that crashes leaves the previous run's results file in place; reading that file
+      after a deliberate break showed all PASS. Judge a run by its own exit code and last line.
 Done when: the D1 grep is empty; v2, the old suite, the audit and the trial pass; the backup and restore tests pass in
 both layouts; a release pair passes on the last 1e commit.
 Not in 1e: merging selfcheck.mjs into the v2 self-test (Task 5); renaming hooks.mjs (D1).

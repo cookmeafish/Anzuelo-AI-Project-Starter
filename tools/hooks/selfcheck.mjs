@@ -5215,7 +5215,7 @@ const proves = s => TAGS.filter(t => (s.expect?.tags || []).includes(t) || (s.ex
 const SHARD = (() => { const i = process.argv.indexOf('--shard'), m = /^(\d+)\/(\d+)$/.exec(i > 0 ? process.argv[i + 1] || '' : ''); return m ? { i: Number(m[1]), n: Number(m[2]) } : null; })();
 const HELPER = !!SHARD;
 // tags a standalone test proves (it runs with --tags <tag>, outside the full-run-only block)
-const STANDALONE_TAGS = ['update-newest', 'upgrade-kept-quiet','stop-rounds','upgrade-clean','status-bar', 'stop-log','usage-quiet','trial-wording', 'upset-acknowledged', 'helper-turn-checked', 'starter-tested', 'begin-keeps-turn', 'helper-work-counts', 'upset-es', 'feedback-usage', 'session-checklist', 'engine-bypassed', 'transcript-tail', 'instructions-run', 'answer-traced', 'stop-follow-on', 'stop-reblock', 'check-preview', 'layout-split', 'engine-readonly'];
+const STANDALONE_TAGS = ['update-newest', 'upgrade-kept-quiet', 'old-engine-retire','stop-rounds','upgrade-clean','status-bar', 'stop-log','usage-quiet','trial-wording', 'upset-acknowledged', 'helper-turn-checked', 'starter-tested', 'begin-keeps-turn', 'helper-work-counts', 'upset-es', 'feedback-usage', 'session-checklist', 'engine-bypassed', 'transcript-tail', 'instructions-run', 'answer-traced', 'stop-follow-on', 'stop-reblock', 'check-preview', 'layout-split', 'engine-readonly'];
 if (TAGS) {
   const all = [...STOP, ...PRETOOL, ...PROMPT];
   for (const t of TAGS) if (!HELPER && !TRIGGER_TAGS.includes(t) && !STANDALONE_TAGS.includes(t) && t !== 'selftest-speed' && !all.some(s => proves(s).includes(t))) report(false, `tags: a scenario proves ${t}`, `no scenario proves "${t}": add one to tools/hooks/project-scenarios.mjs (blocked when skipped, passes when followed)`);
@@ -9297,6 +9297,138 @@ if (mineB() && (!TAGS || TAGS.includes('upgrade-kept-quiet'))) {
   const known = run(false), unknown = run(true);
   report(known.status === 0 && known.kept && !known.named && unknown.named,
     'upgrade: a file the project edited is not asked about again when the starter has not changed it since the project\'s engine; an engine of unknown origin still names it', JSON.stringify({ known, unknown }));
+}
+// old-engine-retire (plan engine-v2-only 1e-3, data safety): the upgrade's removal of the old engine's 3 files and config
+// keys, off as shipped. The "on" cases run against a throwaway clone of the starter with the flip committed (the switch
+// on and the 3 files deleted), as the owner's yes would ship it; never a real project. Starter only (it needs the history).
+if (mineB() && IS_STARTER && (!TAGS || TAGS.includes('old-engine-retire'))) {
+  const { OLD_ENGINE_FILES: OLD, withoutOldKeys, unlistedDrops, retireOldEngine } = await import('./oldengine.mjs');
+  const tmp = testDir('starter-test-oldengine-'), made = [];
+  const g = (cwd, ...a) => spawnSync('git', ['-c', 'user.email=t@example.com', '-c', 'user.name=t', ...a], { cwd, encoding: 'utf8' });
+  const rd = f => { try { return fs.readFileSync(f); } catch { return null; } }, same = (a, b) => !!a && !!b && a.equals(b);
+  const newest = d => { try { return path.join(d, fs.readdirSync(d).sort().pop()); } catch { return ''; } };
+  try {
+    // 0. the cut and the removal on their own, every case the two data-safety reviews named, expected texts by hand
+    { const cuts = [
+        ['{\n  "engine": "v1",\n  "a": 1\n}\n', '{\n  "a": 1\n}\n'], ['{\n  "a": 1,\n  "engine": "v1"\n}\n', '{\n  "a": 1\n}\n'],
+        ['{\n  "engine": "v1"\n}\n', '{}\n'], ['{\r\n  "v2shadow": false,\r\n  "engine": "v1",\r\n  "a": "x"\r\n}\r\n', '{\r\n  "a": "x"\r\n}\r\n'],
+        ['﻿{"engine":"v1","a":1}', '﻿{"a":1}'], ['{"engine":"v2","v2shadow":true}', '{"engine":"v2"}'],
+        ['{"o":{"engine":"v1"},"engine":"v1"}', '{"o":{"engine":"v1"}}'], ['{"a":1,"o":{"x":1,"engine":"v1"},"engine":"v1"}', '{"a":1,"o":{"x":1,"engine":"v1"}}'],
+        ['{"x\\"v2shadow":1,   "v2shadow":1, "a":2}', '{"x\\"v2shadow":1,   "a":2}'], ['{"n":"set \\"engine\\": \\"v1\\"","engine":"v1"}', '{"n":"set \\"engine\\": \\"v1\\""}'],
+        ['{"v2shadow":{"on":[1,"}"]},"a":1.0}', '{"a":1.0}'],
+        ['{"engine":"v2"}', null], ['{"a":{"v2shadow":1},"a":2,"v2shadow":1}', '{"a":{"v2shadow":1},"a":2}'],['{"engine":"v1","engine":"v1"}', null], ['{"engine":"v1",}', null]];
+      const cutBad = cuts.filter(([t, want]) => withoutOldKeys(t) !== want).map(([t]) => t);
+      const u = path.join(tmp, 'unit'), bk = path.join(u, 'bk'), at = rel => path.join(u, rel), w = (rel, t) => { fs.mkdirSync(path.dirname(at(rel)), { recursive: true }); fs.writeFileSync(at(rel), t); };
+      const shipped = rel => rel === 'b.txt' ? ['B\n'] : rel === 'c.txt' ? ['C\n'] : rel === 'd.txt' ? ['D\n'] : [];
+      w('a.txt', 'A\n'); w('b.txt', 'B\r\n'); fs.mkdirSync(at('c.txt')); w('d.txt', 'D\n'); w('bk/d.txt.orig', 'NOT D\n');
+      w('tools/hooks/config.json', Buffer.from('{"name":"Caf\xe9","engine":"v1"}', 'latin1'));
+      const off = retireOldEngine(u, bk, shipped, { on: false, files: ['b.txt'] }), offOk = !off.items.length && fs.existsSync(at('b.txt')) && !fs.existsSync(path.join(bk, 'b.txt.orig'));
+      const dryRun = retireOldEngine(u, bk, shipped, { on: true, dry: true, files: ['b.txt'] }), dryOk = dryRun.removed.join() === 'b.txt' && fs.existsSync(at('b.txt')) && !fs.existsSync(path.join(bk, 'b.txt.orig'));
+      const r = retireOldEngine(u, bk, shipped, { on: true, files: ['a.txt', 'b.txt', 'c.txt', 'd.txt'] });
+      const unitOk = offOk && dryOk
+        && r.removed.join() === 'b.txt' && same(rd(path.join(bk, 'b.txt.orig')), Buffer.from('B\r\n')) && !fs.existsSync(at('b.txt'))   // (CRLF copy of a shipped text: removed, its own bytes kept)
+        && fs.existsSync(at('a.txt')) && r.items.some(i => /a\.txt is kept, as no shipped version could be read/.test(i))           // (no history: kept, not called edited)
+        && fs.statSync(at('c.txt')).isDirectory() && r.items.some(i => /c\.txt is kept, as it is not a plain file/.test(i))       // (a folder in its place: kept, the rest goes on)
+        && fs.existsSync(at('d.txt')) && r.items.some(i => /d\.txt is kept, as its backup could not be written/.test(i))            // (a different backup already there: kept)
+        && same(rd(at('tools/hooks/config.json')), Buffer.from('{"name":"Caf\xe9","engine":"v1"}', 'latin1')) && r.config === 'by-hand'; // (not UTF-8: by hand, untouched)
+      report(!cutBad.length && unitOk, 'old-engine-retire: the config cut removes only the old keys at the top level, every other byte kept (CRLF, a byte-order mark, nested and quoted look-alikes), and gives up on anything it cannot cut exactly; the removal keeps a file with no history to compare, a folder in its place, one whose backup slot holds something else, and a config that is not UTF-8, and goes on with the rest',
+        JSON.stringify({ cutBad, unitOk, items: r.items })); }
+    const up = path.join(tmp, 'up'); g(tmp, 'clone', '-q', ROOT, up);
+    const lists = () => ['--engine-files', '--retired-files'].map(a => JSON.parse(spawnSync(process.execPath, [path.join(up, 'tools/new-project.mjs'), a], { encoding: 'utf8' }).stdout || '[]'));
+    const [shippedBefore] = lists();
+    const upgrade = dir => spawnSync(process.execPath, [path.join(up, 'tools/new-project.mjs'), dir, '--upgrade', '--no-selftest'], { encoding: 'utf8', timeout: 600000 });
+    // (a classic project as this release makes it, with the old engine's setting in its config, committed)
+    const project = (edit) => {
+      const dir = copyProject(); made.push(dir); fs.rmSync(path.join(dir, '.starter-template'), { force: true });
+      const cf = path.join(dir, 'tools/hooks/config.json'), cfg = (() => { try { return JSON.parse(fs.readFileSync(cf, 'utf8')); } catch { return {}; } })();
+      fs.writeFileSync(cf, JSON.stringify({ ...cfg, engine: 'v1', v2shadow: true, autonomy: cfg.autonomy ?? 'ask' }, null, 2) + '\n');
+      if (edit) { fs.appendFileSync(path.join(dir, 'docs/checks/session-checklist.md'), '\n12. Our own step: read the rota first.\n'); fs.appendFileSync(path.join(dir, 'tools/hooks/trigger-cases.mjs'), '\n// our own case\n'); }
+      g(dir, 'init', '-q'); g(dir, 'add', '-A'); g(dir, 'commit', '-q', '-m', 'project');
+      return dir;
+    };
+    const snap = dir => Object.fromEntries([...OLD, 'tools/hooks/config.json'].map(f => [f, rd(path.join(dir, f))]));
+    const files = dir => { const out = []; (function walk(r) { for (const e of fs.readdirSync(path.join(dir, r || '.'), { withFileTypes: true })) { const p = r ? `${r}/${e.name}` : e.name; if (/^(\.git|\.cache|tools\/hooks\/state)$/.test(p)) continue; e.isDirectory() ? walk(p) : out.push(p); } })(''); return out; };
+    const review = dir => (() => { try { return fs.readFileSync(path.join(dir, 'docs/DECISIONS.md'), 'utf8'); } catch { return ''; } })();
+    // 1. switch off, as shipped: nothing removed
+    const p1 = project(false), off0 = snap(p1), list0 = files(p1), offR = upgrade(p1), off1 = snap(p1), list1 = files(p1);
+    const offOk = offR.status === 0 && OLD.every(f => !!off1[f]) && /"engine": "v1"/.test(String(off1['tools/hooks/config.json'])) && /"v2shadow": true/.test(String(off1['tools/hooks/config.json']))
+      && list0.every(f => list1.includes(f)) && !/old-engine:/.test(review(p1) + offR.stdout) && !OLD.some(f => fs.existsSync(path.join(newest(path.join(p1, '.cache/upgrade-backup')), f + '.orig')));
+    report(offOk, 'old-engine-retire: with the switch off (as shipped), an upgrade removes nothing: the old engine\'s 3 files and its config keys stay, no file of the project is gone, and the review names none',
+      JSON.stringify({ status: offR.status, gone: list0.filter(f => !list1.includes(f)).slice(0, 5), files: OLD.map(f => !!off1[f]), err: (offR.stderr || '').slice(0, 300) }));
+    g(p1, 'add', '-A'); g(p1, 'commit', '-q', '-m', 'after the upgrade with the switch off');
+    // 2. the flip, committed in the throwaway clone
+    const oe = path.join(up, 'tools/hooks/oldengine.mjs'), oeText = fs.readFileSync(oe, 'utf8');
+    fs.writeFileSync(oe, oeText.replace('export const RETIRE_OLD_ENGINE = false;', 'export const RETIRE_OLD_ENGINE = true;'));
+    g(up, 'rm', '-q', ...OLD); g(up, 'commit', '-qam', 'the flip');
+    const flipped = /RETIRE_OLD_ENGINE = true;/.test(fs.readFileSync(oe, 'utf8')) && OLD.every(f => !fs.existsSync(path.join(up, f)));
+    // (a dry run with the switch on lists the removals and writes nothing)
+    const before = snap(p1), dryR = spawnSync(process.execPath, [path.join(up, 'tools/new-project.mjs'), p1, '--upgrade', '--dry-run', '--no-selftest'], { encoding: 'utf8', timeout: 600000 });
+    const dryOk = dryR.status === 0 && Object.entries(snap(p1)).every(([f, b]) => same(b, before[f])) && !fs.existsSync(path.join(p1, '.cache/old-engine-backup')) && OLD.every(f => dryR.stdout.includes(`retired  ${f}`));
+    const onR = upgrade(p1), after = snap(p1), bk = newest(path.join(p1, '.cache/upgrade-backup')), keep = newest(path.join(p1, '.cache/old-engine-backup')), rv = review(p1);
+    // (the config expected is written independently: the same object without the two keys, in the file's own layout)
+    const cfgWant = (() => { const o = JSON.parse(before['tools/hooks/config.json'].toString('utf8')); delete o.engine; delete o.v2shadow; return JSON.stringify(o, null, 2) + '\n'; })();
+    // (the unpruned copy proves the step's own backup: the upgrade-backup one could be the upgrade's snapshot of config.json)
+    const backedUp = OLD.every(f => same(rd(path.join(bk, f + '.orig')), before[f])) && [...OLD, 'tools/hooks/config.json'].every(f => same(rd(path.join(keep, f + '.orig')), before[f]));
+    const named = OLD.every(f => rv.includes(`old-engine: removed the old engine's file ${f}, backed up in .cache/old-engine-backup/`)) && /old-engine: the old engine option is gone[^\n]*removed from tools\/hooks\/config\.json, backed up in \.cache\/old-engine-backup\//.test(rv);
+    g(p1, 'add', '-A'); g(p1, 'commit', '-q', '-m', 'after the upgrade with the switch on');
+    const againR = upgrade(p1), bk2 = newest(path.join(p1, '.cache/upgrade-backup')), keeps = (() => { try { return fs.readdirSync(path.join(p1, '.cache/old-engine-backup')).length; } catch { return 0; } })();
+    const again = againR.status === 0 && bk2 !== bk && keeps === 1 && !OLD.some(f => fs.existsSync(path.join(bk2, f + '.orig'))) && !/retired {2}(tools\/hooks\/(v2\/shadow|trigger-cases)|docs\/checks\/session-checklist)/.test(againR.stdout);
+    // (the unpruned backups put the project back: the 3 files and the config, byte for byte)
+    for (const f of [...OLD, 'tools/hooks/config.json']) { const b = rd(path.join(keep, f + '.orig')); if (b) { fs.mkdirSync(path.dirname(path.join(p1, f)), { recursive: true }); fs.writeFileSync(path.join(p1, f), b); } }
+    const restored = Object.entries(snap(p1)).every(([f, b]) => same(b, before[f]));
+    report(flipped && dryOk && onR.status === 0 && OLD.every(f => !after[f]) && after['tools/hooks/config.json']?.toString('utf8') === cfgWant && backedUp && named && again && restored,
+      'old-engine-retire: with the switch on, a dry run lists the removals and writes nothing; an upgrade backs up and removes the old engine\'s 3 files and its config keys (the rest of the config byte for byte), names each in the review, and the backups put the project back byte for byte; a second upgrade removes nothing more and backs up none of them again',
+      JSON.stringify({ flipped, dryOk, status: onR.status, left: OLD.filter(f => after[f]), cfg: after['tools/hooks/config.json']?.toString('utf8') === cfgWant, backedUp, named, again, keeps, restored, out: (onR.stdout || '').slice(-400), err: (onR.stderr || '').slice(0, 300), dry: (dryR.stdout || '').slice(-300) }));
+    // 3. a copy the project edited is kept and named
+    const p2 = project(true), EDITED = ['docs/checks/session-checklist.md', 'tools/hooks/trigger-cases.mjs'], ed0 = EDITED.map(f => rd(path.join(p2, f))), edR = upgrade(p2), rv2 = review(p2);
+    const keptAll = EDITED.every((f, i) => same(rd(path.join(p2, f)), ed0[i]) && rv2.includes(`old-engine: ${f} was edited in this project, so it is kept`));
+    report(edR.status === 0 && keptAll && !fs.existsSync(path.join(p2, 'tools/hooks/v2/shadow.mjs')),
+      'old-engine-retire: each copy of an old engine file the project edited is kept and named in the review; the file it did not edit still goes',
+      JSON.stringify({ status: edR.status, keptAll, review: rv2.slice(-500), err: (edR.stderr || '').slice(0, 300) }));
+    // 4. the engine in .anzuelo/engine: installed from this release, upgraded to the flip, then rolled back
+    { const proj = path.join(tmp, 'p3'), eng = path.join(proj, '.anzuelo', 'engine'), loc = path.join(proj, '.anzuelo', 'local');
+      fs.mkdirSync(proj); fs.writeFileSync(path.join(proj, 'main.py'), 'print("hi")\n');
+      const ins = spawnSync(process.execPath, [path.join(ROOT, 'tools/starter.mjs'), 'install', proj, '--private', 'no'], { encoding: 'utf8', timeout: 300000 });
+      g(eng, 'remote', 'set-url', 'origin', up);
+      const oldHead = (g(eng, 'rev-parse', 'HEAD').stdout || '').trim(), lc = path.join(loc, 'tools/hooks/config.json');
+      const lcfg = (() => { try { return JSON.parse(fs.readFileSync(lc, 'utf8')); } catch { return {}; } })(); fs.mkdirSync(path.dirname(lc), { recursive: true });
+      fs.writeFileSync(lc, JSON.stringify({ ...lcfg, engine: 'v1', keep: 'this' }, null, 2) + '\n'); const lBefore = fs.readFileSync(lc);
+      const lWant = JSON.stringify({ ...lcfg, keep: 'this' }, null, 2) + '\n';
+      // (the project's own config too, in CRLF, the old key last)
+      const pc = path.join(proj, 'tools/hooks/config.json'); fs.mkdirSync(path.dirname(pc), { recursive: true });
+      fs.writeFileSync(pc, '{\r\n  "mine": 1,\r\n  "v2shadow": false\r\n}\r\n'); const pBefore = fs.readFileSync(pc);
+      const dryU = spawnSync(process.execPath, [path.join(eng, 'tools/starter.mjs'), 'upgrade', '--dry-run'], { cwd: proj, encoding: 'utf8', timeout: 300000 });
+      const dryOk = dryU.status === 0 && /would remove the old engine's files /.test(dryU.stdout) && /would: [^\n]*config\.json, after a backup/.test(dryU.stdout) && same(fs.readFileSync(lc), lBefore) && same(fs.readFileSync(pc), pBefore) && OLD.every(f => fs.existsSync(path.join(eng, f)));
+      const upg = spawnSync(process.execPath, [path.join(eng, 'tools/starter.mjs'), 'upgrade'], { cwd: proj, encoding: 'utf8', timeout: 300000 });
+      const gone = OLD.every(f => !fs.existsSync(path.join(eng, f))), lAfter = fs.readFileSync(lc, 'utf8'), lb = newest(path.join(loc, '.cache/old-engine-backup'));
+      const pOk = fs.readFileSync(pc, 'utf8') === '{\r\n  "mine": 1\r\n}\r\n' && same(rd(path.join(lb, 'project/tools/hooks/config.json.orig')), pBefore);
+      const dec = (() => { try { return fs.readFileSync(path.join(loc, 'docs/DECISIONS.md'), 'utf8'); } catch { return ''; } })();
+      const shown = (dec.match(/git -C \.anzuelo\/engine show ([0-9a-f]{7}):<file>/) || [])[1];
+      // (what the line tells the user brings each file back byte for byte, and leaves the engine on its branch)
+      const back = !!shown && OLD.every(f => same(Buffer.from(g(eng, 'show', `${shown}:${f}`).stdout || '\0'), Buffer.from(g(ROOT, 'show', `${oldHead}:${f}`).stdout || 'none')));
+      report(ins.status === 0 && dryOk && upg.status === 0 && gone && lAfter === lWant && same(rd(path.join(lb, 'local/tools/hooks/config.json.orig')), lBefore) && pOk && back,
+        'old-engine-retire: with the engine in .anzuelo/engine a dry run lists the removals and writes nothing; the pull removes the 3 files and the line it leaves says how to get each back byte for byte; the config keys go from both configs, each with its backup',
+        JSON.stringify({ ins: ins.status, dryOk, upg: upg.status, gone, cfg: lAfter === lWant, pOk, shown, back, dry: (dryU.stdout || '').slice(-400), out: (upg.stdout || '').slice(-400), err: (upg.stderr || '').slice(0, 300) })); }
+    // 5. no silent leftovers: what the last release (main) shipped and this one neither ships nor has is retired on
+    // purpose; the flip's dropped files are on the list, and a list without them is caught
+    const [shippedAfter, retiredAfter] = lists();
+    const flipStrays = unlistedDrops(shippedBefore, shippedAfter, f => fs.existsSync(path.join(up, f)), retiredAfter);
+    const caught = unlistedDrops(shippedBefore, shippedAfter, f => fs.existsSync(path.join(up, f)), ['tools/hooks/test-hooks.mjs']);
+    // (the last release is main, or origin/main in a clone; with neither, as in a project, this part has nothing to compare)
+    let live = [];
+    const relRef = ['main', 'origin/main'].find(r => g(ROOT, 'rev-parse', '--verify', '-q', r).status === 0);
+    if (relRef) {
+      const rel = path.join(tmp, 'rel'), tar = path.join(tmp, 'rel.tar'); fs.mkdirSync(rel);
+      g(ROOT, 'archive', '-o', tar, relRef); spawnSync('tar', ['-xf', tar, '-C', rel]);
+      const was = JSON.parse(spawnSync(process.execPath, [path.join(rel, 'tools/new-project.mjs'), '--engine-files'], { encoding: 'utf8' }).stdout || '[]');
+      const now = JSON.parse(spawnSync(process.execPath, [path.join(ROOT, 'tools/new-project.mjs'), '--engine-files'], { encoding: 'utf8' }).stdout || '[]');
+      const ret = JSON.parse(spawnSync(process.execPath, [path.join(ROOT, 'tools/new-project.mjs'), '--retired-files'], { encoding: 'utf8' }).stdout || '[]');
+      live = was.length && now.length ? unlistedDrops(was, now, f => fs.existsSync(path.join(ROOT, f)), ret) : ['(an engine list could not be read)'];
+    }
+    report(!flipStrays.length && caught.length > 0 && !live.length && JSON.stringify(unlistedDrops(['a', 'b', 'c'], ['a'], f => f === 'c', [])) === '["b"]',
+      'old-engine-retire: every file the last release shipped that this one neither ships nor has is retired on purpose (none left silently); the flip\'s dropped files are on the list, and a list without them is caught',
+      JSON.stringify({ flipStrays, caught, live }));
+  } finally { for (const d of [tmp, ...made]) fs.rmSync(d, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); }
 }
 if (mineB() && (!TAGS || TAGS.includes('upgrade-kept-quiet'))) {
   // (a pack's engine file the project changed, tools/screenshot.mjs of the gui pack, is kept on upgrade and named in the dry

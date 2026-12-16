@@ -50,6 +50,7 @@ import { STARTER_LINK, starterLink, starterSources } from './hooks/fit.mjs';
 import { syncAll, RULES_BLOCK, rulesIgnored, rulesMarks } from './hooks/sync.mjs';
 import { setupCompleteness } from './hooks/setupinfo.mjs';
 import { noteEngineChange, engineLogFile, ENGINE_RETIRED, choseOldEngine } from './hooks/upgrade.mjs';
+import { RETIRE_OLD_ENGINE, OLD_ENGINE_FILES, retireOldEngine } from './hooks/oldengine.mjs';
 import { registry } from './packs.mjs';
 import { behindUpstream } from './hooks/repo.mjs';
 import { where, whereWrite, split, kind, keepList, stateOutside, ENGINE, LOCAL, PROJECT } from './hooks/paths.mjs';
@@ -243,6 +244,12 @@ export function splitUpgrade(dry = false) {
     const ff = engineGit('merge-base', '--is-ancestor', old, up).status === 0;
     const n = (engineGit('rev-list', '--count', `${old}..${up}`).stdout || '').trim();
     const log = [];
+    // (the old engine's leftovers, when the release pulled turns their removal on: this process is still the old code)
+    if (/RETIRE_OLD_ENGINE = true;/.test(engineGit('show', `${up}:tools/hooks/oldengine.mjs`).stdout || '')) {
+      const goes = OLD_ENGINE_FILES.filter(f => fs.existsSync(path.join(ENGINE, f)) && engineGit('cat-file', '-e', `${up}:${f}`).status !== 0);
+      if (goes.length) log.push(`would remove the old engine's files ${goes.join(', ')} with the pull`);
+      for (const d of [LOCAL, PROJECT]) for (const it of retireOldEngine(d, '/nonexistent', () => [], { dry: true, on: true, files: [], root: PROJECT }).items) log.push(`would: ${it.replace(/^old-engine: /, '').replace(/, backed up in .*$/, ', after a backup')}`);
+    }
     log.push(old === up ? `the engine is current (${up.slice(0, 7)})` : ff ? `would upgrade the engine ${old.slice(0, 7)} -> ${up.slice(0, 7)} (${n} commit(s))` : `${splitRecovery(old, up)} (the real upgrade stops at the pull until then)`);
     for (const [f, base] of Object.entries(b.files)) {
       // (the dry run finds the source in the engine as it is now and reads the new version at that path; the real run
@@ -291,6 +298,18 @@ export function splitUpgrade(dry = false) {
   { const told = (() => { try { return fs.readFileSync(engineLogFile(PROJECT), 'utf8').toLowerCase().includes('the old engine option is gone'); } catch { return false; } })();
     if (!told && [LOCAL, PROJECT].some(d => choseOldEngine(path.join(d, 'tools', 'hooks', 'config.json')))) {
       const line = ENGINE_RETIRED.replace(/^engine-retired: t/, 'T'); console.log(`${line}.`); noteEngineChange(PROJECT, line); } }
+  // (the old engine's leftovers, off until the owner says yes: tools/hooks/oldengine.mjs. Here the pull removes its 3
+  // files from the engine's checkout, and checking out the earlier engine commit brings them back; the config keys sit
+  // in the project's own config, backed up in .anzuelo/local/.cache/upgrade-backup/<stamp>/ before they go)
+  if (RETIRE_OLD_ENGINE) {
+    const pulled = OLD_ENGINE_FILES.filter(f => !fs.existsSync(path.join(ENGINE, f)) && engineGit('cat-file', '-e', `${old}:${f}`).status === 0);
+    // (git show, not a checkout: a checkout would leave the engine on the old commit, and the next upgrade's pull fails)
+    if (pulled.length) { const l = `removed with the pull: the old engine's files ${pulled.join(', ')} (to get one back: git -C .anzuelo/engine show ${old.slice(0, 7)}:<file>)`; console.log(l); noteEngineChange(PROJECT, l); }
+    // (a folder no upgrade prunes; each folder's config in its own subfolder, as both may hold one at the same path)
+    const bk = path.join(LOCAL, '.cache', 'old-engine-backup', new Date().toISOString().replace(/[:.]/g, '-')), told = (() => { try { return fs.readFileSync(engineLogFile(PROJECT), 'utf8'); } catch { return ''; } })();
+    for (const [d, sub] of [[LOCAL, 'local'], [PROJECT, 'project']]) for (const it of retireOldEngine(d, path.join(bk, sub), () => [], { files: [], root: PROJECT }).items) {
+      const l = it.replace(/^old-engine: /, ''); if (/remove it by hand$/.test(l) && told.includes(l)) continue; console.log(l); noteEngineChange(PROJECT, l); }
+  }
   // (REQ: self-run: the project's committed runEach commands go onto the approved list, as in the plain layout's
   // upgrade, so no check it had stops running. The user, 2026-11-10)
   const own = fs.existsSync(path.join(LOCAL, 'tools', 'hooks', 'requirements.json')) ? LOCAL : PROJECT, carried = carryRunEach(own);

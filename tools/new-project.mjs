@@ -33,6 +33,7 @@ import { importClosure } from './engine-graph.mjs';
 import { today as localToday, usageOf } from './hooks/settings.mjs';
 import { changelogSince, breakingItems, upgradeReport, withReviewBlock, fastestBench, probeEngine, noteEngineChange, ENGINE_RETIRED, choseOldEngine } from './hooks/upgrade.mjs';
 import { wire } from './hooks/wire.mjs';
+import { retireOldEngine, OLD_ENGINE_FILES } from './hooks/oldengine.mjs';
 import { dataLikeDirs } from './hooks/datadirs.mjs';
 import { carryRunEach, carryLine } from './hooks/selfcmds.mjs';
 import { startTempHint } from './hooks/testtmp.mjs';
@@ -90,6 +91,8 @@ for (const s of CORE_SKILLS) (function walk(d) {
 for (const r of importClosure(STARTER, ENGINE.filter(f => f.endsWith('.mjs')), { keep: r => ENGINE.includes(r) || (r.startsWith('tools/') && !r.startsWith('tools/starter/')) })) if (!ENGINE.includes(r)) ENGINE.push(r);
 // (--engine-files: the list above as JSON, for the audit's "engine outside .anzuelo/" sweep: one list, kept here)
 if (process.argv.includes('--engine-files')) { console.log(JSON.stringify(ENGINE)); process.exit(0); }
+// (--retired-files: what an upgrade takes out of a project on purpose, for the guard against silent leftovers)
+if (process.argv.includes('--retired-files')) { console.log(JSON.stringify([...RETIRED_FILES, ...OLD_ENGINE_FILES])); process.exit(0); }
 // Never copied into a project: the starter's own files, personal or machine state, and generated output.
 const NEVER = new Set(['.git', 'node_modules', '.cache', 'state', '.starter-template', '.starter-dev', 'trial.mjs', '.private-terms', 'New Project.bat', 'settings.local.json', '.codex', 'starter.local.json', '.starter', '.obsidian', 'feedback-inbox', 'starter-feedback.md', 'fit-checklist.md']);
 const TEXT = /\.(md|mjs|js|json|txt)$/;
@@ -348,7 +351,7 @@ function shippedLines(rel) {
     for (const l of (git('show', `${c}:${rel}`).stdout || '').split(/\r?\n/)) set.add(l.trim());
   return (shippedLinesCache[rel] = set);
 }
-const movedLessons = [], movedSections = [], legacyScenarios = [], untracked = [], editedPayload = [], replacedCore = [];
+const movedLessons = [], movedSections = [], legacyScenarios = [], untracked = [], editedPayload = [], replacedCore = [], oldEngineItems = [];
 // every version of a file the starter shipped (from its git history), newest first
 function shippedTexts(rel) {
   const git = (...a) => spawnSync('git', a, { cwd: STARTER, encoding: 'utf8', maxBuffer: 64 << 20 });
@@ -757,6 +760,13 @@ if (flag('--upgrade') || (auto && madeFromStarter)) {
     fs.copyFileSync(at, b);
     fs.rmSync(at, { force: true });
   }
+  // The old engine's 3 files and its config keys: backed up, then removed, a copy the project edited kept (off until the
+  // owner says yes: tools/hooks/oldengine.mjs, RETIRE_OLD_ENGINE). Each is one line in the upgrade review.
+  { const o = retireOldEngine(dest, backupDir, shippedTexts, { dry, keepDir: path.join(dest, '.cache', 'old-engine-backup', stamp) });
+    for (const f of o.removed) log.push(`retired  ${f} (the old engine's; old version in .cache/old-engine-backup/${stamp}/)`);
+    for (const f of o.kept) log.push(`kept     ${f} (the old engine's; see the upgrade review)`);
+    if (o.config) log.push(o.config === 'removed' ? `updated  tools/hooks/config.json (the old engine's setting removed; old version in .cache/old-engine-backup/${stamp}/)` : 'kept     tools/hooks/config.json (holds the old engine\'s setting; remove it by hand)');
+    oldEngineItems.push(...o.items); }
   // A renamed engine file: the project's own docs that name it are pointed at the new name (a path swap, nothing else).
   // Lesson: an upgrade retired test-hooks.mjs, the project's rules still named it, and the references sweep rolled it back.
   const docs = []; (function walk(d) { for (const e of fs.existsSync(d) ? fs.readdirSync(d, { withFileTypes: true }) : []) { const p = path.join(d, e.name);
@@ -893,6 +903,7 @@ if (flag('--upgrade') || (auto && madeFromStarter)) {
   for (const tag of keptChecks) items.push(`check: ${tag}, kept your edited version; the starter's newer one differs (to take it, replace the entry with the one in tools/hooks/engine-checks.json)`);
   if (legacyScenarios.length) items.push(`scenarios: ${legacyScenarios.length} of this project's own test scenarios were in the retired test-hooks.mjs (${legacyScenarios.slice(0, 4).join('; ').replace(/: /g, ' - ')}${legacyScenarios.length > 4 ? '; ...' : ''}); move them into tools/hooks/project-scenarios.mjs from tools/hooks/legacy-scenarios.txt, then delete that file`);
   for (const [f, where] of replacedCore) items.push(`file: ${f}, changed in this project and replaced by the engine's version; the project's copy is saved at ${where} (to keep a change, node tools/starter.mjs override ${f})`);
+  for (const it of oldEngineItems) if (!decided.includes(`- ${it}`)) items.push(it);
   for (const [as, rel] of editedPayload) items.push(`file: ${as}, edited in this project so kept; the starter's newer version differs (compare it with ${rel} in the starter and take what fits)`);
   // (REQ: changelog. The user's own data folders are content, not project work: a changelog line per data edit is noise.
   // Offered once, for folders that look like data, by name or by holding mostly data files; the project decides.
