@@ -319,6 +319,8 @@ the first draft was wrong on config.json (--remove keeps it) and on folder-level
   included). Open: the real moves, which wait on the owner's own sentence.
 - [ ] Later, once every project the owner approved has moved: the audit's old-layout warning becomes a failure outside
       the starter (with its test).
+      (2026-12-16 triage: not met. Of the 6 watched projects, 4 have the engine in .anzuelo/engine and 2 still in their
+      own tools/ (checked by folder only); those 2 are the real moves above, which wait on the owner's own sentence.)
 
 ### Task 8: nothing of the starter outside .anzuelo/ (2026-11-12, the user's rule via oversight)
 Changes Task 6's choice: the project records the starter makes (docs/BRIEF.md, docs/CHANGELOG.md, docs/DECISIONS.md,

@@ -85,8 +85,10 @@ replaces that with "port each one, or ask"), [clean exit](2026-11-08-clean-exit.
   a shared skilllearn.mjs (its exclusions: waived checks, misrouted runbooks, wording and answer-only checks, disproved
   complaints, setup, "Skill lesson: none"), its earlier-round failures read from v2's Stop log (the steps of this
   request's blocked rounds, mapped to tags by engine-check message and the runbooks' "(hook: ...)" labels).
-- [ ] Port each group into its v2 module, with its test run under v2. The size budget (2,000 lines) still holds:
+- [x] Port each group into its v2 module, with its test run under v2. The size budget (2,000 lines) still holds:
       when it does not fit, the overrun is reported, never solved by dropping behavior.
+      (Superseded, 2026-12-16 triage: plan engine-v2-only 1e-1a, 7768882ac, made v2 the one engine under the parity
+      lists and tests, and 1e-1b, 134d1a84e, kept the old suite's tests of what it does.)
 - [x] `V2_SHOWS` in `tools/hooks/v2/lines.mjs` has no "open" kind left.
       (2026-12-08: the 8 open kinds decided, each by two independent reviews given the v1 line and the owner's "show
       only what it does" rule. Kept: 📜 rule saved (passLine; a "learned (rule)" line shows 📜, a lesson stays 🧠),
@@ -98,11 +100,14 @@ replaces that with "port each one, or ask"), [clean exit](2026-11-08-clean-exit.
       answer name a runbook that did not fit. Tests fail on the old code; v2 502/502.)
 
 ## Task 4: prove it on real data
-- [ ] Replay the real sessions of the linked projects (their transcripts, read-only) through v2's hooks and compare
+- [x] Replay the real sessions of the linked projects (their transcripts, read-only) through v2's hooks and compare
       with what v1 showed in them: every line kind v1 showed, v2 shows on the same turn.
+      (Superseded, 2026-12-16 triage: docs/plans/2026-11-13-real-turn-suite.md builds the replay on scrubbed real hook
+      inputs, as the next box says; v1 is retired, so there is no v1 side left to compare.)
 - [x] (moved 2026-12-08 to docs/plans/2026-11-13-real-turn-suite.md, which builds exactly this, with scrubbed
       real hook inputs, a behaviour list the audit enforces, and the gate in both chains; one build, not two) Turn the replay into a self-test on saved samples, so the next change cannot drop a behavior again.
 
 ## Task 5: release
 - [ ] Full self-test, trial and audit pass in the main folder, then on a frozen copy; push; upgrade the linked
       projects; tell each project what changed.
+      (2026-12-16 triage: waits on the release push.)

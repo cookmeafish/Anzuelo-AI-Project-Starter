@@ -136,3 +136,5 @@ A run that is stuck sets `status: blocked - <reason>` with `Tried:` and `Options
       (7b1c7b0: v2 192, selfcheck 1680, trial 143/143, audit PASS; pushed as 0e1f09a.)
 - [ ] After both projects upgrade and add "(evidence)" to their answer runbooks: replay the routed questions held,
       real vs false (totals); the plan closes when that count is above 0 in a project with answer runbooks.
+      (2026-12-16 triage, oversight: waits on the release. The projects' upgrade waits on the release push; the
+      projects are not read before then.)
