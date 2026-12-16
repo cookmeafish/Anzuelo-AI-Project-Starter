@@ -854,9 +854,9 @@ export function screenGaps(acts) {
   if (!fs.existsSync(at('tools/screenshot.mjs'))) return [];
   const screen = p => { const r = relp(p); return SCREEN.test(r) && !NOT_SCREEN.test(r) && !/^(\.\.|[a-z]:)/i.test(r); };
   const i = acts.calls.map((c, k) => [c, k]);
-  const lastEdit = Math.max(-1, ...i.filter(([c]) => /^(Edit|Write|MultiEdit)$/.test(c.name) && screen(c.input.file_path || '')).map(([, k]) => k));
-  const lastWrite = Math.max(0, ...changedSince(acts, { test: screen }).map(mtime));
-  if (lastEdit < 0 && !lastWrite) return [];
+  const edits = i.filter(([c]) => /^(Edit|Write|MultiEdit)$/.test(c.name) && screen(c.input.file_path || '')), lastEdit = Math.max(-1, ...edits.map(([, k]) => k)), written = changedSince(acts, { test: screen });
+  const lastWrite = Math.max(0, ...written.map(mtime)), touched = [...new Set([...edits.map(([c]) => relp(c.input.file_path || '')), ...written])], since = Date.parse(acts.at || '') || 0;
+  if ((lastEdit < 0 && !lastWrite) || (touched.length <= 20 && touched.every(f => { try { return onlyTouched(f, since, acts.startHashes); } catch { return false; } }))) return []; // (by the net change, read only once a screen file was written: each one back as it was at the turn's start (an edit a reset or checkout undid) shows nothing new. Lesson (a field report, reproduced 2026-12-16))
   const blocked = (() => { try { const f = at('.cache/gui-review/blocked-on-owner.txt'); return Date.now() - fs.statSync(f).mtimeMs < 7 * 864e5 ? fs.readFileSync(f, 'utf8').trim() : ''; } catch { return ''; } })(); if (blocked) return /NOT VERIFIED[^\n]*screenshot|screenshot[^\n]*(blocked on the owner|waits? on the owner|NOT VERIFIED)/i.test(String(acts.answer || '')) ? [] : ['Screenshots can\'t run here until the owner allows Chromium (screenshot.mjs printed the fix): say it in the answer, "NOT VERIFIED: screenshots - blocked on the owner (AppArmor)", without retrying them.']; // (a marker screenshot.mjs leaves while the system blocks Chromium: an honest line, not new screenshots each turn. Oversight, 2026-11-23)
   const shot =i.find(([c, k]) => k > lastEdit && /^(Bash|PowerShell)$/.test(c.name) && !c.error && /screenshot/i.test(String(c.input.command || '')) && (!lastWrite || !c.done || c.done > lastWrite));
   const looked = shot && i.some(([c, k]) => k > shot[1] && c.name === 'Read' && /\.(png|jpe?g|webp)$/i.test(String(c.input.file_path || '')));

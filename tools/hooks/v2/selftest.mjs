@@ -2611,6 +2611,13 @@ report(screenGaps(acts([user('make the header blue'), css, say('Done.')])).lengt
 report(screenGaps(acts([user('make the header blue'), css, shoot, say('Done.')])).length === 1, 'end: screenshots taken but never looked at do not count');
 report(screenGaps(acts([user('make the header blue'), css, shoot, look, say('Done.')])).length === 0, 'end: screenshots taken after the change and looked at pass');
 report(screenGaps(acts([user('make the header blue'), shoot, look, css, say('Done.')])).length === 1, 'end: screenshots from before the last change do not cover it');
+// (by the net change: a screen file edited and then put back as it was at the turn's start asks for no screenshots;
+// one left different still does. Lesson (a field report, reproduced 2026-12-16): an edit a checkout undid held the turn)
+{ const cf = path.join(dir, 'tools/hooks/config.json'), was = fs.existsSync(cf) ? fs.readFileSync(cf, 'utf8') : null; put('tools/hooks/config.json', JSON.stringify({ ...(was ? JSON.parse(was) : {}), packs: ['gui'] }));
+  put('web/site.css', 'b'); const h = String(spawnSync('git', ['hash-object', '--', 'web/site.css'], { cwd: dir, encoding: 'utf8' }).stdout || '').trim();
+  const n = start => { const a = acts([user('make the header blue'), css, say('Done.')]); a.startHashes = { files: { 'web/site.css': start }, done: 1 }; return screenGaps(a).length; };
+  const got = { undone: n(h), changed: n('0'.repeat(40)) }; fs.rmSync(path.join(dir, 'web/site.css'), { force: true }); was === null ? fs.rmSync(cf, { force: true }) : fs.writeFileSync(cf, was);
+  report(/^[0-9a-f]{40}$/.test(h) && got.undone === 0 && got.changed === 1, 'end: a screen file back as it was at the turn\'s start asks for no screenshots; one left changed does', JSON.stringify(got)); }
 // (REQ: gui-review-report, REQ: gui-flows, REQ: gui-warnings: on a reviewed round (the page changed, shots newer than the
 // change, each opened), the answer says "Visual review: PASS after N round(s)"; a page with a saved flow had it rerun
 // (--flows); a PASS over the run's warnings says why they are accepted. One fixture, each check alone)
