@@ -5130,7 +5130,9 @@ process.exit(fail ? 1 : 0);
 // The project's own scenarios live in tools/hooks/project-scenarios.mjs, which upgrades never replace (this file is
 // engine code). It exports a function that gets the helpers and returns { stop, pretool, prompt } lists.
 // Lesson: scenarios a project added here were lost on the next upgrade.
-const OWN = path.join(ROOT, 'tools', 'hooks', 'project-scenarios.mjs');
+// (read where the audit reads it: the project's own copy, with the engine in .anzuelo/engine. Review, 2026-12-16: the
+// audit counted the project's scenarios while this ran the engine's template)
+const OWN = (await import('./paths.mjs')).where('tools/hooks/project-scenarios.mjs');
 if (fs.existsSync(OWN)) {
   const own = (await import(pathToFileURL(OWN).href)).default({ pb, sk, bash, FIN });
   // a key the runner does not know is a check that silently checks nothing: name it. The known keys are the ones the

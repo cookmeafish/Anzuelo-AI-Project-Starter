@@ -53,7 +53,7 @@ import { noteEngineChange, engineLogFile, ENGINE_RETIRED, choseOldEngine } from 
 import { RETIRE_OLD_ENGINE, OLD_ENGINE_FILES, retireOldEngine } from './hooks/oldengine.mjs';
 import { registry } from './packs.mjs';
 import { behindUpstream } from './hooks/repo.mjs';
-import { where, whereWrite, split, kind, keepList, stateOutside, ENGINE, LOCAL, PROJECT } from './hooks/paths.mjs';
+import { where, whereWrite, split, kind, keepList, stateOutside, ENGINE, LOCAL, PROJECT, engineCodeKeeps } from './hooks/paths.mjs';
 import { scriptsIn } from './hooks/wire.mjs';
 import { carryRunEach } from './hooks/selfcmds.mjs';
 import { lostChecks, lostLine } from './checks-gap.mjs';
@@ -315,6 +315,9 @@ export function splitUpgrade(dry = false) {
   const own = fs.existsSync(path.join(LOCAL, 'tools', 'hooks', 'requirements.json')) ? LOCAL : PROJECT, carried = carryRunEach(own);
   if (carried.length) { console.log(`approved ${carried.length} runEach command(s) the project's checks run on their own (selfCommands, ${path.relative(PROJECT, path.join(own, 'tools/hooks/config.json')).split(path.sep).join('/')}): ${carried.join(' | ')}`);
     noteEngineChange(PROJECT, `carried ${carried.length} runEach command(s) onto the approved list, so the hook keeps running them: ${carried.join(' | ')}`); }
+  // (a keepInProject entry naming engine code is ignored by the layout, never read from the project: said on each
+  // upgrade, and in the engine-change log once a day)
+  for (const k of engineCodeKeeps()) { const l = `keepInProject lists engine code ${k}; the engine's copy is used`; console.log(l); noteEngineChange(PROJECT, l); }
   const w = spawnSync(process.execPath, [path.join(ENGINE, 'tools', 'hooks', 'wire.mjs')], { cwd: PROJECT, encoding: 'utf8' });
   process.stdout.write(w.stdout || '');
   // (the review notes go where the engine keeps records, or nowhere with records off; never a fixed docs/ path, which an
@@ -640,7 +643,8 @@ if (cmd === 'link') {
     const SKIP = /^(\.git|\.claude|\.codex|\.gemini|\.agents|\.obsidian)(\/|$)|^(CLAUDE\.md|AGENTS\.md|\.gitignore|\.gitattributes|[A-Z]+\.starter\.md)$/;
     const counts = { local: 0, project: 0, kept: 0 };
     // (paths the project keeps in its own folder, set before install in .anzuelo/local/config.json "keepInProject")
-    const keep = keepList(loc), keepIt = f => keep.some(k => f === k || f.startsWith(k + '/'));
+    // (an entry naming engine code is skipped, as the layout ignores it: no dead copy of engine code in the project)
+    const code = new Set(engineCodeKeeps(loc, tmp)), keep = keepList(loc).filter(k => !code.has(k)), keepIt = f => keep.some(k => f === k || f.startsWith(k + '/'));
     const walk = d => { for (const e of fs.readdirSync(path.join(tmp, d || '.'), { withFileTypes: true })) {
       const f = d ? `${d}/${e.name}` : e.name;
       // (an established folder never gets the template's readme: it is the starter's, not the project's)

@@ -24,12 +24,13 @@ export const { ENGINE, PROJECT, LOCAL, split } = roots(path.dirname(fileURLToPat
 // Which root a project-relative path lives under (in the starter all three are one folder): the engine's code is the
 // engine's, all it makes for the project is local (its notes and records too: the user's rule, 2026-11-12, nothing of
 // the starter outside .anzuelo/), runbooks, skills and rules are in both (local wins), anything else is the project's.
-const ENGINE_ONLY = /^(tools|packs|library|\.githooks)(\/|$)/;
+// (PROJECT_OWNED: engine-shipped files that are the project's to fill in: its copy, when it has one, is read in place
+// of the engine's)
+const ENGINE_ONLY = /^(tools|packs|library|\.githooks)(\/|$)/, PROJECT_OWNED = /^tools\/hooks\/project-scenarios\.mjs$/;
 // (tools/screenshot.mjs comes from a pack and is installed for this project)
 const LOCAL_ALWAYS = /^(tools\/hooks\/state|tools\/hooks\/config\.json|tools\/screenshot\.mjs|\.cache|\.starter|DIRECTORY\.md|SETUP-PROMPT\.md|HOW-TO-USE\.md)(\/|$)/;
 const BOTH = /^(skills|docs\/playbooks|docs\/checks|tools\/starter\/runbooks|AGENTS\.md|tools\/hooks\/requirements\.json|tools\/packs-registry\.json)(\/|$)/;
-const ENGINE_NOTES = /^docs\/(STATUS\.md|plans|glossary\.md|reviews|MENU\.md|names\.json|recommended-tools\.md|starter-feedback\.md|fit-checklist\.md|lessons\.md|routines\.md)(\/|$)/;
-const norm = p => String(p || '').replace(/\\/g, '/').replace(/^\.\//, '');
+const ENGINE_NOTES = /^docs\/(STATUS\.md|plans|glossary\.md|reviews|MENU\.md|names\.json|recommended-tools\.md|starter-feedback\.md|fit-checklist\.md|lessons\.md|routines\.md)(\/|$)/, norm = p => String(p || '').replace(/\\/g, '/').replace(/^\.\//, '');
 // (the records: local, so an app's own CHANGELOG or docs never mix with them; an older install's copies stay in use)
 export const RECORDS = /^docs\/(BRIEF|CHANGELOG|DECISIONS|security|foundation)\.md$/;
 export function kind(p) {
@@ -39,10 +40,14 @@ export function kind(p) {
   if (ENGINE_ONLY.test(r)) return 'engine';
   return 'project';
 }
-const exists = f => { try { fs.statSync(f); return true; } catch { return false; } };
+// (isEngineCode: a keepInProject entry that names engine ground, its own named files aside: a tools/ path the engine
+// ships, anything under packs/, library/ or .githooks/, or its starter link. Never read from the project, so a project
+// file cannot stand in for engine code (the guard included) or engine data. Oversight, 2026-12-16: ignored, not
+// refused, so a hand-added entry never breaks an upgrade; review: packs/ and the link are often missing by design)
+const exists = f => { try { fs.statSync(f); return true; } catch { return false; } }, isEngineCode = (k, engine) => { const q = norm(k); return kind(q) === 'engine' && !PROJECT_OWNED.test(q) && (!/^tools(\/|$)/.test(q) || q === 'tools/starter.local.json' || exists(path.resolve(engine, q))); };
 // Paths the project keeps in its own folder ("keepInProject" in .anzuelo/local/config.json, files or folders): read
 // there, else from the engine, and written there. Lesson (a field report): its own scripts read them by path.
-export const keepList = local => { try { return [].concat(JSON.parse(fs.readFileSync(path.join(local, 'config.json'), 'utf8')).keepInProject || []).map(s => norm(s).replace(/\/+$/, '')).filter(Boolean); } catch { return []; } };
+export const engineCodeKeeps = (local = LOCAL, engine = ENGINE) => keepList(local).filter(k => isEngineCode(k, engine)), keepList = local => { try { return [].concat(JSON.parse(fs.readFileSync(path.join(local, 'config.json'), 'utf8')).keepInProject || []).map(s => norm(s).replace(/\/+$/, '')).filter(Boolean); } catch { return []; } };
 // A record kept in the project's own equivalent ("recordPaths", { "docs/CHANGELOG.md": "CHANGELOG.md" }), per the adoption review.
 export const stateOutside = (local, project) => { try { if (JSON.parse(fs.readFileSync(path.join(local, 'config.json'), 'utf8')).stateOutside !== true) return null; } catch { return null; }
   // (a project in the temp folder is a test copy: its state goes under the tests' own root, which their clean-up removes,
@@ -59,8 +64,14 @@ export const recordMap = local => { try { const m = JSON.parse(fs.readFileSync(p
 // engine-made files, so an upgrade never meets a change of the project's).
 export function resolver(r = { ENGINE, PROJECT, LOCAL }) {
   const at = (root, p) => path.resolve(root, norm(p));
-  const keep = r.keep || (r.LOCAL !== r.PROJECT ? keepList(r.LOCAL) : []);
-  const kept = p => { const q = norm(p); return keep.some(k => q === k || q.startsWith(k + '/')); };
+  // (an entry naming engine code is ignored: the engine's copy is used, and the audit and the upgrade review name it)
+  const keep = (r.keep || (r.LOCAL !== r.PROJECT ? keepList(r.LOCAL) : [])).filter(k => !isEngineCode(k, r.ENGINE));
+  // (ownTool: an engine file that is the project's to fill in (its scenarios, PROJECT_OWNED), read and written in the
+  // project when it has its own. Only named files: no other project file ever stands in for an engine path, missing
+  // or not. Lesson (a reproduction, 2026-12-16): the project's scenarios went unread; reviews: a general "the engine
+  // has none, so the project's" fallback let a project's packs/ be pruned and its file pick the starter link, and reads
+  // and writes must agree, or a write lands in the engine and hides the project's copy)
+  const kept = p => { const q = norm(p); return keep.some(k => q === k || q.startsWith(k + '/')); }, ownTool = p => r.LOCAL !== r.PROJECT && PROJECT_OWNED.test(norm(p)) && exists(at(r.PROJECT, p));
   const recs = r.LOCAL !== r.PROJECT ? (r.records || recordMap(r.LOCAL)) : {}, back = Object.fromEntries(Object.entries(recs).map(([k, v]) => [v, k]));
   // (the engine's churn (hook state, caches, notes) outside the project, in the user's profile, for an app whose dev
   // server watches its own folder: "stateOutside" in .anzuelo/local/config.json, set at adoption. Review of a large app,
@@ -77,12 +88,13 @@ export function resolver(r = { ENGINE, PROJECT, LOCAL }) {
     if (r.LOCAL !== r.PROJECT && ENGINE_NOTES.test(norm(p)) && !exists(at(r.LOCAL, p)) && exists(at(r.PROJECT, p))) return at(r.PROJECT, p);
     const k = kind(p);
     if (kept(p) && k !== 'project') return k === 'both' && !exists(at(r.PROJECT, p)) && exists(at(r.ENGINE, p)) ? at(r.ENGINE, p) : at(r.PROJECT, p);
+    if (ownTool(p)) return at(r.PROJECT, p);
     if (k === 'engine') return at(r.ENGINE, p);
     if (k === 'project') return at(r.PROJECT, p);
     if (k === 'both' && r.LOCAL !== r.ENGINE && !exists(at(r.LOCAL, p)) && exists(at(r.ENGINE, p))) return at(r.ENGINE, p);
     return at(r.LOCAL, p);
   };
-  const whereWrite = p => path.isAbsolute(String(p)) ? path.resolve(String(p)) : churn(p) ? at(out, p) : record(p) || (kind(p) === 'project' || kept(p) ? at(r.PROJECT, p) : kind(p) === 'engine' ? at(r.ENGINE, p) : at(r.LOCAL, p));
+  const whereWrite = p => path.isAbsolute(String(p)) ? path.resolve(String(p)) : churn(p) ? at(out, p) : record(p) || (kind(p) === 'project' || kept(p) || ownTool(p) ? at(r.PROJECT, p) : kind(p) === 'engine' ? at(r.ENGINE, p) : at(r.LOCAL, p));
   // The project-relative name of an absolute path under any root (the most specific root first: local and engine sit
   // inside the project).
   const relOf = a => {

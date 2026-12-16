@@ -2210,6 +2210,25 @@ report(onStop({ stop_hook_active: true, transcript_path: transcript([user('add a
     const got = { treeOnly: rel(R.where('docs/plans/tree-only.md')), both: rel(R.where('docs/plans/both.md')), none: rel(R.where('docs/reviews/new.md')), write: rel(R.whereWrite('docs/plans/tree-only.md')) };
     report(got.treeOnly === 'docs/plans/tree-only.md' && got.both === '.anzuelo/local/docs/plans/both.md' && got.none === '.anzuelo/local/docs/reviews/new.md' && got.write === '.anzuelo/local/docs/plans/tree-only.md',
       'split install: a plan or review kept only in the project\'s tree is read there, a private copy wins, and writes still go to the private half', JSON.stringify(got)); }
+  // (with the engine in .anzuelo/engine, the project's own scenarios file is read and written in the project; no other
+  // project file ever stands in for an engine path: not engine code (the guard included), not engine data the engine
+  // lacks (its packs, its starter link), not even when keepInProject names it; those entries are listed so the audit and
+  // the upgrade can say so; an entry for the project's own tools/ file still keeps it there. Lessons (2026-12-16): the
+  // project's scenarios went unread; the reviews: a general fallback let a project's packs/ be pruned and its file pick
+  // the starter link, and a write went to the engine while the read went to the project)
+  { const { resolver, engineCodeKeeps } = await import('../paths.mjs'), p0 = testDir('split-tools-'), E = path.join(p0, '.anzuelo', 'engine'), L = path.join(p0, '.anzuelo', 'local');
+    const put = f => { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, 'x'); };
+    for (const f of ['tools/audit.mjs', 'tools/hooks/v2/guard.mjs', 'tools/hooks/hooks-main.mjs', 'tools/hooks/project-scenarios.mjs']) { put(path.join(E, f)); put(path.join(p0, f)); }
+    for (const f of ['tools/build.mjs', 'tools/hooks/hooks.py', 'packs/widgets/pack.json', 'tools/starter.local.json']) put(path.join(p0, f));
+    fs.mkdirSync(L, { recursive: true }); fs.writeFileSync(path.join(L, 'config.json'), JSON.stringify({ keepInProject: ['tools/hooks/v2/guard.mjs', 'tools/hooks/v2', 'packs', 'tools/starter.local.json', 'tools/build.mjs', 'docs/plans'] }));
+    const R = resolver({ split: true, ENGINE: E, PROJECT: p0, LOCAL: L }), rel = a => path.relative(p0, a).split(path.sep).join('/');
+    const got = Object.fromEntries(['tools/build.mjs', 'tools/hooks/hooks.py', 'tools/hooks/project-scenarios.mjs', 'tools/hooks/v2/guard.mjs', 'tools/hooks/hooks-main.mjs', 'tools/audit.mjs', 'packs', 'tools/starter.local.json'].map(f => [f, rel(R.where(f))]));
+    const want = { 'tools/build.mjs': 'tools/build.mjs', 'tools/hooks/hooks.py': '.anzuelo/engine/tools/hooks/hooks.py', 'tools/hooks/project-scenarios.mjs': 'tools/hooks/project-scenarios.mjs', 'tools/hooks/v2/guard.mjs': '.anzuelo/engine/tools/hooks/v2/guard.mjs',
+      'tools/hooks/hooks-main.mjs': '.anzuelo/engine/tools/hooks/hooks-main.mjs', 'tools/audit.mjs': '.anzuelo/engine/tools/audit.mjs', 'packs': '.anzuelo/engine/packs', 'tools/starter.local.json': '.anzuelo/engine/tools/starter.local.json' };
+    const writes = { scenarios: rel(R.whereWrite('tools/hooks/project-scenarios.mjs')), guard: rel(R.whereWrite('tools/hooks/v2/guard.mjs')) };
+    const listed = typeof engineCodeKeeps === 'function' ? engineCodeKeeps(L, E) : []; // (a FAIL line, never a crash, on an engine without it)
+    report(JSON.stringify(got) === JSON.stringify(want) && writes.scenarios === 'tools/hooks/project-scenarios.mjs' && writes.guard === '.anzuelo/engine/tools/hooks/v2/guard.mjs' && JSON.stringify(listed) === JSON.stringify(['tools/hooks/v2/guard.mjs', 'tools/hooks/v2', 'packs', 'tools/starter.local.json']),
+      'split install: the project\'s own scenarios file is read and written in the project; no other project file stands in for an engine path (the guard, engine code, its packs or starter link the engine lacks), even when keepInProject names it, and those entries are listed', JSON.stringify({ got, writes, listed })); }
   // (with the engine in .anzuelo/engine, a command an end-check item names runs from the engine's folder when the project
   // has no copy, and every command the engine's check texts name exists in the engine, so the rewrite has a target.
   // Field report (2026-11-15): an item's "node tools/..." pointed at nothing in an installed project)
@@ -3348,6 +3367,24 @@ if (STARTER_REPO && full('engine-outside installs: git-hygiene audit, move-to-an
     const r = spawnSync(process.execPath, [path.join(root, 'tools/starter.mjs'), 'install', p, '--private', 'no'], { encoding: 'utf8', timeout: 600000, env: { ...envM, HOME: home } }); return r.status === 0 ? p : null; };
   const hk = (p, ...a) => spawnSync(process.execPath, a, { cwd: p, encoding: 'utf8', timeout: 300000, env: { ...envM, HOME: home } });
   const ignoreLines = p => [path.join(p, '.gitignore'), path.join(p, '.git/info/exclude')].map(read).join('\n').split('\n').filter(l => l === '/AGENTS.md').length;
+  // (the same in a real install, through the audit: the project's own script named in its README exists, a tag its own
+  // hook engine (externalHooks) defines counts as a check, and a keepInProject entry naming engine code is said in one
+  // line. Lesson (a reproduction, 2026-12-16): "tools/build.mjs does not exist", and "names own-guard, which no check has")
+  { const po = fresh('own-tools');
+    let au = '';
+    if (po) {
+      const w = (f, t) => { fs.mkdirSync(path.dirname(path.join(po, f)), { recursive: true }); fs.writeFileSync(path.join(po, f), t); };
+      w('tools/build.mjs', 'console.log("built")\n'); w('tools/hooks/hooks.py', '# REQ: own-guard. Refuses a deploy without a tag.\n');
+      // (the command is put together, so this file's own text names no script the references sweep would look for)
+      const BUILD = '`node ' + 'tools/build.mjs`';
+      fs.appendFileSync(path.join(po, 'README.md'), `\nBuild with ${BUILD}.\n`);
+      w('.anzuelo/local/docs/playbooks/release-build.md', '---\nname: release-build\nsummary: Build the app for a release\ntriggers: build the release, make a release build\nchecks: none - a test runbook\n---\n# Playbook: Release build\n\n**Use when:** the app is built for a release.\n\n## Steps\n1. Run ' + BUILD + '.\n\n## Done when\n- [ ] The build ran (hook: own-guard).\n');
+      const cf = path.join(po, '.anzuelo/local/tools/hooks/config.json'); fs.writeFileSync(cf, JSON.stringify({ ...JSON.parse(read(cf) || '{}'), externalHooks: ['tools/hooks/hooks.py'] }, null, 2));
+      const lc = path.join(po, '.anzuelo/local/config.json'); fs.writeFileSync(lc, JSON.stringify({ ...JSON.parse(read(lc) || '{}'), keepInProject: ['tools/hooks/v2/guard.mjs'] }, null, 2));
+      au = `${hk(po, '.anzuelo/engine/tools/audit.mjs').stdout || ''}`;
+    }
+    const got = { ran: /^audit: /m.test(au), scriptFound: !/tools\/build\.mjs does not exist/.test(au), tagKnown: !/"own-guard", which no check has/.test(au), keepSaid: au.includes('keepInProject lists engine code tools/hooks/v2/guard.mjs; the engine\'s copy is used') };
+    report(!!po && Object.values(got).every(Boolean), 'split install: the audit finds the project\'s own script, counts a tag its own hook engine (externalHooks) defines, and names a keepInProject entry for engine code as ignored', JSON.stringify({ got, au: au.split('\n').filter(l => /FAIL|build\.mjs|own-guard|keepInProject/.test(l)).join(' | ').slice(0, 600) })); }
   const OWN = '# An app\n\nOwn notes for every agent.\n', blocks = t => (t.match(/<!-- anzuelo:rules/g) || []).length;
   const fa = fresh('rules-own'), fb = fresh('rules-only'), rs = {};
   if (fa) {

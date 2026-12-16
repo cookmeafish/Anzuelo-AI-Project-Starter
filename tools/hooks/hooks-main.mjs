@@ -858,7 +858,9 @@ export function playbookProblems(file) {
 // A check name the engine, the project's requirements or its own hook files define (as a quoted name or "REQ: <name>").
 let checkText = null;
 export function knownCheck(tag) {
-  checkText ??= [ENGINE_CHECKS, 'tools/hooks/requirements.json', ...list('tools/hooks').filter(n => /\.(mjs|js|py|ps1|sh)$/.test(n) && !/^selfcheck/.test(n)).map(n => `tools/hooks/${n}`)]
+  // (and the project's own hook engine, "externalHooks", read in the project's own folder: with the engine in
+  // .anzuelo/engine, tools/hooks lists the engine's folder, so its tags went unread. Lesson (a reproduction, 2026-12-16))
+  checkText ??= [ENGINE_CHECKS, 'tools/hooks/requirements.json', ...list('tools/hooks').filter(n => /\.(mjs|js|py|ps1|sh)$/.test(n) && !/^selfcheck/.test(n)).map(n => `tools/hooks/${n}`), ...[].concat(config().externalHooks || []).filter(f => typeof f === 'string').map(f => path.join(ROOT, f))]
     .map(f => read(abs(f))).join('\n') + read(fileURLToPath(import.meta.url));
   return new RegExp(`["'\`]${esc(tag)}["'\`]|REQ: ${esc(tag)}\\b`).test(checkText);
 }

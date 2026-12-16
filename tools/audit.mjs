@@ -20,7 +20,7 @@ import {
 } from './hooks/hooks-main.mjs';
 import { setupProblems, knownTags } from './hooks/setup.mjs';
 import { termsMatcher, privateNameMasker, privateTarget } from './hooks/publish.mjs';
-import { listAll, split, ENGINE as ENGINE_DIR, PROJECT as PROJECT_DIR, LOCAL as LOCAL_DIR, keepList, kind, recordMap } from './hooks/paths.mjs';
+import { listAll, split, ENGINE as ENGINE_DIR, PROJECT as PROJECT_DIR, LOCAL as LOCAL_DIR, keepList, kind, recordMap, engineCodeKeeps } from './hooks/paths.mjs';
 import { pending as alwaysPendingIn } from './always.mjs';
 import { clauseRowProblem, tagsInText, contractProblems, unknownHooks } from './hooks/reqrows.mjs';
 import { keepsHooksPath } from './hooks/wire.mjs';
@@ -123,7 +123,8 @@ const reqTags = new Set(fileReqs.map(r => r && r.tag).filter(Boolean));
 // (a label may name several: "REQ: a + b, c / d", "REQ: a and b", "REQ: a + REQ: b", "REQ:a; b"; tags are matched in
 // lower case, with "_" read as "-")
 const EXT_SEP = /\s*(?:[+,&/;|]|\band\b|\bor\b)\s*(?:REQ:\s*)?/i;
-const extTags = new Set([].concat(cfg.externalHooks || []).flatMap(f => [...read(abs(f)).matchAll(new RegExp(`\\bREQ:\\s*([a-z0-9][\\w-]*(?:${EXT_SEP.source}[a-z0-9][\\w-]*)*)`, 'gi'))]
+// (read in the project's own folder: the project's own files, never the engine's copy of a path)
+const extTags = new Set([].concat(cfg.externalHooks || []).filter(f => typeof f === 'string').flatMap(f => [...read(path.join(PROJECT_DIR, f)).matchAll(new RegExp(`\\bREQ:\\s*([a-z0-9][\\w-]*(?:${EXT_SEP.source}[a-z0-9][\\w-]*)*)`, 'gi'))]
   .flatMap(m => m[1].split(EXT_SEP).map(t => t.toLowerCase().replace(/_/g, '-')))));
 const knownTag = t => coreTags.has(t) || reqTags.has(t) || packTags.has(t) || extTags.has(t);
 const skillNames = fs.existsSync(abs(cfg.skillsDir)) ? fs.readdirSync(abs(cfg.skillsDir)).filter(n => exists(`${cfg.skillsDir}/${n}/SKILL.md`)) : [];
@@ -164,9 +165,11 @@ sweep('the engine lives under .anzuelo/', () => {
   let files; try { files = JSON.parse(r.stdout); } catch { return { warn: ['could not list the engine files (tools/new-project.mjs --engine-files)'] }; }
   const keep = keepList(LOCAL_DIR), kept = f => keep.some(k => f === k || f.startsWith(`${k}/`));
   const out = files.filter(f => !kept(f) && fs.existsSync(path.join(PROJECT_DIR, f)));
-  if (!out.length) return { note: `${files.length} engine files, all under .anzuelo/` };
+  // (a keepInProject entry naming engine code is ignored by the layout: said here, so it is not a silent no-op)
+  const code = split ? engineCodeKeeps().map(k => `keepInProject lists engine code ${k}; the engine's copy is used`) : [];
+  if (!out.length) return code.length ? { warn: code } : { note: `${files.length} engine files, all under .anzuelo/` };
   const list = [`${out.length} engine files outside .anzuelo/, for example ${out.slice(0, 3).join(', ')}${split ? '' : ': move the engine to .anzuelo/engine (docs/playbooks/engine.md)'}`];
-  return split ? { fail: list } : { warn: list };
+  return split ? { fail: list, ...(code.length ? { warn: code } : {}) } : { warn: list };
 });
 // And none of what the engine makes for the project (its records and notes) outside .anzuelo/: one the project's git
 // does not track, not kept (keepInProject) or mapped to the project's own (recordPaths), is a stray copy. The wiring
@@ -355,7 +358,10 @@ sweep('references point at real files, commands and skills', () => {
   }
   // folders that work fills in, files tools create at runtime, and the starter folder's own files (tools/starter/)
   const RUNTIME = /^(outputs|inbox|sources|profiles|logs|src|app|lib|server|packages|data|site|\.cache|\.codex|\.claude|\.starter|tools\/hooks\/state|tools\/starter|docs\/(knowledge|plans|specs|releases|reviews|retired|incidents|feedback-inbox))(\/|$)|^tools\/(starter\.local|packs-registry)\.json$|^docs\/(codebase-map|tech-debt|glossary|legal-positions|brand-voice|fit-checklist|routines|starter-feedback|lessons)\.md$/;
-  const real = p => { p = p.replace(/\/$/, ''); return exists(p) || provided.has(p) || RUNTIME.test(p); };
+  // (a command runs from the project's root, so the project's own file there is real too: with the engine in
+  // .anzuelo/engine, tools/ paths resolve to the engine, and the project's own build script "did not exist". Lesson
+  // (a reproduction, 2026-12-16))
+  const real = p => { p = p.replace(/\/$/, ''); return exists(p) || provided.has(p) || RUNTIME.test(p) || (split && fs.existsSync(path.join(PROJECT_DIR, p))); };
   const texts = new Map(), textOf = script => { if (!texts.has(script)) { const file = abs(script), dir = path.dirname(file);
     texts.set(script, importClosure(dir, [path.basename(file)]).map(r => read(path.join(dir, r))).join('\n')); } return texts.get(script); };
   const commandIn = (script, word) => textOf(script).includes(`'${word}'`) || textOf(script).includes(`"${word}"`);
