@@ -4,8 +4,8 @@ import path from 'node:path';
 import { PROJECT } from './paths.mjs';
 import { abs, config, list } from './settings.mjs';
 import { STATE } from './state.mjs';
+import { hookHost, detailsFile } from './events.mjs';
 import { syncAll, names } from './sync.mjs';
-import { detailsFile } from './cli.mjs';
 
 // syncAll only when a source of the generated files (a runbook, check doc, the menu, requirements.json, a skill) is newer
 // than the last sync: a few file times instead of a full sync at every Stop. Returns whether it synced.
@@ -33,7 +33,7 @@ export function syncIfStale(cfg = config(), turnAt = 0) {
 //   hookSpecificOutput.additionalContext is non-error feedback that continues the turn (same loop protection), and
 //   additionalContext from SessionStart and UserPromptSubmit reaches the agent without appearing as a chat message.
 // - Any other host gets the classic forms every hook host understands: plain text, and {"decision":"block","reason"}.
-export function hookHost(data = {}, env = process.env) { return data.turn_id ? 'codex' : env.CLAUDE_PROJECT_DIR ? 'claude-code' : 'other'; }
+export { hookHost }; // (kept in events.mjs, so a prompt never loads this file)
 
 // REQ: stop-form, under v2. A held turn reaches the agent in the least visible form the host has: Claude Code's
 // non-error Stop feedback (hookSpecificOutput.additionalContext: the turn continues, no hook error is shown, the same loop

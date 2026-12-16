@@ -7,6 +7,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { ROOT, DEFAULTS, abs, today, config, read, readJSON, CONFIG, exists, list, privateTermsPath, forbiddenTerms, esc, localDate } from './settings.mjs';
 import { STATE, setSession, stateName, writeState, pruneState, STATE_KEEP_DAYS, absw, rel, pathKey } from './state.mjs';
+import { detailsFile } from './events.mjs';
 import { gitClaimContradicted } from './claims.mjs';
 import { syncAll, loadRequirements, syncTwin, isEngineCheck, writeIfChanged } from './sync.mjs';
 import { flushEngineWrites } from './enginewrites.mjs';
@@ -83,7 +84,7 @@ export const stopLogLine = e => `${clock(e.at)}  request ${e.request ? clock(e.r
 // (one details file per session: two sessions in one project wrote the same file, and the host showed each the other's
 // change, which the agent took as its own steps. Lesson (a project's report, 2026-11-10): a work turn was held to an
 // efficiency review another session of the project had run)
-export const detailsFile = sid => `stop-details${String(sid || '').replace(/[^\w-]/g, '').slice(0, 12) ? `.${String(sid).replace(/[^\w-]/g, '').slice(0, 12)}` : ''}.md`;
+export { detailsFile }; // (kept in events.mjs, so a prompt never loads this file)
 // ---------- the hook output contract ----------
 // What each hook event prints, for a project's own hooks and scripts that read it (config "externalHooks"). The version
 // goes up whenever a shape or a marker below changes, with a "**Breaking for project hooks:**" line in the starter's

@@ -5,9 +5,12 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { ROOT, config } from './settings.mjs';
 import { STATE, SID, NO_TRANSCRIPT, setSession, transcriptState, pruneState, envOf } from './state.mjs';
-import { syncTwin } from './sync.mjs';
-import { hookHost, syncIfStale, v2StopForm } from './stopform.mjs';
-import { detailsFile } from './cli.mjs';
+// (sync.mjs and stopform.mjs load at stop only: a prompt never needs them. Lesson (2026-12-16): with cli.mjs they were
+// 14 modules and about 5 ms of every prompt's start. So the two small helpers every event needs live here, and
+// stopform.mjs and cli.mjs re-export them: the host the event came from (stopform.mjs says what each host sends), and
+// the Stop details file's name)
+export function hookHost(data = {}, env = process.env) { return data.turn_id ? 'codex' : env.CLAUDE_PROJECT_DIR ? 'claude-code' : 'other'; }
+export const detailsFile = sid => `stop-details${String(sid || '').replace(/[^\w-]/g, '').slice(0, 12) ? `.${String(sid).replace(/[^\w-]/g, '').slice(0, 12)}` : ''}.md`;
 
 export const EVENTS = ['session', 'prompt', 'pretool', 'posttool', 'stop', 'subagentstop'];
 
@@ -42,15 +45,16 @@ export async function v2Event(cmd, data, host) {
     // (REQ: twin-sync: AGENTS.md and CLAUDE.md, when both carry the twin note, are synced before the end check, the newer
     // winning, as the old engine's Stop did; an edit made by a command reaches no post-tool hook. Lesson (the old suite
     // under v2): an AGENTS.md edit left CLAUDE.md behind)
-    if (cmd === 'stop') syncTwin();
+    const S = cmd === 'stop' ? await import('./stopform.mjs') : null;
+    if (cmd === 'stop') (await import('./sync.mjs')).syncTwin();
     // (and the generated files, a runbook's skill, mirror and DIRECTORY.md row, when a runbook, skill or check file is
     // newer than the last sync, as the old engine's Stop synced: a file a script, an agent without hooks or a test wrote
     // reaches no post-tool hook. Only then, to keep the Stop fast. Lesson (the old suite under v2): a new runbook got no
     // skill or DIRECTORY row)
-    if (cmd === 'stop') try { syncIfStale(config(), Date.parse((await import('./v2/lib.mjs')).loadTurn(data.session_id).at || '') || 0); } catch { }
+    if (cmd === 'stop') try { S.syncIfStale(config(), Date.parse((await import('./v2/lib.mjs')).loadTurn(data.session_id).at || '') || 0); } catch { }
     const v2 = cmd === 'prompt' ? (await import('./v2/start.mjs')).onPrompt(data) : (await import('./v2/end.mjs')).onStop(data, { show: host === 'claude-code' });
     if (cmd === 'stop' && !v2) try { fs.rmSync(path.join(STATE, detailsFile(data.session_id)), { force: true }); } catch { }
-    if (v2) process.stdout.write(JSON.stringify(cmd === 'stop' ? v2StopForm(v2, config(), host, STATE, data.session_id) : v2));
+    if (v2) process.stdout.write(JSON.stringify(cmd === 'stop' ? S.v2StopForm(v2, config(), host, STATE, data.session_id) : v2));
   } catch (e) {
     process.stderr.write(`[hooks v2 ${cmd}] error: ${e && e.stack || e}\n`);
     // REQ: crash-visible, for v2 too: the agent sees the error once per session (prompt: as context; Stop: one

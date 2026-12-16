@@ -679,6 +679,15 @@ report(/learn-from-upset/.test(reminder('WHY DID YOU BREAK THE EXPORT AGAIN').te
     const tz = ['UTC', 'America/New_York', 'Europe/Berlin', 'Asia/Kolkata', 'Pacific/Auckland', 'Pacific/Chatham'].map(z => { try { return { z, ...JSON.parse(spawnSync(process.execPath, ['--input-type=module', '-e', tzProbe], { encoding: 'utf8', env: { ...process.env, TZ: z } }).stdout.trim().split('\n').pop()) }; } catch { return { z, n: 0 }; } });
     const v2here = path.dirname(fileURLToPath(import.meta.url)), tzLeft = fs.readdirSync(v2here).filter(f => /\.mjs$/.test(f) && f !== 'selftest.mjs' && /toLocaleDateString\(\s*'sv'/.test(fs.readFileSync(path.join(v2here, f), 'utf8')));
     report(tz.every(x => x.n === 70080 && x.wrong === 0) && !tzLeft.length, 'speed: the hooks\' local day (localDate) equals toLocaleDateString(\'sv\') at every 15 minutes of two years in six time zones, and no v2 file calls the slow one', JSON.stringify({ tz, tzLeft }));
+    // (a prompt loads none of the stop-only modules: cli.mjs, sync.mjs and stopform.mjs cost about 5 ms of every prompt's
+    // start. A loader hook lists each module a real prompt run loads; a stop run must still load them. Oversight, 2026-12-16)
+    const modsOf = cmd => { const lf = path.join(c, `mods-${cmd}.txt`), reg = path.join(c, 'mods-reg.mjs'); fs.rmSync(lf, { force: true });
+      fs.writeFileSync(reg, `import { register } from 'node:module';\nregister('data:text/javascript,' + encodeURIComponent(${JSON.stringify(`import fs from 'node:fs';\nexport async function load(u, x, next) { if (u.startsWith('file:')) fs.appendFileSync(${JSON.stringify(lf)}, u + '\\n'); return next(u, x); }`)}));\n`);
+      spawnSync(process.execPath, ['--import', pathToFileURL(reg).href, path.join(c, 'tools/hooks/hooks.mjs'), cmd], { cwd: c, encoding: 'utf8', input: JSON.stringify({ session_id: 'speedmods', transcript_path: tq, ...(cmd === 'prompt' ? { prompt: 'fix the label on the builder page' } : {}) }), env });
+      try { return fs.readFileSync(lf, 'utf8').split('\n').filter(Boolean).map(u => path.basename(fileURLToPath(u))); } catch { return []; } };
+    const stopOnly = ['cli.mjs', 'sync.mjs', 'stopform.mjs'], onPromptMods = modsOf('prompt'), onStopMods = modsOf('stop');
+    report(onPromptMods.includes('start.mjs') && !stopOnly.some(m => onPromptMods.includes(m)) && stopOnly.slice(1).every(m => onStopMods.includes(m)),
+      'speed: a prompt loads none of the stop-only modules (cli.mjs, sync.mjs, stopform.mjs); a stop still loads sync and stopform', JSON.stringify({ prompt: onPromptMods.length, loaded: stopOnly.filter(m => onPromptMods.includes(m)), stop: stopOnly.filter(m => onStopMods.includes(m)) }));
     // (no hook more than 15% slower than the last released proof's times on this machine: a slowdown under the limit is
     // caught too; the times go into this release's proof. A hook slowed on purpose (a 40 ms wait loaded before it) is
     // flagged against this run's own times. Oversight, 2026-11-11)

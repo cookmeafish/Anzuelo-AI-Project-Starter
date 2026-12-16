@@ -196,3 +196,10 @@ One session of steps 1 to 7, run back to back:
 - After a safety refusal, change the content before trying again; never send the same edit twice, in sequence or in
   parallel. Real projects are test data, not the subject: the starter's plans, commits, tests and messages give totals
   over "real sessions" and never name a project (2026-11-07).
+- A hook near its speed limit: measure before cutting, with the load under 1. Time the hook in a temp copy as the speed
+  test does (fastest and median of about 21 runs against a bare node start), list the modules it loads with their
+  sizes, and take `--cpu-prof` profiles to find the costly files, functions and lines. Cut only what keeps every
+  reminder, guard and route the same: replay the prompt cases of both suites through the hook before and after, with
+  byte-identical output and state (paths and times normalized). Never lower a limit or loosen the speed test. Lesson
+  (2026-12-16): a locale date call (toLocaleDateString) cost about 5 ms of every prompt, and two stop-only modules
+  loaded on every prompt cost about 5 ms more.
