@@ -44,6 +44,9 @@ hooks:**, and an upgrade lists each one as its own review item.
 - 2026-12-16 (the session checklist says what it is now): `docs/checks/session-checklist.md` and its DIRECTORY.md row
   no longer claim the file is injected at session start: nothing reads it since the old engine went (each session
   starts with how the engine works instead). Its heading says it is reference only; its items are unchanged.
+- 2026-12-16 (a fast test set): `node tools/hooks/v2/selftest.mjs --fast` runs in about 45 s instead of 3 min by
+  skipping 7 slow groups (installs, upgrades, temp folders, publish safety, the CLI golden, the starter's own tests),
+  naming each in its output; the size and speed tests stay in it. A release run always uses the full set.
 - 2026-12-16 (the engine stops growing): the v2 self-test's size check counts code lines, not comments, and holds them
   at today's count (v2 3,042, shared modules 3,198, each file's comment lines too) in tools/hooks/v2/budget.json; the
   numbers only go down, so an addition removes as much first. A fix's lesson goes in one line in the runbook or the

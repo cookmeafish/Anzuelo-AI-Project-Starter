@@ -30,7 +30,12 @@ updatedInput) is fixed in place.
 0. **Work under the engine.** `node tools/hooks/hooks.mjs begin "<the request>"` in the starter first; what it gets wrong
    on this work goes in `tools/starter/dogfood-log.md` (the inside view, alongside the trial rounds' outside view).
 1. **Green first.** Everything committed. Pre-flight in the main folder: a scratch upgrade, `node tools/audit.mjs`,
-   `node tools/hooks/v2/selftest.mjs`, and `node tools/hooks/selfcheck.mjs --tags <each check the batch touched>`. An
+   `node tools/hooks/v2/selftest.mjs --fast` (the per-commit set: about 45 s on any core count; it names the 7 slow
+   groups it skips), and `node tools/hooks/selfcheck.mjs --tags <each check the batch touched>`. The full
+   `node tools/hooks/v2/selftest.mjs` (about 3 min, serial) runs when the change touches installs, upgrades, temp
+   folders, publish safety, the CLI or the starter's own tests, and for any fail-first or bite proof whose test is in
+   a skipped group (or name that test directly): a skipped test proves nothing. Measured 2026-12-16: v2 full 174 s on
+   28 cores and 169 s on 4; the old suite 88 s / 186 s; the trial about 310 s. An
    earlier commit tested in a scratch clone is checked out on a branch (`git -C <clone> checkout -b check <commit>`),
    never detached: 7 of the self-check's `.anzuelo` upgrade tests pull from a branch and fail on a detached checkout,
    which reads as a regression that is not one (2026-12-16: the same 7 failed on an already released commit). A
@@ -63,7 +68,8 @@ updatedInput) is fixed in place.
    whose `git status` shows nothing but the proof files). 2026-11-11: 30 copies had piled up again, during a hunt for
    what held 4.8 GB of kernel pool.
    **The release scripts do all of this:** `bash tools/starter/release/two-chains.sh <commit>` runs both chains on
-   frozen copies (logs in `~/.anzuelo-frozen/logs/`, "BOTH PASS" at the end), in the background; nothing else runs
+   frozen copies (logs in `~/.anzuelo-frozen/logs/`, "BOTH PASS" at the end), always with the full sets (a release
+   run refuses `--fast`; a chain takes about 13.5 min, 2026-12-16), in the background; nothing else runs
    beside them (2026-11-14: a suite run alongside left its test folders and failed the leak check). When both pass,
    `bash tools/starter/release/push-release.sh <commit> "<proof message>"` commits the proof, brings it into main and
    pushes, stopping at its first failed step with nothing pushed (2026-11-14: a pipe hid a refused merge and the push

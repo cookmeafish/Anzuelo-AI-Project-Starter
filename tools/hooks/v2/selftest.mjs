@@ -94,7 +94,11 @@ const { missing, onStop } = await import('./end.mjs');
 const { turnRows, turnActs, worked } = await import('./lib.mjs');
 
 let pass = 0, fail = 0;
-const report = (ok, name, detail = '') => { stopIfAsked(); if (ok) pass++; else { fail++; console.log(`FAIL  ${name}  -> ${detail}`); } };
+// (--fast: the per-commit set, without the slow install, upgrade, temp and publish groups, each named when skipped so a
+// fast run never reads as the full one; a release run is always full. Plan engine-v2-only Task 5, oversight 2026-12-16)
+const FAST = process.argv.includes('--fast'), skippedSlow = [], full = what => !FAST || (skippedSlow.push(what), false);
+if (FAST && process.env.ANZUELO_RELEASE) { console.log('v2 selftest: --fast is never a release run: run it without --fast'); process.exit(2); }
+const ranNames = [], report = (ok, name, detail = '') => { stopIfAsked(); ranNames.push(String(name)); if (ok) pass++; else { fail++; console.log(`FAIL  ${name}  -> ${detail}`); } };
 // (REQ: stop-budget on a long turn: the agent's texts each know the tool inputs that followed them, built in linear
 // time, so a turn of thousands of tool calls stays within the Stop budget; the values are unchanged. Lesson (item 13,
 // 2026-12-09): each tool input was appended to every earlier text of the turn, and a 2,000-call turn's Stop took 700 ms)
@@ -3103,7 +3107,7 @@ if (STARTER_REPO) { // (no module but the hook entry imports hooks.mjs or hooks-
   const files = fs.readdirSync(path.join(root, 'tools'), { recursive: true }).map(f => 'tools/' + String(f).split(path.sep).join('/')).filter(f => f.endsWith('.mjs') && !/^tools\/hooks\/(hooks|entry|hooks-main|selfcheck)\.mjs$|^tools\/hooks\/v2\/selftest\.mjs$/.test(f)); // (entry.mjs is the hook entry's event half, 1c-3)
   const importers = files.filter(f => { try { return IMP.test(fs.readFileSync(path.join(root, f), 'utf8')); } catch { return false; } });
   report(importers.every(f => LEFT.includes(f)) && LEFT.every(f => importers.includes(f)), 'engine-v2-only 1b: no module imports the old hook entry except the listed ones, and each listed one still does (the list shrinks as each moves)', JSON.stringify({ importers })); }
-if (STARTER_REPO) { // (an upgrade from the last release: new-project's children run the project's new engine modules,
+if (STARTER_REPO && full('1b: upgrade from the last release, and a split install moved to this commit')) { // (an upgrade from the last release: new-project's children run the project's new engine modules,
   // and each one's result is checked. Plan engine-v2-only 1b, S6. Lesson (a plan review, 2026-12-09): the children's
   // results were never checked, so a module that failed to load skipped its step without a word. Without a release
   // ref (origin/main), as in a frozen copy, it says so and passes on nothing)
@@ -3145,7 +3149,7 @@ if (STARTER_REPO) { // (an upgrade from the last release: new-project's children
       JSON.stringify({ install: ins.status, moved, sync: sy?.status, audit: au?.status, auditFails: (au?.stdout || '').split('\n').filter(l => /^\s*FAIL/.test(l)).slice(0, 3), hooksRun, err: (ins.stderr || sy?.stderr || '').slice(-300) }));
   }
 }
-if (STARTER_REPO) {
+if (STARTER_REPO && full('engine-outside installs: git-hygiene audit, move-to-anzuelo, rules block, worktrees')) {
   // (moving an old-layout project into .anzuelo/: a set-up project with a project lesson in a default runbook, its own
   // hook setting, its engine records and a tracked plan keeps all four, shows no setup, and its hooks run; a plain
   // remove then install loses some of that, which is why the move script exists. Plan engine-outside-the-project 7b)
@@ -5069,7 +5073,7 @@ report(!printed.length && logged.length === 2 && /Runbook: open docs\/playbooks\
   // (the CLI keeps every command's exit and output while it moves out of hooks-main.mjs (plan engine-v2-only, 1c-CLI):
   // each runs in a bare engine copy, output normalized (the copy's path, times, "N ms"), against a golden captured before
   // the move; a copy with one usage line changed must fail exactly that command. Oversight, 2026-12-09)
-  {
+  if (full('cli: every command against the golden')) {
     // (each command also runs once with real arguments, in order, so a crash past the usage line shows; HOME is a temp
     // folder, so the real ~/.anzuelo and git config shape nothing. Review of the move, 2026-12-09: `rule --check` and
     // `rule --forbid` crashed behind a golden that saw only usage lines. CLI_GOLDEN_REPO shoots an older engine, to
@@ -5921,7 +5925,7 @@ if (STARTER_REPO) { // (the starter's install and uninstall)
 // clean-tests removes only old leftovers under that root; a test run leaves nothing in the temp folder but Node's compile
 // cache. Each case runs with its temp folder pointed at an empty one, so anything left there is the run's own. Lesson
 // (oversight, 2026-11-11): about 11,000 fixture folders were left in the temp folder and the machine lagged)
-{
+if (full('temp: test folders, leftovers and the upgrade\'s check of the project\'s tests')) {
   const repoT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
   const fresh = fs.mkdtempSync(path.join(os.tmpdir(), 'anzuelo-tempcheck-'));
   try {
@@ -6145,7 +6149,7 @@ if (STARTER_REPO) { // (the starter's install and uninstall)
 // (stop-tests: test runs going now stop within about a second and leave nothing, one blocked in sync work too (it checks
 // at each test); a run started after the STOP goes on. In a temp folder of its own (TEMP), so this run is not stopped.
 // Oversight, 2026-11-12: a chain on a failed commit could only be ended by killing its processes, which was refused)
-{
+if (full('stop-tests: running test runs stop within seconds')) {
   const { spawn } = await import('node:child_process');
   const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
   // (its own home too: stop-tests also writes into each release's temp folder under ~/.anzuelo-frozen, and this test once
@@ -6562,12 +6566,12 @@ if (STARTER_REPO) { // (the starter's install and uninstall)
   }
   // REQ: publish-safe. The user's private items and own words stay out of tracked files, file names and commit
   // messages; public-copy refuses with file:line. The suite's synthetic fixtures (tools/starter/publish-safe-test.mjs)
-  { const ps = spawnSync(process.execPath, [path.join(path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'starter'), 'publish-safe-test.mjs')], { encoding: 'utf8' });
+  if (full('publish-safe synthetic suite')) { const ps = spawnSync(process.execPath, [path.join(path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'starter'), 'publish-safe-test.mjs')], { encoding: 'utf8' });
     report(ps.status === 0 && /publish-safe: ALL PASS/.test(ps.stdout), 'publish-safe: private items, quotes of the user and pasted text are caught at commit time and by public-copy, with no friction on clean files (the synthetic suite passes)', (ps.stdout + ps.stderr).split('\n').filter(l => /^FAIL/.test(l)).join(' | ').slice(0, 400)); }
   // The starter's own tests (tools/starter/*-test.mjs: module moves, the overseer pack) run here, so v2 and the release
   // chain run them, not only a hand run. Lesson (2026-12-14): six module tests had run only by hand. The runner is proven
   // first on a scratch folder holding a passing and a failing test: a broken test must fail v2.
-  if (STARTER_REPO) {
+  if (STARTER_REPO && full('the starter\'s own tests (tools/starter/*-test.mjs) and their runner')) {
     const starterTests = dir => fs.readdirSync(dir).filter(f => /-test\.mjs$/.test(f) && f !== 'publish-safe-test.mjs').sort()
       .map(f => { const r = spawnSync(process.execPath, [path.join(dir, f)], { encoding: 'utf8', timeout: 120000 }); return { f, ok: r.status === 0, out: `${r.stdout || ''}${r.stderr || ''}` }; });
     const probe = testDir('starter-tests-');
@@ -6710,5 +6714,8 @@ if (REPO_STATUS0 != null) { const now = repoStatus(); report(now === REPO_STATUS
     console.log(`speed: ${judged ? 'judged with the machine to itself' : `NOT judged (${!quiet ? 'no quiet window' : noted ? `${noted} limit(s) only noted beside other runs` : 'tests failed'})`}`);
   }
 }
-console.log(`v2 selftest: ${fail ? 'FAIL' : 'ALL PASS'} (${pass} passed, ${fail} failed)`);
+if (FAST) report(ranNames.some(n => /^size: /.test(n)) && ranNames.filter(n => /^speed: the prompt and pretool hooks/.test(n)).length === 2 && skippedSlow.length === 7,
+  'fast: the fast set still runs the size and both speed tests, and names the 7 slow groups it skips', JSON.stringify(skippedSlow));
+if (skippedSlow.length) console.log(`skipped ${skippedSlow.length} slow test groups (the full set runs them: run without --fast): ${skippedSlow.join('; ')}`);
+console.log(`v2 selftest: ${fail ? 'FAIL' : 'ALL PASS'} (${pass} passed, ${fail} failed${FAST ? `; fast set, ${skippedSlow.length} slow test groups skipped` : ''})`);
 process.exit(fail ? 1 : 0);

@@ -659,7 +659,15 @@ Not in 1e: merging selfcheck.mjs into the v2 self-test (Task 5); renaming hooks.
 ### Task 5: faster tests
 **Files:** `tools/hooks/v2/selftest.mjs`, `tools/starter/runbooks/release.md` or the improvement-loop runbook
 **Uses / provides:** uses Tasks 1 and 4
-- [ ] A fast set (v2 selftest, guard and routing scenarios) under 1 minute on every commit; the full chain before a
-      release only; trial rounds only when the user starts them.
-- [ ] Both commands and their times written in the runbook the release uses.
-- [ ] Run `node tools/hooks/v2/selftest.mjs` (the fast set) and time it. Expected: under 60 seconds.
+- [x] A fast set (v2 selftest, guard and routing scenarios) under 1 minute on every commit; the full chain before a
+      release only; trial rounds only when the user starts them. Done 2026-12-16 (oversight's go after measuring:
+      v2 full 174 s / 169 s on 28 / 4 cores, serial; 15 of 700 tests took 134 s): `selftest.mjs --fast` skips 7
+      slow groups (installs, upgrades, temp, publish-safe, CLI golden, the starter's own tests) and names them; it
+      keeps the size and both speed tests; a release run refuses it. The release chain runs the full sets.
+- [x] Both commands and their times written in the runbook the release uses (improvement-loop, step 1 and the
+      release scripts: a fail-first or bite proof whose test is in a skipped group uses the full set).
+- [x] Run `node tools/hooks/v2/selftest.mjs` (the fast set) and time it. Expected: under 60 seconds. 43 s, 661 passed.
+- [ ] The chain's warm-up on `--fast` (about 2 min less per chain), proven by one chain pair with both speed tests
+      judged and no closer to their limits than 92ad29aff's pair; otherwise the full warm-up stays.
+- [ ] The trial's 4 samples in parallel, capped at the core count, timing checks serial (local AI ticket after the
+      shared-files check), with a test that parallel and serial give the same results.
