@@ -55,13 +55,14 @@ try {
   for (const [ev, r] of [['pretool', pre], ['posttool', post]])
     check(r.status === 1 && /body-broken-on-purpose/.test(r.stderr), `${ev}: a hook event whose engine body cannot load exits 1 with the error (never a quiet 0)`, `${r.status} ${r.stderr.slice(0, 200)}`);
   check(st.status === 0 && /"decision":"block"/.test(st.stdout) && /CRASHED \(body-broken-on-purpose\)/.test(st.stdout), 'a stop whose engine body cannot load blocks once, naming the error', `${st.status} ${st.stdout.slice(0, 200)}`);
-  // (a safety guard that cannot load is told to the agent once per session, and the call goes on: REQ crash-visible.
-  // It had no test; a reviewer's finding, 2026-12-16)
+  // (a safety guard that cannot load blocks one call per session with the error, then calls go on: REQ crash-visible,
+  // AGENTS.md "a crashing hook blocks once with the error, so it gets fixed". It had no test, and it only told the
+  // agent and let the call through; oversight, 2026-12-16)
   const guardBroken = broken.replace('(hooks-main|pretool|v2\\/end)', 'v2\\/guard');
   const gcrash = () => spawnSync(process.execPath, ['--import', guardBroken, path.join(hooks, 'hooks.mjs'), 'pretool'], { cwd: root, encoding: 'utf8', input: JSON.stringify({ session_id: `${tag}g`, tool_name: 'Read', tool_input: { file_path: 'README.md' } }), env: { ...process.env, CLAUDE_PROJECT_DIR: root, ANZUELO_NO_COMPILE_CACHE: '1' }, timeout: 120000 });
   const g1 = gcrash(), g2 = gcrash();
-  check(guardBroken !== broken && g1.status === 0 && /CRASHED \(body-broken-on-purpose\): no safety guard runs/.test(g1.stdout) && /\[hooks guard\] error/.test(g1.stderr) && g2.status === 0 && !/CRASHED/.test(g2.stdout),
-    'a guard that cannot load is told once per session (the agent is asked to tell the user), and the call goes on', JSON.stringify({ g1: [g1.status, g1.stdout.slice(0, 160)], g2: [g2.status, g2.stdout.slice(0, 160)] }));
+  check(guardBroken !== broken && g1.status === 0 && /"permissionDecision":"deny"/.test(g1.stdout) && /CRASHED \(body-broken-on-purpose\): no safety guard runs/.test(g1.stdout) && /\[hooks guard\] error/.test(g1.stderr) && g2.status === 0 && !/CRASHED|deny/.test(g2.stdout),
+    'a guard that cannot load blocks the first call of the session with the error (the agent is asked to tell the user), and later calls go on', JSON.stringify({ g1: [g1.status, g1.stdout.slice(0, 160)], g2: [g2.status, g2.stdout.slice(0, 160)] }));
   // 6. the engine list (what every upgrade copies) holds entry.mjs, found by following hooks.mjs's imports
   const eng = spawnSync(process.execPath, [path.join(root, 'tools/new-project.mjs'), '--engine-files'], { cwd: root, encoding: 'utf8' });
   check(/"tools\/hooks\/entry\.mjs"/.test(eng.stdout), 'the engine file list holds tools/hooks/entry.mjs, so an upgrade copies it', eng.stdout.slice(0, 120));

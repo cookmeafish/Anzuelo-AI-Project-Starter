@@ -18,13 +18,15 @@ export const visibleLines = (text, cfg = config()) => visibleWith(text, cfg.user
 export async function runPretool(data) {
   // (the session and the host: tools/hooks/events.mjs, shared with the entry)
   HOST = startEvent('pretool', data);
-  // REQ: crash-visible, for the guard: one that cannot load is told to the agent once per session, and the call goes on
+  // REQ: crash-visible, for the guard: one that cannot load blocks the first call of the session with the error (AGENTS.md:
+  // a crashing hook blocks once, so it gets fixed), and later calls go on. Lesson (oversight, 2026-12-16): it was only
+  // told to the agent beside a call that went through, so a broken guard could go unnoticed
   try { const G = await import('./v2/guard.mjs'); await G.prepare(data); pretoolDecision = G.pretoolDecision; guardNotes = () => G.lastNotes; } catch (e) {
     process.stderr.write(`[hooks guard] error: ${e && e.stack || e}\n`);
     const seen = path.join(STATE, `guard-crash.${String(SID || 'x').replace(/[^\w-]/g, '').slice(0, 64)}.json`);
     if (!fs.existsSync(seen)) {
       try { fs.mkdirSync(path.dirname(seen), { recursive: true }); fs.writeFileSync(seen, JSON.stringify({ at: new Date().toISOString() })); } catch { }
-      process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: 'PreToolUse', additionalContext: `tools/hooks/v2/guard.mjs CRASHED (${String(e && e.message || e).split('\n')[0].slice(0, 200)}): no safety guard runs. Tell the user, fix the engine (node tools/starter.mjs upgrade, or the starter session), then run node tools/hooks/selfcheck.mjs.` } }));
+      deny(`tools/hooks/v2/guard.mjs CRASHED (${String(e && e.message || e).split('\n')[0].slice(0, 200)}): no safety guard runs. Tell the user, fix the engine (node tools/starter.mjs upgrade, or the starter session), then run node tools/hooks/selfcheck.mjs. Only this call is refused; the next ones go on.`);
     }
     return;
   }
