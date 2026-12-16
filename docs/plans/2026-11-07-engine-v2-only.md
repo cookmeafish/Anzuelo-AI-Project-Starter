@@ -606,7 +606,11 @@ Not in 1e: merging selfcheck.mjs into the v2 self-test (Task 5); renaming hooks.
       the turn (answer quality and records; 2 guard harm hard to undo), 11 route a runbook the end check then holds
       (the trigger lists, menu codes, engine upgrade, runbook edit, standing-rule words), 19 hints, 4 other. The
       decision per row is step (c). Found on the way, for a decision: a "good pausing point / stop here" message
-      (pause.mjs PAUSE_ASK, end.mjs pausedTurn) lifts every end hold of that turn, the security ones included. Cases to cover: a message that only mentions "trigger words" was routed to that runbook twice; an
+      (pause.mjs PAUSE_ASK, end.mjs pausedTurn) lifts every end hold of that turn, the security ones included.
+      Fixed 2026-12-16 as its own commit before (b) (oversight's go): a pause turn still holds once for unreviewed
+      security work ("Before you restart"), and nothing else; the engine has no end hold for secrets (the guard
+      refuses them during the work). v2 test "pause-stops keeps one hold" failed before (nothing held), passes after.
+      Cases to cover: a message that only mentions "trigger words" was routed to that runbook twice; an
       upgrade message naming only the version ("upgrade to <hash>") went to the project runbook on words in its list
       of fixes, and the end check held it to that runbook's items (patched with a pattern on 2026-11-08; the menu
       should make that pattern unneeded).

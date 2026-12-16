@@ -683,8 +683,10 @@ function judge(data, { shadow = false, since = '' } = {}) {
   // REQ: pause-stops. The user asked to pause, stop or restart (in the request or a message typed during the turn): the
   // turn ends now, nothing more asked; the next session's checks pick up what is open (the guard still refused anything
   // unsafe during the work). Lesson (a field report): after "get to a good pausing point, I will restart the computer",
-  // the end check held the turn 3 rounds and the work went on while the user restarted.
-  if (pausedTurn(acts)) return null;
+  // the end check held the turn 3 rounds and the work went on while the user restarted. Except unreviewed security work: asked once, "before you restart" (oversight, 2026-12-16)
+  if (pausedTurn(acts)) { const sec = again ? [] : securityGaps(acts); if (!sec.length) return null;
+    decided.steps = sec.map(s => s.replace(/\s+/g, ' ').slice(0, 80)); if (turn.at && !shadow) saveTurn(data.session_id, { ...turn, blocked: turn.at, rounds: rounds + 1, lastBlock: Date.now() });
+    return { decision: 'block', reason: `Before you restart, one thing is left (nothing else is asked):\n${sec.map(s => `- ${s}`).join('\n')}\nDo it, or say in one line why it does not apply.` }; }
   // (on a repeat, what the agent said is read from after the last block: a message sent before it can't be taken back.
   // Lesson (2026-11-07): an Issue line in the first answer re-blocked the corrected answer that had none)
   // (a "does not fit" said in an earlier round still holds: the whole request's text is kept for that, saidAll)

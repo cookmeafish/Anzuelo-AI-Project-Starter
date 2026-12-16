@@ -4430,6 +4430,25 @@ if (STARTER_REPO) { // (the starter's upgrade) (upgrades keep what worked: a pro
     noHint: !/PAUSE/.test(reminder('add a button that restarts the game').text),
   };
   report(p.mid && p.es && !p.feature && !p.server && p.hint && p.noHint, 'end/start: pause-stops: a request to pause or restart, first or mid-turn, ends the turn with nothing more asked and gets the wrap-up reminder; a restart feature or a question about a server restart does not', p);
+  // (REQ: pause-stops, its one exception: an unreviewed security-sensitive change is still asked about, once, as "before
+  // you restart". Oversight 2026-12-16: the pause lifted every hold, the security ones too, so a pause-matching message
+  // let unreviewed password code end the turn with nothing said)
+  const rqf = path.join(dir, 'tools/hooks/requirements.json'), keep = fs.existsSync(rqf) ? fs.readFileSync(rqf, 'utf8') : null;
+  try {
+    fs.writeFileSync(rqf, JSON.stringify({ requirements: [{ tag: 'security-code', when: { changedContentMatches: { files: ['**/*.js'], pattern: '\\b(password|bcrypt)\\b' } }, require: {}, message: 'x' }] }));
+    const code = 'export const check = (u, password) => bcrypt.compare(password, u.hash);\n';
+    put('pausesec/auth.js', code);
+    const T = s => new Date(Date.now() - 60_000 + s * 1000).toISOString(), at = (s, r) => [r].flat().map(x => ({ ...x, timestamp: T(s) }));
+    const pauseT = (edit, ask = 'get to a good pausing point, i will restart the computer') => transcript([at(0, user(ask)), at(1, edit), at(2, say('Paused here.'))]);
+    const authW = call('Write', { file_path: path.join(dir, 'pausesec/auth.js'), content: code }, 'ok'), plainW = call('Write', { file_path: path.join(dir, 'pausesec/notes.js'), content: 'export const n = 1;\n' }, 'ok');
+    const s1 = pauseT(authW), b1 = onStop({ session_id: 'pausesec', transcript_path: s1 }), b2 = onStop({ session_id: 'pausesec', transcript_path: s1 });
+    const plain = onStop({ session_id: 'pauseplain', transcript_path: pauseT(plainW) });
+    const items = String(b1?.reason || '').split('\n').filter(l => /^- /.test(l));
+    const logged = (() => { try { return fs.readFileSync(path.join(dir, 'tools/hooks/state/stop-log.jsonl'), 'utf8').split('\n').filter(Boolean).map(l => JSON.parse(l)).filter(e => e.session === 'pausesec' && e.result === 'blocked'); } catch { return []; } })();
+    report(/^Before you restart\b/.test(b1?.reason || '') && items.length === 1 && /security/i.test(items[0]) && b2 === null && plain === null && logged.length === 1 && (logged[0].steps || []).length === 1,
+      'end: pause-stops keeps one hold: a pause message on a turn with an unreviewed security-sensitive change is asked about it once, as "before you restart", and nothing else; the same pause with no such change ends with nothing asked',
+      JSON.stringify({ b1: b1?.reason?.slice(0, 300) ?? null, b2: !!b2, plain: !!plain, logged }));
+  } finally { keep === null ? fs.rmSync(rqf, { force: true }) : fs.writeFileSync(rqf, keep); fs.rmSync(path.join(dir, 'pausesec'), { recursive: true, force: true }); }
 }
 { // (REQ: watched-inputs: a watched file updated during the turn, not by the turn's own edit, is named in the answer)
   const { watchedGaps } = await import('./end.mjs');
@@ -5749,7 +5768,9 @@ if (STARTER_REPO) { // (the starter's install and uninstall)
   // (base: 4,697 from 2026-12-16, the same rule: usage.mjs, the runbook and skill use counts the old engine's stop alone
   // wrote (recordUsage), ported for v2 (oversight's go), 37 lines measured against e910e197a: the harden notice never
   // came, and runbooks in use were listed for cleanup)
-  const cap = { guard: 800, reminder: 400, end: 3229, base: 4697 }, ALL = 6000;
+  // (end: 3,231 from 2026-12-16, oversight's go: a pause message no longer lifts the security hold, 2 lines measured;
+  // the pause lifted every hold, so unreviewed password code ended a turn with nothing said)
+  const cap = { guard: 800, reminder: 400, end: 3231, base: 4697 }, ALL = 6000;
   const got = Object.fromEntries(Object.entries(parts).map(([k, fs_]) => [k, fs_.reduce((n, f) => n + size(f), 0)]));
   const lines = got.guard + got.reminder + got.end;
   const checks = [...(/const list = \[([^\]]*)\]/.exec(fs.readFileSync(path.join(here, 'end.mjs'), 'utf8'))?.[1] || '').matchAll(/\.\.\.(?:H\()?(\w+)\(/g)].filter(m => m[1] !== 'H').length; // (H(...) marks a held source: the check inside counts, the mark does not)
