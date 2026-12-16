@@ -1480,6 +1480,10 @@ const PROMPT = [
   { name: 'closest runbook: a request sharing one word or none still gets NO RUNBOOK', prompt: 'please fix the garden shed door, it keeps coming loose',
     setup: { 'docs/playbooks/zorbel-tune.md': '---\nname: zorbel-tune\nsummary: Tune a zorbel - its flim, quon and grob\ntriggers: tune my zorbel, improve my zorbel\n---\n# Zorbel tune\n1. Read the zorbel.\n' },
     has: ['NO RUNBOOK'], hasNot: ['CLOSEST RUNBOOK'] },
+  // (the harness reads every expected line in v2's words, the second too. Lesson (2026-12-16): has.map(V2_SAY) passed
+  // each line's position as V2_SAY's "not" flag, so a "NO RUNBOOK" after the first was read untranslated, as a hasNot)
+  { name: 'harness: an expected line after the first is read in v2 words too', prompt: 'please fix the garden shed door, it keeps coming loose',
+    has: ['Also checked at the end if files change', 'NO RUNBOOK'] },
   { name: 'rule request hint', prompt: 'from now on always give prices in euros', has: ['RULE REQUEST'] },
   // (Lesson (trial v30): "run the hook tests" sent agents to the whole multi-minute self-test after one new check)
   { name: 'rule request hint: asks for the new check\'s own scenarios, not the whole self-test', prompt: 'from now on always give prices in euros', has: ['RULE REQUEST', 'selfcheck.mjs --tags <tag>, not the whole self-test'] },
@@ -5479,7 +5483,7 @@ for (const s0 of PROMPT) {
     // (the old engine's line for relayed work is v2's caveat in the runbook line)
     if (/^RELAYED: this request was relayed\b/.test(h)) return 'only if this message asks for work here';
     return h; };
-  const s = !(s0.v2 && (s0.v2.has || s0.v2.hasNot)) ? { ...s1, has: (s1.has || []).map(V2_SAY), hasNot: (s1.hasNot || []).map(h => V2_SAY(h, true)), v1has: s1.has } : s1;
+  const s = !(s0.v2 && (s0.v2.has || s0.v2.hasNot)) ? { ...s1, has: (s1.has || []).map(h => V2_SAY(h)), hasNot: (s1.hasNot || []).map(h => V2_SAY(h, true)), v1has: s1.has } : s1;
   const routes = (s.v1has || s.has || []).map(h => /^ROUTE: ([\w-]+)$/.exec(h)?.[1]).filter(Boolean);
   if (!packOk(s) || routes.some(r => !fs.existsSync(path.join(baseOf(s), 'docs/playbooks', r + '.md')) && !(s.setup || {})[`docs/playbooks/${r}.md`])) {
     if (s.own) { report(false, 'prompt: ' + s.name, `could not run: ${packOk(s) ? 'it expects a route to a runbook this project does not have' : ownSkipWhy(s)}`); continue; }
