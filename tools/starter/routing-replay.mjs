@@ -65,7 +65,9 @@ if (process.env.ROUTING_REPLAY_CHILD) {
   // (the engine's own menu when it has one (Task 3, step b), so the replay measures the shipped ranking; else the copy above)
   const shipped = typeof startMod.menuFor === 'function' && !process.env.ROUTING_REPLAY_OWN_MENU ? p => startMod.menuFor(p, books).map(x => path.basename(x.file, '.md')) : null;
   const c = { turns: turns.length, work: 0, openedAny: 0, todayForced: 0, todayHint: 0, todayOpened: 0, menuOpened: 0, forcedNotOpened: 0, forcedNotInMenu: 0, asked: 0, askedAfterFilters: 0, questions: 0, short: 0 };
-  const samples = { differ: [], asked: [], filtered: [] };
+  // (forced: its own front matter says "force: true", or the starter's copy does, which the project gets on upgrade)
+  const FORCE = /^force:\s*true\s*$/m, forcedIn = r => FORCE.test(r.front || '') || (() => { try { return FORCE.test(fs.readFileSync(path.join(STARTER, 'docs/playbooks', `${r.name}.md`), 'utf8')); } catch { return false; } })();
+  const samples = { differ: [], asked: [], filtered: [], forcedOut: [] }; // (forcedOut: forced routes not on the menu, Task 3 step c)
   // (the planned end check's filters: a resume or "continue" message, a question in any form, an upset message (its own
   // skill handles it), and a turn that follows one in the same session which already opened a runbook (the same job))
   const RESUME = /^\s*(resumed|restarted|you are resuming|continue|keep going|go on|carry on)\b|continue where you left off/i;
@@ -75,9 +77,10 @@ if (process.env.ROUTING_REPLAY_CHILD) {
   for (const t of turns) {
     if (t.file !== session) { session = t.file; sessionOpened = false; }
     const p = t.prompt, opened = [...t.opened].filter(n => n !== '_fallback');
-    let forced = null; try { forced = lib.route(p, books)?.name || null; } catch { }
+    // (today: every trigger forced, as before Task 3 step c; the menu: a trigger match without "force: true" leads it, as start.mjs does)
+    let forced = null, lead = null; try { const r = lib.route(p, books); forced = r?.name || null; lead = r?.trigger && !forcedIn(r) ? r.name : null; } catch { }
     let near = null; if (!forced) try { const fl = closestRunbook(p, books.map(b => ({ name: b.name, file: b.file, triggers: b.triggers, fm: { summary: summaryOf(b) } })), coreRunbook)?.file; near = fl ? path.basename(fl, '.md') : null; } catch { }
-    const m = shipped ? shipped(p) : menu(p), today = forced || near, work = t.edits > 0 || t.tools >= 15;
+    const m0 = shipped ? shipped(p) : menu(p), m = !shipped ? m0 : forced && !lead ? [forced] : lead ? [lead, ...m0.filter(n => n !== lead)].slice(0, 3) : m0, today = forced || near, work = t.edits > 0 || t.tools >= 15;
     const question = /\?\s*$/.test(p.trim()), short = p.trim().split(/\s+/).length <= 3;
     if (forced) c.todayForced++; else if (near) c.todayHint++;
     if (question) c.questions++; if (short) c.short++;
@@ -89,7 +92,7 @@ if (process.env.ROUTING_REPLAY_CHILD) {
       if (forced && !opened.includes(forced)) c.forcedNotOpened++;
       if (tRight !== mRight) samples.differ.push({ p, today: forced ? `forced ${forced}` : `hint ${near}`, menu: m, opened });
     }
-    if (forced && !m.includes(forced)) c.forcedNotInMenu++;
+    if (forced && !m.includes(forced)) { c.forcedNotInMenu++; samples.forcedOut.push({ p, forced, menu: m, opened }); }
     if (work && !opened.length && !question && !short) { c.asked++; samples.asked.push({ p, today: forced || near, menu: m, opened });
       if (!RESUME.test(p) && !ASKS.test(p.trim()) && !upsetIn(p) && !(sessionOpened && FOLLOW.test(p))) { c.askedAfterFilters++; samples.filtered.push({ p, today: forced || near, menu: m, opened }); } }
     if (opened.length) sessionOpened = true;

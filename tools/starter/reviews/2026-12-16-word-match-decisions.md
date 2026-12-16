@@ -66,6 +66,9 @@ The 12 forced routes not on the menu, read one by one:
 - forcing was wrong (1): project, where the turn opened a runbook the menu had.
 - no runbook was needed (4): two questions, a question about the engine, an upset message.
 Proposal: trigger phrases only rank; a trigger_regex match puts its runbook first on the menu instead of forcing it.
+Decided 2026-12-16 (oversight): a runbook forces only with `force: true` (project-rule sets it for a user's "always
+use X"; the upgrade lists each project's candidates, never set unasked). The starter's plan runbook has it; the project
+runbook does not (its rule parts force through the standing-rule route). Gate after: 47% recent, 60% older history.
 
 ## Proposed changes, in order
 

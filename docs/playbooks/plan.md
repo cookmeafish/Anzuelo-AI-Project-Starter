@@ -3,6 +3,7 @@ name: plan
 summary: Plan multi-step work before starting it, as checkable tasks saved in docs/plans/
 triggers: make a plan, write a plan, plan this, plan it out, plan first, implementation plan, step by step plan, break this down, how should we build, resume the plan, continue the plan, carry out the plan, execute the plan, open plans, product requirements prompt, implementation blueprint, plan the, roadmap, lay out the steps, into tasks
 trigger_regex: \bwhat order (should|do|shall|can) we\b|\bin (what|which) order\b.*\b(plan|tasks)\b|\bmap out (how|what|the|a)\b|\bpick up where\b
+force: true
 menu: E8
 skill: skills/plan/SKILL.md
 ---

@@ -636,7 +636,10 @@ Not in 1e: merging selfcheck.mjs into the v2 self-test (Task 5); renaming hooks.
       check holds a menu pick to the runbook it opened (chosen) and asks from the saved menu without ranking again
       (end size unchanged, 3231). The ask is skipped on a question, a reply of 3 words or less, an upset turn, and a
       short follow-up once a runbook is open. Trigger phrases still force their route until step (c) decides each
-      row. The replay after: only once a release with (b) reaches projects (STATUS Next, revert if below today's).
+      row. Step (c), 2026-12-16 (oversight's go; tools/starter/reviews/2026-12-16-word-match-decisions.md): row 14
+      (the wakeup guard) is a note now; a trigger forces only with `force: true` (else it leads the menu), and the
+      rules runbook still forces on rule words; the plan runbook has `force: true` (oversight's ruling: "make a plan"
+      asks for it by name), the project runbook does not; replayed 47% (30% before) and 60% older (53% before). The replay after: only once a release with (b) reaches projects (STATUS Next, revert if below today's).
 - [x] Run `node tools/hooks/v2/selftest.mjs`. Expected: ALL PASS, menu and ask cases included (test "runbook-menu").
 
 ### Task 4: stop the pile-up

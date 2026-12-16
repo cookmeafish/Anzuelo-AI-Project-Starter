@@ -532,7 +532,7 @@ const KNOW = '---\ntopic: Desks\nchecked: 2026-10-17\nvolatile: yes\n---\n# Desk
 // a knowledge note whose one fact was read from a project file: its source, label and date
 const KNOW_LOCAL = (src, label, date) => `---\ntopic: Style\nchecked: 2026-10-21\nvolatile: no\n---\n# Style\n| Fact | Label | Source | Date |\n|---|---|---|---|\n| Narration is in the past tense | ${label} | ${src} | ${date} |\n\n## Related\n- [Desks](desks.md)\n`;
 const TWIN = '# changed twin\nCLAUDE.md and AGENTS.md are twins.\n';
-const NEWPB = '---\nname: meal-plan\nsummary: Plan meals\ntriggers: meal plan, plan meals\nchecks: none - a test runbook\n---\n# Playbook\n## Steps\n1. a\n## Done when\n- [ ] b (judgment: a test runbook)\n';
+const NEWPB = '---\nname: meal-plan\nsummary: Plan meals\ntriggers: meal plan, plan meals\nchecks: none - a test runbook\nforce: true\n---\n# Playbook\n## Steps\n1. a\n## Done when\n- [ ] b (judgment: a test runbook)\n';
 // (under v2 a new runbook or skill that is not well-formed is named by the project's health check: the agent's own audit
 // run, in the audit's own format, is what the end check reads)
 const AUDIT_FAIL = (sweep, file, why) => ({ tools: [pb('project'), bash('node tools/audit.mjs', `FAIL   6. ${sweep}\n        - ${file}: ${why}\naudit: FAIL (32 sweeps, 1 failed, 0 warnings)`)] });
@@ -4583,16 +4583,16 @@ PROMPT.push(
     has: ['runbook-exists'], hasNot: ["project's own hooks name"] },
   { name: 'check-preview: a question gets no preview', prompt: 'what is the price of desk x?', hasNot: ['CHECKS:'] },
   // held to more than 2 checks, the line offers the self-check; held to 2, it does not
-  { name: 'check-preview: more than 2 checks offer the self-check command', prompt: 'add a hook check for budget tables', has: ['CHECKS: this turn will be held to hooks-tested', 'Self-check first: node tools/hooks/hooks.mjs check --answer-file'],
+  { name: 'check-preview: more than 2 checks offer the self-check command', prompt: 'update the project runbook to add a hook check for budget tables', // (an exact route: a trigger alone leads the menu since 2026-12-16) has: ['CHECKS: this turn will be held to hooks-tested', 'Self-check first: node tools/hooks/hooks.mjs check --answer-file'],
     v2: { has: ['Done when (before answering, check your draft: node tools/hooks/hooks.mjs check --answer-file <draft>)'] } },
   // (in a Claude Code session the user watches, the Stop hook checks for free: no pre-check, which wrote every answer
   // twice. Headless runs keep it. Lesson, efficiency trials)
-  { name: 'check-preview: in an interactive Claude Code session no self-check is offered', prompt: 'add a hook check for budget tables', env: { CLAUDE_CODE_ENTRYPOINT: 'cli' }, has: ['CHECKS: this turn will be held to hooks-tested'], hasNot: ['Self-check first'],
+  { name: 'check-preview: in an interactive Claude Code session no self-check is offered', prompt: 'update the project runbook to add a hook check for budget tables', env: { CLAUDE_CODE_ENTRYPOINT: 'cli' }, has: ['CHECKS: this turn will be held to hooks-tested'], hasNot: ['Self-check first'],
     // (v2, a deliberate difference: the self-check is shown in every session, interactive too, since the rule "On real
     // work, run it on your draft first (check --answer-file)" holds in every session; the reminder goes to the agent, not
     // the user. Oversight, 2026-11-10)
     v2: { has: ['Done when (before answering, check your draft: node tools/hooks/hooks.mjs check --answer-file <draft>)'] } },
-  { name: 'check-preview: a headless Claude Code run still gets the self-check', prompt: 'add a hook check for budget tables', env: { CLAUDE_CODE_ENTRYPOINT: 'sdk-cli' }, has: ['Self-check first: node tools/hooks/hooks.mjs check --answer-file'],
+  { name: 'check-preview: a headless Claude Code run still gets the self-check', prompt: 'update the project runbook to add a hook check for budget tables', env: { CLAUDE_CODE_ENTRYPOINT: 'sdk-cli' }, has: ['Self-check first: node tools/hooks/hooks.mjs check --answer-file'],
     v2: { has: ['Done when (before answering, check your draft: node tools/hooks/hooks.mjs check --answer-file <draft>)'] } },
   // (REQ small-change, said before the work. Lesson (the user, 2026-10-25): simple fixes turned into 20 minute things)
   { name: 'small-change: a request whose checks include a record step hears that a small fix skips them', prompt: 'add a hook check for budget tables', has: ['SMALL FIX: if the change stays within 3 files and 40 edited lines'], v2: { has: ['Small fix: if the change stays within 3 files and 40 edited lines'] } },
@@ -5465,7 +5465,9 @@ for (const s0 of PROMPT) {
     if (/^CLOSEST RUNBOOK$/.test(h)) return 'Runbooks that may fit:';
     if ((m = /^SKILL: ([\w-]+)$/.exec(h))) return `skills/${m[1]}/SKILL.md`;
     // (v2's runbook line, typed ("Runbook: open X") or relayed ("Runbook, only if this message asks for work here: open X"))
-    if ((m = /^ROUTE: ([\w-]+)$/.exec(h))) return `open docs/playbooks/${m[1]}.md and follow it`;
+    // (a trigger without "force: true" leads the menu since 2026-12-16 (plan engine-v2-only, Task 3 step c): the old route
+    // is either; "not routed" stays the runbook line alone)
+    if ((m = /^ROUTE: ([\w-]+)$/.exec(h))) return not ? `open docs/playbooks/${m[1]}.md and follow it` : [`open docs/playbooks/${m[1]}.md and follow it`, `Runbooks that may fit: docs/playbooks/${m[1]}.md`];
     if ((m = /^CLOSEST RUNBOOK: no trigger phrase matched, but (\S+)$/.exec(h))) return [`Runbooks that may fit: ${m[1]}`, `.md, ${m[1]}`];
     if (/^NO RUNBOOK\b/.test(h)) return ['If this is real work, pick the runbook in DIRECTORY.md', 'Runbooks that may fit:'];
     // (the old check preview is v2's runbook list, or with no runbook, its "Also checked at the end" line)
@@ -5508,9 +5510,13 @@ for (const s0 of PROMPT) {
     const sees = h => [].concat(h).some(x => seen.includes(x));
     for (const h of s.hasNot || []) if (sees(h)) why ||= 'unexpected "' + [].concat(h).join('" or "') + '"';
     // (the CHECKS line, when there is one, is shown whole: it comes after the rules digest)
-    for (const h of s.has || []) if (!sees(h)) why ||= `missing "${[].concat(h).join('" or "')}" in: ${out.slice(0, 400) || '(empty)'}${/CHECKS: /.test(out) && !out.slice(0, 400).includes('CHECKS: ') ? ` ... ${/CHECKS: .*/.exec(out)[0]}` : ''} ${err.slice(0, 200)}`;
+    // (a runbook a trigger names leads the menu unless it says "force: true", since 2026-12-16 (plan engine-v2-only, Task
+    // 3 step c): an expected "Runbook: open X" is met by either)
+    const orMenu = h => [].concat(h).flatMap(x => { const m = /^Runbook: open (docs\/playbooks\/[\w-]+\.md)$/.exec(x); return m ? [x, `Runbooks that may fit: ${m[1]}`] : [x]; });
+    for (const h of s.has || []) if (!sees(orMenu(h))) why ||= `missing "${[].concat(h).join('" or "')}" in: ${out.slice(0, 400) || '(empty)'}${/CHECKS: /.test(out) && !out.slice(0, 400).includes('CHECKS: ') ? ` ... ${/CHECKS: .*/.exec(out)[0]}` : ''} ${err.slice(0, 200)}`;
     // routes: how many primary ROUTE lines (secondary ones say "ALSO ROUTE"); under v2, its "Runbook: open" lines
-    const primary = (out.match(/Runbook: open docs\/playbooks\/[\w-]+\.md/g) || []).length;
+    // (or the menu a trigger now leads, one line: since 2026-12-16 a trigger without "force: true" does not force)
+    const primary = (out.match(/Runbook: open docs\/playbooks\/[\w-]+\.md|Runbooks that may fit: docs\/playbooks\/[\w-]+\.md/g) || []).length;
     if (s.routes !== undefined && primary !== s.routes) why ||= `expected ${s.routes} primary ROUTE line(s), got ${primary}: ${out.slice(0, 400)}`;
     report(!why, 'prompt: ' + s.name, why);
   } finally { giveBack(dir, !!s.own); }
@@ -5826,7 +5832,7 @@ if (mineB() && (!TAGS || TAGS.includes('stop-reblock'))) {
 if (mineB() && (!TAGS || TAGS.includes('check-preview'))) {
   const dir = copyProject();
   try {
-    const tp = path.join(dir, '.cache', 'session.jsonl'), prompt = 'add a hook check for budget tables';
+    const tp = path.join(dir, '.cache', 'session.jsonl'), prompt = 'update the project runbook to add a hook check for budget tables';
     write(dir, { '.cache/session.jsonl': JSON.stringify({ type: 'user', timestamp: new Date().toISOString(), message: { role: 'user', content: prompt } }) + '\n' });
     const pr = run(dir, 'prompt', { prompt, session_id: 'hooked1', transcript_path: tp }).out;
     const cmd = (/node tools\/hooks\/hooks\.mjs check --answer-file <[^>]*>/.exec(pr) || [''])[0];

@@ -15,8 +15,10 @@ Every kind of task the project handles has three parts:
   - `name`
   - `summary`: one line
   - `triggers`: short comma-separated phrases people use for this task. Add new phrasings whenever a request was
-    missed.
-  - `trigger_regex`: optional
+    missed. A match puts the runbook first on the reminder's menu; it does not force it (since 2026-12-16).
+  - `trigger_regex`: optional, matched on the request as typed (an attachment's file type, a code); ranks the same way
+  - `force`: optional, `true` only when the user asked that this runbook always be used for these requests
+    (project-rule): a match then routes it outright, with its "Done when" list at the start
   - `menu`: optional code
   - `checks`: only when the checks are not in requirements.json, as `core: <tags>` or `none - <reason>`
   - `hardened`: date, or `harden: never - <reason>`

@@ -30,7 +30,9 @@ cheapest level that holds; every extra file and run costs the user time now and 
    3. **It blocks an action:** a guard in `tools/hooks/config.json` (`forbiddenCommands`, `codeRules`, `commitGate`,
       `protectedOriginals`, `noOverwrite`, `newVersionOnly`, `writeOnlyVia`, `protectedBranches`).
    4. **Otherwise a "Done when" line** in the runbook of the task the rule is about (the end check reads it on every
-      turn that runbook covers, and blocks until it is met). Give the line one marker; the grammar is in
+      turn that runbook covers, and blocks until it is met). A rule that a runbook must always be used for some
+      request ("always use X when Y") also gets `force: true` in that runbook's front matter, with the request's words
+      in its `triggers:`: without it a trigger only puts the runbook first on the menu. Give the line one marker; the grammar is in
       `docs/checks/runbook-standards.md` and runbook-create step 3: `(file: ...)`, `(ran: ...)`, `(answer: ...)`, with
       `(when ...)` when the rule fits only some turns. A regex may not contain `)`. Example:
       `- [ ] Each new chart names its data source (when file: charts/**) (answer: Source:)`. A rule about every answer

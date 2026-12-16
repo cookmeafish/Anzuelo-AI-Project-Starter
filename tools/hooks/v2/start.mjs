@@ -188,7 +188,12 @@ function remind(prompt, scheduled = false) {
   const sore = !relayedRx.test(raw) && upsetIn(prompt) && has('skills/learn-from-upset/SKILL.md') ? 'This sounds upset: open skills/learn-from-upset/SKILL.md and follow it.' : '';
   // (routed on the user's own words: the hooks' own output pasted back, and messages relayed into it, never route. As the
   // old engine. Lesson (the old suite under v2): a pasted block's "make a plan" step routed to the plan runbook)
-  const book = route(userWords(prompt) || prompt, undefined, { noRule: scheduled });
+  // (a trigger phrase or pattern forces its runbook only with "force: true" in its front matter (a user's "always use X",
+  // project-rule); else it leads the menu. The exact routes (a menu code, an engine upgrade, a runbook edit, the starter
+  // named, a standing rule) still force. Plan engine-v2-only, Task 3 step c, oversight 2026-12-16: replayed, 1 force was
+  // wrong and 4 needless against 2 that helped, which leading the menu keeps)
+  const hit = route(userWords(prompt) || prompt, undefined, { noRule: scheduled }), forces = h => h && (!h.trigger || /^force:\s*true\s*$/m.test(h.front || '') || (h.name === 'project' && !scheduled && !relayedRx.test(raw) && /\b(from now on|going forward|from here on|make (it|this|that) a rule|new rule|always|never|remember to|de ahora en adelante|a partir de ahora|desde ahora|siempre|nunca)\b/i.test(String(userWords(prompt)).replace(/^\s*>.*$/gm, ' ').replace(/"[^"\n]*"|“[^”\n]*”/g, ' ')))); // (the rules runbook still forces on rule words, rule 3)
+  const book = forces(hit) ? hit : hit ? route(userWords(prompt) || prompt, runbooks().map(b => ({ ...b, triggers: [], triggerRe: null })), { noRule: scheduled }) : null, lead = book ? null : hit; // (an unforced trigger set aside: a standing rule said in the same request still routes)
   const quoteOn = quoteCheckOn();
   // (a Spanish request: the whole answer in Spanish, labels too. Lesson (trial v37): a runbook item quoted an English
   // label, and it went into a Spanish answer twice, the second time in the reply to a complaint about English text)
@@ -197,7 +202,7 @@ function remind(prompt, scheduled = false) {
   // (with the labels every answer may use, in Spanish; the end check names the rest when it holds a turn)
   const es = isSpanish(prompt) ? `LANGUAGE: the user writes in Spanish: write the whole answer in Spanish, including any label a runbook quotes in English, and any file you point them to. The checks accept these labels: ${esLabelList('')}.` : '';
   // (with no runbook routed, a skill whose own trigger phrase fits is named: skillRoute)
-  const sk = book ? null : skillRoute(prompt);
+  const sk = book || lead ? null : skillRoute(prompt);
   const skill = sk && !(sore && sk.name === 'learn-from-upset') ? `Skill: open ${sk.file} and follow it.` : '';
   if (sore && !book) return { book: null, text: [sore + (quoteOn ? ' Write any lesson in general terms, not in the user\'s own words.' : ''), skill, es].filter(Boolean).join('\n') };
   // (no trigger fits: the agent picks the runbook, and the end check holds the turn to the one it opened. Lesson
@@ -208,7 +213,7 @@ function remind(prompt, scheduled = false) {
   const taskVerbs = (() => { try { return new RegExp(projectConfig().taskVerbs || '(?!)', 'i'); } catch { return /(?!)/; } })();
   // (the menu replaced that guess, 2026-12-16, Task 3: replayed on real sessions, the runbook opened was on the menu in 47%
   // of turns against 30% for the one guess; each path is where the layout keeps it, as the guess's. Oversight's review, 2026-11-15)
-  const menu = !book && !skill && isTaskRequest(prompt, taskVerbs, toOtherSession(prompt)) ? menuFor(prompt).filter((m, i, a) => !projectConfig().light || a[0].s >= 4) : []; // (light mode: only a clear lead, as the guess was)
+  const menu = book ? [] : lead ? [lead, ...menuFor(prompt).filter(m => m.file !== lead.file)].slice(0, 3) : !skill && isTaskRequest(prompt, taskVerbs, toOtherSession(prompt)) ? menuFor(prompt).filter((m, i, a) => !projectConfig().light || a[0].s >= 4) : []; // (light mode: only a clear lead, as the guess was)
   const pick = menu.length ? `Runbooks that may fit: ${menu.map(m => path.relative(ROOT, at(m.file)).replace(/\\/g, '/')).join(', ')}. Open the one that fits this job and follow it; if none does, pick another in DIRECTORY.md or say in one line why none fits.`
     : has('DIRECTORY.md') ? 'If this is real work, pick the runbook in DIRECTORY.md that fits and open it.' : '';
   // REQ: praise-captured (at the request, a hint only). Praise in the user's own words (praise.mjs, shared with the old

@@ -74,6 +74,7 @@ put('tools/hooks/requirements.json', JSON.stringify(BASE_OFF));
 put('docs/playbooks/export.md', `---
 name: export
 triggers: csv export, export the orders
+force: true
 menu: C3
 ---
 # Export
@@ -86,8 +87,8 @@ menu: C3
 4. The output reads well for a person, which only a
    reader can judge (judgment: taste)
 `);
-put('docs/playbooks/long.md', `---\ntriggers: long job\n---\n## Done when\n${Array.from({ length: 14 }, (_, i) => `${i + 1}. Step number ${i + 1} is done`).join('\n')}\n`);
-put('docs/playbooks/windows.md', '---\r\nname: windows\r\ntriggers: rotate the logs\r\nmenu: W1\r\n---\r\n# Logs\r\n## Done when\r\n1. The old logs are zipped (file: logs/*.zip)\r\n');
+put('docs/playbooks/long.md', `---\ntriggers: long job\nforce: true\n---\n## Done when\n${Array.from({ length: 14 }, (_, i) => `${i + 1}. Step number ${i + 1} is done`).join('\n')}\n`);
+put('docs/playbooks/windows.md', '---\r\nname: windows\r\ntriggers: rotate the logs\r\nforce: true\r\nmenu: W1\r\n---\r\n# Logs\r\n## Done when\r\n1. The old logs are zipped (file: logs/*.zip)\r\n');
 const { reminder, MAX_LINES } = await import('./start.mjs');
 const { missing, onStop } = await import('./end.mjs');
 const { turnRows, turnActs, worked } = await import('./lib.mjs');
@@ -156,7 +157,7 @@ const report = (ok, name, detail = '') => { stopIfAsked(); if (ok) pass++; else 
   put('docs/playbooks/zz-new.md', '---\ntriggers: brand new job\n---\n## Done when\n1. A step\n');
   const added = runbooks().some(b => b.name === 'zz-new');
   fs.rmSync(path.join(dir, 'docs/playbooks/zz-new.md'));
-  put('docs/playbooks/long.md', `---\ntriggers: long job\n---\n## Done when\n${Array.from({ length: 14 }, (_, i) => `${i + 1}. Step number ${i + 1} is done`).join('\n')}\n`);
+  put('docs/playbooks/long.md', `---\ntriggers: long job\nforce: true\n---\n## Done when\n${Array.from({ length: 14 }, (_, i) => `${i + 1}. Step number ${i + 1} is done`).join('\n')}\n`);
   const back = runbooks().find(b => b.name === 'long');
   report(first?.items.length === 14 && again?.items.length === 1 && again.triggers.includes('much longer job') && added && back?.items.length === 14 && !runbooks().some(b => b.name === 'zz-new'),
     'runbooks: parsed once per run, and a runbook changed, added or removed in that run is read fresh', JSON.stringify([first?.items.length, again?.items.length, again?.triggers, added, back?.items.length]));
@@ -569,7 +570,7 @@ report(!typed({ type: 'user', message: { content: '<local-command-stdout>Login s
 report(reminder('tidy the desk drawer tonight').text === '', 'start: a request no runbook fits gets nothing');
 {
   // a phrase that opens the request names its job, even when a longer phrase of another runbook comes later
-  put('docs/playbooks/orders-loop.md', '---\nname: orders-loop\ntriggers: orders loop\n---\n## Done when\n1. The loop ran\n');
+  put('docs/playbooks/orders-loop.md', '---\nname: orders-loop\ntriggers: orders loop\nforce: true\n---\n## Done when\n1. The loop ran\n');
   const r = reminder('Orders loop: pick up where it is, then export the orders for the week');
   report(r.book?.name === 'orders-loop' && reminder('please export the orders, the orders loop can wait').book?.name === 'export',
     'start: a trigger that opens the request wins over a longer one later; mid-sentence the longest still wins', r.text);
@@ -757,7 +758,7 @@ report(/learn-from-upset/.test(reminder('WHY DID YOU BREAK THE EXPORT AGAIN').te
   fs.rmSync(path.join(dir, 'AGENTS.md'));
 }
 { // a Spanish request routes like its English wording, gets a line to answer in Spanish, and its complaints count
-  put('docs/playbooks/pages.md', '---\nname: pages\ntriggers: add a page, index page\n---\n## Done when\n1. The page is linked from the menu\n');
+  put('docs/playbooks/pages.md', '---\nname: pages\ntriggers: add a page, index page\nforce: true\n---\n## Done when\n1. The page is linked from the menu\n');
   const es = reminder('agrega una página de índice con todas las recetas ordenadas por categoría'), en = reminder('add a page for the recipes');
   report(es.book?.name === 'pages' && /write the whole answer in Spanish/.test(es.text) && /and any file you point them to/.test(es.text) && en.book?.name === 'pages' && !/Spanish/.test(en.text)
     && upset('otra vez pusiste texto en inglés en la página, todo tiene que estar en español') && !upset('hazlo otra vez, por favor'),
@@ -955,6 +956,30 @@ report(missing({ runbook: null }, acts([user('fix it'), edit, say('Fixed.')])).l
     && /docs\/playbooks\/export\.md/.test(exact.text) && /^Done when \(before answering/m.test(exact.text) && !/Runbooks that may fit/.test(exact.text),
     'end/start: runbook-menu: a request no trigger routes gets a menu of the closest runbooks, not one guess; the runbook opened from it is held, one left unopened is not; "open one or say why none" is asked once a turn, never on a question, a short reply or an upset message; an exact route keeps its "Done when" at the start',
     JSON.stringify({ r, held, unopened, m: m.text.slice(0, 400), menu: m.menu, exact: exact.text.slice(0, 300) }));
+}
+// REQ: runbook-force (plan engine-v2-only, Task 3 step c; oversight 2026-12-16). A trigger phrase or pattern forces its
+// runbook (the runbook line and its "Done when" at the start, held at the end) only with "force: true" in its front
+// matter, as project-rule sets for a user's "always use X"; without it the runbook leads the menu and holds nothing
+// until opened. A standing rule said in the same request still routes to the rules runbook
+{
+  put('docs/playbooks/zz-hedges.md', '---\nname: zz-hedges\ntriggers: trim the hedges\n---\n## Done when\n1. The hedges are trimmed\n');
+  put('docs/playbooks/zz-uploads.md', '---\nname: zz-uploads\ntrigger_regex: \\.csv\\b\n---\n## Done when\n1. The file is filed\n');
+  put('docs/playbooks/zz-forced.md', '---\nname: zz-forced\ntriggers: water the lawn\nforce: true\n---\n## Done when\n1. The lawn is watered\n');
+  try {
+    const free = reminder('please trim the hedges by the gate'), up = reminder('here is my new list.csv, sort the garden plants by season'), forced = reminder('please water the lawn before noon');
+    // (the turn saved from an unforced trigger has no runbook, only the menu it leads; a rule beside a trigger: the
+    // "routing: a prompt a schedule fires" case, with the real rules runbook)
+    const { onPrompt: opF } = await import('./start.mjs'), tp = transcript([user('please trim the hedges by the gate')]); opF({ session_id: 'zzforce', prompt: 'please trim the hedges by the gate', transcript_path: tp });
+    const saved = JSON.parse(fs.readFileSync(path.join(dir, 'tools/hooks/state/v2-turn.zzforce.json'), 'utf8'));
+    report(saved.runbook === null && (saved.menu || [])[0] === 'docs/playbooks/zz-hedges.md',
+      'start: runbook-force: a turn begun on an unforced trigger saves no runbook, only its menu led by it',
+      JSON.stringify({ runbook: saved.runbook, menu: saved.menu }));
+    report(!free.book && /^Runbooks that may fit: docs\/playbooks\/zz-hedges\.md\b/m.test(free.text) && !/^Done when/m.test(free.text) && (free.menu || [])[0] === 'docs/playbooks/zz-hedges.md'
+      && !up.book && /^Runbooks that may fit: docs\/playbooks\/zz-uploads\.md\b/m.test(up.text)
+      && forced.book?.name === 'zz-forced' && /^Done when \(before answering/m.test(forced.text) && /zz-forced\.md/.test(forced.text) && !/Runbooks that may fit/.test(forced.text),
+      'start: runbook-force: a trigger leads the menu and forces nothing; a trigger_regex match (an attachment) is first on the menu; a runbook with "force: true" is still routed with its "Done when" at the start',
+      JSON.stringify({ free: free.text.slice(0, 200), up: up.text.slice(0, 200), forced: forced.text.slice(0, 300) }));
+  } finally { for (const f of ['zz-hedges', 'zz-uploads', 'zz-forced']) fs.rmSync(path.join(dir, `docs/playbooks/${f}.md`), { force: true }); }
 }
 // REQ: note-linked under v2: a new note that links to nothing is held; one with a link, a [[wiki link]] or a "## Related"
 // reason is not, nor a starter document (docs/CHANGELOG.md). (the old engine's check, ported)
@@ -4378,7 +4403,7 @@ if (STARTER_REPO) { // (the starter's upgrade) (upgrades keep what worked: a pro
   const { route } = await import('./lib.mjs'), { onPrompt } = await import('./start.mjs');
   const ask = 'tally the shop sales by item for last week';
   const before = route(ask)?.name;
-  put('docs/playbooks/sales-tally.md', '---\nname: sales-tally\ntriggers: sales ledger\ntrigger_regex: \\btally\\b.*\\bsales\\b\n---\n## Done when\n1. The tally is saved (file: data/sales/*.csv)\n');
+  put('docs/playbooks/sales-tally.md', '---\nname: sales-tally\ntriggers: sales ledger\ntrigger_regex: \\btally\\b.*\\bsales\\b\nforce: true\n---\n## Done when\n1. The tally is saved (file: data/sales/*.csv)\n');
   const now = route(ask)?.name, said = onPrompt({ session_id: 'rxroute', prompt: ask })?.hookSpecificOutput?.additionalContext || '';
   const held = missing({ runbook: (await import('./lib.mjs')).loadTurn('rxroute').runbook }, acts([user(ask), call('Read', { file_path: path.join(dir, 'docs/playbooks/sales-tally.md') }), edit, say('Tallied.')]));
   fs.rmSync(path.join(dir, 'docs/playbooks/sales-tally.md')); try { fs.rmSync(path.join(dir, 'tools/hooks/state/v2-turn.rxroute.json'), { force: true }); } catch { }
@@ -5984,7 +6009,7 @@ if (STARTER_REPO) { // (the starter's install and uninstall)
   fs.mkdirSync(path.join(eng, 'tools', 'hooks'), { recursive: true });
   fs.cpSync(path.join(repo, 'tools/hooks/v2'), path.join(eng, 'tools/hooks/v2'), { recursive: true });
   for (const f of HOOK_FILES) fixtureCopy(repo, f, path.join(eng, 'tools/hooks', f));
-  const book = (root, name, trig) => { fs.mkdirSync(path.join(root, 'docs/playbooks'), { recursive: true }); fs.writeFileSync(path.join(root, 'docs/playbooks', `${name}.md`), `---\nname: ${name}\nsummary: s\ntriggers: ${trig}\n---\n# ${name}\n\n## Done when\n- [ ] ${name} item one\n`); };
+  const book = (root, name, trig) => { fs.mkdirSync(path.join(root, 'docs/playbooks'), { recursive: true }); fs.writeFileSync(path.join(root, 'docs/playbooks', `${name}.md`), `---\nname: ${name}\nsummary: s\ntriggers: ${trig}\nforce: true\n---\n# ${name}\n\n## Done when\n- [ ] ${name} item one\n`); };
   book(eng, 'invoice', 'send the invoice'); book(loc, 'harvest', 'plan the harvest');
   // (each with the host's transcript named after its session, not written yet: a hand run with no transcript keeps no state)
   const ask = (prompt, sid) => spawnSync(process.execPath, [path.join(eng, 'tools/hooks/hooks.mjs'), 'prompt'], { cwd: proj, encoding: 'utf8', input: JSON.stringify({ session_id: sid, prompt, transcript_path: path.join(proj, '.cache', `${sid}.jsonl`) }),

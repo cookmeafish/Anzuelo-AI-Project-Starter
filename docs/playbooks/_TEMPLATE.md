@@ -3,6 +3,7 @@ name: <kebab-case-name>
 summary: <one line: what this runbook does>
 triggers: <phrase the user says>, <another phrase>, <a third>
 trigger_regex:
+force:
 menu:
 checks:
 ---

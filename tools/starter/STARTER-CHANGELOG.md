@@ -44,6 +44,12 @@ hooks:**, and an upgrade lists each one as its own review item.
 - 2026-12-16 (the session checklist says what it is now): `docs/checks/session-checklist.md` and its DIRECTORY.md row
   no longer claim the file is injected at session start: nothing reads it since the old engine went (each session
   starts with how the engine works instead). Its heading says it is reference only; its items are unchanged.
+- 2026-12-16 (trigger phrases rank instead of forcing): a runbook's trigger phrase or pattern now puts it first on the
+  menu instead of routing the turn to it; the end check holds it once it is opened. A runbook the user asked to always
+  apply keeps forcing with `force: true` in its front matter (project-rule sets it; the engine upgrade lists each
+  project's candidates for the user to pick). The plan runbook keeps forcing ("make a plan" asks for it by name).
+  Menu codes, engine upgrades, runbook edits, the starter's name and standing rules still route outright. Replayed: the runbook opened was on what the reminder showed in 47% of recent
+  turns (30% before) and 60% of older ones (53% before).
 - 2026-12-16 (a wakeup is no longer refused): in a headless run with a background job still running, scheduling a
   fallback wakeup now goes through with a reminder that none is needed, instead of being refused; the end check still
   asks to cancel a wakeup left pending at the end. Decided with every other word match in

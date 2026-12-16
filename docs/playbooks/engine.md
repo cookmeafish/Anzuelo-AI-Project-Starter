@@ -81,6 +81,11 @@ else in the project (no sync, no runbook edits) until the upgrade prints its res
   or a test in the project's suite. Count them before and the converted lines after, give each one not converted its
   reason in the upgrade review (a guard in `config.json` already covers it, or it was pure judgment), then remove the
   converted entries. Every rule stays enforced, and nothing runs during work (2026-11-07).
+- **Runbooks a user asked to always apply** (new 2026-12-16: a trigger phrase no longer forces its runbook; it puts it
+  first on the menu, and the end check holds the runbook once it is opened). List, in one line, the project's own
+  runbooks whose triggers a `docs/checks/user-requirements.md` row ties to them with "always", "must use" or "every
+  time"; ask the user which keep forcing, and add `force: true` to the front matter of each one they name. Never add it
+  unasked: the menu routes the rest.
 - **Runbooks that answer questions from sources** (a knowledge base, notes, the web): add `(evidence)` to the item
   about sources in each one that lacks it (runbook-create step 3 says what it checks). Without it, a question routed
   there is not held to the runbook or checked for evidence. Report the count added and the count of answer runbooks
