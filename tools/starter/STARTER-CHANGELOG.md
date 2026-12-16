@@ -44,6 +44,10 @@ hooks:**, and an upgrade lists each one as its own review item.
 - 2026-12-16 (the session checklist says what it is now): `docs/checks/session-checklist.md` and its DIRECTORY.md row
   no longer claim the file is injected at session start: nothing reads it since the old engine went (each session
   starts with how the engine works instead). Its heading says it is reference only; its items are unchanged.
+- 2026-12-16 (measuring how runbooks get picked, starter only): `tools/starter/routing-replay.mjs` replays real
+  sessions read-only and counts how often today's routing and the planned menu point at the runbook a turn opened,
+  and which work turns an "open one or say why none" ask would hit; it prints counts and runbook names, never the
+  requests. Nothing a project runs changes.
 - 2026-12-16 (each rule names its check): the audit names requirement rows with an empty tag cell and checks whose
   "rule" is a hard rule AGENTS.md doesn't have. In a project it is one warning line with the count and the row
   numbers, and never stops an upgrade; give each row its tag, or `doc` with why it can't be checked.

@@ -600,12 +600,33 @@ Not in 1e: merging selfcheck.mjs into the v2 self-test (Task 5); renaming hooks.
       outward actions, forbidden commands, the installed browser, the setup file, secrets, AI credit, private terms,
       the user's own words kept out of shared files.
 - [ ] Inventory every word match in the engine into this plan: keep each that passes, with its reason; turn the rest
-      into hints. Cases to cover: a message that only mentions "trigger words" was routed to that runbook twice; an
+      into hints.
+      Inventory done 2026-12-16 (step a): tools/starter/reviews/2026-12-16-word-match-inventory.md, 71 sites:
+      15 refuse a tool call (all in the guard; the user's words allow the call; 12 guard harm hard to undo), 22 hold
+      the turn (answer quality and records; 2 guard harm hard to undo), 11 route a runbook the end check then holds
+      (the trigger lists, menu codes, engine upgrade, runbook edit, standing-rule words), 19 hints, 4 other. The
+      decision per row is step (c). Found on the way, for a decision: a "good pausing point / stop here" message
+      (pause.mjs PAUSE_ASK, end.mjs pausedTurn) lifts every end hold of that turn, the security ones included. Cases to cover: a message that only mentions "trigger words" was routed to that runbook twice; an
       upgrade message naming only the version ("upgrade to <hash>") went to the project runbook on words in its list
       of fixes, and the end check held it to that runbook's items (patched with a pattern on 2026-11-08; the menu
       should make that pattern unneeded).
 - [ ] Replay over real sessions (totals): picked-and-opened share, "why none" asks, false asks, against the keyword
       router on the same turns.
+      Tool built 2026-12-16 (step a): `node tools/starter/routing-replay.mjs --watch <watch.local.json>` reads the
+      session transcripts read-only and prints counts and runbook names only (its test proves no request text gets
+      into them). Before, on the 6 watched projects (122 turns typed by the user, 30 opened a runbook, 59 were work):
+        - opened-share, the runbook routed today was one the turn opened: 30% (9 of 30); the menu of 3 (name, summary
+          and triggers ranking, none forcing) listed one it opened: 47% (14). On the older history.jsonl of the 2
+          classic projects (95 turns that opened one): today 53%, menu 55%; a menu by name and summary only: 29%,
+          so triggers stay as ranking phrases.
+        - forced routes: 22; the turn opened another runbook in 4; 9 are not in the menu (menu codes among them).
+        - the planned "open one or say why none" ask: 21 of 59 work turns (36%) unfiltered, judged 14 false (resume
+          messages, status questions without "?", upset messages, follow-ups); with the filters (resume or continue,
+          a question in any form, upset, a follow-up in a session that already opened a runbook): 7 (12%), judged 1
+          false (2% of work turns). The filters go into step (b) with the self-test cases.
+      Oversight's gates for (b), 2026-12-16: opened-share at least today's, false asks under about 10% of work turns;
+      exact routes (menu codes, engine upgrade, runbook edit) keep their "Done when" list at the start; the ask is
+      once a turn, never on a question or a short reply; one quick reviewer and the replay before and after.
 - [ ] Run `node tools/hooks/v2/selftest.mjs`. Expected: ALL PASS, menu and ask cases included.
 
 ### Task 4: stop the pile-up
