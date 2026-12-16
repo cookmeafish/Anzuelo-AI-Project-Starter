@@ -345,7 +345,7 @@ export function turnRows(transcript, at = '') {
   if (t) {
     let s = rows.findIndex(r => Date.parse(r.timestamp || '') >= t);
     if (s < 0) s = rows.length;
-    for (let j = s - 1; j >= 0 && t - (Date.parse(rows[j].timestamp || '') || 0) < 30_000; j--)
+    for (let j = s - 1; j >= 0 && t - (Date.parse(rows[j].timestamp || '') || 0) < 30_000 && rows[j].type !== 'assistant' && !(Array.isArray(rows[j].message?.content) && rows[j].message.content.some(c => c?.type === 'tool_result')); j--) // (never past the previous turn's work: selftest "a request row the host writes just after")
       if (rows[j].type === 'user' && userText(rows[j]) !== null) { s = j; break; }
     if (rows.some(r => r.timestamp)) return rows.slice(s);
   }

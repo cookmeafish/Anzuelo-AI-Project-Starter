@@ -2326,6 +2326,17 @@ report(resumed.length === 5, 'end: the summary that resumes a session is not a n
   const live = turnActs(turnRows(timed, '2026-01-02T10:05:00.300Z')).calls.map(c => c.input.file_path || c.input.command);
   report(JSON.stringify(live) === JSON.stringify(['git log -3', 'src/b.js']) && JSON.stringify(turnActs(turnRows(timed, '2026-01-02T10:00:00.200Z')).calls.length) === '3',
     'end: live, the turn starts at the request the prompt hook saw, by its saved time, and a row arriving mid-turn does not split it', live);
+  // (the host may write the request's row just after the prompt hook ran (35 ms, seen once in 34 real requests): the
+  // look-back for the request's row stops at the previous turn's work, so that work never joins this turn; a typed
+  // request written just before the hook, with a host row just after it, still starts the turn)
+  { const ms = (s, r) => ({ ...r, timestamp: `2026-01-02T11:00:${s}Z` }), tu = (k, name, input) => ({ type: 'assistant', message: { content: [{ type: 'tool_use', id: k, name, input }] } });
+    const prev = [ms('00.000', user('fix the export')), ms('01.000', tu(`t${++id}`, 'Edit', { file_path: 'src/a.js' })), ms('02.000', say('Fixed.'))];
+    const late = turnRows(transcript([...prev, ms('05.035', user('add the totals')), ms('06.000', tu(`t${++id}`, 'Edit', { file_path: 'src/b.js' }))]), '2026-01-02T11:00:05.000Z');
+    const both = turnRows(transcript([...prev, ms('04.940', user('add the totals')), ms('05.035', user('[a note the host added]')), ms('06.000', tu(`t${++id}`, 'Edit', { file_path: 'src/b.js' }))]), '2026-01-02T11:00:05.000Z');
+    const files = rows => turnActs(rows).calls.map(c => c.input.file_path), first = rows => rows[0]?.message?.content;
+    report(JSON.stringify(files(late)) === '["src/b.js"]' && first(late) === 'add the totals' && JSON.stringify(files(both)) === '["src/b.js"]' && first(both) === 'add the totals',
+      'end: a request row the host writes just after the prompt hook starts the turn without the previous turn\'s work; a typed request just before the hook, with a host row just after, still starts it',
+      JSON.stringify({ late: [first(late), files(late)], both: [first(both), files(both)] })); }
   const mid = turnActs(turnRows(transcript([user('fix the export'), code, { type: 'attachment', attachment: { type: 'queued_command', prompt: 'a note' } }, hooked, say('Fixed.')])));
   report(worked(mid), 'end: a message from another session that arrives mid-turn does not split the turn', mid.calls.map(c => c.name));
   // (a note written outside the project, such as the agent's memory or a scratch file, is not the project's work)
