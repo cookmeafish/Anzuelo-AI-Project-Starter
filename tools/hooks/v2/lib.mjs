@@ -16,7 +16,7 @@ import { inEnglish, EN_COPIES, isSpanish } from '../labels.mjs';
 import { writingProblems, plainWritingMsg } from '../writing.mjs';
 import { BASE_REQUIREMENTS, FAILED_RUN, MISSING_TOOL, PROBLEM_WORDS, DEV_CHECKS, interruptedRun, rerunPassed } from '../base-checks.mjs';
 import { knowledgeFromFiles as knowledgeFromFilesOf, figureProblems as figureProblemsOf, knowledgeProblems as knowledgeProblemsOf, staleWhy } from '../knowledge.mjs';
-import { forbiddenRe, secretHit, config as engineConfig, EXTENDS } from '../settings.mjs'; import { withoutIgnored } from '../praise.mjs';
+import { forbiddenRe, secretHit, config as engineConfig, EXTENDS, localDate } from '../settings.mjs'; import { withoutIgnored } from '../praise.mjs';
 import { INJ_PLANTED, INJ_AIMED, INJ_WARNED } from '../injection.mjs';
 import { verbatimHits } from './verbatim.mjs';
 import { hexIds, gitClaimContradicted, REPORTED, IMPROVE_CLAIM, byHandClaim, describesClaim, groupVerdictClaim, namedPaths as sharedNamedPaths } from '../claims.mjs';
@@ -56,7 +56,7 @@ export const ROOT = process.env.ANZUELO_ROOT || process.cwd();
 const HERE = roots(path.join(path.dirname(fileURLToPath(import.meta.url)), '..'), {});
 export const LAYOUT = HERE.split && fs.existsSync(path.join(ROOT, '.anzuelo')) ? { ENGINE: HERE.ENGINE, PROJECT: ROOT, LOCAL: path.join(ROOT, '.anzuelo', 'local'), split: true } : { ENGINE: ROOT, PROJECT: ROOT, LOCAL: ROOT, split: false };
 const { where: at, relOf, listAll } = resolver(LAYOUT);
-export { at };
+export { at, localDate };
 const RUNBOOK_DIRS = ['docs/playbooks', 'tools/starter/runbooks'];
 // (Windows line endings read as plain ones: a runbook saved with CRLF had no header the router could see. Lesson
 // (replay): most of a project's runbooks were invisible to routing)

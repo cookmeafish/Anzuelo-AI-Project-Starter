@@ -29,7 +29,7 @@ import { frictionGaps } from './friction.mjs';
 import { VERBATIM_ENGINE } from './verbatim.mjs';
 import { NAMES_FILE, NAME_FILES, namesIn, nameProblems, headsOf, newLinesOf } from '../names.mjs';
 import { rootToolchainFile } from '../rootfiles.mjs';
-import { waivedTag, gitClaimGaps, notesOf, ownWords, fixGaps, engineSince } from './lib.mjs';
+import { waivedTag, gitClaimGaps, notesOf, ownWords, fixGaps, engineSince, localDate } from './lib.mjs';
 import { wakeGaps, watchersArmed, watcherLeft, wakeupsPending } from '../wakeups.mjs';
 import { makeSkillLearn } from '../skilllearn.mjs';
 import { makeProof } from '../proof.mjs';
@@ -317,7 +317,7 @@ function onStopIn(data, opts = {}) {
   } catch { }
   if (!out && passed && !opts.shadow && !process.env.STARTER_BENCH) recordVerdicts(data.session_id, passed.turn.at, verdictsOf(passed)); // (REQ: trigger-words: the turn's yes/no on its trigger log row)
   // (a turn that passed tells the user what the engine did, where the host shows it: opts.show. REQ: prompt-visible)
-  const line = !out && passed && opts.show ? passLine(passed) : !out && decided.capped && opts.show ? endedLine(decided.left || [], decided.es) : ''; if (!out && passed?.rounds && passed.turn?.firstItems?.length && !process.env.V2_NO_STATE) try { fs.appendFileSync(at('tools/hooks/state/v2-tally.jsonl'), JSON.stringify({ d: new Date().toLocaleDateString('sv'), k: 'c' }) + '\n'); } catch { } // (a held-then-fixed turn is tallied for the next day's summary. Plan quiet-screen, Task 4b)
+  const line = !out && passed && opts.show ? passLine(passed) : !out && decided.capped && opts.show ? endedLine(decided.left || [], decided.es) : ''; if (!out && passed?.rounds && passed.turn?.firstItems?.length && !process.env.V2_NO_STATE) try { fs.appendFileSync(at('tools/hooks/state/v2-tally.jsonl'), JSON.stringify({ d: localDate(), k: 'c' }) + '\n'); } catch { } // (a held-then-fixed turn is tallied for the next day's summary. Plan quiet-screen, Task 4b)
   return out || (line ? { systemMessage: line } : null);
 }
 // A stop after a block re-checks what a script can, up to MAX_BLOCKS per request, the last asking to say plainly what is

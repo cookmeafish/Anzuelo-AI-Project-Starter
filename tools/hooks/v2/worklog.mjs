@@ -2,7 +2,7 @@
 // it, or `hooks.mjs log done|wait`). User rule, 2026-11-12: nothing asked or promised is dropped.
 import fs from 'node:fs';
 import path from 'node:path';
-import { at, engineSince, ROOT } from './lib.mjs';
+import { at, engineSince, ROOT, localDate } from './lib.mjs';
 import { keys } from './late.mjs';
 
 const file = sid => at(`tools/hooks/state/v2-log.${String(sid || 'x').replace(/[^\w-]/g, '').slice(0, 64)}.json`);
@@ -70,4 +70,4 @@ export function queueOpen(read) { // (the starter's own queue only in the starte
 }
 export const tickedQueue = calls => calls.some(c => /^(Edit|MultiEdit)$/.test(c.name) && /(^|[\\/])STATUS\.md$/.test(String(c.input?.file_path || ''))
   && /- \[ \]/.test(JSON.stringify(c.input?.old_string ?? c.input?.edits ?? '')) && /- \[x\]/i.test(JSON.stringify(c.input?.new_string ?? c.input?.edits ?? '')));
-export const openLines = (open, n = 5) => open.slice(0, n).map(i => { const a = String(i.at || ''), days = Math.floor((Date.now() - Date.parse(a)) / 864e5), earlier = a.slice(0, 10) !== new Date().toISOString().slice(0, 10); return `- ${i.text}${i.from === 'user' && a ? ` (${earlier ? `${a.slice(0, 10)} ` : ''}${a.slice(11, 16)}${days > 3 ? `, ${days} days ago` : ''})` : ''}`; }).join('\n') /* (an earlier day's item shows its date, one over 3 days old its age: a 12-day-old pause shown as "(03:17)" was read as minutes old. Oversight, 2026-12-08) */, daily = (left, seen, day = new Date().toLocaleDateString('sv')) => seen === day ? left.filter(i => new Date(i.at).toLocaleDateString('sv') === day) : left; // (daily: an item from an earlier day shows at the first prompt of each day only, `seen` being the day it last showed. Plan quiet-screen, Task 4c)
+export const openLines = (open, n = 5) => open.slice(0, n).map(i => { const a = String(i.at || ''), days = Math.floor((Date.now() - Date.parse(a)) / 864e5), earlier = a.slice(0, 10) !== new Date().toISOString().slice(0, 10); return `- ${i.text}${i.from === 'user' && a ? ` (${earlier ? `${a.slice(0, 10)} ` : ''}${a.slice(11, 16)}${days > 3 ? `, ${days} days ago` : ''})` : ''}`; }).join('\n') /* (an earlier day's item shows its date, one over 3 days old its age: a 12-day-old pause shown as "(03:17)" was read as minutes old. Oversight, 2026-12-08) */, daily = (left, seen, day = localDate()) => seen === day ? left.filter(i => localDate(new Date(i.at)) === day) : left; // (daily: an item from an earlier day shows at the first prompt of each day only, `seen` being the day it last showed. Plan quiet-screen, Task 4c)

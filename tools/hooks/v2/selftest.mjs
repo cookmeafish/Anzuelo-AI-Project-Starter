@@ -670,6 +670,15 @@ report(/learn-from-upset/.test(reminder('WHY DID YOU BREAK THE EXPORT AGAIN').te
     // the upgrade's bench against its own budget. Sweep, 2026-11-13: 76-77 ms in projects failed their post-upgrade check)
     report((!STARTER_REPO || timeVerdict(speedGate(prompt, relP, Math.max(75, 2.8 * bare)) && speedGate(pretool, relT, Math.max(60, 2.2 * bare)), 'speed: prompt and pretool', JSON.stringify(sp))) && lazy.before?.join() === 'false,false' && lazy.after?.join() === 'true,true' && lazy.en?.every(x => x === 'add a page'),
       'speed: the prompt and pretool hooks stay within budget over a bare node start (fastest of 9), and the Spanish routing patterns are built on first use, not at load', JSON.stringify(sp));
+    // (the hooks' local day comes from settings.mjs's localDate, never toLocaleDateString('sv'): its first call loads the
+    // locale data, about 5 ms of every prompt. Equal to it at every 15 minutes of two years (each local midnight and DST
+    // switch, half- and 45-minute offsets included), in six time zones. Oversight, 2026-12-16)
+    const tzProbe = `const { localDate } = await import(${JSON.stringify(new URL(`file:///${path.join(repo, 'tools/hooks/settings.mjs').replace(/\\/g, '/').replace(/^\//, '')}`).href)}); let n = 0, bad = [];
+      for (let t = Date.UTC(2025, 0, 1); t < Date.UTC(2027, 0, 1); t += 15 * 60e3) { const d = new Date(t), a = localDate(d); n++; if (a !== d.toLocaleDateString('sv') || !/^\\d{4}-\\d\\d-\\d\\d$/.test(a)) bad.push(d.toISOString() + ' ' + a); }
+      console.log(JSON.stringify({ n, bad: bad.slice(0, 3), wrong: bad.length }));`;
+    const tz = ['UTC', 'America/New_York', 'Europe/Berlin', 'Asia/Kolkata', 'Pacific/Auckland', 'Pacific/Chatham'].map(z => { try { return { z, ...JSON.parse(spawnSync(process.execPath, ['--input-type=module', '-e', tzProbe], { encoding: 'utf8', env: { ...process.env, TZ: z } }).stdout.trim().split('\n').pop()) }; } catch { return { z, n: 0 }; } });
+    const v2here = path.dirname(fileURLToPath(import.meta.url)), tzLeft = fs.readdirSync(v2here).filter(f => /\.mjs$/.test(f) && f !== 'selftest.mjs' && /toLocaleDateString\(\s*'sv'/.test(fs.readFileSync(path.join(v2here, f), 'utf8')));
+    report(tz.every(x => x.n === 70080 && x.wrong === 0) && !tzLeft.length, 'speed: the hooks\' local day (localDate) equals toLocaleDateString(\'sv\') at every 15 minutes of two years in six time zones, and no v2 file calls the slow one', JSON.stringify({ tz, tzLeft }));
     // (no hook more than 15% slower than the last released proof's times on this machine: a slowdown under the limit is
     // caught too; the times go into this release's proof. A hook slowed on purpose (a 40 ms wait loaded before it) is
     // flagged against this run's own times. Oversight, 2026-11-11)

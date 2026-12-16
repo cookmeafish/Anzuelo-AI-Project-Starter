@@ -2,7 +2,7 @@
 // "Done when" list, which the end hook checks. Nothing about the engine itself.
 import fs from 'node:fs';
 import path from 'node:path';
-import { tail, route, skillBooks, saveTurn, loadTurn, isSpanish, ROOT, at, quoteCheckOn, projectConfig, checkOff, snapshotLater, notesMark, runbooks, routeEnglish, engineChecks, doneWhen, ALWAYS, SMALL_SKIP, scopeLine } from './lib.mjs';
+import { tail, route, skillBooks, saveTurn, loadTurn, isSpanish, ROOT, at, localDate, quoteCheckOn, projectConfig, checkOff, snapshotLater, notesMark, runbooks, routeEnglish, engineChecks, doneWhen, ALWAYS, SMALL_SKIP, scopeLine } from './lib.mjs';
 import { ES_EN, isTaskRequest, userWords, AUTONOMY_WORDS, ownEnds, EXAMPLE_CLASS, multiPart } from '../near.mjs';
 import { isPraise, withoutIgnored } from '../praise.mjs';
 import { NUMBERS_ASK } from '../trace.mjs';
@@ -376,7 +376,7 @@ export function onPrompt(data) {
   // ask each round. Oversight, 2026-11-12: each round of a recurring manager prompt became an open ask)
   const scheduled = !!real && fired;
   let stillOpen = ''; if (sid && (real || process.env.V2_LOG_TEST)) try { const now = new Date().toISOString(), W = LOG();
-    const logged = W.update(sid, { msgs: scheduled ? [] : [{ text: data.prompt || '', at: now }] }).filter(i => i.at < now), day = new Date().toLocaleDateString('sv'), sf = at(`tools/hooks/state/v2-shown.${String(sid).replace(/[^\w-]/g, '').slice(0, 64)}`), seen = (() => { try { return fs.readFileSync(sf, 'utf8').trim(); } catch { return ''; } })(), left = W.daily(logged,seen, day);
+    const logged = W.update(sid, { msgs: scheduled ? [] : [{ text: data.prompt || '', at: now }] }).filter(i => i.at < now), day = localDate(), sf = at(`tools/hooks/state/v2-shown.${String(sid).replace(/[^\w-]/g, '').slice(0, 64)}`), seen = (() => { try { return fs.readFileSync(sf, 'utf8').trim(); } catch { return ''; } })(), left = W.daily(logged,seen, day);
     if (seen !== day && left.length > W.daily(logged,day, day).length && !process.env.V2_NO_STATE) try { fs.mkdirSync(path.dirname(sf), { recursive: true }); fs.writeFileSync(sf, day); } catch { } // (an item from an earlier day shows once a day, at the first prompt that has one. Plan quiet-screen, Task 4c)
     if (left.length) stillOpen = `Still open from earlier in this session (do these too, or say they are declined or wait on the user):\n${W.openLines(left)}`;
     // (and on a new turn, the project's queue: its next open item, one line)
@@ -389,9 +389,9 @@ export function onPrompt(data) {
   const hf = sid && at(`tools/hooks/state/v2-hygiene.${sid}`), hy = hf ? (() => { try { return fs.readFileSync(hf, 'utf8'); } catch { return ''; } })() : '', hygiene = /1[^!]*1/.test(hy) && !hy.includes('!') && !/File changes: Edit\/Write only/.test(text || '') ? 'File changes: Edit/Write only; never sed, heredoc or shell redirection on source files.' : ''; if (hygiene) try { fs.appendFileSync(hf, '!'); } catch { } // (after a second shell-edit refusal in the session, once. Plan quiet-screen, Task 4b: three refused shell edits in three minutes)
   const all = [text, hygiene, stillOpen, fit, digest].filter(Boolean).join('\n').split('\n').slice(0, projectConfig().light ? 3 : Infinity).join('\n'); // (light mode: at most 3 lines. Oversight, 2026-11-13)
   // (once a day, at the first prompt of the day, one line for the user sums up the day before: misses the end check caught and the agent fixed, unsafe actions the guard blocked; only when there were any, hidden with the status-lines "daily" kind. Plan quiet-screen, Task 4b: show value, not activity)
-  let daily = ''; const df = at('tools/hooks/state/v2-daily-shown'), tf = at('tools/hooks/state/v2-tally.jsonl'), today = new Date().toLocaleDateString('sv');
+  let daily = ''; const df = at('tools/hooks/state/v2-daily-shown'), tf = at('tools/hooks/state/v2-tally.jsonl'), today = localDate();
   if (real || process.env.V2_LOG_TEST || sid) try { if ((fs.existsSync(df) ? fs.readFileSync(df, 'utf8').trim() : '') !== today && fs.existsSync(tf) && !process.env.V2_NO_STATE) {
-    const yday = new Date(Date.now() - 864e5).toLocaleDateString('sv'), rows = fs.readFileSync(tf, 'utf8').split('\n').filter(Boolean).map(l => { try { return JSON.parse(l); } catch { return {}; } }), n = k => rows.filter(r => r.d === yday && r.k === k).length, c = n('c'), b = n('b');
+    const yday = localDate(new Date(Date.now() - 864e5)), rows = fs.readFileSync(tf, 'utf8').split('\n').filter(Boolean).map(l => { try { return JSON.parse(l); } catch { return {}; } }), n = k => rows.filter(r => r.d === yday && r.k === k).length, c = n('c'), b = n('b');
     const rd = f => { try { return JSON.parse(fs.readFileSync(at(f), 'utf8')); } catch { return {}; } }, ul = rd('tools/hooks/config.json').userLines ?? true, off = ul === false || [].concat(ul?.hide || []).map(String).includes('daily'); // (as lines.mjs visible(), read here only when a summary is due: importing lines.mjs put the prompt hook over its speed budget)
     if (c + b && !off) daily = (`⚓ ${rd('docs/names.json').STARTER_NAME || 'Project checks'} 📊 yesterday: caught ${c} miss${c === 1 ? '' : 'es'}, blocked ${b} unsafe action${b === 1 ? '' : 's'}`);
     fs.writeFileSync(df, today); fs.writeFileSync(tf, rows.filter(r => r.d >= yday).map(r => JSON.stringify(r)).join('\n') + (rows.some(r => r.d >= yday) ? '\n' : '')); } } catch { }
