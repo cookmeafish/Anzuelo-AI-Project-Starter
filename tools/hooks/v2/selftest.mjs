@@ -2616,8 +2616,13 @@ report(screenGaps(acts([user('make the header blue'), shoot, look, css, say('Don
 { const cf = path.join(dir, 'tools/hooks/config.json'), was = fs.existsSync(cf) ? fs.readFileSync(cf, 'utf8') : null; put('tools/hooks/config.json', JSON.stringify({ ...(was ? JSON.parse(was) : {}), packs: ['gui'] }));
   put('web/site.css', 'b'); const h = String(spawnSync('git', ['hash-object', '--', 'web/site.css'], { cwd: dir, encoding: 'utf8' }).stdout || '').trim();
   const n = start => { const a = acts([user('make the header blue'), css, say('Done.')]); a.startHashes = { files: { 'web/site.css': start }, done: 1 }; return screenGaps(a).length; };
-  const got = { undone: n(h), changed: n('0'.repeat(40)) }; fs.rmSync(path.join(dir, 'web/site.css'), { force: true }); was === null ? fs.rmSync(cf, { force: true }) : fs.writeFileSync(cf, was);
-  report(/^[0-9a-f]{40}$/.test(h) && got.undone === 0 && got.changed === 1, 'end: a screen file back as it was at the turn\'s start asks for no screenshots; one left changed does', JSON.stringify(got)); }
+  const got = { undone: n(h), changed: n('0'.repeat(40)) };
+  // (and the gui-pack nudge the same way, by the same helper, in a project without the gui pack)
+  put('tools/hooks/config.json', JSON.stringify({ ...(was ? JSON.parse(was) : {}), packs: [], guiFiles: ['web/**/*.css'] }));
+  const pack = start => { const a = acts([user('make the header blue'), css, say('Done.')]); a.startHashes = { files: { 'web/site.css': start }, done: 1 }; return screenGaps(a).filter(m => /no gui pack/.test(m)).length; };
+  Object.assign(got, { packUndone: pack(h), packChanged: pack('0'.repeat(40)) });
+  fs.rmSync(path.join(dir, 'web/site.css'), { force: true }); was === null ? fs.rmSync(cf, { force: true }) : fs.writeFileSync(cf, was);
+  report(/^[0-9a-f]{40}$/.test(h) && got.undone === 0 && got.changed === 1 && got.packUndone === 0 && got.packChanged === 1, 'end: a screen file back as it was at the turn\'s start asks for no screenshots and no gui pack; one left changed does', JSON.stringify(got)); }
 // (REQ: gui-review-report, REQ: gui-flows, REQ: gui-warnings: on a reviewed round (the page changed, shots newer than the
 // change, each opened), the answer says "Visual review: PASS after N round(s)"; a page with a saved flow had it rerun
 // (--flows); a PASS over the run's warnings says why they are accepted. One fixture, each check alone)
