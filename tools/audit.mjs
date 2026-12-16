@@ -127,7 +127,9 @@ const EXT_SEP = /\s*(?:[+,&/;|]|\band\b|\bor\b)\s*(?:REQ:\s*)?/i;
 const extTags = new Set([].concat(cfg.externalHooks || []).filter(f => typeof f === 'string').flatMap(f => [...read(path.join(PROJECT_DIR, f)).matchAll(new RegExp(`\\bREQ:\\s*([a-z0-9][\\w-]*(?:${EXT_SEP.source}[a-z0-9][\\w-]*)*)`, 'gi'))]
   .flatMap(m => m[1].split(EXT_SEP).map(t => t.toLowerCase().replace(/_/g, '-')))));
 const knownTag = t => coreTags.has(t) || reqTags.has(t) || packTags.has(t) || extTags.has(t);
-const skillNames = fs.existsSync(abs(cfg.skillsDir)) ? fs.readdirSync(abs(cfg.skillsDir)).filter(n => exists(`${cfg.skillsDir}/${n}/SKILL.md`)) : [];
+// (through the layout's listing: the local and engine skills both, and none the project turned off. Lesson (2026-12-16):
+// a turned-off engine skill was still checked for the mirrors sync had rightly removed)
+const skillNames = (() => { try { return listAll(cfg.skillsDir); } catch { return []; } })().filter(n => exists(`${cfg.skillsDir}/${n}/SKILL.md`));
 const git = (...a) => spawnSync('git', a, { cwd: ROOT, encoding: 'utf8' });
 const isRepo = exists('.git');
 // (AUDIT_CHANGED, the files a turn changed, one per line: the end check's health check scopes the per-file scans to them

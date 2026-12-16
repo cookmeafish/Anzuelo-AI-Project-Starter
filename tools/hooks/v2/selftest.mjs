@@ -3385,6 +3385,27 @@ if (STARTER_REPO && full('engine-outside installs: git-hygiene audit, move-to-an
     }
     const got = { ran: /^audit: /m.test(au), scriptFound: !/tools\/build\.mjs does not exist/.test(au), tagKnown: !/"own-guard", which no check has/.test(au), keepSaid: au.includes('keepInProject lists engine code tools/hooks/v2/guard.mjs; the engine\'s copy is used') };
     report(!!po && Object.values(got).every(Boolean), 'split install: the audit finds the project\'s own script, counts a tag its own hook engine (externalHooks) defines, and names a keepInProject entry for engine code as ignored', JSON.stringify({ got, au: au.split('\n').filter(l => /FAIL|build\.mjs|own-guard|keepInProject/.test(l)).join(' | ').slice(0, 600) })); }
+  // (retiring an engine runbook in an engine-outside project turns it off there: on "turnedOff", no route, no generated
+  // skill or DIRECTORY.md row, the audit clean, the engine's file kept and no local copy made; a core one is still
+  // refused; taking the name off the list brings it back. Lesson (a reproduction, 2026-12-16): retire said "no runbook
+  // named", crashed on the missing local docs/checks, and the runbook went on routing)
+  { const pt = fresh('turn-off');
+    const route = (sid) => `${spawnSync(process.execPath, ['.anzuelo/engine/tools/hooks/hooks.mjs', 'prompt'], { cwd: pt, encoding: 'utf8', timeout: 60000, env: { ...envM, HOME: home }, input: JSON.stringify({ session_id: sid, prompt: 'summarize this meeting thread for me', cwd: pt }) }).stdout || ''}`.includes('playbooks/summarize.md');
+    const mirrors = () => ['.claude/skills/summarize', '.agents/skills/summarize'].filter(m => fs.existsSync(path.join(pt, m))).length, inDir = () => read(path.join(pt, '.anzuelo/local/DIRECTORY.md')).includes('summarize');
+    const got = {};
+    if (pt) {
+      got.before = { route: route('off1'), mirrors: mirrors(), inDir: inDir() };
+      const r = hk(pt, '.anzuelo/engine/tools/skills.mjs', 'retire', 'summarize'), cfgT = (() => { try { return JSON.parse(read(path.join(pt, '.anzuelo/local/config.json'))).turnedOff || []; } catch { return []; } })();
+      const au = `${hk(pt, '.anzuelo/engine/tools/audit.mjs').stdout || ''}`;
+      got.after = { status: r.status, listed: cfgT.includes('summarize'), route: route('off2'), mirrors: mirrors(), inDir: inDir(), engineKept: fs.existsSync(path.join(pt, '.anzuelo/engine/docs/playbooks/summarize.md')),
+        noLocalCopy: !fs.existsSync(path.join(pt, '.anzuelo/local/docs/checks/rule-enforcement.md')), audit: (au.match(/^audit: .*$/m) || ['none'])[0], engineNotMentioned: !/still mentioned in:[^\n]*\.anzuelo\/engine/.test(r.stdout || '') };
+      const core = hk(pt, '.anzuelo/engine/tools/skills.mjs', 'retire', 'plan'); got.coreRefused = core.status === 1 && /never retired/.test(core.stderr || '');
+      const lc = path.join(pt, '.anzuelo/local/config.json'), j = JSON.parse(read(lc)); delete j.turnedOff; fs.writeFileSync(lc, JSON.stringify(j, null, 2));
+      hk(pt, '.anzuelo/engine/tools/hooks/hooks.mjs', 'sync'); got.back = { route: route('off3'), mirrors: mirrors(), inDir: inDir() };
+    }
+    const a = got.after || {};
+    report(!!pt && got.before?.route && got.before.mirrors === 2 && got.before.inDir && a.status === 0 && a.listed && !a.route && a.mirrors === 0 && !a.inDir && a.engineKept && a.noLocalCopy && /^audit: PASS/.test(a.audit) && a.engineNotMentioned && got.coreRefused && got.back?.route && got.back.mirrors === 2 && got.back.inDir,
+      'split install: retiring an engine runbook turns it off for the project (listed in turnedOff, no route, no generated skill or DIRECTORY.md row, the audit passes, the engine file kept, no local copy made); a core one is refused; taking it off the list brings it back', JSON.stringify(got).slice(0, 900)); }
   const OWN = '# An app\n\nOwn notes for every agent.\n', blocks = t => (t.match(/<!-- anzuelo:rules/g) || []).length;
   const fa = fresh('rules-own'), fb = fresh('rules-only'), rs = {};
   if (fa) {

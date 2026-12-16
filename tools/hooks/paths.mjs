@@ -47,7 +47,10 @@ export function kind(p) {
 const exists = f => { try { fs.statSync(f); return true; } catch { return false; } }, isEngineCode = (k, engine) => { const q = norm(k); return kind(q) === 'engine' && !PROJECT_OWNED.test(q) && (!/^tools(\/|$)/.test(q) || q === 'tools/starter.local.json' || exists(path.resolve(engine, q))); };
 // Paths the project keeps in its own folder ("keepInProject" in .anzuelo/local/config.json, files or folders): read
 // there, else from the engine, and written there. Lesson (a field report): its own scripts read them by path.
-export const engineCodeKeeps = (local = LOCAL, engine = ENGINE) => keepList(local).filter(k => isEngineCode(k, engine)), keepList = local => { try { return [].concat(JSON.parse(fs.readFileSync(path.join(local, 'config.json'), 'utf8')).keepInProject || []).map(s => norm(s).replace(/\/+$/, '')).filter(Boolean); } catch { return []; } };
+// (offList: the engine runbooks and skills this project turned off ("turnedOff", by name), left out of every listing so
+// nothing routes to them, while the engine keeps its files. Lesson (a reproduction, 2026-12-16): retiring one said "no
+// runbook named" and it went on routing)
+export const engineCodeKeeps = (local = LOCAL, engine = ENGINE) => keepList(local).filter(k => isEngineCode(k, engine)), localList = (local, key) => { try { return [].concat(JSON.parse(fs.readFileSync(path.join(local, 'config.json'), 'utf8'))[key] || []).filter(s => typeof s === 'string').map(s => norm(s).replace(/\/+$/, '')).filter(Boolean); } catch { return []; } }, keepList = local => localList(local, 'keepInProject'), offList = local => localList(local, 'turnedOff');
 // A record kept in the project's own equivalent ("recordPaths", { "docs/CHANGELOG.md": "CHANGELOG.md" }), per the adoption review.
 export const stateOutside = (local, project) => { try { if (JSON.parse(fs.readFileSync(path.join(local, 'config.json'), 'utf8')).stateOutside !== true) return null; } catch { return null; }
   // (a project in the temp folder is a test copy: its state goes under the tests' own root, which their clean-up removes,
@@ -65,7 +68,7 @@ export const recordMap = local => { try { const m = JSON.parse(fs.readFileSync(p
 export function resolver(r = { ENGINE, PROJECT, LOCAL }) {
   const at = (root, p) => path.resolve(root, norm(p));
   // (an entry naming engine code is ignored: the engine's copy is used, and the audit and the upgrade review name it)
-  const keep = (r.keep || (r.LOCAL !== r.PROJECT ? keepList(r.LOCAL) : [])).filter(k => !isEngineCode(k, r.ENGINE));
+  const keep = (r.keep || (r.LOCAL !== r.PROJECT ? keepList(r.LOCAL) : [])).filter(k => !isEngineCode(k, r.ENGINE)), off = new Set(r.off || (r.LOCAL !== r.PROJECT ? offList(r.LOCAL) : []));
   // (ownTool: an engine file that is the project's to fill in (its scenarios, PROJECT_OWNED), read and written in the
   // project when it has its own. Only named files: no other project file ever stands in for an engine path, missing
   // or not. Lesson (a reproduction, 2026-12-16): the project's scenarios went unread; reviews: a general "the engine
@@ -114,7 +117,7 @@ export function resolver(r = { ENGINE, PROJECT, LOCAL }) {
     const from = top || r0 === 'docs' ? [r.PROJECT, r.LOCAL] : kept(r0) ? [r.PROJECT, ...(k === 'both' ? [r.ENGINE] : [])] : k === 'both' ? [r.LOCAL, r.ENGINE] : k === 'engine' ? [r.ENGINE] : k === 'local' ? [r.LOCAL] : [r.PROJECT];
     for (const root of new Set(from)) { try { for (const n of fs.readdirSync(at(root, d || '.'))) if (!(top && r.LOCAL !== r.PROJECT && n === '.anzuelo')) out.add(n); } catch { } }
     if (k === 'both' && !top && !kept(r0) && r.LOCAL !== r.PROJECT) for (const n of (() => { try { return fs.readdirSync(at(r.PROJECT, r0)); } catch { return []; } })()) { const q = `${r0}/${n}`; if (kept(q) || keep.some(x => x.startsWith(q + '/'))) out.add(n); }
-    return [...out];
+    return off.size && /^(docs\/playbooks|skills)$/.test(r0) ? [...out].filter(n => !off.has(n.replace(/\.md$/, ''))) : [...out];
   };
   return { where, whereWrite, relOf, listAll, kept };
 }

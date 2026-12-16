@@ -20,7 +20,7 @@ import { ROOT, config, today, usageOf, bulkDir } from './hooks/settings.mjs';
 import { findLibrary } from './hooks/fit.mjs';
 import { syncAll, CORE_SKILLS } from './hooks/sync.mjs';
 import { flushEngineWrites } from './hooks/enginewrites.mjs';
-import { where, whereWrite, relOf } from './hooks/paths.mjs';
+import { where, whereWrite, relOf, split, ENGINE, LOCAL } from './hooks/paths.mjs';
 
 const cfg = config();
 // (a skill this project adds, enables or removes is its own local copy; one it reads may be the engine's: paths.mjs)
@@ -58,6 +58,7 @@ function add(source, skill) {
 }
 
 const [cmd, a, b] = process.argv.slice(2);
+let turnedOff = false; // (retire turned an engine runbook off in this project: the sync after it runs fresh)
 if (cmd === 'add') process.exitCode = add(a, b) ? 0 : 1;
 else if (cmd === 'recommended') {
   let ok = true;
@@ -102,6 +103,14 @@ else if (cmd === 'recommended') {
     const gone = [];
     if (fs.existsSync(pb)) { fs.rmSync(pb); gone.push(`docs/playbooks/${n}.md`); }
     if (!core && fs.existsSync(dir(n))) { fs.rmSync(dir(n), { recursive: true, force: true }); gone.push(`${cfg.skillsDir}/${n}/`); }
+    // (with the engine in .anzuelo/engine, an engine runbook or skill with no copy here is turned off for this project:
+    // its name goes on "turnedOff" in .anzuelo/local/config.json, so nothing lists or routes to it, and the engine keeps
+    // its files. Lesson (a reproduction, 2026-12-16): retire said "no runbook named" and it went on routing)
+    if (!gone.length && split && !core && [`docs/playbooks/${n}.md`, `${cfg.skillsDir}/${n}`].some(f => fs.existsSync(path.join(ENGINE, f)))) {
+      const lc = path.join(LOCAL, 'config.json'), j = (() => { try { return JSON.parse(fs.readFileSync(lc, 'utf8')); } catch { return {}; } })();
+      fs.writeFileSync(lc, JSON.stringify({ ...j, turnedOff: [...new Set([...[].concat(j.turnedOff || []), n])] }, null, 2) + '\n');
+      gone.push(`the engine's ${n} from this project's listings (turned off; to turn it back on, take "${n}" out of "turnedOff" in .anzuelo/local/config.json)`); turnedOff = true;
+    }
     if (!gone.length) { console.error(`no runbook or skill named "${n}"`); process.exitCode = 1; continue; }
     // its checks: tagged with the skill, or triggered by using it
     const rq = where('tools/hooks/requirements.json');
@@ -112,12 +121,12 @@ else if (cmd === 'recommended') {
     fs.writeFileSync(whereWrite('tools/hooks/requirements.json'), JSON.stringify(j, null, 2) + '\n');
     // the rule-to-check map no longer lists them (a row whose last tag goes stays, for the rule it describes)
     const map = where('docs/checks/rule-enforcement.md');
-    if (tags.length && fs.existsSync(map)) fs.writeFileSync(whereWrite('docs/checks/rule-enforcement.md'), fs.readFileSync(map, 'utf8').split('\n').map(l => {
+    if (tags.length && fs.existsSync(map)) { const was = fs.readFileSync(map, 'utf8'); writeIfChanged('docs/checks/rule-enforcement.md', was, was.split('\n').map(l => {
       if (!l.startsWith('| ')) return l;
       const cells = l.split('|'), i = cells.length - 2;
       cells[i] = ' ' + cells[i].split(',').map(t => t.trim()).filter(t => t && !tags.includes(t)).join(', ') + ' ';
       return cells.join('|');
-    }).join('\n'));
+    }).join('\n')); }
     const menu = where('docs/MENU.md');
     if (fs.existsSync(menu)) fs.writeFileSync(menu, fs.readFileSync(menu, 'utf8').split('\n').filter(l => !new RegExp(`^\\|\\s*[A-Z]\\d+\\s*\\|[^|]*\\|\\s*${n}\\.md\\s*\\|`).test(l)).join('\n'));
     console.log(`retired ${n}: removed ${gone.join(' and ')}${tags.length ? `, checks ${tags.join(', ')}` : ''}. Log it in docs/CHANGELOG.md.`);
@@ -126,8 +135,9 @@ else if (cmd === 'recommended') {
     (function walk(d) {
       for (const e of fs.readdirSync(path.join(ROOT, d), { withFileTypes: true })) {
         const p = d ? `${d}/${e.name}` : e.name;
-        if (e.isDirectory()) { if (!/^(\.git|\.claude|\.agents|\.gemini|\.cache|\.starter|node_modules|state|library|packs)$/.test(e.name) && !bulkDir(path.join(ROOT, d), e.name)) walk(p); }
-        else if (/\.md$/.test(e.name) && !/CHANGELOG/.test(e.name) && new RegExp(`\\b${n}\\.md\\b|${cfg.skillsDir}/${n}/`).test(fs.readFileSync(path.join(ROOT, p), 'utf8'))) refs.push(p);
+        // (not the engine's own folder, which the project never edits, nor the generated DIRECTORY.md, which sync rewrites)
+        if (e.isDirectory()) { if (!/^(\.git|\.claude|\.agents|\.gemini|\.cache|\.starter|node_modules|state|library|packs)$/.test(e.name) && p !== '.anzuelo/engine' && !bulkDir(path.join(ROOT, d), e.name)) walk(p); }
+        else if (/\.md$/.test(e.name) && !/CHANGELOG|^DIRECTORY\.md$/.test(e.name) && new RegExp(`\\b${n}\\.md\\b|${cfg.skillsDir}/${n}/`).test(fs.readFileSync(path.join(ROOT, p), 'utf8'))) refs.push(p);
       }
     })('');
     if (refs.length) console.log(`  still mentioned in: ${refs.join(', ')}. Update or remove those mentions.`);
@@ -157,7 +167,10 @@ else if (cmd === 'recommended') {
   console.log('refreshed the library row in docs/checks/rule-enforcement.md and the generated files.');
 } else { console.log(usageOf(import.meta.url)); process.exitCode = 1; }
 if (['enable', 'disable', 'retire', 'refresh'].includes(cmd)) syncLibraryRow();
-if (['add', 'recommended', 'enable', 'disable', 'retire', 'refresh'].includes(cmd) && !process.exitCode) syncAll();
+// (after turning one off, the sync runs as a fresh process: this one read the turned-off list when it loaded, so its own
+// listings still hold the name, and the generated skill and DIRECTORY.md row stayed. Lesson (2026-12-16))
+if (['add', 'recommended', 'enable', 'disable', 'retire', 'refresh'].includes(cmd) && !process.exitCode) {
+  if (turnedOff) spawnSync(process.execPath, [path.join(ENGINE, 'tools', 'hooks', 'hooks.mjs'), 'sync'], { cwd: ROOT, encoding: 'utf8', stdio: 'inherit' }); else syncAll(); }
 
 // The "Library" row of the rule-to-check map lists exactly the checks of the library skills this project enabled
 // (the requirements that carry a "skill" field), and disappears when there are none.
@@ -172,7 +185,14 @@ function syncLibraryRow() {
   const row = `| Library | Each enabled library skill proves its own "Done when" (added by \`tools/skills.mjs enable\`) | the skill's SKILL.md | stop, when the skill was used or its event happened: ${[...new Set(mine.map(r => r.skill))].join(', ')} | ${mine.map(r => r.tag).join(', ')} |`;
   if (!mine.length) { if (i >= 0) lines.splice(i, 1); }
   else if (i >= 0) lines[i] = row; else lines.push(row);
-  fs.writeFileSync(whereWrite('docs/checks/rule-enforcement.md'), lines.join('\n').replace(/\n*$/, '\n'));
+  writeIfChanged('docs/checks/rule-enforcement.md', fs.readFileSync(f, 'utf8'), lines.join('\n').replace(/\n*$/, '\n'));
+}
+// A project file written only when its text changes, into its folder made first: with the engine in .anzuelo/engine an
+// unchanged write made a local copy that hid the engine's from then on, and a write into the missing local docs/checks
+// crashed retire, enable and disable. Lesson (a reproduction, 2026-12-16)
+function writeIfChanged(rel, was, text) {
+  if (text === was) return;
+  const to = whereWrite(rel); fs.mkdirSync(path.dirname(to), { recursive: true }); fs.writeFileSync(to, text);
 }
 
 // Adds checks (replacing any with the same tag) and drops the checks a removed skill brought. Returns the tags touched.
