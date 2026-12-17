@@ -641,8 +641,10 @@ oversight (commit, open count, next batch).
   a screen file was edited; E --remove names an edited engine script; F tests pinning items 1, 5, 8.
   Done: B 71cc3bb2c, A d4ffe190b (re-reviewed clean), C b4aaac831, A's last shadow path 10ce1e45d, D bc1d99dda (cap 8
   b090131e9, gui-pack nudge 04a5b69a7), E ae0c7069d, F bfcba0631. Left in the plan: its Task 5 (verify, push).
-- (2026-12-16, watch) The Stop's margin: a large project's Stop measured 988 ms against its 1,000 ms budget
-  (fewer-process-starts plan). Anything added to the Stop is costed against that; a Stop profile is being taken.
+- (closed 2026-12-17) The Stop's margin (988 ms against a 1,000 ms budget on a large project). The profile on an
+  18,338-file scratch project: a settled turn's Stop about 185 ms; a turn that changed 286 code files 1,887 to 1,944 ms,
+  of it the security check twice (about 750 ms each, one git diff per file). A 65bff28c1 (once per Stop) and B
+  c299f1f60 (one git diff per 200 paths, exact split, reviewed): 419 to 470 ms, both checks 2 to 29 ms, at load 0.9.
 - (2026-12-16, oversight, after D to F) The hook-spawned audit imports the project's scenarios file
   (tools/hooks/project-scenarios.mjs), so a project's code runs inside a hook with no call the guard saw; consider
   skipping it there and running it only in an audit the agent starts. Bring it as a proposal; nothing before then.
