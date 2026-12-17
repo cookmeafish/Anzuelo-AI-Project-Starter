@@ -32,16 +32,21 @@ if git log -1 --format=%B | grep -qiE 'co-authored|generated with|claude'; then 
 B=$(git rev-parse --abbrev-ref HEAD)
 cd "$MAIN"
 git fetch -q "$F" "$B"
+# (the release's own tree holds nothing the publish check refuses, read before anything reaches main, so a refusal
+# leaves main as it was: this script's own checker (always the newest matcher) in a throwaway worktree of the release,
+# which finds the main folder's private lists; never printed here, its places are in node tools/hooks/publish.mjs.
+# Lesson (2026-12-17): a private path reached a public file because the checker of the day missed its spelling)
+G=$(mktemp -d)/tree; trap 'git -C "$MAIN" worktree remove --force "$G" > /dev/null 2>&1 || true; git -C "$MAIN" worktree prune > /dev/null 2>&1 || true; rm -rf "$(dirname "$G")"' EXIT
+git worktree add -q --detach "$G" FETCH_HEAD
+(cd "$G" && node "$HERE/../../hooks/publish.mjs" > /dev/null 2>&1) || { echo "the publish check refuses the release's tree (node tools/hooks/publish.mjs on it names the places): stopped, nothing pushed, main unchanged"; exit 1; }
+git worktree remove --force "$G"; trap - EXIT; rmdir "$(dirname "$G")" 2> /dev/null || true
 if ! git merge --ff-only -q FETCH_HEAD; then
   other=$(git diff --name-only FETCH_HEAD...HEAD)
   if [ -n "$(printf '%s\n' "$other" | grep -v '^docs/plans/' | grep -v '^$' || true)" ]; then echo "main has changes outside docs/plans/ the release lacks: stopped, nothing pushed"; printf '%s\n' "$other"; exit 1; fi
   git merge --no-ff --no-edit -q -m "Merge release $SHA (proof committed in the frozen copy)" FETCH_HEAD
 fi
-# (the tree being pushed holds nothing the publish check refuses, read with this script's own checker, never printed
-# here: its places are in node tools/hooks/publish.mjs, run in the main checkout. Lesson (2026-12-17): a private path
-# reached a public file because the checker of the day missed its spelling; every push now goes through the newest one)
+# (and the tree pushed is the one on disk: main's tracked files match its commit)
 [ -z "$(git status --porcelain --untracked-files=no)" ] || { echo "main has uncommitted changes, so the tree on disk is not the one being pushed: stopped, nothing pushed"; exit 1; }
-node "$HERE/../../hooks/publish.mjs" > /dev/null 2>&1 || { echo "the publish check refuses the tree being pushed (node tools/hooks/publish.mjs in $MAIN names the places): stopped, nothing pushed; the release is merged into main locally only"; exit 1; }
 git push "$REMOTE" main
 git log --oneline -1
 if [ "$WORK" != "$MAIN" ]; then cd "$WORK"; git merge --no-edit -q main; git log --oneline -1; fi

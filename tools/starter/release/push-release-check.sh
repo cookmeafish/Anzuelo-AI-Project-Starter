@@ -35,8 +35,9 @@ setup r7; cd "$HOME/.anzuelo-frozen/rel-r7"; g add -A; g commit -qm "Proof: earl
 # 8. the tree being pushed holds a private term (an invented path, in a project folder's spelling): stopped, nothing
 # pushed, and the term is never printed. Lesson (2026-12-17): a private path reached a public file
 setup r8; printf 'V:\\Vossberine\n' > "$T/main/.private-terms"; cd "$HOME/.anzuelo-frozen/rel-r8"; echo 'see `V--Vossberine-notes` here' > notes.md; g add notes.md; g commit -qm "a note"
-echo "{\"commit\":\"$(git rev-parse HEAD)\",\"speed\":{\"stop\":true,\"v2\":true}}" > tools/hooks/engine-proof.json; before=$(head_of); rc=$(run r8)
-[ "$rc" = 1 ] && grep -q "publish check refuses the tree being pushed" "$T/out.txt" && ! grep -qi "vossberine" "$T/out.txt" && [ "$(head_of)" = "$before" ] && echo "PASS a private term in the tree being pushed stops the push, unprinted" || { echo "FAIL private term pushed: exit $rc"; sed 's/[Vv]ossberine/<term>/g' "$T/out.txt"; }
+echo "{\"commit\":\"$(git rev-parse HEAD)\",\"speed\":{\"stop\":true,\"v2\":true}}" > tools/hooks/engine-proof.json; before=$(head_of); mbefore=$(git -C "$T/main" rev-parse main); rc=$(run r8)
+wt=$(git -C "$T/main" worktree list | wc -l)
+[ "$rc" = 1 ] && grep -q "publish check refuses the release's tree" "$T/out.txt" && ! grep -qi "vossberine" "$T/out.txt" && [ "$(head_of)" = "$before" ] && [ "$(git -C "$T/main" rev-parse main)" = "$mbefore" ] && [ "$wt" = 1 ] && echo "PASS a private term in the release stops the push before the merge: main unchanged, nothing pushed, unprinted, no worktree left" || { echo "FAIL private term: exit $rc, main moved or worktree left ($wt)"; sed 's/[Vv]ossberine/<term>/g' "$T/out.txt"; }
 cd /; rm -rf "$T"
 # 5. the chain runs its scripts as committed in the commit under test: an edit to frozen-chain.sh in the working checkout
 # after that commit does not reach the run
