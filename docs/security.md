@@ -27,7 +27,7 @@ Enforced by the hooks and the audit. Project rules go in the next table.
 | Sharing | Nothing personal or machine-specific goes into files meant to be shared or published | audit: publish safety |
 | Browser | The installed browser is never automated; it can lock the user's account | hook: browser-guard |
 | Git | No secrets and no history rewrites without a backup | hooks: no-secrets, git-safety |
-| Project code the engine runs | The audit loads the project's own `tools/hooks/project-scenarios.mjs` and runs it with the user's rights, also when a hook starts the audit: it is code, so in a project from someone else, read it before the first session | security-review: "Untrusted content" |
+| Project code the engine runs | An audit the agent starts (and the self-tests) loads the project's own `tools/hooks/project-scenarios.mjs` and runs it with the user's rights; the audit a hook starts never does, so a file that arrives by a pull or a clone does not run on its own. It is code, so in a project from someone else, read it before the first session | security-review: "Untrusted content" |
 
 ## Project rules
 | Area | Rule | Check |

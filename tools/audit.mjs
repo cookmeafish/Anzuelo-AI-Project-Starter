@@ -496,8 +496,11 @@ sweep('every REQ tag is enforced and tested', () => {
 // new since the last commit are held; without that commit to compare with, it is a warning.
 // Lesson: a novel's hand check blocked normal prose and its chapter guard denied plain requests to change a chapter;
 // their tests only showed them blocking.
-let ownScenarios = null;
-try { const f = abs('tools/hooks/project-scenarios.mjs'); if (fs.existsSync(f)) ownScenarios = (await import(`file:///${f.replace(/\\/g, '/').replace(/^\//, '')}`)).default({ pb: n => ({ name: 'Read', input: { file_path: `docs/playbooks/${n}.md` } }), sk: n => ({ name: 'Read', input: { file_path: `skills/${n}/SKILL.md` } }), bash: c => ({ name: 'Bash', input: { command: c } }), FIN: '' }); } catch { ownScenarios = null; }
+// (an audit the end check starts (AUDIT_FROM_HOOK=1) never imports the project's scenarios file: it is the project's code,
+// and a file that came by a pull or a clone would run with no command anyone saw. That run asks for the agent's own
+// audit when a check is new instead. Oversight, 2026-12-17)
+let ownScenarios = null; const fromHook = process.env.AUDIT_FROM_HOOK === '1';
+try { const f = abs('tools/hooks/project-scenarios.mjs'); if (!fromHook && fs.existsSync(f)) ownScenarios = (await import(`file:///${f.replace(/\\/g, '/').replace(/^\//, '')}`)).default({ pb: n => ({ name: 'Read', input: { file_path: `docs/playbooks/${n}.md` } }), sk: n => ({ name: 'Read', input: { file_path: `skills/${n}/SKILL.md` } }), bash: c => ({ name: 'Bash', input: { command: c } }), FIN: '' }); } catch { ownScenarios = null; }
 sweep('new checks pass a good sample', () => {
   const fail = [], warn = [];
   const atHead = f => { const r = spawnSync('git', ['show', `HEAD:${f}`], { cwd: ROOT, encoding: 'utf8' }); return r.status === 0 ? r.stdout : null; };
@@ -526,6 +529,7 @@ sweep('new checks pass a good sample', () => {
     // file to say v2" was written as asked and denied, as "v2" read as a request for a new copy)
     if (!allowedEdit(g)) say(isNew, `no-overwrite guard "${g}": no scenario shows a plain request to change an existing file there being allowed (a pretool scenario with setup: { '<file>': '...' }, input.file_path '<file>', deny: false, and a prompt that names the file with an edit verb, e.g. "change <the file's name> so it says ...", or uses a phrase of "overwriteWords" such as "overwrite" or "fix the typo"; a version number asked for as a copy, "save it as v2", is a new file)`);
   }
+  if (fromHook) return { fail: fail.length ? [`not judged in the end check's own run, which never runs the project's scenarios file: run node tools/audit.mjs yourself (${fail.length} new check${fail.length > 1 ? 's' : ''})`] : [], note: `${own.length} own checks, the scenarios file not run here` };
   return { fail, warn, note: `${own.length} own checks` };
 });
 
