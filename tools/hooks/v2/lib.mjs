@@ -1033,8 +1033,8 @@ export { notesMark }; export const notesOf = acts => { try { const f = at('.cach
 export const waivedTag = (tag, acts) => { if (waivedByCommand(tag, acts)) return true;
   return !!acts.at && notesOf(acts).split('\n').some(l => { const m = /^\s*N\/A\(([\w-]+)\):\s*(.+)$/.exec(l); return m && m[1] === tag && m[2].trim().split(/\s+/).length >= 4; }); };
 const securitySpec = () => { try { return JSON.parse(fs.readFileSync(at('tools/hooks/requirements.json'), 'utf8')).requirements.find(r => r.tag === 'security-code')?.when?.changedContentMatches || null; } catch { return null; } };
-export function securityGaps(acts) {
-  const spec = securitySpec();
+const secMemo = new WeakMap(); export const securityGaps = acts => { if (!secMemo.has(acts)) secMemo.set(acts, securityGapsOnce(acts)); return [...secMemo.get(acts)]; }; // (once per Stop, on that Stop's own acts: the review check asks again. Never across turns: each Stop builds new acts. Oversight, 2026-12-17)
+function securityGapsOnce(acts) { const spec = securitySpec();
   if (!spec?.pattern) return [];
   let rx; try { rx = new RegExp(spec.pattern, 'i'); } catch { return []; }
   const files = (spec.files || []).map(globRx), ignore = (spec.ignore || []).map(globRx);

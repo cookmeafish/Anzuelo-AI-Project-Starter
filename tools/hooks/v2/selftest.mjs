@@ -3039,6 +3039,23 @@ report(securityGaps(acts([user('add sign-in'), login, call('Skill', { skill: 'se
   'end: the security review run, or its report written, in the turn passes');
 report(securityGaps(acts([user('fix the total'), code, call('Edit', { file_path: path.join(dir, 'tools/hooks/x.js'), old_string: 'a', new_string: 'subprocess' }), call('Edit', { file_path: path.join(dir, 'notes/a.md'), old_string: 'a', new_string: 'password' }), say('Fixed.')])).length === 0,
   'end: plain code, ignored folders and notes ask for no review');
+// (a turn that changed 200 code files costs one `git diff` and one security check per Stop, the review check's ask
+// included: counted git calls, never milliseconds. Lesson (a profile, 2026-12-17): one diff per file, twice, 1.6 s)
+const realGit = process.platform === 'win32' ? '' : String(spawnSync('sh', ['-c', 'command -v git'], { encoding: 'utf8' }).stdout || '').trim();
+if (realGit && !fs.existsSync(path.join(dir, '.git'))) {
+  const { reviewGaps } = await import('./end.mjs'), shim = testDir('git-shim-'), log = path.join(shim, 'calls.txt'), G = (...a) => spawnSync(realGit, ['-c', 'user.name=t', '-c', 'user.email=t@t', ...a], { cwd: dir });
+  fs.writeFileSync(path.join(shim, 'git'), `#!/bin/sh\necho "$*" >> "${log}"\nexec "${realGit}" "$@"\n`, { mode: 0o755 });
+  const files = Array.from({ length: 200 }, (_, i) => `src/bulk/f${i}.js`); for (const f of files) put(f, `export const v = 1;\n`);
+  G('init', '-q'); G('add', '-A'); G('commit', '-q', '--no-verify', '-m', 'base');
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 30); const T0 = Date.now(), T = ms => new Date(T0 + ms).toISOString(), ts = (ms, r) => [r].flat().map(x => ({ ...x, timestamp: T(ms) })); // (the turn starts after the files were made: they were there, and changed)
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 30); for (const f of files) fs.appendFileSync(path.join(dir, f), 'const password = 1;\n');
+  const gen = call('Bash', { command: 'node gen.mjs' }, 'ok'), a = acts([ts(0, user('regenerate the modules')), ts(1, gen[0]), ts(90_000, gen[1]), ts(90_001, say('Regenerated.'))]); a.at = T(0);
+  const was = process.env.PATH; process.env.PATH = `${shim}${path.delimiter}${was}`;
+  let got = {}; try { got.first = securityGaps(a).length; got.again = securityGaps(a).length; reviewGaps({ runbook: null }, a); } finally { process.env.PATH = was; }
+  got.diffs = (fs.existsSync(log) ? fs.readFileSync(log, 'utf8') : '').split('\n').filter(l => /\bdiff -U0\b/.test(l)).length;
+  fs.rmSync(path.join(dir, '.git'), { recursive: true, force: true }); fs.rmSync(path.join(dir, 'src/bulk'), { recursive: true, force: true });
+  report(got.first === 1 && got.again === 1 && got.diffs <= 200, 'end: a turn that changed 200 code files runs the security check once per Stop (the review check reuses it)', JSON.stringify(got));
+}
 put('tools/hooks/requirements.json', JSON.stringify(BASE_OFF));
 
 // end: questions the user asked not to get
