@@ -6707,6 +6707,21 @@ if (full('stop-tests: running test runs stop within seconds')) {
   const mine = fs.readdirSync(path.join(TEST_ROOT, 'failed')).filter(n => n.startsWith(`${L}-`)), theirs = fs.readdirSync(path.join(TEST_ROOT, 'failed')).filter(n => n.startsWith(`${other}-`));
   for (const n of [...mine, ...theirs]) fs.rmSync(path.join(TEST_ROOT, 'failed', n), { recursive: true, force: true });
   report(survived && keptAfterOthers && mine.length === 3 && theirs.length === 3 && !fs.existsSync(kept), 'testtmp: a failed run\'s folder kept for a look survives its exit, later cleanups and other labels\' keeps; only the newest 3 of a label stay', JSON.stringify({ kept, survived, keptAfterOthers, mine: mine.length, theirs: theirs.length })); }
+// (the kept copies are capped in bytes and age too, oldest out first, never this run's newest: /tmp can be RAM, and two
+// failed trials' copies held 4.6 GB there for days. Oversight, 2026-12-17. Its own temp root, so no other run's copies
+// are touched)
+{ const tt = new URL('../testtmp.mjs', import.meta.url).href, R = fs.mkdtempSync(path.join(os.tmpdir(), 'kfsize-'));
+  const code = `import * as t from ${JSON.stringify(tt)}; import fs from 'node:fs'; import path from 'node:path';
+    const mk = (label, ageDays) => { const d = t.testDir('kf-'); fs.writeFileSync(path.join(d, 'a.bin'), Buffer.alloc(1 << 20)); const k = t.keepFailed(d, label); if (ageDays) { const at = new Date(Date.now() - ageDays * 864e5); fs.utimesSync(k, at, at); } return path.basename(k); };
+    const old = mk('kfold', 8), o1 = mk('kfa', 0.002), o2 = mk('kfb', 0.001);
+    const cur = path.basename(t.keepFailed((() => { const d = t.testDir('kf-'); fs.writeFileSync(path.join(d, 'a.bin'), Buffer.alloc(1 << 20)); return d; })(), 'kfcur', 3, { maxBytes: 2.5 * (1 << 20) })), afterCur = fs.readdirSync(t.FAILED_ROOT).sort();
+    const big = path.basename(t.keepFailed((() => { const d = t.testDir('kf-'); fs.writeFileSync(path.join(d, 'a.bin'), Buffer.alloc(1 << 20)); return d; })(), 'kfbig', 3, { maxBytes: 1 << 19 }));
+    console.log(JSON.stringify({ old, o1, o2, cur, big, afterCur, left: fs.readdirSync(t.FAILED_ROOT).sort() }));`;
+  let out = {}; try { out = JSON.parse(spawnSync(process.execPath, ['--input-type=module', '-e', code], { encoding: 'utf8', env: { ...process.env, TMPDIR: R, TMP: R, TEMP: R } }).stdout.trim() || '{}'); } catch { }
+  fs.rmSync(R, { recursive: true, force: true });
+  // (after kfcur at 2.5 MB: the 8-day copy gone by age, the oldest of the rest by size, kfcur and the newest other kept;
+  // then kfbig alone is over its 0.5 MB cap, and survives as this run's newest while every other copy goes)
+  report(!!out.big && JSON.stringify(out.afterCur) === JSON.stringify([out.cur, out.o2].sort()) && JSON.stringify(out.left) === JSON.stringify([out.big]), 'testtmp: kept failed copies are capped at 2 GB in total and 7 days, oldest out first; this run\'s newest copy survives both limits', JSON.stringify(out)); }
 // (a turn that only edited a scratch notes file outside the project and sent messages shows no ✅: nothing was checked.
 // Oversight, 2026-11-12: the released engine showed "checks passed" for it)
 { const scratch = path.join(os.tmpdir(), `notes-${process.pid}.md`);

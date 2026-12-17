@@ -36,13 +36,15 @@ export function testDir(prefix = 'tmp-', { keep = false } = {}) {
 // A failed run's folder kept for a look, in <root>/failed/ (neither cleanup touches it), the newest `cap` of its label and 30 of the rest
 // kept. Lessons: a failing trial's sample was gone before it could be read; runs at once pruned each other's (2026-12-14).
 export const FAILED_ROOT = path.join(TEST_ROOT, 'failed');
-export function keepFailed(dir, label, cap = 3) {
+// Then at most 2 GB in all and 7 days old, oldest out first; the copy just kept is never removed, so a fresh failure
+// can always be read. Lesson (2026-12-17): /tmp can be RAM, and two failed trials' copies held 4.6 GB there for days
+const bytesOf = p => { try { const s = fs.lstatSync(p); return s.isDirectory() ? fs.readdirSync(p).reduce((n, e) => n + bytesOf(path.join(p, e)), 0) : s.size; } catch { return 0; } }; export function keepFailed(dir, label, cap = 3, { maxBytes = 2 * 2 ** 30, maxAgeMs = 7 * 864e5 } = {}) {
   fs.mkdirSync(FAILED_ROOT, { recursive: true });
   const to = path.join(FAILED_ROOT, `${String(label).replace(/[^\w-]/g, '-')}-${new Date().toISOString().replace(/[:.]/g, '-')}`);
   try { fs.renameSync(dir, to); } catch { try { fs.cpSync(dir, to, { recursive: true }); rm(dir); } catch { return dir; } }
   MADE.delete(dir);
   const all = fs.readdirSync(FAILED_ROOT).map(n => path.join(FAILED_ROOT, n)).sort((a, b) => { try { return fs.statSync(b).mtimeMs - fs.statSync(a).mtimeMs; } catch { return 0; } }), mine = p => path.basename(p).startsWith(path.basename(to).slice(0, -24));
-  for (const old of [...all.filter(mine).slice(cap), ...all.filter(p => !mine(p)).slice(cap * 10)]) rm(old);
+  const gone = new Set([...all.filter(mine).slice(cap), ...all.filter(p => !mine(p)).slice(cap * 10)]); for (const old of gone) rm(old); let total = 0; for (const p of all.filter(p => !gone.has(p))) { const age = (() => { try { return Date.now() - fs.statSync(p).mtimeMs; } catch { return 0; } })(), b = bytesOf(p); total += b; if (p !== to && (age > maxAgeMs || total > maxBytes)) { rm(p); total -= b; } }
   return to;
 }
 // Leftovers older than maxAgeMs (1 hour) under the root and each projects/<name>/ (not failed/). Returns how many were removed.
