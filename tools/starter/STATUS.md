@@ -213,7 +213,11 @@ Phase A, open v2 tests to 0, in batches of about 15 (one chain per batch, releas
   base, so one made from an older default may be listed for the user instead of merged.
 - [ ] Later (oversight, 2026-12-09): the old suite makes 174 whole fixture copies a run (no Linux leak: at most +3 MB
   slab per suite). Move its read-only copyProject() blocks onto takeCopy only if its run time ever blocks a release.
-- [ ] Later: privacy matcher forms (oversight, 2026-12-10; a reviewer of 9684960 found them, not caused by it). A
+- [x] (DONE 2026-12-17 in 253f47430: every form below is a fail-first case in publish-safe-test's form-gaps block,
+  16 cases, 2 caught before, all 16 after, at "flag" level; 9 pins of ordinary code and prose stay clean; the whole
+  starter tree with `publish.mjs --flags-too` has 0 hits; the release push stops on a flag. Its cold cost is kept off
+  every hook path: the end check's audit runs without it, the commit hook reads staged lines only.)
+  Later: privacy matcher forms (oversight, 2026-12-10; a reviewer of 9684960 found them, not caused by it). A
   private name still slips past every form when written: with a plural or digit on a case-mixed word (QuillMeres,
   QuillMere2); with a mark plus a capital inside (Quill'Mere, Quill.Mere); with "_" or "--" inside; partly dotted;
   behind a prefix (getQuillMere). Also: a dotted spelling of 3 letters or fewer no longer flags (the 4-letter
