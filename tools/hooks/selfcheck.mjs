@@ -1658,6 +1658,12 @@ STOP.push(
     tools: [sk('research'), bash('curl -s https://quillbox.tail0a1b2.ts.net:8446/api/runs', '[{"id":1,"ok":true}]'), bash('curl -s http://100.101.7.9:8080/health && curl -s http://192.168.1.20/health', 'ok'),
       bash('curl -s http://lampnas.local:5000/status; curl -s http://lampnas:9000/x; curl -s http://10.0.0.5/ http://172.20.1.1/', 'ok')],
     answer: 'Skill: research. The last export run finished without errors.', expect: { not: ['research-verified'] } },
+  // (the line is drawn at private addresses only: a name that only looks private, and the first addresses past the
+  // tailnet and private ranges, are the web)
+  { name: 'research-verified: a look-alike of a private name, and addresses just past the private ranges, still count: blocked', prompt: 'check what the supplier page says about prices',
+    edit: { 'tools/hooks/config.json': s => JSON.stringify({ ...JSON.parse(s), packs: [...new Set([...(JSON.parse(s).packs || []), 'knowledge'])] }) },
+    tools: [sk('research'), bash(`curl -s https://shop.ts.net.example.com/prices; curl -s http://100.${128}.0.1/p http://172.${32}.0.1/p`, 'Prices rise 8% in March')], // (built, so the publish sweep sees no address)
+    answer: 'Skill: research. Prices rise 8% in March.', expect: { block: true, tags: ['research-verified'] } },
   { name: 'research-verified: curl to a site on the web still counts: blocked', prompt: 'check what the supplier page says about prices',
     tools: [sk('research'), bash('curl -s https://example.com/prices', 'Prices rise 8% in March')],
     answer: 'Skill: research. Prices rise 8% in March.', expect: { block: true, tags: ['research-verified'] } },
