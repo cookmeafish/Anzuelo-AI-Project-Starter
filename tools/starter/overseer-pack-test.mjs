@@ -32,6 +32,27 @@ const all = Object.keys(want).map(read).join('\n');
 check(!/dangerously-skip-permissions|bypassPermissions|--permission-mode\s+(auto|bypass)/.test(all), 'no template turns permission prompts off');
 check(!fs.existsSync(path.join(P, 'files/.gitignore')), 'the pack ships no .gitignore (it would be kept over the project\'s own and never land)');
 
+// .sessions/ (session ids and built prompts) is never committed: the install adds it to the folder's own .gitignore,
+// an existing one (its lines kept) or a new one, once. Lesson (a plan check, 2026-12-17): OVERSEER.md said "never
+// committed" while nothing ignored it, so a coordinator folder put under git would have committed its session ids
+{
+  const T = fs.mkdtempSync(path.join(fs.realpathSync(process.env.TMPDIR || '/tmp'), 'ovs-gi-')), res = [];
+  try {
+    for (const [name, gi] of [['existing', 'node_modules/\n# mine\nmy-notes.txt\n'], ['none', null]]) {
+      const c = path.join(T, name), np = spawnSync(process.execPath, [path.join(root, 'tools/new-project.mjs'), c, '--auto'], { encoding: 'utf8' });
+      fs.rmSync(path.join(c, 'SETUP-PROMPT.md'), { force: true });
+      if (gi === null) fs.rmSync(path.join(c, '.gitignore'), { force: true }); else fs.writeFileSync(path.join(c, '.gitignore'), gi);
+      spawnSync('git', ['init', '-q'], { cwd: c });
+      const inst = () => spawnSync(process.execPath, [path.join(c, 'tools/packs.mjs'), 'install', 'overseer'], { cwd: c, encoding: 'utf8' });
+      const a = inst(); inst(); // (twice: the line is added once)
+      let t = ''; try { t = fs.readFileSync(path.join(c, '.gitignore'), 'utf8'); } catch { }
+      const ig = spawnSync('git', ['check-ignore', '-q', '.sessions/ids.env'], { cwd: c }).status === 0;
+      res.push({ name, np: np.status, inst: a.status, ig, once: (t.match(/^\.sessions\/$/gm) || []).length === 1, kept: gi === null || t.startsWith(gi) });
+    }
+  } finally { fs.rmSync(T, { recursive: true, force: true }); }
+  check(res.length === 2 && res.every(r => r.np === 0 && r.inst === 0 && r.ig && r.once && r.kept), 'installing the pack makes git ignore .sessions/, in an existing .gitignore (its own lines kept) or a new one, added once', JSON.stringify(res));
+}
+
 let pj = null; try { pj = JSON.parse(read('pack.json')); } catch { }
 check(!!pj && ['good', 'costs', 'plain', 'does', 'outcome', 'title', 'for', 'notFor'].every(k => typeof pj[k] === 'string' && pj[k].length > 3), 'pack.json has its offer lines');
 check(!!pj && /usage/.test(pj.costs) && /check-in/.test(pj.costs), 'pack.json\'s cost line says each session and each check-in uses the usage plan', pj && pj.costs);

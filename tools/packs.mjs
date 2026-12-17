@@ -105,6 +105,10 @@ function install(names) {
       copied.push(f.split(path.sep).join('/'));
       console.log(`added    ${f}`);
     }
+    // (a pack's "gitignore" lines go into the folder's own .gitignore, existing or new, each once: a .gitignore the pack
+    // shipped would be kept over the project's own and never land. Lesson (2026-12-17): the overseer's .sessions/)
+    const gi = path.join(ROOT, '.gitignore'), have = rd(gi), add = (p.gitignore || []).filter(l => !have.split(/\r?\n/).includes(l));
+    if (add.length) { fs.writeFileSync(gi, have + (have && !have.endsWith('\n') ? '\n' : '') + add.join('\n') + '\n'); console.log(`ignored  ${add.join(', ')} (.gitignore)`); }
     for (const [k, v] of Object.entries(p.config || {})) cfg[k] = Array.isArray(v) ? mergeArrays(cfg[k], v) : (cfg[k] ?? v);
     for (const q of p.requirements || []) if (!reqs.requirements.some(r => r.tag === q.tag)) { reqs.requirements.push({ ...q, pack: n }); console.log(`check    ${q.tag}`); }
     insertRows(whereWrite('docs/MENU.md'), 'Codes', p.menu || []);

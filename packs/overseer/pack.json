@@ -27,5 +27,6 @@
       "Silent when all is fine"
     ]
   ],
+  "gitignore": [".sessions/"],
   "requirements": []
 }
