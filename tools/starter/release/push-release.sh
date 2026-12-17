@@ -37,6 +37,11 @@ if ! git merge --ff-only -q FETCH_HEAD; then
   if [ -n "$(printf '%s\n' "$other" | grep -v '^docs/plans/' | grep -v '^$' || true)" ]; then echo "main has changes outside docs/plans/ the release lacks: stopped, nothing pushed"; printf '%s\n' "$other"; exit 1; fi
   git merge --no-ff --no-edit -q -m "Merge release $SHA (proof committed in the frozen copy)" FETCH_HEAD
 fi
+# (the tree being pushed holds nothing the publish check refuses, read with this script's own checker, never printed
+# here: its places are in node tools/hooks/publish.mjs, run in the main checkout. Lesson (2026-12-17): a private path
+# reached a public file because the checker of the day missed its spelling; every push now goes through the newest one)
+[ -z "$(git status --porcelain --untracked-files=no)" ] || { echo "main has uncommitted changes, so the tree on disk is not the one being pushed: stopped, nothing pushed"; exit 1; }
+node "$HERE/../../hooks/publish.mjs" > /dev/null 2>&1 || { echo "the publish check refuses the tree being pushed (node tools/hooks/publish.mjs in $MAIN names the places): stopped, nothing pushed; the release is merged into main locally only"; exit 1; }
 git push "$REMOTE" main
 git log --oneline -1
 if [ "$WORK" != "$MAIN" ]; then cd "$WORK"; git merge --no-edit -q main; git log --oneline -1; fi

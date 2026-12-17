@@ -3207,7 +3207,7 @@ if (STARTER_REPO) { // (the release push stops at its first failed step: a refus
   const t = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'starter', 'release', 'push-release-check.sh');
   const r = fs.existsSync(t) ? spawnSync('bash', [t], { encoding: 'utf8', timeout: 120000, env: { ...process.env, ANZUELO_RELEASE_REPO: '/stray', ANZUELO_RELEASE_WORK: '/stray' } }) : { stdout: '', stderr: 'missing' }; // (a stray release flag, as a chain once passed down, so the case that failed only in a chain fails here too)
   const lines = String(r.stdout || '').split('\n').filter(l => /^(PASS|FAIL) /.test(l));
-  report(lines.length === 9 && lines.every(l => l.startsWith('PASS')), 'release: push-release.sh stops at a refused merge and pushes nothing; a plans-only divergence and a fast-forward push; a proof that does not name the tested commit with its time limits judged is refused (one an earlier run committed is not); the release scripts parse whole before running and run as committed, not from the working checkout', lines.join(' | ') || String(r.stderr || r.error || '').slice(0, 200));
+  report(lines.length === 10 && lines.every(l => l.startsWith('PASS')), 'release: push-release.sh stops at a refused merge and pushes nothing; a plans-only divergence and a fast-forward push; a proof that does not name the tested commit with its time limits judged is refused (one an earlier run committed is not); a private term in the tree being pushed stops it, unprinted; the release scripts parse whole before running and run as committed, not from the working checkout', lines.join(' | ') || String(r.stderr || r.error || '').slice(0, 200));
 }
 if (STARTER_REPO) { // (no module but the hook entry imports hooks.mjs or hooks-main.mjs; the ones left are listed and the list
   // only shrinks as each moves to the shared modules. Plan engine-v2-only, step 1b: "no module imports hooks.mjs")
@@ -6928,8 +6928,8 @@ if (REPO_STATUS0 != null) { const now = repoStatus(); report(now === REPO_STATUS
     console.log(`speed: ${judged ? 'judged with the machine to itself' : `NOT judged (${!quiet ? 'no quiet window' : noted ? `${noted} limit(s) only noted beside other runs` : 'tests failed'})`}`);
   }
 }
-if (FAST) report(ranNames.some(n => /^size: /.test(n)) && ranNames.filter(n => /^speed: the prompt and pretool hooks/.test(n)).length === 2 && skippedSlow.length === 7,
-  'fast: the fast set still runs the size and both speed tests, and names the 7 slow groups it skips', JSON.stringify(skippedSlow));
+if (FAST) report(ranNames.some(n => /^size: /.test(n)) && ranNames.filter(n => /^speed: the prompt and pretool hooks/.test(n)).length === 2 && skippedSlow.length === 8,
+  'fast: the fast set still runs the size and both speed tests, and names the 8 slow groups it skips', JSON.stringify(skippedSlow));
 if (skippedSlow.length) console.log(`skipped ${skippedSlow.length} slow test groups (the full set runs them: run without --fast): ${skippedSlow.join('; ')}`);
 console.log(`v2 selftest: ${fail ? 'FAIL' : 'ALL PASS'} (${pass} passed, ${fail} failed${FAST ? `; fast set, ${skippedSlow.length} slow test groups skipped` : ''})`);
 process.exit(fail ? 1 : 0);
