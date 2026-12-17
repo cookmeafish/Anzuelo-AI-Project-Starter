@@ -9,7 +9,7 @@ setup() { rm -rf "$T/remote.git" "$T/main" "$T/work" "$HOME/.anzuelo-frozen/rel-
   echo '{}' > tools/hooks/engine-proof.json; echo x > tools/starter/reviews/v2-untested.txt; echo a > code.mjs
   g add -A; g commit -qm start; git push -q origin HEAD:main 2>/dev/null; git branch -q -M main
   g clone -q "$T/main" "$T/work" 2>/dev/null; g clone -q "$T/main" "$HOME/.anzuelo-frozen/rel-$1" 2>/dev/null
-  cd "$HOME/.anzuelo-frozen/rel-$1"; echo b > code.mjs; g commit -qam "engine change"; echo '{"commit":"x"}' > tools/hooks/engine-proof.json; }
+  cd "$HOME/.anzuelo-frozen/rel-$1"; echo b > code.mjs; g commit -qam "engine change"; echo "{\"commit\":\"$(git rev-parse HEAD)\",\"speed\":{\"stop\":true,\"v2\":true}}" > tools/hooks/engine-proof.json; }
 head_of() { git --git-dir="$T/remote.git" rev-parse main; }
 run() { bash "$S/push-release.sh" "$1" "Proof: test" "$T/main" "$T/work" origin > "$T/out.txt" 2>&1; echo $?; }
 # 1. main has a code change the release lacks: stop, nothing pushed
@@ -22,6 +22,16 @@ setup r2; cd "$T/main"; echo p > docs/plans/p.md; g add -A; g commit -qm "plan";
 # 3. fast-forward: pushed
 setup r3; rc=$(run r3)
 [ "$rc" = 0 ] && git --git-dir="$T/remote.git" show main:code.mjs | grep -q b && echo "PASS fast-forward pushed" || { echo "FAIL fast-forward: exit $rc"; cat "$T/out.txt"; }
+# 6. a proof that does not name the tested commit with its time limits judged is never pushed: restored to the committed
+# one, naming another commit, or not judged. Lesson (2026-12-17): a frozen copy's proof was restored by hand
+for k in restored other unjudged; do setup "r6$k"; cd "$HOME/.anzuelo-frozen/rel-r6$k"
+  case $k in restored) git checkout -q -- tools/hooks/engine-proof.json;; other) echo '{"commit":"0000000000000000000000000000000000000000","speed":{"stop":true,"v2":true}}' > tools/hooks/engine-proof.json;;
+    unjudged) echo "{\"commit\":\"$(git rev-parse HEAD)\",\"speed\":{\"stop\":true,\"v2\":false}}" > tools/hooks/engine-proof.json;; esac
+  before=$(head_of); rc=$(run "r6$k")
+  [ "$rc" = 1 ] && grep -q "proof does not name the tested commit" "$T/out.txt" && [ "$(head_of)" = "$before" ] && echo "PASS a $k proof is refused, nothing pushed" || { echo "FAIL a $k proof: exit $rc"; cat "$T/out.txt"; }; done
+# 7. a run that committed the proof and stopped later can run again: the proof names the commit before its own
+setup r7; cd "$HOME/.anzuelo-frozen/rel-r7"; g add -A; g commit -qm "Proof: earlier run"; rc=$(run r7)
+[ "$rc" = 0 ] && git --git-dir="$T/remote.git" show main:code.mjs | grep -q b && echo "PASS a proof committed by an earlier run is pushed" || { echo "FAIL proof committed earlier: exit $rc"; cat "$T/out.txt"; }
 cd /; rm -rf "$T"
 # 5. the chain runs its scripts as committed in the commit under test: an edit to frozen-chain.sh in the working checkout
 # after that commit does not reach the run

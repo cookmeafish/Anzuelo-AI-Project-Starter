@@ -171,6 +171,11 @@ One session of steps 1 to 7, run back to back:
 
 ## Pitfalls
 
+- A frozen release copy is touched only by the release scripts; never checkout, restore or edit a file in it. Its
+  modified `tools/hooks/engine-proof.json` is the chain's proof, which push-release.sh commits. A check after the pair
+  (a quiet speed rerun) runs in a fresh clone. (2026-12-17: the proof was restored by hand after a rerun in the copy, so
+  that release needed a new pair; push-release.sh now refuses a proof that does not name the tested commit with its
+  time limits judged.)
 - A reproduction of an end-check item reads everything the Stop printed, not only a `decision: block`: v2 names what
   is left as `hookSpecificOutput.additionalContext`. Run a positive control (a case that must show the item) beside
   the case under test, so a harness that sees nothing is caught before it reads as "stale". (2026-12-16: the first

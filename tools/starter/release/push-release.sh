@@ -16,6 +16,14 @@ SHA=$(git -C "$MAIN" rev-parse -q --short --verify "$SHA^{commit}" 2>/dev/null |
 F="$HOME/.anzuelo-frozen/rel-$SHA"
 [ -d "$F" ] || { echo "no frozen copy $F"; exit 1; }
 cd "$F"
+# (the proof must name the commit the chain tested, with its time limits judged: a missing, restored or stale proof is
+# never pushed. The tested commit is the copy's HEAD, or its parent when an earlier run of this script already committed
+# the proof and stopped later. Lesson (2026-12-17): a frozen copy's proof was restored by hand, and this script would have
+# pushed the release with the previous release's proof)
+TESTED=$(git rev-parse HEAD)
+if [ -z "$(git status --porcelain -- tools/hooks/engine-proof.json)" ] && git rev-parse -q --verify HEAD~1 > /dev/null && [ -z "$(git diff --name-only HEAD~1 HEAD | grep -v -e '^tools/hooks/engine-proof.json$' -e '^tools/starter/reviews/v2-untested.txt$' || true)" ]; then TESTED=$(git rev-parse HEAD~1); fi
+PROOF=$(node -e 'try { const j = JSON.parse(require("fs").readFileSync("tools/hooks/engine-proof.json", "utf8")); process.stdout.write(`${j.commit || ""} ${j.speed && j.speed.stop && j.speed.v2 ? "judged" : "not-judged"}`); } catch { process.stdout.write("unreadable"); }')
+[ "$PROOF" = "$TESTED judged" ] || { echo "the frozen copy's proof does not name the tested commit $TESTED with its time limits judged ($PROOF): stopped, nothing pushed; run the pair again"; exit 1; }
 if [ -n "$(git status --porcelain -- tools/hooks/engine-proof.json)" ]; then
   git add tools/hooks/engine-proof.json tools/starter/reviews/v2-untested.txt
   git commit -q -m "$MSG"
