@@ -1032,10 +1032,13 @@ export { notesMark }; export const notesOf = acts => { try { const f = at('.cach
   return t.split('\n').filter(l => l.trim().length >= 8 && own.includes(l.trim())).join('\n'); } catch { return ''; } };
 export const waivedTag = (tag, acts) => { if (waivedByCommand(tag, acts)) return true;
   return !!acts.at && notesOf(acts).split('\n').some(l => { const m = /^\s*N\/A\(([\w-]+)\):\s*(.+)$/.exec(l); return m && m[1] === tag && m[2].trim().split(/\s+/).length >= 4; }); };
-const securitySpec = () => { try { return JSON.parse(fs.readFileSync(at('tools/hooks/requirements.json'), 'utf8')).requirements.find(r => r.tag === 'security-code')?.when?.changedContentMatches || null; } catch { return null; } };
+const securitySpec = () => { try { return JSON.parse(fs.readFileSync(at('tools/hooks/requirements.json'), 'utf8')).requirements.find(r => r.tag === 'security-code')?.when?.changedContentMatches || null; } catch { return null; } }, unq = s => { s = s.replace(/\t$/, ''); if (!s.startsWith('"')) return s; const c = [...s.slice(1, -1)], b = [], E = { a: 7, b: 8, t: 9, n: 10, v: 11, f: 12, r: 13 }; for (let i = 0; i < c.length; i++) { if (c[i] !== '\\') { b.push(...Buffer.from(c[i])); continue; } const n = c[++i]; if (/[0-7]/.test(n)) { b.push(parseInt(c.slice(i, i + 3).join(''), 8)); i += 2; } else b.push(E[n] ?? n.charCodeAt(0)); } return Buffer.from(b).toString('utf8'); };
+export function addedByFile(files, cwd = ROOT, max = 1 << 26) { const out = new Map(), run = (fs2, mb) => spawnSync('git', ['-c', 'core.quotePath=false', '-c', 'diff.noprefix=false', '--literal-pathspecs', 'diff', '-U0', '--no-color', '--no-ext-diff', '--no-renames', '--relative', '--src-prefix=a/', '--dst-prefix=b/', '--', ...fs2], { cwd, encoding: 'utf8', timeout: 5000, maxBuffer: mb }); // (the lines git says each file gained: one `git diff -U0` per chunk of up to 200 paths or 8,000 characters (under Windows' command-line limit), split at each "diff --git/--cc/--combined" by its header paths (fixed a/ b/ prefixes, C-quoted paths unquoted by code point, git's tab after a spaced path dropped), each part filtered as one call per file was; a chunk git fails on (too big, too slow) is read one file at a time, as before. One call a file was 2.7 ms, twice per Stop: 1.6 s for a turn that changed 286 files. Oversight, 2026-12-17; a review: a dropped chunk, conflicted files, emoji names, renames, pattern-like names)
+  for (let i = 0; i < files.length;) { const chunk = []; for (let len = 0; i < files.length && chunk.length < 200 && (!chunk.length || len + files[i].length < 8000);) { len += files[i].length + 1; chunk.push(files[i++]); }
+    const d = run(chunk, max); for (const o of d.status === 0 ? [d] : chunk.map(f => run([f], 1 << 20))) if (o.status === 0) for (const part of o.stdout.split(/^(?=diff --(?:git|cc|combined) )/m)) { const head = part.split(/^@@/m)[0], p = /^\+\+\+ (?!\/dev\/null)(.*)$/m.exec(head)?.[1] ?? /^--- (?!\/dev\/null)(.*)$/m.exec(head)?.[1];
+      if (p) out.set(unq(p).replace(/^[ab]\//, ''), part.split('\n').filter(l => /^\+(?!\+\+)/.test(l)).join('\n')); } } return out; }
 const secMemo = new WeakMap(); export const securityGaps = acts => { if (!secMemo.has(acts)) secMemo.set(acts, securityGapsOnce(acts)); return [...secMemo.get(acts)]; }; // (once per Stop, on that Stop's own acts: the review check asks again. Never across turns: each Stop builds new acts. Oversight, 2026-12-17)
-function securityGapsOnce(acts) { const spec = securitySpec();
-  if (!spec?.pattern) return [];
+function securityGapsOnce(acts) { const spec = securitySpec(); if (!spec?.pattern) return [];
   let rx; try { rx = new RegExp(spec.pattern, 'i'); } catch { return []; }
   const files = (spec.files || []).map(globRx), ignore = (spec.ignore || []).map(globRx);
   // (generated skill mirrors and the engine's own folder are copies of the engine's code, not this project's: an install
@@ -1053,13 +1056,9 @@ function securityGapsOnce(acts) { const spec = securitySpec();
   if (since) {
     // (with another session open in the folder, only the files this turn's own calls wrote or named: the other session's
     // code is its own review's)
-    const shared = othersOpen(acts); for (const f of touchedSince(acts, !shared).map(x => x.f).filter(f => covered(f) && !viaTool.has(f) && (!shared || acts.calls.some(c => namesFile(c.input?.command, f))))) {
-      // (a file made this turn is read whole; one that was there is read by what git says it gained, or not at all)
-      const made = (() => { try { return fs.statSync(at(f)).birthtimeMs > since; } catch { return false; } })();
-      const d = made ? null : spawnSync('git', ['diff', '-U0', '--', f], { cwd: ROOT, encoding: 'utf8', timeout: 5000 });
-      const added = made ? read(f) : d.status === 0 ? d.stdout.split('\n').filter(l => /^\+(?!\+\+)/.test(l)).join('\n') : '';
-      const w = rx.exec(added)?.[0]; if (w) hit.push({ f, w });
-    } }
+    // (a file made this turn is read whole; one that was there is read by what git says it gained, or not at all)
+    const shared = othersOpen(acts), todo = touchedSince(acts, !shared).map(x => x.f).filter(f => covered(f) && !viaTool.has(f) && (!shared || acts.calls.some(c => namesFile(c.input?.command, f)))), made = new Set(todo.filter(f => { try { return fs.statSync(at(f)).birthtimeMs > since; } catch { return false; } })), gained = addedByFile(todo.filter(f => !made.has(f)));
+    for (const f of todo) { const w = rx.exec(made.has(f) ? read(f) : gained.get(f) || '')?.[0]; if (w) hit.push({ f, w }); } }
   if (!hit.length) return [];
   // (the review carried out: the skill run, a helper given it, or its report written. Only opening it is not a review.
   // Lesson (the old engine): a turn that only read the skill counted as reviewed)

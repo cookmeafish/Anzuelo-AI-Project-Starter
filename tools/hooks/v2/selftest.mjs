@@ -3054,8 +3054,23 @@ if (realGit && !fs.existsSync(path.join(dir, '.git'))) {
   let got = {}; try { got.first = securityGaps(a).length; got.again = securityGaps(a).length; reviewGaps({ runbook: null }, a); } finally { process.env.PATH = was; }
   got.diffs = (fs.existsSync(log) ? fs.readFileSync(log, 'utf8') : '').split('\n').filter(l => /\bdiff -U0\b/.test(l)).length;
   fs.rmSync(path.join(dir, '.git'), { recursive: true, force: true }); fs.rmSync(path.join(dir, 'src/bulk'), { recursive: true, force: true });
-  report(got.first === 1 && got.again === 1 && got.diffs <= 200, 'end: a turn that changed 200 code files runs the security check once per Stop (the review check reuses it)', JSON.stringify(got));
+  report(got.first === 1 && got.again === 1 && got.diffs === 1, 'end: a turn that changed 200 code files runs one git diff for the security check, and the check once per Stop (the review check reuses it)', JSON.stringify(got));
 }
+// (the batched diff splits exactly as one call per file would: renames, quoted, spaced and unicode paths, a deleted file,
+// a binary file, and changed lines that look like diff headers. A security check's input. Oversight, 2026-12-17)
+if (realGit) { const { addedByFile } = await import('./lib.mjs'), r = testDir('diff-split-'), G = (...a) => spawnSync(realGit, ['-c', 'user.name=t', '-c', 'user.email=t@t', ...a], { cwd: r, encoding: 'utf8' }), W = (f, t) => { fs.mkdirSync(path.dirname(path.join(r, f)), { recursive: true }); fs.writeFileSync(path.join(r, f), t); };
+  const names = ['plain.js', 'with space.js', 'unicodé ñ.js', 'quo"te.js', 'tab\there.js', '😀\tt.js', ':!y.js', 'y.js', 'old-name.js', 'gone.js', 'pic.bin', 'tricky.js', 'c.js', 'sub/dir/deep.js', 'conf1.js', 'conf2.js'];
+  G('init', '-q'); G('config', 'diff.renames', 'copies'); for (const n of names) W(n, n === 'pic.bin' ? Buffer.from([0, 1, 2, 0, 255]) : 'a\n-- old dash line\nb\n'); G('add', '-A'); G('commit', '-q', '--no-verify', '-m', 'base');
+  // (two files left conflicted by a merge: git writes them as "diff --cc")
+  const base = G('rev-parse', 'HEAD').stdout.trim(); G('checkout', '-q', '-b', 'side'); for (const n of ['conf1.js', 'conf2.js']) W(n, 'side\n'); G('commit', '-qam', 'side'); G('checkout', '-q', '-'); for (const n of ['conf1.js', 'conf2.js']) W(n, 'main\n'); G('commit', '-qam', 'main'); G('merge', '-q', 'side'); W('conf2.js', fs.readFileSync(path.join(r, 'conf2.js'), 'utf8') + 'password = 9\n'); void base;
+  G('mv', 'old-name.js', 'new-name.js'); fs.copyFileSync(path.join(r, 'c.js'), path.join(r, 'd.js')); G('add', '-N', 'd.js'); // (a copy git could pair with c.js)
+  for (const n of names.filter(n => !['old-name.js', 'gone.js', 'pic.bin', 'tricky.js', 'conf1.js', 'conf2.js'].includes(n))) fs.appendFileSync(path.join(r, n), 'password = 1\n');
+  fs.appendFileSync(path.join(r, 'new-name.js'), 'subprocess.run(x)\n'); fs.rmSync(path.join(r, 'gone.js')); W('pic.bin', Buffer.from([0, 9, 9, 0, 254]));
+  W('tricky.js', 'a\n++ looks like a header\n--- also\nb\n+++ b/plain.js\n'); // (its removed and added lines look like ---/+++ headers)
+  const list = [...names.filter(n => n !== 'old-name.js'), 'new-name.js', 'd.js'], one = f => { const d = spawnSync(realGit, ['--literal-pathspecs', 'diff', '-U0', '--no-renames', '--', f], { cwd: r, encoding: 'utf8' }); return d.status === 0 ? d.stdout.split('\n').filter(l => /^\+(?!\+\+)/.test(l)).join('\n') : ''; };
+  const has = typeof addedByFile === 'function', batched = has ? addedByFile(list, r) : new Map(), fallback = has ? addedByFile(list, r, 10) : new Map(), diff = list.filter(f => one(f) !== (batched.get(f) || '') || one(f) !== (fallback.get(f) || '')); // (a FAIL line, never a crash, on an engine without it)
+  report(!diff.length && ['unicodé ñ.js', 'tab\there.js', '😀\tt.js', ':!y.js'].every(f => /password/.test(batched.get(f) || '')) && /old dash line/.test(batched.get('d.js') || '') &&!/password/.test(batched.get('conf1.js') || '') && /subprocess/.test(batched.get('new-name.js') || ''),
+    'security: the batched git diff gives each file exactly what one call per file gives (renamed, copied, spaced, quoted, unicode and emoji, pattern-like, deleted, binary and conflicted files, header-like lines), and so does a chunk git fails on', JSON.stringify({ diff, keys: [...batched.keys()] })); }
 put('tools/hooks/requirements.json', JSON.stringify(BASE_OFF));
 
 // end: questions the user asked not to get
