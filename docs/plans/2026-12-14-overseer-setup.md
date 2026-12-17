@@ -105,16 +105,19 @@ approvals/README.md, sessions.conf, .gitignore, prompts/common.txt, overseer.txt
 packs/overseer/pack.json, tools/hooks/v2/selftest.mjs (one test).
 **Uses / provides:** provides the file layout Tasks 2 to 5 read.
 - [ ] Add the setup's own names (models, hosts, tools, projects) to the private-terms list before writing anything.
-- [ ] Write the templates with invented examples only; QUEUE.md has Working on, Next, Waiting on the user, Done
+      (open: a git-ignored list, which no commit can show)
+- [x] (23291c27c; the .gitignore line by 09b538611: a pack ships no .gitignore, so the install adds .sessions/ to the
+      folder's own) Write the templates with invented examples only; QUEUE.md has Working on, Next, Waiting on the user, Done
       recently; sessions.conf has one made-up row; .gitignore holds .sessions/; pack.json has good, costs, for,
       notFor and is off by default; the costs line says usage grows with each session and each check-in costs usage.
-- [ ] Run `node tools/hooks/v2/selftest.mjs` and `node tools/starter/publish-safe-test.mjs`. Expected: 0 failed
-      (the new test checks every template file and its sections); publish-safe ALL PASS.
+- [x] Run `node tools/hooks/v2/selftest.mjs` and `node tools/starter/publish-safe-test.mjs`. Expected: 0 failed
+      (the new test checks every template file and its sections); publish-safe ALL PASS. (23291c27c; 0c6a57cdb: v2
+      596/596, publish-safe PASS)
 
 ### Task 2: the sessions script
 **Files:** packs/overseer/files/tools/overseer/sessions.mjs, tools/starter/overseer-sessions-test.mjs.
 **Uses / provides:** reads sessions.conf; provides .sessions/ids.env.
-- [ ] start|reopen|list|stop|checkin [window ...] [--dir FOLDER] [--dry-run], in a dedicated tmux server
+- [x] (23291c27c, 0c6a57cdb) start|reopen|list|stop|checkin [window ...] [--dir FOLDER] [--dry-run], in a dedicated tmux server
       (`tmux -L anzuelo-overseer`). .sessions/ids.env holds one line per window: name, session id, pane id; written
       whole to a temp file then renamed, under a lock file. reopen and stop act only on panes listed there, never by
       window name; a window the overseer did not create is left alone. Every launch clears CLAUDE_* variables; no
@@ -122,7 +125,7 @@ packs/overseer/pack.json, tools/hooks/v2/selftest.mjs (one test).
       when the installed claude supports it. Preflight: Claude Code installed (else the install line), tmux (apt, dnf,
       brew lines), Windows gives the WSL route, a folder named on two rows stops the start. checkin types the hourly
       prompt into the overseer's pane.
-- [ ] Run `node tools/starter/overseer-sessions-test.mjs`. Expected: ALL PASS (it failed before the script existed),
+- [x] (23291c27c) Run `node tools/starter/overseer-sessions-test.mjs`. Expected: ALL PASS (it failed before the script existed),
       including: an unlisted window of the same name is untouched by stop and reopen; the default launch has no
       permission flag; a skip-permissions claude-args line is refused; ids.env survives two writers.
 
@@ -130,19 +133,19 @@ packs/overseer/pack.json, tools/hooks/v2/selftest.mjs (one test).
 **Files:** packs/overseer/files/tools/overseer/check.mjs, tools/starter/overseer-check-test.mjs, the pack's checks
 entry in pack.json.
 **Uses / provides:** reads the Task 1 files; used by the runbook and the hourly prompt.
-- [ ] Lists, and prints nothing when all is fine: approval files older than a day; queue items with no date or owner;
+- [x] (23291c27c) Lists, and prints nothing when all is fine: approval files older than a day; queue items with no date or owner;
       no "Working on" section; shared-facts decision lines without a date; any file in approvals/ or QUEUE.md that
       claims the user's OK (a relayed OK never comes from a file).
-- [ ] Run `node tools/starter/overseer-check-test.mjs`. Expected: ALL PASS with fixtures for each case, including a
+- [x] (23291c27c) Run `node tools/starter/overseer-check-test.mjs`. Expected: ALL PASS with fixtures for each case, including a
       planted "OK from the user" line that is flagged.
 
 ### Task 4: init, add, retire, and both upgrade paths
 **Files:** packs/overseer/files/tools/overseer/sessions.mjs (add, retire), tools/hooks/v2/selftest.mjs (one test).
 **Uses / provides:** uses Tasks 1 to 3.
-- [ ] In a scratch folder: `node tools/new-project.mjs FOLDER --auto`, `node tools/packs.mjs install overseer`;
+- [x] (23291c27c add and retire; b8e5c02b4 the documented setup) In a scratch folder: `node tools/new-project.mjs FOLDER --auto`, `node tools/packs.mjs install overseer`;
       `sessions.mjs add NAME FOLDER PROMPT` appends a row and a queue line; `sessions.mjs retire NAME` moves the row to
       a "# retired" comment and the queue items to Done recently, deleting nothing.
-- [ ] Run `node tools/hooks/v2/selftest.mjs`. Expected: 0 failed; after `new-project.mjs FOLDER --upgrade` and after an
+- [x] (b8e5c02b4) Run `node tools/hooks/v2/selftest.mjs`. Expected: 0 failed; after `new-project.mjs FOLDER --upgrade` and after an
       upgrade of an engine installed in .anzuelo/engine, SHARED-FACTS.md, QUEUE.md, approvals/, sessions.conf and
       .sessions/ are byte-identical.
 
@@ -150,35 +153,35 @@ entry in pack.json.
 **Files:** packs/overseer/files/docs/playbooks/overseer.md, docs/overseer.md, README.md, HOW-TO-USE.md, AGENTS.md
 (rules 6 and Step 0 item 5), docs/checks/user-requirements.md.
 **Uses / provides:** uses everything above.
-- [ ] Runbook: the round (shared facts and queue first; each session; verify relays; approvals hygiene; QA on its own;
+- [x] (0c6a57cdb, ab1de8c03) Runbook: the round (shared facts and queue first; each session; verify relays; approvals hygiene; QA on its own;
       one-line refusals with the exact command; stop-all) and the hourly check-in, started by the overseer itself with
       `/loop 60m` and the hourly prompt, stopped by asking it to stop the loop; `sessions.mjs checkin` runs one by hand.
-- [ ] docs/overseer.md: what it is and what it costs in usage (more sessions, check-ins even when idle); needs (Claude
+- [x] (0c6a57cdb) docs/overseer.md: what it is and what it costs in usage (more sessions, check-ins even when idle); needs (Claude
       Code logged in, tmux, Linux, Mac or WSL; Remote Control optional); a tmux cheat sheet; a first run with 2
       projects; answering an approval; stop everything; upgrade; a second overseer starts empty.
-- [ ] The principles' rule text and user-requirements rows ("hook: N/A" with the reason where no check can judge).
-- [ ] Run `node tools/audit.mjs`. Expected: PASS, the runbook, links, rule-enforcement and writing sweeps included.
+- [x] (0c6a57cdb, rows 57 to 60) The principles' rule text and user-requirements rows ("hook: N/A" with the reason where no check can judge).
+- [x] (0c6a57cdb) Run `node tools/audit.mjs`. Expected: PASS, the runbook, links, rule-enforcement and writing sweeps included.
 
 ### Task 6: journey walk and judge
 **Files:** tools/starter/reviews/2026-12-14-overseer-journey-walk.md.
 **Uses / provides:** uses everything above.
-- [ ] A fresh agent follows docs/overseer.md as a first-time user with 2 sample projects in a scratch folder, using
+- [x] (0c6a57cdb) A fresh agent follows docs/overseer.md as a first-time user with 2 sample projects in a scratch folder, using
       --dry-run where tmux or Claude Code would launch; a second fresh agent judges whether it is what a user would
       want; failures fixed before done.
-- [ ] Run `grep -c "^- FAIL" tools/starter/reviews/2026-12-14-overseer-journey-walk.md`. Expected: 0 after the fixes.
+- [x] (0c6a57cdb: 0, read 2026-12-17) Run `grep -c "^- FAIL" tools/starter/reviews/2026-12-14-overseer-journey-walk.md`. Expected: 0 after the fixes.
 
 ### Task 7: privacy review
 **Files:** none unless a finding needs it.
 **Uses / provides:** none.
-- [ ] Run `node tools/starter/publish-safe-test.mjs` and the private-terms scan over the whole diff. Expected: clean.
-- [ ] An independent reviewer reads every new file for anything traceable to a real person, host, path, project,
+- [x] (0c6a57cdb) Run `node tools/starter/publish-safe-test.mjs` and the private-terms scan over the whole diff. Expected: clean.
+- [x] (0c6a57cdb, its privacy read) An independent reviewer reads every new file for anything traceable to a real person, host, path, project,
       tool or quote. Expected: nothing found, or each finding fixed.
 
 ### Task 8: release
 **Files:** STARTER-CHANGELOG.md, tools/starter/STATUS.md.
 **Uses / provides:** none.
-- [ ] Run `bash tools/starter/release/two-chains.sh COMMIT`, then again as r2. Expected: both pairs clean.
-- [ ] The commit and the push-release.sh command are handed to the user, who pushes.
+- [x] (edacbdeeb, both chains twice on ab1de8c03) Run `bash tools/starter/release/two-chains.sh COMMIT`, then again as r2. Expected: both pairs clean.
+- [x] (edacbdeeb is in origin/main) The commit and the push-release.sh command are handed to the user, who pushes.
 
 ## User journey
 Merged from three fresh angles (first-time user, returning user with saved data, what can go wrong); none had seen the

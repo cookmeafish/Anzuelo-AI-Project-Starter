@@ -15,7 +15,8 @@ anything. A round "finds nothing" only when every item below holds on every scre
   a laptop (1366x768) included. Lesson (a field report): a step-by-step page passed every round while its Next button sat
   below the window on a laptop.
 - [ ] Plain words: no file paths, flags, internal names or jargon in the main UI. Jargon has a tooltip or is hidden under "Advanced".
-- [ ] Not too much at once. Secondary options are collapsed, and headers show the current choice.
+- [ ] Not too much at once. Each page shows what the user needs now: live items up front, history and secondary
+  options collapsed, and headers show the current choice. (2026-12-14: easy to use comes first)
 - [ ] Labels match what things do, and the same thing has the same name everywhere.
 - [ ] A new screen or a redesign: a helper that saw no code did the 3 main tasks without help (gui-review-loop,
   step 6). The builder's own sense that it is "obvious" does not count.
@@ -30,6 +31,12 @@ anything. A round "finds nothing" only when every item below holds on every scre
 ## Data
 - [ ] Shown values are the real ones (spot-check one against the source). Units, dates and currency are formatted.
 - [ ] Long lists, long names and empty data were tried, not just the happy path.
+
+## Any visual for the user (art, mockups, icons, mascots, not only screens)
+- [ ] Looked at by the agent itself first, at real size, in light and dark, at phone and desktop size, before the
+  user sees it. Nothing goes to the user for QA that the agent has not looked at.
+- [ ] An independent judge scored it against the user's stated taste (their own words about the look, in the brief).
+  Under the project's bar it is redone, not sent. (2026-12-16)
 
 ## Verdict per round
 `Round N: <what you saw> → <what you fixed>`. Finish with `Visual review: PASS after N rounds`, or, only after 10 rounds,
