@@ -276,10 +276,13 @@ export function dataFigures(answer) {
 // research skill's ledger: several independent sources, paid and biased ones screened out. A knowledge project has no
 // quick lookups; elsewhere "Quick lookup:" marks one. x: { toolsKnown, uses: [{ name }], cmds: [cmd], said };
 // ledgerRuns: the claims.mjs check runs ({ out }), oldest first. The message, or null.
-export function researchVerified(x, cfg, { ledgerRuns = [], knowledge = false, researched = false } = {}) {
-  // (a curl to this machine, such as the project's own app server, is not the web. Lesson, field report: polling the
-  // app's local API with curl set off the whole research ledger)
-  const web = x.toolsKnown && (x.uses.some(u => /^(WebSearch|WebFetch)$/.test(u.name)) || x.cmds.some(c => /\bddgs\s|search\.mjs|\bcurl\b[^|;&]*https?:\/\/(?!(localhost|127\.\d+\.\d+\.\d+|0\.0\.0\.0|\[::1\])(?![\w.-]))/.test(c)));
+// (this machine, a private or tailnet address, a one-word name, or a private-only domain: .ts.net, .local, .lan,
+// .internal, .home.arpa)
+const PRIVATE_HOST = /^(?:localhost|0\.0\.0\.0|127(?:\.\d+){3}|10(?:\.\d+){3}|192\.168(?:\.\d+){2}|172\.(?:1[6-9]|2\d|3[01])(?:\.\d+){2}|100\.(?:6[4-9]|[7-9]\d|1[01]\d|12[0-7])(?:\.\d+){2}|169\.254(?:\.\d+){2}|\[(?:::1|f[cd][0-9a-f]*:[^\]]*|fe80:[^\]]*)\]|[a-z0-9-]+|.+\.(?:ts\.net|local|lan|internal|home\.arpa|localhost))$/i; export function researchVerified(x, cfg, { ledgerRuns = [], knowledge = false, researched = false } = {}) {
+  // (a curl to this machine or a private network, such as the project's own app server, is not the web: only a public
+  // host counts. Lessons, field reports: polling the app's local API with curl set off the whole research ledger; then
+  // the app on a private network (a tailnet name with a port), 2026-12-17)
+  const web = x.toolsKnown && (x.uses.some(u => /^(WebSearch|WebFetch)$/.test(u.name)) || x.cmds.some(c => /\bddgs\s|search\.mjs/.test(c) || [...c.matchAll(/\bcurl\b[^|;&]*/g)].some(m => [...m[0].matchAll(/https?:\/\/(\[[^\]]*\]|[^\s/:?#'"]+)/gi)].some(u => !PRIVATE_HOST.test(u[1])))));
   const ledgerOk = ledgerRuns.length && /CLAIMS: PASS/.test(ledgerRuns[ledgerRuns.length - 1].out || '');
   // a search that found nothing has no claims to verify: it says what was searched, where, and when
   // ("Searched: <what> - nothing found (<where>, 2026-10-20)"). Lesson: a "no proven list found" lookup was sent through

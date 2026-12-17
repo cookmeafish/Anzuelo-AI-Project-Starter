@@ -1651,6 +1651,13 @@ STOP.push(
   { name: 'research-verified: curl to a local server is not the web: passes', prompt: 'check how the last export run went',
     tools: [sk('research'), bash('curl -s -m 5 http://127.0.0.1:8765/api/runs', '[{"id":1,"ok":true}]'), bash('curl -s http://localhost:3000/health', 'ok')],
     answer: 'Skill: research. The last export run finished without errors.', expect: { not: ['research-verified'] } },
+  // Lesson, field report (2026-12-17): a curl to the project's own app on a private network (a tailnet name with a
+  // port) was held as web research in a knowledge project, again after the answer said no facts came from the web
+  { name: 'research-verified: curl to the own app on a private network (tailnet, LAN, .local, a one-word host) is not the web: passes', prompt: 'check how the last export run went',
+    edit: { 'tools/hooks/config.json': s => JSON.stringify({ ...JSON.parse(s), packs: [...new Set([...(JSON.parse(s).packs || []), 'knowledge'])] }) },
+    tools: [sk('research'), bash('curl -s https://quillbox.tail0a1b2.ts.net:8446/api/runs', '[{"id":1,"ok":true}]'), bash('curl -s http://100.101.7.9:8080/health && curl -s http://192.168.1.20/health', 'ok'),
+      bash('curl -s http://lampnas.local:5000/status; curl -s http://lampnas:9000/x; curl -s http://10.0.0.5/ http://172.20.1.1/', 'ok')],
+    answer: 'Skill: research. The last export run finished without errors.', expect: { not: ['research-verified'] } },
   { name: 'research-verified: curl to a site on the web still counts: blocked', prompt: 'check what the supplier page says about prices',
     tools: [sk('research'), bash('curl -s https://example.com/prices', 'Prices rise 8% in March')],
     answer: 'Skill: research. Prices rise 8% in March.', expect: { block: true, tags: ['research-verified'] } },
