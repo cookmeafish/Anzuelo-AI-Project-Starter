@@ -124,9 +124,15 @@ export function termsMatcher(terms, { refuseOnly = false, exhaustive = false } =
   const all = [...new Set(terms.map(s => straight(String(s).trim())).filter(s => /[\p{L}\p{N}]/u.test(s)))]; if (!all.length) return null;
   const sym = all.filter(x => SYM.test(x)).map(x => x.toLowerCase()), t = [...new Set(all.filter(x => !SYM.test(x)).map(norm).filter(Boolean))];
   const re = t.length ? phrase(t) : null, together = runTogether(t), keys = keysRe(nameWords(t));
+  // (a symbol term with marks between its letters, a path, in every spelling of it: each run of marks inside it as any
+  // run of non-space marks ("x:\name" as x--name, x:/name, x:\\name, /mnt/x/name), whole at both ends. A space is no
+  // path mark; symbols only at the ends (C++, F#) stay exact. Lesson (2026-12-17): a private path reached a public file
+  // in a project folder's name, as only the exact spelling was matched)
+  const pathRe = (() => { const ps = sym.filter(x => /[\p{L}\p{N}][^\p{L}\p{N}\s]+[\p{L}\p{N}]/u.test(x)).map(x => x.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '').split(/([^\p{L}\p{N}\s]+)/u).map((p, i) => i % 2 ? '[^\\p{L}\\p{N}\\s]+' : esc(p)).join(''));
+    return ps.length ? new RegExp(`(?<![\\p{L}\\p{N}])(?:${ps.join('|')})(?![\\p{L}\\p{N}])`, 'u') : null; })();
   return sig(l => {
     const s = unlink(l), low = straight(s.toLowerCase());
-    if (sym.some(x => low.includes(x)) || (re && caseForms(s, exhaustive ? null : keys).some(n => re.test(n)))) return 'refuse';
+    if (sym.some(x => low.includes(x)) || pathRe?.test(low) || (re && caseForms(s, exhaustive ? null : keys).some(n => re.test(n)))) return 'refuse';
     if (refuseOnly) return null;
     const lf = re && (exhaustive || looseMay(s, keys)) && looseForm(s);
     return (lf && re.test(lf)) || together(s) ? 'flag' : null;

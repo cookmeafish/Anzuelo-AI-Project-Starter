@@ -279,6 +279,20 @@ try {
     }
     report(lv.every((v, i) => v === want[i]), 'publish-safe: a private name with one capital inside it, a hyphen inside it or dots between its letters is flagged, never refused; NaN, parseInt, getElementById, e-mail and e.g. stay clean', JSON.stringify(lv));
   }
+  // (a typed term with symbols between its letters, a path, is refused in each spelling of that path: its exact text, the
+  // form Claude Code gives a project folder (each mark a "-"), forward slashes, a JSON-escaped backslash, a WSL mount. A
+  // space is no path mark, and symbols only at a term's ends (C++, F#) stay exact. Lesson (2026-12-17): a private path
+  // term reached a public file in the projects-folder form, as the exact spelling was the only one matched)
+  {
+    const sp = fixture('sympath', { clean: true, cfg: { publishable: true, forbiddenTerms: ['V:\\Vossberine', 'W:\\Ostrandel\\Lampwick', 'C++', 'F#'] } });
+    const MUST = ['V:\\Vossberine', 'see `V--Vossberine-notes` here', 'V:/Vossberine/docs', 'cd /mnt/v/vossberine', '{"dir": "V:\\\\Vossberine"}', 'v:\\VOSSBERINE',
+      'W:\\Ostrandel\\Lampwick', 'W:/Ostrandel/Lampwick', '`W--Ostrandel-Lampwick`', '"W:\\\\Ostrandel\\\\Lampwick"', 'w:/ostrandel\\LAMPWICK'];
+    const CLEAN = ['Vossberine alone', 'V Vossberine', 'av--vossberine', 'a C-section and F-sharp', 'W Ostrandel Lampwick', 'W:/Ostrandel/Lampwicks2x'];
+    stage(sp, { 'docs/p.md': [...MUST, ...CLEAN].join('\n') + '\n' });
+    const rp = check({ root: sp, staged: true }), pv = [...MUST, ...CLEAN].map((_, i) => at(rp, 'docs/p.md', i + 1).map(h => h.level).sort().join(','));
+    const missed = MUST.filter((_, i) => !/refuse/.test(pv[i])), wrong = CLEAN.filter((_, i) => pv[MUST.length + i] !== '');
+    report(!missed.length && !wrong.length, 'publish-safe: a typed path term is refused in every spelling of the path (projects-folder form, forward slashes, JSON-escaped, WSL mount); a space, a longer word and end-only symbols stay clean', JSON.stringify({ missed, wrong }));
+  }
   // (the run-together quick pass never drops a match: two lines a review's fuzz found, and the quick pass against the
   // token search alone over a fixed set of edge cases: curly and modifier apostrophes, case and final sigma, accents,
   // ligatures, full-width letters and dots, domains, handles, camel case, digits)
