@@ -171,6 +171,14 @@ One session of steps 1 to 7, run back to back:
 
 ## Pitfalls
 
+- A false flag at the release gate (push-release.sh stops on a refused or flagged private term): reword the line or
+  narrow the term in the private list; never add a bypass. If it happens twice, bring back the idea of a recorded
+  per-line waiver. (2026-12-17)
+- The old suite, run in full in the working checkout, rewrites `tools/hooks/engine-proof.json` when every test passes.
+  Run it in a scratch clone, or put that one file back (`git checkout -- tools/hooks/engine-proof.json`) before any
+  commit: only a release pair's proof is committed. (2026-12-17)
+- Profiles of the publish matcher print compiled patterns, which can hold private names: filter them out (every
+  `RegExp:` entry) before any profile output is shown. (2026-12-17)
 - A frozen release copy is touched only by the release scripts; never checkout, restore or edit a file in it. Its
   modified `tools/hooks/engine-proof.json` is the chain's proof, which push-release.sh commits. A check after the pair
   (a quiet speed rerun) runs in a fresh clone. (2026-12-17: the proof was restored by hand after a rerun in the copy, so

@@ -205,7 +205,7 @@ try {
   report(O(18), 'publish-safe: a possessive reads as the name (Fennis\'s for a name ending in s)', JSON.stringify(at(rt, 'docs/o.md', 18)));
   report(F(12) && !O(12) && !at(rt, 'docs/o.md', 13).length,'publish-safe: a term run into a domain (a known gap) is flagged, not refused; run into a plain word, it does not count', JSON.stringify(rt.hits.filter(h => h.line >= 12)));
   const tm = lib?.termsMatcher?.(['ab12', 'Quillmere Lamp']);
-  report(!!tm && tm('see ab12-notes') === 'refuse' && tm('ab12s') === 'refuse' && !tm('xab12y') && tm('quillmerelamp') === 'flag' && /termsMatcher\(terms\)/.test(fs.readFileSync(path.join(STARTER, 'tools/audit.mjs'), 'utf8')),
+  report(!!tm && tm('see ab12-notes') === 'refuse' && tm('ab12s') === 'refuse' && !tm('xab12y') && tm('quillmerelamp') === 'flag' && /termsMatcher\(terms(, \{ deep: !fromHook \})?\)/.test(fs.readFileSync(path.join(STARTER, 'tools/audit.mjs'), 'utf8')),
     'publish-safe: the audit\'s private-terms sweep uses the same matcher as the hook (a multi-word term run together is flagged)', '');
   // (short names and contractions: "es" only after s/x/z/ch/sh, "don't" is not Don)
   const SHORT = ['Tim', 'Lin', 'Fil', 'Don', 'Ann', 'Dan', 'Eva', 'Joe', 'Kim', 'Liz', 'Meg', 'Ned', 'Pam', 'Ron', 'Rui', 'Ted', 'Tom', 'Uma', 'Zoe', 'Abe', 'Ada', 'Amy', 'Cal', 'Deb', 'Eli', 'Gus', 'Hal', 'Ian', 'Jon', 'Kay', 'Lou', 'Moe', 'Nan', 'Rex', 'Sal', 'Ivo', 'Leo', 'Mia', 'Noa', 'Isa'];
@@ -292,6 +292,25 @@ try {
     const rp = check({ root: sp, staged: true }), pv = [...MUST, ...CLEAN].map((_, i) => at(rp, 'docs/p.md', i + 1).map(h => h.level).sort().join(','));
     const missed = MUST.filter((_, i) => !/refuse/.test(pv[i])), wrong = CLEAN.filter((_, i) => pv[MUST.length + i] !== '');
     report(!missed.length && !wrong.length, 'publish-safe: a typed path term is refused in every spelling of the path (projects-folder form, forward slashes, JSON-escaped, WSL mount); a space, a longer word and end-only symbols stay clean', JSON.stringify({ missed, wrong }));
+  }
+  // (the forms a reviewer of 9684960 found slipping past every matcher, each at least flagged (the deep form), for an
+  // item and a typed term; ordinary code and prose in the same shapes, and the name's words apart, stay clean.
+  // Oversight, 2026-12-10 and 2026-12-17)
+  {
+    const fg = fixture('formgaps', { clean: true, cfg: { publishable: true, forbiddenTerms: ['Vossberine'] } });
+    const GAPS = ['QuillMeres Lamp', 'QuillMere2 Lamp', "Quill'Mere Lamp", 'Quill.Mere Lamp', 'Quill_mere Lamp', 'Quill--mere Lamp', 'Q.u.i.l.lmere Lamp', 'getQuillMere Lamp',
+      'the VossBerines', 'the VossBerine2', "the Voss'Berine", 'the Voss.Berine', 'the Voss_berine', 'the Voss--berine', 'the V.o.s.sberine', 'the getVossBerine'];
+    const PINS = ['getElementById and parseInt2 and toString', 'snake_case_name, file_name, __dirname', 'git --help and a -- b', "don't Stop, it's O'Brien's", 'B.B.C. and U.S.A. and e.g.', 'Node.Js and Vue.Js and Array.From',
+      'the quill and the lamp', 'a mere lamp', 'Voss and Berine'];
+    stage(fg, { 'docs/g.md': [...GAPS, ...PINS].join('\n') + '\n' });
+    const rg = check({ root: fg, staged: true }), gv = [...GAPS, ...PINS].map((_, i) => at(rg, 'docs/g.md', i + 1).map(h => h.level).sort().join(','));
+    const missed = GAPS.filter((_, i) => !/flag|refuse/.test(gv[i])), pinHit = PINS.filter((_, i) => gv[GAPS.length + i] !== '');
+    // (the end check's own audit run leaves the deep form out (its cold cost); the two runs never share cached results)
+    git(fg, 'commit', '-q', '--no-verify', '-m', 'gaps');
+    const lv = o => at(lib.publishCheck({ root: fg, ...o }), 'docs/g.md', 1).map(h => h.level).join(',');
+    const modes = [lv({ deep: false }), lv({}), lv({ deep: false })];
+    report(modes[0] === '' && modes[1] === 'flag' && modes[2] === '', 'publish-safe: the whole-tree check without the deep form (the end check\'s audit) does not flag a deep-only spelling, with it does, and a cached run of one mode never answers for the other', JSON.stringify(modes));
+    report(!missed.length && !pinHit.length, 'publish-safe: a private name with a plural or digit on a case-mixed word, a mark or "_" or "--" inside, partly dotted, or behind a prefix is at least flagged; code and prose in those shapes, and the name\'s words apart, stay clean', JSON.stringify({ missed, pinHit }));
   }
   // (the run-together quick pass never drops a match: two lines a review's fuzz found, and the quick pass against the
   // token search alone over a fixed set of edge cases: curly and modifier apostrophes, case and final sigma, accents,

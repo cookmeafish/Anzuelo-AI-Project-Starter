@@ -592,7 +592,7 @@ sweep('publish safety (no personal or machine details)', () => {
   const termsFile = privateTermsListFile(ROOT);
   if (isTemplate && !fs.existsSync(termsFile)) fail.push('.private-terms is missing, so no private term was checked: copy it from the starter\'s main folder (it is git-ignored)');
   const terms = read(termsFile).split(/\r?\n/).map(s => s.trim()).filter(s => s && !s.startsWith('#'));
-  const termsHit = termsMatcher(terms); // (matched exactly as the commit check matches them: one matcher)
+  const termsHit = termsMatcher(terms, { deep: !fromHook }); // (matched exactly as the commit check matches them: one matcher; the deep form, flag only, left to runs by hand: see publishCheck)
   for (const f of all.filter(f => !ignored.has(f) && f !== '.private-terms')) {
     const text = read(abs(f));
     // agent wiring with a home path: say how to make it machine-neutral (Lesson: a project's own hook commands under
@@ -612,7 +612,7 @@ sweep('publish safety (no personal or machine details)', () => {
 // The commit check over every tracked file: what a commit hook missed (a --no-verify commit, a clone with no hooks
 // path) is still found here. Places only, never the private text. Plan publish-safe-by-design (2026-12-08)
 if (isRepo) await (async () => { const { publishCheck } = await import('./hooks/publish.mjs'); sweep('publish check (private items, quotes of the user, pasted text)', () => {
-  const r = publishCheck({ root: ROOT });
+  const r = publishCheck({ root: ROOT, deep: !fromHook }); // (the end check's own run skips the deep form's cold cost; oversight, 2026-12-17)
   const line = h => `${h.place} (${h.kind})`; // (a private file name shows as its neutral #n label, as at commit time)
   return { fail: r.hits.filter(h => h.level === 'refuse').map(h => `${line(h)}: move it to the private half or write it in generic words`), warn: r.hits.filter(h => h.level !== 'refuse').map(h => `${line(h)}: check this`), note: r.notes.join('; ') || undefined };
 }); })();

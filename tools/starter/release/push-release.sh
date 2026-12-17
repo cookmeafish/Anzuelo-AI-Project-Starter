@@ -38,7 +38,9 @@ git fetch -q "$F" "$B"
 # Lesson (2026-12-17): a private path reached a public file because the checker of the day missed its spelling)
 G=$(mktemp -d)/tree; trap 'git -C "$MAIN" worktree remove --force "$G" > /dev/null 2>&1 || true; git -C "$MAIN" worktree prune > /dev/null 2>&1 || true; rm -rf "$(dirname "$G")"' EXIT
 git worktree add -q --detach "$G" FETCH_HEAD
-(cd "$G" && node "$HERE/../../hooks/publish.mjs" > /dev/null 2>&1) || { echo "the publish check refuses the release's tree (node tools/hooks/publish.mjs on it names the places): stopped, nothing pushed, main unchanged"; exit 1; }
+# (a flag stops it too: a "check this" line nobody reads before a public push is how a private path got out; a false
+# flag is waived in the private lists, never by a switch here. Oversight, 2026-12-17)
+(cd "$G" && node "$HERE/../../hooks/publish.mjs" --flags-too > /dev/null 2>&1) || { echo "the publish check refuses or flags the release's tree (node tools/hooks/publish.mjs on it names the places): stopped, nothing pushed, main unchanged"; exit 1; }
 git worktree remove --force "$G"; trap - EXIT; rmdir "$(dirname "$G")" 2> /dev/null || true
 if ! git merge --ff-only -q FETCH_HEAD; then
   other=$(git diff --name-only FETCH_HEAD...HEAD)

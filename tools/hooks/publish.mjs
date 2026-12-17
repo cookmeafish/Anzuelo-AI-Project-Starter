@@ -120,10 +120,10 @@ const unlink = s => String(s).replace(/\[([^\]]*)\]\([^)]*\)/g, '$1'); // (a mar
 const straight = s => s.replace(/[’‘]/g, "'");
 // (a matcher's fingerprint: what it matches, hashed, so a cache of its results misses when a list changes)
 const sig = (fn, ...parts) => { if (fn) fn.sig = createHash('sha1').update(JSON.stringify(parts)).digest('hex').slice(0, 16); return fn; };
-export function termsMatcher(terms, { refuseOnly = false, exhaustive = false } = {}) { // (exhaustive: no quick pass; tests compare)
+export function termsMatcher(terms, { refuseOnly = false, exhaustive = false, deep: withDeep = true } = {}) { // (exhaustive: no quick pass; tests compare)
   const all = [...new Set(terms.map(s => straight(String(s).trim())).filter(s => /[\p{L}\p{N}]/u.test(s)))]; if (!all.length) return null;
   const sym = all.filter(x => SYM.test(x)).map(x => x.toLowerCase()), t = [...new Set(all.filter(x => !SYM.test(x)).map(norm).filter(Boolean))];
-  const re = t.length ? phrase(t) : null, together = runTogether(t), keys = keysRe(nameWords(t));
+  const re = t.length ? phrase(t) : null, together = runTogether(t), keys = keysRe(nameWords(t)), deep = withDeep ? deepForm(t.map(x => x.split(' '))) : () => false;
   // (a symbol term with marks between its letters, a path, in every spelling of it: each run of marks inside it as any
   // run of non-space marks ("x:\name" as x--name, x:/name, x:\\name, /mnt/x/name), whole at both ends. A space is no
   // path mark; symbols only at the ends (C++, F#) stay exact. Lesson (2026-12-17): a private path reached a public file
@@ -135,7 +135,7 @@ export function termsMatcher(terms, { refuseOnly = false, exhaustive = false } =
     if (sym.some(x => low.includes(x)) || pathRe?.test(low) || (re && caseForms(s, exhaustive ? null : keys).some(n => re.test(n)))) return 'refuse';
     if (refuseOnly) return null;
     const lf = re && (exhaustive || looseMay(s, keys)) && looseForm(s);
-    return (lf && re.test(lf)) || together(s) ? 'flag' : null;
+    return (lf && re.test(lf)) || together(s) || deep(s) ? 'flag' : null;
   }, 'terms', sym, t, refuseOnly);
 }
 // A name run together (flag only, a known gap): a multi-word name written as one token (quillmerelamp), or a
@@ -159,6 +159,34 @@ export function runTogether(normed, { exhaustive = false } = {}) { // (exhaustiv
     return false;
   };
 }
+// The deep form (flag only, the last tier, asked only when every other form found nothing): marks between letters
+// dropped (' . _ - and runs of them, so a partly dotted spelling joins too), then each word of a name as a whole token,
+// in order, with an optional s, es or digits; the first word also at the end of a token after a lower-to-upper change
+// (getName), for a word of 4+ letters. Names of 5+ letters joined. A name glued on in lowercase (getname) is left out:
+// it reads as an ordinary word. The names are indexed by their first word and its plural, so a line costs one lookup a
+// token (and one a case change inside it), whatever the lists hold: a loop over every name for every token took the
+// cold check from 5 s to 29 s on the starter (the check calls a matcher about 900,000 times).
+// Lesson (a review of 9684960; oversight, 2026-12-17): QuillMeres, Quill'Mere, Quill_mere, Quill--mere, Q.u.i.l.lmere
+// and getQuillMere passed every form; on the starter's files the form adds no flag
+// (a line's tokens, marks between letters dropped. Plain ASCII takes simple classes, no lookbehind: the Unicode form on
+// every line cost the cold check about 2 s)
+const deepTokens = s => ASCII_ONLY.test(s) ? s.replace(/([A-Za-z])[-._']+(?=[A-Za-z])/g, '$1').match(/[A-Za-z]+\d*/g) || [] : [...s.replace(/(?<=\p{L})[-._'’]+(?=\p{L})/gu, '').matchAll(/\p{L}+\d*/gu)].map(m => m[0]);
+export function deepForm(wordLists) {
+  const pl = w => w + (/(?:s|x|z|ch|sh)$/.test(w) ? 'es' : 's'); // (the plural as the normal form reads it: "es" only after s, x, z, ch, sh)
+  const first = new Map(), add = (k, w) => { if (!first.has(k)) first.set(k, []); first.get(k).push(w); };
+  for (const w of wordLists.map(w => w.filter(Boolean))) if (w.length && w.every(x => /^\p{L}+$/u.test(x)) && w.join('').length >= 5) { add(w[0], w); add(pl(w[0]), w); }
+  if (!first.size) return () => false;
+  const bare = raw => { let e = raw.length; while (e > 0 && raw.charCodeAt(e - 1) >= 48 && raw.charCodeAt(e - 1) <= 57) e--; return e < raw.length ? raw.slice(0, e) : raw; }; // (digits off the end)
+  const word = (raw, x) => { const t = bare(raw).toLowerCase(); return t === x || t === pl(x); };
+  // (a token's readings as a first word: itself, and, only when it has a case change inside, the part after each
+  // lower-to-upper change, 4+ letters)
+  const CASE = /\p{Ll}\p{Lu}/u, reads = raw => { const r = bare(raw), t = r.toLowerCase(); if (!CASE.test(r)) return [t]; const out = [t]; for (let k = 1; k < r.length - 3; k++) if (r[k - 1] !== r[k - 1].toUpperCase() && r[k] !== r[k].toLowerCase()) out.push(t.slice(k)); return out; };
+  return l => { const toks = deepTokens(String(l));
+    for (let i = 0; i < toks.length; i++) { const rs = reads(toks[i]); for (const c of rs) for (const w of first.get(c) || []) {
+      if (c !== rs[0] && w[0].length < 4) continue; // (getName: a first word of 4+ letters only)
+      if (i + w.length <= toks.length && w.slice(1).every((x, j) => word(toks[i + 1 + j], x))) return true; } }
+    return false; };
+}
 const worst = (...ls) => ls.includes('refuse') ? 'refuse' : ls.includes('flag') ? 'flag' : null;
 const RANK = { refuse: 2, flag: 1, null: 0 };
 
@@ -166,7 +194,7 @@ const RANK = { refuse: 2, flag: 1, null: 0 };
 // plain line; "Name: description" and "Name | ..." give the name. An item needs a distinctive word (not a common word,
 // a weekday, a month or a number). Up to 4 words it matches as a phrase; longer, when all its distinctive words appear.
 // A single-word item that is an everyday word only flags. Items listed in generic.txt (reviewed, generic) never count.
-export function itemsMatcher(pd, notes, refuseOnly = false, exhaustive = false) { // (exhaustive: no quick pass; tests compare)
+export function itemsMatcher(pd, notes, refuseOnly = false, exhaustive = false, withDeep = true) { // (exhaustive: no quick pass; tests compare)
   if (!fs.existsSync(pd)) { notes.push('no private half: only the typed private lists were checked'); return null; }
   const files = ['items.md', 'items.txt'].map(n => path.join(pd, n)).filter(f => fs.existsSync(f));
   if (!files.length) { notes.push('no items list in the private half (items.md): only the typed private lists were checked'); return null; }
@@ -184,10 +212,10 @@ export function itemsMatcher(pd, notes, refuseOnly = false, exhaustive = false) 
   }
   if (skipped) notes.push(`${skipped} items line(s) skipped: no distinctive word (a common word, a date or a number)`);
   if (!items.length) return null;
-  const together = runTogether(short), keys = keysRe(nameWords(items.flatMap(it => it.words))); // (run together, like typed terms: flagged)
+  const together = runTogether(short), keys = keysRe(nameWords(items.flatMap(it => it.words))), deep = withDeep ? deepForm(short.map(x => x.split(' '))) : () => false; // (run together and the deep form, like typed terms: flagged)
   return sig(l => { const s = unlink(l), ns = caseForms(s, exhaustive ? null : keys); let got = null; for (const it of items) if (ns.some(n => it.re ? it.re.test(n) : it.all.every(r => r.test(n)))) { if (it.level === 'refuse') return 'refuse'; got = 'flag'; } if (got || refuseOnly) return got;
     const lf = (exhaustive || looseMay(s, keys)) && looseForm(s), loose = lf && items.some(it => it.re ? it.re.test(lf) : it.all.every(r => r.test(lf)));
-    return loose || together(s) ? 'flag' : null; }, 'items', items.map(it => [it.re ? String(it.re) : it.all.map(String), it.level]), short, refuseOnly);
+    return loose || together(s) || deep(s) ? 'flag' : null; }, 'items', items.map(it => [it.re ? String(it.re) : it.all.map(String), it.level]), short, refuseOnly);
 }
 
 // The user's own words, in full ("said"; older lines only have the short "prompt"), with pasted material, fenced and
@@ -439,12 +467,13 @@ function dataNames(root, notes) {
 
 // The project's private names as one matcher ('refuse', 'flag' or null): the typed lists and the items list
 // (refuseOnly: the history count needs only refusals, and the run-together search (flags only) was most of its time)
-function privateMatcher(root, cfg, notes, refuseOnly = false) {
+function privateMatcher(root, cfg, notes, refuseOnly = false, deep = true) {
   const typed = [].concat(cfg.forbiddenTerms || [], listFile(privateTermsListFile(root), notes, '.private-terms'));
   if (cfg.privateTermsFile) typed.push(...listFile(String(cfg.privateTermsFile).replace(/^~(?=[\\/])/, homeDir()), notes, 'the private terms file'));
   else if (fs.existsSync(path.join(root, '.starter-template')) && homeDir()) typed.push(...listFile(path.join(homeDir(), '.anzuelo', 'private-terms.txt'), notes, 'the private terms file'));
-  const tm = termsMatcher(typed, { refuseOnly }), im = itemsMatcher(privateDirOf(root), notes, refuseOnly);
-  return sig(l => worst(tm ? tm(l) : null, im ? im(l) : null), 'private', tm?.sig ?? null, im?.sig ?? null);
+  const tm = termsMatcher(typed, { refuseOnly, deep }), im = itemsMatcher(privateDirOf(root), notes, refuseOnly, false, deep);
+  // (deep is in the signature, so the name cache never hands a run without the deep form's results to one with it)
+  return sig(l => worst(tm ? tm(l) : null, im ? im(l) : null), 'private', tm?.sig ?? null, im?.sig ?? null, deep);
 }
 const config = root => ({ ...DEFAULTS, ...readJSON(where(root)('tools/hooks/config.json')) });
 // (a path's words, with %XX escapes decoded first: "quillmere%20lamp.md" names the same thing as "quillmere lamp.md")
@@ -520,11 +549,14 @@ function shippedLines(root) {
   };
 }
 
-export function publishCheck({ root, staged = false, message = '', files: withFiles = true, log = '', sid, copy = null } = {}) {
+// (deep: false only for the end check's own audit run, a whole-tree sweep where the deep form's cold cost (about 1 s on
+// the starter) would land on a hook; the commit check, the release gate and an audit run by hand keep it. Oversight,
+// 2026-12-17)
+export function publishCheck({ root, staged = false, message = '', files: withFiles = true, log = '', sid, copy = null, deep = true } = {}) {
   root = path.resolve(root);
   const cfg = config(root), notes = [];
   const refuse = cfg.publishable === false ? 'warn' : 'refuse', lvl = l => l === 'refuse' ? refuse : l;
-  const term = privateMatcher(root, cfg, notes), dm = dataMatcher(root, notes); // (data-derived names flag only: Task 3b)
+  const term = privateMatcher(root, cfg, notes, false, deep), dm = dataMatcher(root, notes); // (data-derived names flag only: Task 3b)
   // (a private note's own sentences count as the user's words: pasted into a tracked file, they are a quote of it)
   const user = userRuns(root, notes, log), noteRuns = new Set(runsOf(privateNotesText(root))), asked = staged || message ? askedRuns(root, sid) : new Set(), hits = [];
   const { names, files, unread = [] } = copy ? copyContents(copy) : withFiles ? contents(root, staged) : { names: [], files: [] };
@@ -629,5 +661,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   }
   const r = publishCheck({ root, staged: process.argv.includes('--staged') });
   if (r.text) console.log(r.text);
-  process.exit(r.hits.some(h => h.level === 'refuse') ? 1 : 0);
+  // (--flags-too: a flag fails it as well, for the release push: a "check this" line nobody reads before a public push
+  // is how a private path got out. A false flag is waived in the private lists, never by leaving this off. 2026-12-17)
+  process.exit(r.hits.some(h => h.level === 'refuse' || (process.argv.includes('--flags-too') && h.level === 'flag')) ? 1 : 0);
 }

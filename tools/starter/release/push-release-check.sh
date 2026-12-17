@@ -37,7 +37,12 @@ setup r7; cd "$HOME/.anzuelo-frozen/rel-r7"; g add -A; g commit -qm "Proof: earl
 setup r8; printf 'V:\\Vossberine\n' > "$T/main/.private-terms"; cd "$HOME/.anzuelo-frozen/rel-r8"; echo 'see `V--Vossberine-notes` here' > notes.md; g add notes.md; g commit -qm "a note"
 echo "{\"commit\":\"$(git rev-parse HEAD)\",\"speed\":{\"stop\":true,\"v2\":true}}" > tools/hooks/engine-proof.json; before=$(head_of); mbefore=$(git -C "$T/main" rev-parse main); rc=$(run r8)
 wt=$(git -C "$T/main" worktree list | wc -l)
-[ "$rc" = 1 ] && grep -q "publish check refuses the release's tree" "$T/out.txt" && ! grep -qi "vossberine" "$T/out.txt" && [ "$(head_of)" = "$before" ] && [ "$(git -C "$T/main" rev-parse main)" = "$mbefore" ] && [ "$wt" = 1 ] && echo "PASS a private term in the release stops the push before the merge: main unchanged, nothing pushed, unprinted, no worktree left" || { echo "FAIL private term: exit $rc, main moved or worktree left ($wt)"; sed 's/[Vv]ossberine/<term>/g' "$T/out.txt"; }
+[ "$rc" = 1 ] && grep -q "publish check refuses or flags the release's tree" "$T/out.txt" && ! grep -qi "vossberine" "$T/out.txt" && [ "$(head_of)" = "$before" ] && [ "$(git -C "$T/main" rev-parse main)" = "$mbefore" ] && [ "$wt" = 1 ] && echo "PASS a private term in the release stops the push before the merge: main unchanged, nothing pushed, unprinted, no worktree left" || { echo "FAIL private term: exit $rc, main moved or worktree left ($wt)"; sed 's/[Vv]ossberine/<term>/g' "$T/out.txt"; }
+# 11. a flag (a "check this" line, here a private name with a hyphen inside) stops the push too, before the merge
+# (oversight, 2026-12-17: a flag nobody reads before a public push is how a private path got out)
+setup r11; printf 'Vossberine\n' > "$T/main/.private-terms"; cd "$HOME/.anzuelo-frozen/rel-r11"; echo 'the Voss-berine notes' > notes.md; g add notes.md; g commit -qm "a note"
+echo "{\"commit\":\"$(git rev-parse HEAD)\",\"speed\":{\"stop\":true,\"v2\":true}}" > tools/hooks/engine-proof.json; before=$(head_of); mbefore=$(git -C "$T/main" rev-parse main); rc=$(run r11)
+[ "$rc" = 1 ] && grep -q "publish check refuses or flags the release's tree" "$T/out.txt" && ! grep -qi "berine" "$T/out.txt" && [ "$(head_of)" = "$before" ] && [ "$(git -C "$T/main" rev-parse main)" = "$mbefore" ] && echo "PASS a flagged private name in the release stops the push too: main unchanged, nothing pushed, unprinted" || { echo "FAIL flagged name pushed: exit $rc"; sed 's/[Vv]oss-\?[Bb]erine/<term>/g' "$T/out.txt"; }
 cd /; rm -rf "$T"
 # 5. the chain runs its scripts as committed in the commit under test: an edit to frozen-chain.sh in the working checkout
 # after that commit does not reach the run
