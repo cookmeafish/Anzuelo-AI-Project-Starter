@@ -223,6 +223,19 @@ Phase A, open v2 tests to 0, in batches of about 15 (one chain per batch, releas
   behind a prefix (getQuillMere). Also: a dotted spelling of 3 letters or fewer no longer flags (the 4-letter
   minimum; accepted). Each gets a fail-first case in publish-safe-test and the before/after false-hit count.
   Speed after 9684960: cold 4.6 s against 3.3 s before the case forms (775e46f), from per-call cost over ~355k calls.
+- [ ] (2026-12-17, IN PROGRESS, uncommitted on app-port, copy in ~/.anzuelo-work/join-gate-wip.patch; paused at 97%
+  weekly usage) The join gate (oversight's option A): publishCheck joins a line with the next 1-2 only where a listed
+  name's words meet (privateMatcher's has/joins); joinAll: true joins every line, for the tests. Profile before: cold
+  6881 ms, of which joins 4.76 s; a gated cold run took 2.85 s against 6.5 s on the whole tree, identical hits.
+  A seeded fuzz in publish-safe-test compares gated and full; mutations of the gate fail it; 10 seeds and the real list
+  passed before the last fix. Two reviews found 7 leaks; fixed: a norm-cut apostrophe tail, a final sigma, a piece of
+  symbols. STILL LEAKING (review 2, round 2): a symbol term matched by its raw pieces misses (1) a path term written
+  with other marks (term V:\My Name, text V:/My / Name: pathRe takes any marks) and (2) a markdown link inside the
+  line (unlink changes the text). Next: (a) give a symbol term words(x) (letters and digits) plus its symbol-only pieces,
+  matched raw, or always join for a symbol term with a symbol-only piece; pin the 3 cases from the review in the fuzz;
+  (b) rerun the fuzz (10 seeds and the real list, counts only), the whole tree with --flags-too, and the mutations;
+  (c) one more round from two reviewers given the diff; (d) one profile after; (e) commit, and it rides in the release
+  after 76ab449b9. Not committed while a known leak stands.
 - [ ] Low priority (oversight, 2026-12-09): the publish check's first run after a list or engine change takes about
   4.6 s on the starter at normal load (warm runs 0.8 s, which the audits hit). Memoizing norm() per distinct line
   within a run would cut it. Accepted as is for now.
