@@ -8544,10 +8544,10 @@ if (mineB()) { // event-hint after an edit: writing sign-in code names the manda
     // an email written into a tracked doc is named at the edit, not first at the next audit; a placeholder is fine
     const docEdit = content => run(dir, 'posttool', { tool_name: 'Write', tool_input: { file_path: path.join(dir, 'docs/plans/launch.md'), content } }).out;
     const mail = docEdit(`Contact: ${['jo.smith', 'mailhost.net'].join('@')} for the launch.`), safe = docEdit('Contact: name@example.com for the launch.');
-    // a real account named "User" is personal too; only placeholders pass (Lesson: such a machine's home paths all passed)
-    const home = docEdit(`Data lives in C:${'\\'}Users${'\\'}User${'\\'}Documents${'\\'}shop.`), ph = docEdit(`Data lives in C:${'\\'}Users${'\\'}<you>${'\\'}Documents and %USERPROFILE%.`);
-    // ...in Git Bash and macOS form too ("/c/Users/User", "/Users/User"); "/home/user/" stays a placeholder
-    const U = ['', 'Users', 'User', ''].join('/'); // built at run time, so this file names no account
+    // a real account with a placeholder-like name is personal too; only placeholders pass (Lesson: such a machine's home paths all passed)
+    const home = docEdit(`Data lives in C:${'\\'}Users${'\\'}Admin${'\\'}Documents${'\\'}shop.`), ph = docEdit(`Data lives in C:${'\\'}Users${'\\'}<you>${'\\'}Documents and %USERPROFILE%.`);
+    // ...in Git Bash and macOS form too ("/c/Users/Admin", "/Users/Admin"); "/home/user/" stays a placeholder
+    const U = ['', 'Users', 'Admin', ''].join('/'); // built at run time, so this file names no account
     const bash = docEdit(`Run it from /c${U}projects/shop/.`), mac = docEdit(`Data lives in ${U}Documents/shop.`), unixPh = docEdit('Data lives in /home/user/shop/ and /Users/you/shop/.');
     report([mail, safe, home, ph, bash, mac, unixPh].every(o => !String(o).trim()), 'publish-safety: an email or a home path written into a doc adds no notice during work (REQ quiet-work: the publish sweep and Stop catch it)', `${mail.slice(0, 200)} | ${safe.slice(0, 200)} | ${home.slice(0, 200)} | ${ph.slice(0, 200)} | ${bash.slice(0, 150)} | ${mac.slice(0, 150)} | ${unixPh.slice(0, 150)}`);
     report([first, again, plain, script].every(o => !String(o).trim()), 'event-hint: an edit that writes sign-in code adds no notice during work (REQ quiet-work: Stop asks for the security review)', `${first.slice(0, 200)} | ${again.slice(0, 100)} | ${plain.slice(0, 100)} | ${script.slice(0, 100)}`);
@@ -8973,7 +8973,7 @@ if (mineB()) { // the audit in an adopted project with its own hooks, outside gi
     fs.writeFileSync(at('.gitignore'), '*.zzlog\n/zznotes/*.md\n!zznotes/keep.md\nzzprivate/\n');
     write(dir, { 'run.zzlog': mail, 'zznotes/a.md': mail, 'zzprivate/b.md': mail, 'zznotes/keep.md': mail });
     // Lesson: a project's own hook commands under a home folder failed publish safety with no hint how to fix them
-    write(dir, { '.claude/settings.json': JSON.stringify({ hooks: { Stop: [{ hooks: [{ type: 'command', command: `python C:/${'Users'}/User/proj/tools/own/own_hooks.py stop` }] }] } }),
+    write(dir, { '.claude/settings.json': JSON.stringify({ hooks: { Stop: [{ hooks: [{ type: 'command', command: `python C:/${'Users'}/Admin/proj/tools/own/own_hooks.py stop` }] }] } }),
       '.codex/hooks.json': JSON.stringify({ hooks: { Stop: [{ hooks: [{ type: 'command', command: 'python "$CLAUDE_PROJECT_DIR/tools/own/own_hooks.py" stop' }] }] } }) });
     fs.rmSync(at('.git'), { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
     const out = spawnSync(process.execPath, ['tools/audit.mjs'], { cwd: dir, encoding: 'utf8' }).stdout;

@@ -2247,8 +2247,8 @@ hooks:**, and an upgrade lists each one as its own review item.
       `.codex/hooks.json` that does not parse alone (it used to be replaced).
     - The audit reads more ways to name several checks in a project's own hooks (`"externalHooks"`): "REQ: a and b",
       "REQ: a + REQ: b", "REQ:a; b", and `_` for `-`.
-    - Publish safety: an account named "User" is personal in macOS and Git Bash form too (`/Users/User`,
-      `/c/Users/User`), and a Windows home path is named once, not twice. Without git, `.gitignore` is read the way git
+    - Publish safety: an account with a placeholder-like name is personal in macOS and Git Bash form too
+      (`/Users/<name>`, `/c/Users/<name>`), and a Windows home path is named once, not twice. Without git, `.gitignore` is read the way git
       reads it (`*.log`, `/notes/*.md`, `!keep.md`), not only its plain folder lines.
     - Menu codes joined by `+`, `/` or `&` all expand, and an unknown code among the leading codes is asked about.
     - `starter.mjs update` passes `--verbose` on like `upgrade` does. Local changes in the linked starter clone are

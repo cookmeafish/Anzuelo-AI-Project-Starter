@@ -6891,7 +6891,7 @@ if (full('stop-tests: running test runs stop within seconds')) {
   const mk = p => { fs.mkdirSync(p, { recursive: true }); fs.writeFileSync(path.join(p, 'x'), 'x'); return p; };
   const proj = (id, r) => path.join(tmp, 'anzuelo-new', `${id}-${r}`), tr = (id, r) => path.join(home, '.claude', 'projects', slug(proj(id, r)));
   ['v1', 'v2', 'v3'].forEach((r, i) => { fs.writeFileSync(path.join(trials, `round-${r}.json`), JSON.stringify({ round: r, ids: ['a'], starter: path.join(tmp, `anzuelo-frozen-c${i}`), started: `2026-11-1${i}T00:00:00Z` })); mk(proj('a', r)); mk(tr('a', r)); mk(path.join(tmp, `anzuelo-frozen-c${i}`)); });
-  const other = mk(path.join(home, '.claude', 'projects', 'C--projects-Real')), n = pruneRounds({ trials, keep: 2, tmp, home });
+  const other = mk(path.join(home, '.claude', 'projects', 'C--work-Real')), n = pruneRounds({ trials, keep: 2, tmp, home });
   const left = { v1: [proj('a', 'v1'), tr('a', 'v1'), path.join(tmp, 'anzuelo-frozen-c0')].map(p => fs.existsSync(p)), v3: [proj('a', 'v3'), tr('a', 'v3'), path.join(tmp, 'anzuelo-frozen-c2')].map(p => fs.existsSync(p)) };
   report(n.projects === 1 && n.transcripts === 1 && n.starters === 1 && left.v1.every(x => !x) && left.v3.every(Boolean) && fs.existsSync(other) && fs.existsSync(proj('a', 'v2')),
     'leaks: a new trial round removes older rounds\' temp projects, transcript folders and frozen copies, keeps the newest rounds\' and touches nothing else', JSON.stringify({ n, left }));
