@@ -238,7 +238,9 @@ Phase A, open v2 tests to 0, in batches of about 15 (one chain per batch, releas
   (b) rerun the fuzz (10 seeds and the real list, counts only), the whole tree with --flags-too, and the mutations;
   (c) one more round from two reviewers given the diff; (d) one profile after; (e) commit, and it rides in the release
   after 76ab449b9. Not committed while a known leak stands.
-- [ ] Low priority (oversight, 2026-12-09): the publish check's first run after a list or engine change takes about
+- [x] (DONE 2026-12-20 in 5f7134e60, by a different fix: the join gate, not memoizing norm(); cold 3.8 s against
+  6.4 s joining every line, warm 0.9 s.)
+  Low priority (oversight, 2026-12-09): the publish check's first run after a list or engine change takes about
   4.6 s on the starter at normal load (warm runs 0.8 s, which the audits hit). Memoizing norm() per distinct line
   within a run would cut it. Accepted as is for now.
 - [ ] Unexplained flake (2026-12-09): the first release chain on c92d6fa (1b head) failed one old-suite test,
