@@ -223,7 +223,9 @@ Phase A, open v2 tests to 0, in batches of about 15 (one chain per batch, releas
   behind a prefix (getQuillMere). Also: a dotted spelling of 3 letters or fewer no longer flags (the 4-letter
   minimum; accepted). Each gets a fail-first case in publish-safe-test and the before/after false-hit count.
   Speed after 9684960: cold 4.6 s against 3.3 s before the case forms (775e46f), from per-call cost over ~355k calls.
-- [ ] (2026-12-17, IN PROGRESS, uncommitted on app-port, copy in ~/.anzuelo-work/join-gate-wip.patch; paused at 97%
+- [x] (DONE 2026-12-20, committed with this line: three review rounds found 12 leaks in all, each fixed and pinned; the
+  last code review found the precondition sound; cold 3.8 s against 6.4 s joining every line, warm 0.9 s.)
+  (2026-12-17, IN PROGRESS, uncommitted on app-port, copy in ~/.anzuelo-work/join-gate-wip.patch; paused at 97%
   weekly usage) The join gate (oversight's option A): publishCheck joins a line with the next 1-2 only where a listed
   name's words meet (privateMatcher's has/joins); joinAll: true joins every line, for the tests. Profile before: cold
   6881 ms, of which joins 4.76 s; a gated cold run took 2.85 s against 6.5 s on the whole tree, identical hits.

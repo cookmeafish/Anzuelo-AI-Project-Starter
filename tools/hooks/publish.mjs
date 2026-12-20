@@ -213,9 +213,9 @@ export function itemsMatcher(pd, notes, refuseOnly = false, exhaustive = false, 
   if (skipped) notes.push(`${skipped} items line(s) skipped: no distinctive word (a common word, a date or a number)`);
   if (!items.length) return null;
   const together = runTogether(short), keys = keysRe(nameWords(items.flatMap(it => it.words))), deep = withDeep ? deepForm(short.map(x => x.split(' '))) : () => false; // (run together and the deep form, like typed terms: flagged)
-  return sig(l => { const s = unlink(l), ns = caseForms(s, exhaustive ? null : keys); let got = null; for (const it of items) if (ns.some(n => it.re ? it.re.test(n) : it.all.every(r => r.test(n)))) { if (it.level === 'refuse') return 'refuse'; got = 'flag'; } if (got || refuseOnly) return got;
+  return Object.assign(sig(l => { const s = unlink(l), ns = caseForms(s, exhaustive ? null : keys); let got = null; for (const it of items) if (ns.some(n => it.re ? it.re.test(n) : it.all.every(r => r.test(n)))) { if (it.level === 'refuse') return 'refuse'; got = 'flag'; } if (got || refuseOnly) return got;
     const lf = (exhaustive || looseMay(s, keys)) && looseForm(s), loose = lf && items.some(it => it.re ? it.re.test(lf) : it.all.every(r => r.test(lf)));
-    return loose || together(s) || deep(s) ? 'flag' : null; }, 'items', items.map(it => [it.re ? String(it.re) : it.all.map(String), it.level]), short, refuseOnly);
+    return loose || together(s) || deep(s) ? 'flag' : null; }, 'items', items.map(it => [it.re ? String(it.re) : it.all.map(String), it.level]), short, refuseOnly), { names: items.map(it => it.words.join(' ')) });
 }
 
 // The user's own words, in full ("said"; older lines only have the short "prompt"), with pasted material, fenced and
@@ -473,7 +473,36 @@ function privateMatcher(root, cfg, notes, refuseOnly = false, deep = true) {
   else if (fs.existsSync(path.join(root, '.starter-template')) && homeDir()) typed.push(...listFile(path.join(homeDir(), '.anzuelo', 'private-terms.txt'), notes, 'the private terms file'));
   const tm = termsMatcher(typed, { refuseOnly, deep }), im = itemsMatcher(privateDirOf(root), notes, refuseOnly, false, deep);
   // (deep is in the signature, so the name cache never hands a run without the deep form's results to one with it)
-  return sig(l => worst(tm ? tm(l) : null, im ? im(l) : null), 'private', tm?.sig ?? null, im?.sig ?? null, deep);
+  // (joins: whether joining line a with the lines after it (b) can find what the lines alone don't. Each line is read
+  // with every separator, space and case change taken out, so each spelling the matchers know (camel, dotted, hyphened,
+  // plural, possessive) still holds a name's words. A join can only find a name whose words are all there, split
+  // between a and b, or whole on one side when a word with two case changes sits on either (a neighbor's case changes
+  // how a word is read). Oversight, 2026-12-17: joins were 4.8 s of the 6.9 s cold check; publish-safe-test compares
+  // this with joining every line)
+  // (a symbol term's words: its letters and digits, as words() reads them (found under any marks, a path written with
+  // other slashes, a link cut out), plus each piece of symbols only, found raw. Lesson (two reviews): its raw pieces
+  // missed "V:/My" for "V:\My" and a link inside the line; words() alone dropped a piece of symbols)
+  const symWords = x => [...words(x), ...straight(x.trim().toLowerCase()).split(/\s+/).filter(p => p && !words(p).length)]; // (a piece words() reads as nothing, symbols or letters norm drops ("ͺ", "ﾞ"), is found raw. Lesson (a review))
+  // (a typed term's words as termsMatcher reads it: curly quotes straightened first, so "Mo‘s" is "mo". Lesson (a review))
+  const all = [...typed.map(x => straight(String(x).trim())).map(x => SYM.test(x) ? symWords(x) : words(x)), ...(im?.names || []).map(words)], names = all.filter(w => w.length && w.length < 31), long = all.length > names.length + all.filter(w => !w.length).length;
+  // (the line's letters four ways, so no reading drops one: norm's (it cuts an apostrophe tail: "Qui'll" as "qui"), raw
+  // lowercase, each letter run lowercased alone (a final sigma), and compatibility-folded (full-width letters,
+  // ligatures); then the raw text with only spaces out, for a symbol term's pieces. Lesson (two reviews): a word cut by
+  // norm, a sigma read by its neighbor and a piece of symbols each lost a join)
+  // (each reading of the line as written and with its links cut out, as the matchers read it. Lesson (a review): a link
+  // inside a word, "Quill[](zz)mere", and a case-mixed word behind a link were read only as written)
+  // (for an ASCII line the run-by-run and compatibility readings equal plain lowercase, and a line with no link has one
+  // form, so those readings are skipped: they are the gate's own cost)
+  const reads = v => { const lo = v.toLowerCase(), r = [norm(v), lo]; if (!ASCII_ONLY.test(v)) r.push(v.replace(/\p{L}+/gu, w => w.toLowerCase()), v.normalize('NFKC').toLowerCase());
+    return [...r.map(x => x.replace(/[^\p{L}\p{N}]/gu, '')), straight(lo).replace(/\s+/g, '')]; };
+  const has = l => { const u = unlink(l), f = (u === l ? reads(l) : [...reads(l), ...reads(u)]).join(' '); return { m: MIXED.test(l) || MIXED.test(u), o: /\[[^\]]*$|\]\([^)]*$/.test(l), w: names.map(ws => ws.reduce((b, w, i) => f.includes(w) ? b | 1 << i : b, 0)) }; };
+  // (o: a line that ends inside a markdown link ("[" or "](" not closed): the link may run over into the next line, and cutting it out of the
+  // joined text can bring a name's halves together, so such a join is always tried. Lesson (a review): "Quill[](" then
+  // ")mere Lamp")
+  const joins = (a, b) => long || a.o || b.some(r => r.o) || names.some((ws, i) => { const full = (1 << ws.length) - 1, x = a.w[i], y = b.reduce((o, r) => o | r.w[i], 0);
+    return (x | y) === full && (x && y || (x === full || y === full) && (a.m || b.some(r => r.m))); });
+  const can = Object.assign(l => has(l), { joins });
+  return Object.assign(sig(l => worst(tm ? tm(l) : null, im ? im(l) : null), 'private', tm?.sig ?? null, im?.sig ?? null, deep), { can });
 }
 const config = root => ({ ...DEFAULTS, ...readJSON(where(root)('tools/hooks/config.json')) });
 // (a path's words, with %XX escapes decoded first: "quillmere%20lamp.md" names the same thing as "quillmere lamp.md")
@@ -552,7 +581,7 @@ function shippedLines(root) {
 // (deep: false only for the end check's own audit run, a whole-tree sweep where the deep form's cold cost (about 1 s on
 // the starter) would land on a hook; the commit check, the release gate and an audit run by hand keep it. Oversight,
 // 2026-12-17)
-export function publishCheck({ root, staged = false, message = '', files: withFiles = true, log = '', sid, copy = null, deep = true } = {}) {
+export function publishCheck({ root, staged = false, message = '', files: withFiles = true, log = '', sid, copy = null, deep = true, joinAll = false } = {}) {
   root = path.resolve(root);
   const cfg = config(root), notes = [];
   const refuse = cfg.publishable === false ? 'warn' : 'refuse', lvl = l => l === 'refuse' ? refuse : l;
@@ -567,7 +596,7 @@ export function publishCheck({ root, staged = false, message = '', files: withFi
   for (const [f, t] of named) hits.push({ file: f, line: null, kind: 'path', level: lvl(t) });
   const dataNamed = new Set(names.filter(f => !named.has(f) && dm?.(pathWords(f))));
   for (const f of dataNamed) hits.push({ file: f, line: null, kind: 'datapath', level: 'flag' });
-  const nc = !staged && !copy && withFiles ? nameCache(root, term, dm, refuse) : null, shipped = shippedLines(root);
+  const nc = !staged && !copy && withFiles && !joinAll ? nameCache(root, term, dm, refuse) : null, shipped = shippedLines(root);
   for (let [f, rows, id] of files) {
     if (/^\.private-terms$/.test(f) || FORBID_EXEMPT.test(f)) continue;
     // (an engine file in a project is judged only on the lines that differ from the text the engine shipped; with no
@@ -579,12 +608,13 @@ export function publishCheck({ root, staged = false, message = '', files: withFi
     else if (!LICENSES.test(f)) { const at0 = hits.length;
       // (a name split over up to 3 lines, as the quote check joins them, is reported at its first line when the join
       // finds more than its lines do alone; joined even when a line already flags on its own)
-      const own = rows.map(r => term(r.l));
+      const own = rows.map(r => term(r.l)), can = joinAll ? null : rows.map(r => term.can(r.l));
       rows.forEach(({ n, l }, k) => {
         // (a join counts only when it needs this line: a name wholly on the next lines is theirs)
         let t = own[k], text = l, rest = '';
         for (let j = 1; j <= 2 && rows[k + j]?.n === n + j; j++) {
-          text += ` ${rows[k + j].l}`; rest += ` ${rows[k + j].l}`; const got = term(text);
+          text += ` ${rows[k + j].l}`; rest += ` ${rows[k + j].l}`; if (can && !term.can.joins(can[k], can.slice(k + 1, k + j + 1))) continue;
+          const got = term(text);
           if (RANK[got] > RANK[worst(...own.slice(k, k + j + 1), j > 1 ? term(rest) : null)]) t = worst(t, got);
         }
         if (t) hits.push({ file: f, line: n, kind: 'item', level: lvl(t) });

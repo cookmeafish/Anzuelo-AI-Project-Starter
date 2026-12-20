@@ -312,6 +312,38 @@ try {
     report(modes[0] === '' && modes[1] === 'flag' && modes[2] === '', 'publish-safe: the whole-tree check without the deep form (the end check\'s audit) does not flag a deep-only spelling, with it does, and a cached run of one mode never answers for the other', JSON.stringify(modes));
     report(!missed.length && !pinHit.length, 'publish-safe: a private name with a plural or digit on a case-mixed word, a mark or "_" or "--" inside, partly dotted, or behind a prefix is at least flagged; code and prose in those shapes, and the name\'s words apart, stay clean', JSON.stringify({ missed, pinHit }));
   }
+  // (a name split over 2 or 3 lines: the whole-file check tries a join only where one can find something (privateMatcher's
+  // joins), and gives the same hits as joining every line. A seeded fuzz over every listed name and item: split between
+  // words, inside a word and at a hyphenated break, the next line opening with a quote, list, comment, heading or
+  // emphasis mark or indentation, the name in its case, plural and possessive forms, beside words with case changes.
+  // Oversight, 2026-12-17: a narrowed privacy guard must miss nothing the full one finds)
+  {
+    const NAMES = ['Vossberine', 'Quillmere Lamp', 'Ostrander Kettle Works', 'Al B Tarrowind', 'Mira de la Voss', 'Café Brisolde'];
+    const LONG = 'Harrow Quince Tallowmere Brisket Ledger Farrowind';
+    const fz = fixture('joinfuzz', { clean: true, cfg: { publishable: true, forbiddenTerms: [...NAMES.slice(0, 4), 'Brisolde ®', '& Tallowind', 'ΛΟΓΟΣ ΒΑΛΕ', 'V:\\My Quillwharf', 'V:\\Quill Merrow', 'Foo& Brisolde', 'Mo‘s Tarrowbar', 'Quillon &ͺ', 'Brisket ﾞ!'] }, items: [...NAMES.slice(4), LONG, 'ΚΑΜΙΝΟΣ ΡΗΤΟ'].map(i => `- ${i}`).join('\n') + '\n' });
+    let seed = 20261217; const rnd = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; }, pick = a => a[Math.floor(rnd() * a.length)];
+    const PRE = ['', '> ', '- ', '* ', '// ', '# ', ' * ', '    ', '\t', '_', '**', '> - '], FILL = ['see', 'the notes on', 'getElementById(x)', 'parseInt2', 'XMLHttpRequest', 'ok.', 'with', ''];
+    const cap = w => { const k = 1 + Math.floor(rnd() * Math.max(1, w.length - 2)); return w.slice(0, k) + w.slice(k, k + 1).toUpperCase() + w.slice(k + 1); };
+    const form = w => pick([w, w.toLowerCase(), w.toUpperCase(), w + 's', w + "'s", w[0].toLowerCase() + w.slice(1), cap(w), cap(w), [...w].join('.'), (k => w.slice(0, k) + "'" + w.slice(k))(1 + Math.floor(rnd() * Math.max(1, w.length - 1))), w.replace(/(s|ll|d|ve|re|m)$/i, "'$1"), w.replace(/(s|ll|d|ve|re|m)$/i, "'$1")]);
+    const lines = [];
+    for (const name of [...NAMES, LONG]) for (let c = 0; c < 40; c++) {
+      const ws = name.split(' ').map(form), joined = rnd() < 0.2 ? [ws.join(pick(['', '-', '.']))] : ws, i = Math.floor(rnd() * joined.length);
+      let a, b; const kind = pick(['between', 'mid', 'hyphen', 'whole']), mixed = pick(['getElementById', 'XmlHttpRequest', 'aBcDe']);
+      if (kind === 'whole') [a, b] = rnd() < 0.5 ? [joined.join(' '), mixed] : [mixed, joined.join(' ')];
+      else if (kind === 'between' && joined.length > 1) { const s = 1 + Math.floor(rnd() * (joined.length - 1)); a = joined.slice(0, s).join(' '); b = joined.slice(s).join(' '); }
+      else { const w = joined[i], cut = 1 + Math.floor(rnd() * Math.max(1, w.length - 1)); a = [...joined.slice(0, i), w.slice(0, cut)].join(' ') + (kind === 'hyphen' ? '-' : ''); b = [w.slice(cut), ...joined.slice(i + 1)].join(' '); }
+      const three = rnd() < 0.4, mid = pick(['', '>', '-', ...PRE, pick(FILL)]);
+      lines.push(`${pick(FILL)} ${a}`, ...(three ? [mid] : []), `${pick(PRE)}${b} ${pick(FILL)}`, pick(['', 'plain words here', 'zz']));
+    }
+    // (pins from two reviews: a symbol term's piece of symbols alone on the next line, a final sigma read by the cased
+    // mark after it (a typed term and an item), a path term written with other slashes, and a link inside the line)
+    lines.push('made by Brisolde', '® since 1990', '', 'cats &', 'Tallowind dogs', '', 'x ΛΟΓΟΣⒶ', 'ΒΑΛΕ y', '', 'x ΚΑΜΙΝΟΣⅡ', 'ΡΗΤΟ y', '', 'in V:/My', 'Quillwharf x', '', 'in V:/Quill', 'Merrow x', '', 'a Foo[](y)&', 'Brisolde b', '', 'see Quill[](', ')mere Lamp now', '', 'the Ostrander[x', 'y](z) Kettle Works', '', 'x Quill[](zz)mere', 'Lamp y', '', 'at Mo', 'Tarrowbar today', '', 'aB[](x y)cD', 'VossBerine z', '', 'see Quillon', '&ͺ now', '', 'made by Brisket', 'ﾞ! ok', '');
+    stage(fz, { 'docs/fz.md': lines.join('\n') + '\n' }); git(fz, 'commit', '-q', '--no-verify', '-m', 'fz');
+    const key = r => r.hits.map(h => `${h.file}:${h.line}:${h.kind}:${h.level}`).sort().join('|');
+    const gated = check({ root: fz }), every = check({ root: fz, joinAll: true });
+    const alone = lib?.termsMatcher?.([...NAMES, LONG]), joinOnly = every.hits.filter(h => h.file === 'docs/fz.md' && !alone?.(lines[h.line - 1])).length;
+    report(key(gated) === key(every) && joinOnly >= 20, `publish-safe: a name split over 2 or 3 lines (${lines.length} fuzzed lines, ${every.hits.length} hits, ${joinOnly} found only by a join) gives the same hits whether the check joins only where a name's words meet or joins every line`, `gated ${gated.hits.length}, every ${every.hits.length}, join-only ${joinOnly}`);
+  }
   // (the run-together quick pass never drops a match: two lines a review's fuzz found, and the quick pass against the
   // token search alone over a fixed set of edge cases: curly and modifier apostrophes, case and final sigma, accents,
   // ligatures, full-width letters and dots, domains, handles, camel case, digits)
