@@ -2587,7 +2587,7 @@ PRETOOL.push(
   { name: 'taste-driven files committed after the user\'s OK: allowed', tool: 'Bash', input: { command: 'git commit -m "new art"' }, prompt: 'looks good, commit it', edit: cfgEdit({ approvalPaths: ['art/**'] }), prep: dir => stage(dir, { 'art/hero.svg': '<svg></svg>' }), deny: false },
   // (the brief line is put in front of the prompt, not denied: a denial cost a full extra round that resent the prompt)
   { name: 'sub-agent brief without the rules: the line is added in place, not denied', tool: 'Agent', input: { prompt: 'Review the export feature.', subagent_type: 'general-purpose' }, deny: false,
-    rewrites: { prompt: /^Read AGENTS\.md first and follow its rules[^\n]*\n\nReview the export feature\.$/, subagent_type: /^general-purpose$/ } },
+    rewrites: { prompt: /^Follow the project's rules, already loaded for you[^\n]*\n\nReview the export feature\.$/, subagent_type: /^general-purpose$/ } },
   // ("sed -i" on a code or text file is refused for the Edit tool: it rewrites unseen. Lesson (2026-11-12): it broke a
   // JS file. A read with sed -n, or a file outside those kinds, goes through)
   { name: 'shell-hygiene: sed -i on a code file is refused, the Edit tool named', tool: 'Bash', input: { command: 'sed -i "s|oldName|newName|g" src/app.js' }, deny: true, tag: 'shell-hygiene' },
@@ -8141,13 +8141,14 @@ if (mineB() && fs.existsSync(path.join(ROOT, '.starter-template'))) { // upgrade
     // (an older release's bare "build/" line hid a project skill named build: the upgrade anchors it to the top)
     spawnSync('git', ['init', '-q'], { cwd: proj }); fs.appendFileSync(path.join(proj, '.gitignore'), '\nbuild/\n');
     fs.mkdirSync(path.join(proj, 'skills/build'), { recursive: true }); fs.writeFileSync(path.join(proj, 'skills/build/SKILL.md'), '---\nname: build\n---\n# Build\n');
-    // (a project still set to the old engine is told at its upgrade that the option is gone: plan engine-v2-only 1e-1)
+    // (a project still set to the old engine is told at its upgrade that the option is gone: plan engine-v2-only 1e-1;
+    // since the flip (2026-12-20) the setting is also backed up and removed, and the line says so)
     const cfgF = path.join(proj, 'tools/hooks/config.json'); fs.writeFileSync(cfgF, JSON.stringify({ ...JSON.parse(fs.readFileSync(cfgF, 'utf8')), engine: 'v1' }, null, 2) + '\n');
     const ok = np('--upgrade', '--no-selftest'), review = fs.readFileSync(path.join(proj, 'docs/DECISIONS.md'), 'utf8');
     // (parsed as upkeep.mjs upgradeReview reads a line: the whole text is the item and "?" the decision, so it can be decided)
-    const retired = [...review.matchAll(/^- ([a-z-]+): (.+?): (.*)$/gm)].find(m => m[1] === 'engine-retired');
-    report(!!retired && /^the old engine option is gone; this project now runs the one engine \(its engine v1 setting is ignored\)$/.test(retired[2]) && retired[3].trim() === '?' && JSON.parse(fs.readFileSync(cfgF, 'utf8')).engine === 'v1',
-      'upgrade-review: a project still set to the old engine gets one plain line that the option is gone, readable as an item to decide (its setting is left as it was)', review.split('\n').filter(l => /engine/.test(l)).slice(0, 4).join(' | '));
+    const retired = [...review.matchAll(/^- ([a-z-]+): (.+?): (.*)$/gm)].find(m => m[1] === 'old-engine');
+    report(!!retired && /^the old engine option is gone and this project runs the one engine; its setting \(engine v1 or v2shadow\) is removed from tools\/hooks\/config\.json, backed up in \.cache\/old-engine-backup\/[\dT-]+\/tools\/hooks\/config\.json\.orig$/.test(retired[2]) && retired[3].trim() === '?' && !('engine' in JSON.parse(fs.readFileSync(cfgF, 'utf8'))),
+      'upgrade-review: a project still set to the old engine gets one plain line that the option is gone and its setting removed (with the backup named), readable as an item to decide', review.split('\n').filter(l => /engine/.test(l)).slice(0, 4).join(' | '));
     const giLines = fs.readFileSync(path.join(proj, '.gitignore'), 'utf8').split(/\r?\n/), seen = spawnSync('git', ['check-ignore', '-q', 'skills/build/SKILL.md'], { cwd: proj }).status;
     report(!giLines.includes('build/') && giLines.filter(l => l === '/build/').length === 1 && seen === 1,
       'upgrade: an old bare "build/" ignore line that hides a folder deeper down (a skill named build) is anchored to the top', `${giLines.filter(l => /build/.test(l)).join(' | ')} | check-ignore ${seen}`);
