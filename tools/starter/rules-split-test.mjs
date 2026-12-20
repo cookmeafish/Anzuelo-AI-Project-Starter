@@ -19,7 +19,7 @@ try {
   const text = `# Project\n\nintro line\n\n## Hard rules (each has a check)\n${big}\n\n## Lantern shelf notes\n${big}\n${fenced}\n\n## Small notes\n- one line\n`;
   fs.writeFileSync(path.join(T, 'CLAUDE.md'), text); fs.writeFileSync(path.join(T, 'AGENTS.md'), text);
   fs.mkdirSync(path.join(T, 'docs', 'rules'), { recursive: true }); fs.writeFileSync(path.join(T, 'docs', 'rules', 'lantern-shelf-notes.md'), 'kept\n');
-  const run = (...a) => spawnSync(process.execPath, [TOOL, ...a], { cwd: T, encoding: 'utf8', windowsHide: true });
+  const run = (...a) => spawnSync(process.execPath, [TOOL, '--budget-kb', '1', ...a], { cwd: T, encoding: 'utf8', windowsHide: true });
   const dry = run();
   report(dry.status === 0 && fs.readFileSync(path.join(T, 'CLAUDE.md'), 'utf8') === text && /would move .*Lantern shelf notes/.test(dry.stdout) && !/Hard rules|Small notes/.test(dry.stdout.split('\n').filter(l => /would move/.test(l)).join('\n')),
     'rules-split: a dry run changes nothing and plans only the big project section', dry.stdout + dry.stderr);
@@ -38,11 +38,27 @@ try {
   fs.writeFileSync(path.join(R, 'CLAUDE.md'), notes);
   const req = rs => fs.writeFileSync(path.join(R, 'docs', 'checks', 'user-requirements.md'), `| # | Date | What | Rule / doc | REQ tag |\n|---|---|---|---|---|\n${rs.join('\n')}\n`);
   req(['| 1 | 2026-12-01 | a hard rule | 3 | x |', '| 2 | 2026-12-02 | mugs by size | CLAUDE.md: the pewter mugs hang by size | doc |', '| 3 | 2026-12-03 | setup | SETUP-PROMPT.md | doc |']);
-  const runR = (...a) => spawnSync(process.execPath, [TOOL, ...a], { cwd: R, encoding: 'utf8', windowsHide: true });
+  const runR = (...a) => spawnSync(process.execPath, [TOOL, '--budget-kb', '1', ...a], { cwd: R, encoding: 'utf8', windowsHide: true });
   const ck = runR('--check'), ap2 = runR('--apply'), loaded = fs.readFileSync(path.join(R, 'CLAUDE.md'), 'utf8'), mv = path.join(R, 'docs', 'rules', 'shelf-care.md');
   report(ck.status === 0 && /0 would lose/.test(ck.stdout) && ap2.status === 0 && [dated, never, pointed].every(l => loaded.includes(`## Shelf care\n`) && loaded.includes(l)) && !loaded.includes('item 59')
     && fs.existsSync(mv) && [dated, never, pointed].every(l => fs.readFileSync(mv, 'utf8').includes(l)),
     "rules-split: the owner's rules stay loaded: a dated line, a NEVER line and a line a requirements row points at stay word for word, the detail moves, and --check passes", ck.stdout + ap2.stdout + loaded.slice(0, 300));
+  // (shaped like a real project's notes: a starred principle, a topic index of links, a dated owner rule, a section of
+  // rules only, and two plain ones. Only plain detail moves, biggest first, and only until the whole load is under the
+  // budget; file names are short and clean. Lesson (a project's dry run, 2026-12-20): it would have moved the index and
+  // the starred sections, under names like "-the-qa-rule-...")
+  const E = path.join(T, 'e'); fs.mkdirSync(E);
+  const filler = (w, n) => Array.from({ length: n }, (_, i) => `- ${w} note ${i} about the lantern rack and its brass hooks`).join('\n');
+  const shaped = ['# Notes', '', '## ⭐ THE QA RULE: check three times (the owner: "check it all")', filler('qa', 30), '',
+    '## — The topic index: read the file for your task', ...Array.from({ length: 30 }, (_, i) => `- [Topic ${i}](docs/rules/topic-${i}.md): when you touch part ${i}`), '',
+    '## Shelf labels (owner, 2026-11-15)', filler('label', 20), '', '## Testing', ...Array.from({ length: 20 }, (_, i) => `- Every change ${i} MUST pass its test first.`), '',
+    '## Version: bump it', filler('version', 25), '', '## — Design notes: the long ones', filler('design', 60), ''].join('\n');
+  fs.writeFileSync(path.join(E, 'CLAUDE.md'), shaped);
+  const runE = (...a) => spawnSync(process.execPath, [TOOL, ...a], { cwd: E, encoding: 'utf8', windowsHide: true });
+  const kb = Buffer.byteLength(shaped) / 1024, ex = runE('--budget-kb', String(Math.ceil(kb - 2)), '--apply'), after = fs.readFileSync(path.join(E, 'CLAUDE.md'), 'utf8');
+  const files = fs.existsSync(path.join(E, 'docs', 'rules')) ? fs.readdirSync(path.join(E, 'docs', 'rules')) : [];
+  report(ex.status === 0 && files.join() === 'design-notes.md' && ['qa note 29', 'Topic 29', 'label note 19', 'change 19 MUST', 'version note 24'].every(s => after.includes(s)) && !after.includes('design note 59'),
+    'rules-split: on notes shaped like a real project, a starred principle, a topic index, a dated owner rule and a rules-only section stay; only the biggest plain section moves, under a short clean name, and moving stops once under the budget', `${files.join()} | ${ex.stdout.slice(0, 400)}`);
 } finally { fs.rmSync(T, { recursive: true, force: true }); }
 console.log(failed ? `rules-split-test: ${failed} failed` : 'rules-split-test: ALL PASS');
 process.exit(failed ? 1 : 0);
