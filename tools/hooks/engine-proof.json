@@ -1,59 +1,59 @@
 {
   "_comment": "Written by tools/hooks/selfcheck.mjs in the starter when every test passes: the hash of the engine those tests ran on, and the commit they tested when the files were exactly that commit. A project whose engine hashes the same reuses that result (tools/hooks/selftest-cache.mjs); the starter is pushed only for that commit (git-guard.mjs pre-push). Do not edit.",
-  "engine": "fa545d64a698349c4aee521c",
+  "engine": "03ab4ce326e1356cbd0d746e",
   "tests": 1691,
-  "commit": "4dc32f5bd7555cc6b6900029606346bf944a5cec",
+  "commit": "cf542aafbf4226a94ce449d95cfd7e06d89b3728",
   "speed": {
     "stop": true,
     "v2": true,
     "times": {
       "machine": "9f65500e4856",
       "prompt": 64,
-      "pretool": 45,
-      "stop": 59
+      "pretool": 44,
+      "stop": 54
     }
   },
   "leaks": {
     "chainA": {
       "pagedMB": [
-        864,
-        872
+        871,
+        874
       ],
       "nonpagedMB": [
         null,
         null
       ],
       "machineTemp": [
-        30241,
-        30484
+        31184,
+        31416
       ]
     },
     "beforeCleanup": {
       "pagedMB": [
-        864,
-        871
+        871,
+        873
       ],
       "nonpagedMB": [
         null,
         null
       ],
       "machineTemp": [
-        30241,
-        30717
+        31184,
+        31780
       ]
     },
     "afterCleanup": {
       "pagedMB": [
-        864,
-        870
+        871,
+        873
       ],
       "nonpagedMB": [
         null,
         null
       ],
       "machineTemp": [
-        30241,
-        30717
+        31184,
+        31782
       ]
     }
   }
