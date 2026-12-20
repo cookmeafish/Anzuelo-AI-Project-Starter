@@ -60,7 +60,7 @@ import { lostChecks, lostLine } from './checks-gap.mjs';
 import { splitRecovery as historyRecovery } from './engine-history.mjs';
 import { wiredAgents } from './hooks/agents.mjs';
 import { commitPrivate } from './private-repo.mjs';
-
+import { merge3 } from './merge3.mjs';
 // (each path goes where paths.mjs says: in the starter, all one folder; in a project, packs and library are the engine's)
 const CONFIG = where('tools/hooks/config.json');
 const at = (...p) => where(path.join(...p));
@@ -206,28 +206,8 @@ function localCopies() {
 // clone's record of its remote, to see what an upgrade would take. Lesson (a field report, 2026-11-10): with the engine
 // in .anzuelo/engine, "upgrade --dry-run" ignored the flag, pulled and merged for real, and printed no list, so the
 // runbook's "dry run first" could not be followed)
-// A three-way merge of a project's copy (ours) with the default's change (base -> theirs): { ok, text }. Line endings
-// are matched first and the copy's own come back after. Where both sides only added lines at one spot (the project's
-// rows and the default's new rows at the end of a table), both are kept. Field report, 2026-11-14: a copy saved with
-// CRLF differed on every line and became one whole-file clash, and a table both extended was left for the user, so
-// the project ran its old rules from then on.
-export function merge3(ours, base, theirs) {
-  const lf = s => String(s).replace(/\r\n/g, '\n'), crlf = /\r\n/.test(ours), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'anzuelo-merge-'));
-  try {
-    const f = n => path.join(dir, n); fs.writeFileSync(f('ours'), lf(ours)); fs.writeFileSync(f('base'), lf(base)); fs.writeFileSync(f('theirs'), lf(theirs));
-    const run = (...o) => spawnSync('git', ['merge-file', '-p', ...o, '-L', 'this project', '-L', 'old default', '-L', 'new default', f('ours'), f('base'), f('theirs')], { encoding: 'utf8' });
-    let m = run();
-    if (m.status !== 0) { const d = run('--diff3').stdout || '', all = (d.match(/^<<<<<<< /gm) || []).length, added = (d.match(/^\|\|\|\|\|\|\| .*\n=======$/gm) || []).length;
-      if (all && all === added) { m = run('--union');
-        // (a numbered table both extended: the default's rows keep their numbers, a project row with one of them moves to
-        // the next free number, so a row cited by number means one row. Oversight, 2026-11-14)
-        const num = l => /^\| *(\d+) *\|/.exec(l)?.[1], th = new Set(lf(theirs).split('\n')), taken = new Set(lf(theirs).split('\n').map(num).filter(Boolean));
-        let next = Math.max(0, ...(m.stdout || '').split('\n').map(l => +num(l) || 0));
-        m.stdout = (m.stdout || '').split('\n').map(l => { const n = num(l); return n && !th.has(l) && taken.has(n) ? l.replace(/^\| *\d+ *\|/, `| ${++next} |`) : l; }).join('\n'); } }
-    const text = crlf ? (m.stdout || '').replace(/\n/g, '\r\n') : m.stdout || '';
-    return { ok: m.status === 0, text };
-  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
-}
+// The three-way merge of a project's copy with the default's change: tools/merge3.mjs (a .json file by structure).
+export { merge3 } from './merge3.mjs';
 const splitRecovery = (old, up) => historyRecovery(ENGINE, old, up);
 export function splitUpgrade(dry = false) {
   if (!fs.existsSync(path.join(ENGINE, '.git'))) { console.error(`${ENGINE} is not a git clone: install the engine again (starter.mjs install)`); return 1; }
@@ -259,7 +239,7 @@ export function splitUpgrade(dry = false) {
       if (fs.existsSync(mine) && next.status !== 0) { log.push(`would keep this project's copy in use, but it no longer follows a default: ${f}`); continue; }
       if (!fs.existsSync(mine) || base === up || engineGit('diff', '--quiet', base, up, '--', src).status === 0) continue;
       const was = engineGit('show', `${base}:${src}`);
-      log.push(merge3(fs.readFileSync(mine, 'utf8'), was.status === 0 ? was.stdout : '', next.stdout).ok ? `would merge the default's change into this project's copy: ${f}` : `would list for the user (the project's change and the default's meet): ${f}`);
+      log.push(merge3(fs.readFileSync(mine, 'utf8'), was.status === 0 ? was.stdout : '', next.stdout, f).ok ? `would merge the default's change into this project's copy: ${f}` : `would list for the user (the project's change and the default's meet): ${f}`);
     }
     if (old !== up && ff) log.push('would make the wiring again (wire.mjs), and note the change in the project\'s engine log');
     const wouldCarry = carryRunEach(fs.existsSync(path.join(LOCAL, 'tools', 'hooks', 'requirements.json')) ? LOCAL : PROJECT, { dry: true });
@@ -286,7 +266,7 @@ export function splitUpgrade(dry = false) {
     if (!fs.existsSync(mine) || !src) { delete b.files[f]; continue; }
     if (base === now || engineGit('diff', '--quiet', base, now, '--', src).status === 0) { b.files[f] = now; continue; }
     const was = engineGit('show', `${base}:${src}`);
-    const m = merge3(fs.readFileSync(mine, 'utf8'), was.status === 0 ? was.stdout : '', fs.readFileSync(path.join(ENGINE, src), 'utf8'));
+    const m = merge3(fs.readFileSync(mine, 'utf8'), was.status === 0 ? was.stdout : '', fs.readFileSync(path.join(ENGINE, src), 'utf8'), f);
     if (m.ok) { fs.writeFileSync(mine, m.text); b.files[f] = now; merged.push(f); fs.rmSync(path.join(LOCAL, '.cache', 'merge', f), { force: true }); }
     else { const out = path.join(LOCAL, '.cache', 'merge', f); fs.mkdirSync(path.dirname(out), { recursive: true }); fs.writeFileSync(out, m.text); clash.push(`${f} (both changed the same lines: ${path.relative(PROJECT, out).split(path.sep).join('/')} shows them; the project's copy is used until it is decided)`); }
   }

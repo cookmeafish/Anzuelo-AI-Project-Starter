@@ -6930,8 +6930,8 @@ if (REPO_STATUS0 != null) { const now = repoStatus(); report(now === REPO_STATUS
     console.log(`speed: ${judged ? 'judged with the machine to itself' : `NOT judged (${!quiet ? 'no quiet window' : noted ? `${noted} limit(s) only noted beside other runs` : 'tests failed'})`}`);
   }
 }
-if (FAST) report(ranNames.some(n => /^size: /.test(n)) && ranNames.filter(n => /^speed: the prompt and pretool hooks/.test(n)).length === 2 && skippedSlow.length === 8,
-  'fast: the fast set still runs the size and both speed tests, and names the 8 slow groups it skips', JSON.stringify(skippedSlow));
+if (FAST) report(ranNames.some(n => /^size: /.test(n)) && ranNames.filter(n => /^speed: the prompt and pretool hooks/.test(n)).length === 2 && skippedSlow.length === (STARTER_REPO ? 8 : 4),
+  'fast: the fast set still runs the size and both speed tests, and names the slow groups it skips (8 in the starter, 4 in a project, where the starter\'s own are never run)', JSON.stringify(skippedSlow));
 if (skippedSlow.length) console.log(`skipped ${skippedSlow.length} slow test groups (the full set runs them: run without --fast): ${skippedSlow.join('; ')}`);
 console.log(`v2 selftest: ${fail ? 'FAIL' : 'ALL PASS'} (${pass} passed, ${fail} failed${FAST ? `; fast set, ${skippedSlow.length} slow test groups skipped` : ''})`);
 process.exit(fail ? 1 : 0);

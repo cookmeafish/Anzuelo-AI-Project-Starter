@@ -38,6 +38,11 @@ never get this file.
    tools/starter/v2-replay.mjs` in a worktree of each, diffed), never from a side measurement of the idea.
 4. **Upgrade each project, in batches:** at most once a day, or sooner only for a fix the project is paying for now
    (engine upgrades were about 45% of one project's commits, 2026-11-05).
+   - 0. **A scratch copy first** (oversight, 2026-12-20, until docs/plans/2026-12-20-split-upgrade-never-worse.md
+     ships): copy the project (`cp -a <project> ~/.anzuelo-frozen/scratch-<name>`), run the same upgrade there, then
+     its audit. Upgrade the real project only when the copy's audit fails no sweep that passed before, and delete the
+     copy after. Why: with the engine in `.anzuelo/engine` an upgrade that breaks a check doesn't roll back. A scratch
+     upgrade on 2026-12-20 left a project's checks file unparsable.
    - a. Fast-forward its linked starter copy from this folder: `git -C <copy> pull --ff-only <starter> main`.
    - b. Hand the upgrade to its session: it opens `docs/playbooks/engine.md` and records its checklist (its hooks route
      the message there; without that line each upgrade turn spent two Stop rounds on it).
