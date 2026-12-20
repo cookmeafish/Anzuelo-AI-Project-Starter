@@ -9251,6 +9251,11 @@ if (mineB() && (!TAGS || TAGS.includes('upgrade-kept-quiet'))) {
       g('init', '-q'); g('add', '-A'); g('commit', '-q', '-m', 'project');
       const r = spawnSync(process.execPath, [path.join(ROOT, 'tools/new-project.mjs'), dir, '--upgrade', '--no-selftest'], { encoding: 'utf8', timeout: 600000 });
       const dec = (() => { try { return fs.readFileSync(path.join(dir, 'docs/DECISIONS.md'), 'utf8'); } catch { return ''; } })();
+      // (the shipped-text record from a real starter holds its tools and skills too; from a project linked as the
+      // starter there is none, so nothing of that project's is hidden from the publish check. Review, 2026-12-20)
+      const recOf = () => { try { return JSON.parse(fs.readFileSync(path.join(dir, 'tools/hooks/state/engine-shipped.json'), 'utf8')).files || {}; } catch { return null; } }, rec = recOf();
+      let fake = null; if (!tweakEngine) { const other = copyProject(); try { fs.rmSync(path.join(other, '.starter-template'), { force: true }); spawnSync(process.execPath, [path.join(other, 'tools/new-project.mjs'), dir, '--upgrade', '--no-selftest', '--allow-dirty'], { encoding: 'utf8', timeout: 600000 }); fake = recOf(); } finally { fs.rmSync(other, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); } }
+      if (!tweakEngine && !(rec && rec['tools/audit.mjs'] && rec['skills/architecture/SKILL.md'] && fake === null)) return { status: 'record', rec: rec && Object.keys(rec).filter(k => !k.startsWith('tools/hooks/')).slice(0, 5), fake: fake && Object.keys(fake).length };
       return { status: r.status, named: /file: skills\/architecture\/SKILL\.md, edited in this project so kept/.test(`${dec}\n${r.stdout}`), kept: /Our own step/.test(fs.readFileSync(sk, 'utf8')), err: (r.stderr || '').slice(0, 200) };
     } finally { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); } };
   const known = run(false), unknown = run(true);

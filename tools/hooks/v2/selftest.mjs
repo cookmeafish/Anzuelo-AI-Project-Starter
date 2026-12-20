@@ -3558,6 +3558,15 @@ if (STARTER_REPO) { // (an upgrade copies every module an engine module imports.
   for (const f of eng.filter(x => x.endsWith('.mjs'))) for (const m of fs.readFileSync(path.join(root, f), 'utf8').matchAll(/(?:\bfrom\s*|\bimport\s*\(?\s*)['"](\.{1,2}\/[^'"]+\.mjs)['"]/g)) {
     const r = path.posix.normalize(path.posix.join(path.posix.dirname(f), m[1])); if (r.startsWith('tools/') && !r.startsWith('tools/starter/') && fs.existsSync(path.join(root, r)) && !eng.includes(r)) missing.push(r); }
   report(eng.length > 50 && eng.includes('tools/audit.mjs') && !missing.length, 'engine files: every module an engine module imports is on the engine list, so an upgrade copies it', JSON.stringify({ n: eng.length, missing: [...new Set(missing)] }));
+  // (and every data file one reads from its own folder, the project's own config and checks list aside. Lesson (a
+  // project, 2026-12-20): v2/budget.json was not shipped, and the project's v2 self-test crashed on reading it)
+  const own = new Set(['tools/hooks/config.json', 'tools/hooks/requirements.json']), noData = [];
+  for (const f of eng.filter(x => x.endsWith('.mjs'))) for (const m of fs.readFileSync(path.join(root, f), 'utf8').matchAll(/['"]([A-Za-z0-9_.-]+\.(?:json|txt|md))['"]/g)) {
+    const r = path.posix.join(path.posix.dirname(f), m[1]); if (!own.has(r) && !r.startsWith('tools/starter/') && fs.existsSync(path.join(root, r)) && !eng.includes(r)) noData.push(`${f} -> ${r}`); }
+  report(!noData.length, 'engine files: every data file an engine module reads from its own folder is on the engine list, so an upgrade copies it', JSON.stringify([...new Set(noData)]));
+  // (the record the upgrade review reads is written by the self-test a project may run: this one, in full)
+  const tail = fs.readFileSync(fileURLToPath(import.meta.url), 'utf8').split('\n').slice(-12).join('\n');
+  report(/if \(!STARTER_REPO && !FAST\)[^\n]*tools\/hooks\/state\/selftest\.json[^\n]*passed: !fail/.test(tail), 'v2 self-test: a full run in a project writes tools/hooks/state/selftest.json, the record the upgrade review reads');
 }
 if (STARTER_REPO) { // (the release scripts all name a commit's frozen copy by git's short id, never the id as typed. Lesson (2026-12-13): a 7-character id with git's at 8 sent the leak check to a copy that wasn't there)
   const rel = f => { try { return fs.readFileSync(path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'starter', 'release', f), 'utf8'); } catch { return ''; } };
@@ -4299,11 +4308,18 @@ report(madeUp.length === 2 && /9f8e7d6/.test(madeUp[0]) && /src\/missing\.js/.te
   const bad = upgradeGaps(proj, edit), again = upgradeGaps(proj, edit);
   review(['- skill: orchestrate: declined - this project never runs long multi-agent jobs', '- skill: other: later - when: the next multi-agent job']);
   const good = upgradeGaps(proj, edit);
+  // (an item whose own text holds ": ", as the engine writes for an audit line or the self-tests line, is read up to its
+  // decision. Lesson (two projects, 2026-12-20): a decided audit line read as undecided)
+  review(['- audit: "references" not compared: run node tools/audit.mjs and fix what fails: fixed - ran it, two links repaired', '- self-tests: node tools/hooks/v2/selftest.mjs passes here: passed (2026-12-20)']);
+  const colon = upgradeGaps(proj, edit);
+  review(['- audit: "references" not compared: run node tools/audit.mjs and fix what fails: ?']);
+  const colonOpen = upgradeGaps(proj, edit);
   review(['- skill: orchestrate: ?']);
   const ownWork = upgradeGaps({}, own);
   was === null ? fs.rmSync(path.join(dir, 'docs/DECISIONS.md'), { force: true }) : put('docs/DECISIONS.md', was); fs.rmSync(nag, { force: true });
-  report(bad.length === 1 && /"- pack: gui": "later" needs "later - when/.test(bad[0]) && /zz-pack": adopted but not installed/.test(bad[0]) && !/orchestrate/.test(bad[0]) && !again.length && !good.length && !ownWork.length,
-    'end: the upgrade review holds an undecided "later" and an adopted pack not installed, once a day, on a turn about the project; decided items and the user\'s own work pass', { bad, again, good, ownWork });
+  report(bad.length === 1 && /"- pack: gui": "later" needs "later - when/.test(bad[0]) && /zz-pack": adopted but not installed/.test(bad[0]) && !/orchestrate/.test(bad[0]) && !again.length && !good.length && !ownWork.length
+    && !colon.length && colonOpen.length === 1 && /"- audit: "references" not compared: run node tools\/audit\.mjs and fix what fails": decide it/.test(colonOpen[0]),
+    'end: the upgrade review holds an undecided "later" and an adopted pack not installed, once a day, on a turn about the project; decided items (one whose own text holds ": " too) and the user\'s own work pass', { bad, again, good, ownWork, colon, colonOpen });
 }
 { // (REQ: self-run, in a real project's shape: its own app-test-pass with selfRun and selfAuto, a pack check v2 replaced
   // with its own, and an always.md "(self: ...)" item. A code turn that never ran them gets them run by the end check,
@@ -6934,4 +6950,8 @@ if (FAST) report(ranNames.some(n => /^size: /.test(n)) && ranNames.filter(n => /
   'fast: the fast set still runs the size and both speed tests, and names the slow groups it skips (8 in the starter, 4 in a project, where the starter\'s own are never run)', JSON.stringify(skippedSlow));
 if (skippedSlow.length) console.log(`skipped ${skippedSlow.length} slow test groups (the full set runs them: run without --fast): ${skippedSlow.join('; ')}`);
 console.log(`v2 selftest: ${fail ? 'FAIL' : 'ALL PASS'} (${pass} passed, ${fail} failed${FAST ? `; fast set, ${skippedSlow.length} slow test groups skipped` : ''})`);
+// (in a project, a full run is the self-test the upgrade review asks for: it writes the record the review reads, as the
+// old suite did. Lesson (a project, 2026-12-20): a failed record from the upgrade's run could never clear, since the
+// engine runbook forbids the old suite in a project)
+if (!STARTER_REPO && !FAST) try { const d = new Date(), root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..'); fs.mkdirSync(path.join(root, 'tools/hooks/state'), { recursive: true }); fs.writeFileSync(path.join(root, 'tools/hooks/state/selftest.json'), JSON.stringify({ at: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`, passed: !fail, count: pass, mode: 'v2' })); } catch { }
 process.exit(fail ? 1 : 0);

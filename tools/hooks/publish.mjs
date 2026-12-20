@@ -575,7 +575,9 @@ function shippedLines(root) {
     // (only engine ground qualifies, whatever the record names: a record naming a project doc never hides it. Review,
     // 2026-12-13. The engine's tools and skills count too: 2026-12-20, a project's data names flagged unchanged lines of
     // its tools/*.mjs and an engine skill, text that is already public)
-    if (!ENGINE_SHIPPED.test(f)) return undefined;
+    // (outside the hooks, a file is engine code only when the record names it: a project's own tools/x.mjs is not
+    // labelled "engine code with no shipped text". Review, 2026-12-20)
+    if (!ENGINE_SHIPPED.test(f) || (!/^(tools\/hooks\/.+\.mjs|\.githooks\/[^/]+)$/.test(f) && !Object.hasOwn(rec, f))) return undefined;
     if (!seen.has(f)) { const r = /^[0-9a-f]{40,64}$/.test(rec[f] || '') ? git(root, ['cat-file', 'blob', rec[f]], { encoding: 'utf8' }) : null; seen.set(f, r?.status === 0 ? new Set(r.stdout.split(/\r?\n/)) : null); }
     return seen.get(f);
   };

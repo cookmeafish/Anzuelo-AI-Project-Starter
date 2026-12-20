@@ -61,7 +61,7 @@ const ENGINE = [
   // engine v2, every file of its folder (hooks.mjs imports them for the prompt and Stop hooks). Lesson (two projects):
   // the list named none of them, so after v2 became the default every upgraded project's prompt and Stop hooks failed
   // to load it, and the error went only to the transcript: no reminder and no end check, for days
-  ...fs.readdirSync(path.join(STARTER, 'tools/hooks/v2')).filter(f => f.endsWith('.mjs')).map(f => `tools/hooks/v2/${f}`)
+  ...fs.readdirSync(path.join(STARTER, 'tools/hooks/v2')).filter(f => /\.(mjs|json)$/.test(f)).map(f => `tools/hooks/v2/${f}`)
 ];
 // The engine's own runbooks (hooks.mjs CORE_RUNBOOKS: project, plan, status-lines, trigger-words, engine; and _fallback, _TEMPLATE) are engine like the core
 // skills: replaced on upgrade, keeping the project's added triggers, its "## Project lessons" section and its
@@ -576,10 +576,16 @@ if (flag('--upgrade') || (auto && madeFromStarter)) {
   // (the engine code it shipped, by blob id, stored in the project's git: the publish check judges an engine file only on
   // the lines the project changed. A blob gc took is no record: that file is checked in full. Oversight, 2026-12-13)
   // (its tools and the starter's skills the project has too: their unchanged lines are public engine text. 2026-12-20)
-  if (!dry && fs.existsSync(path.join(dest, '.git'))) { const SHIPPED = /^(tools\/[^/]+\.mjs|tools\/hooks\/.+\.mjs|\.githooks\/[^/]+|skills\/[^/]+\/[^/]+\.md)$/;
+  // (only from a real starter: another project linked as the starter would record its own private lines as engine text.
+  // From one, the record goes, so everything is checked in full. Review, 2026-12-20)
+  if (!dry && !fs.existsSync(path.join(STARTER, '.starter-template'))) fs.rmSync(path.join(dest, 'tools/hooks/state/engine-shipped.json'), { force: true });
+  else if (!dry && fs.existsSync(path.join(dest, '.git'))) { const SHIPPED = /^(tools\/[^/]+\.mjs|tools\/hooks\/.+\.mjs|\.githooks\/[^/]+|skills\/[^/]+\/[^/]+\.md)$/;
     const skillMd = (() => { try { return fs.readdirSync(path.join(dest, 'skills')).flatMap(s => { try { return fs.readdirSync(path.join(dest, 'skills', s)).filter(x => /\.md$/.test(x)).map(x => `skills/${s}/${x}`); } catch { return []; } }); } catch { return []; } })();
-    const code = [...new Set([...ENGINE, ...skillMd])].filter(f => SHIPPED.test(f) && fs.statSync(path.join(STARTER, f), { throwIfNoEntry: false })?.isFile());
-    const h = spawnSync('git', ['hash-object', '-w', '--no-filters', '--stdin-paths'], { cwd: dest, encoding: 'utf8', input: code.map(f => path.join(STARTER, f)).join('\n') + '\n' }), ids = (h.stdout || '').trim().split('\n');
+    // (a file it can't read, or a path with a line break, is left off alone: never the whole record. Review, 2026-12-20)
+    // (a skill enabled from the library ships from library/skills/)
+    const src = f => [path.join(STARTER, f), ...(/^skills\//.test(f) ? [path.join(STARTER, 'library', f)] : [])].find(p => { try { fs.accessSync(p, fs.constants.R_OK); return fs.statSync(p).isFile(); } catch { return false; } });
+    const code = [...new Set([...ENGINE, ...skillMd])].filter(f => SHIPPED.test(f) && !/[\r\n]/.test(f) && src(f));
+    const h = spawnSync('git', ['hash-object', '-w', '--no-filters', '--stdin-paths'], { cwd: dest, encoding: 'utf8', input: code.map(src).join('\n') + '\n' }), ids = (h.stdout || '').trim().split('\n');
     if (h.status === 0 && ids.length === code.length) { fs.mkdirSync(path.join(dest, 'tools/hooks/state'), { recursive: true }); fs.writeFileSync(path.join(dest, 'tools/hooks/state/engine-shipped.json'), JSON.stringify({ files: Object.fromEntries(code.map((f, i) => [f, ids[i]])) }) + '\n'); } }
   for (const f of ENGINE_IF_MISSING) if (fs.existsSync(path.join(STARTER, f))) put(f);
   // GUI used to be core: a project that has its runbook now has the gui pack. Each installed pack's engine files are refreshed.

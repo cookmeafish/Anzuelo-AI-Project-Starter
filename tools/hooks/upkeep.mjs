@@ -63,7 +63,8 @@ export function upgradeReview() {
   const all = [...text.matchAll(/^## Upgrade review \((\d{4}-\d\d-\d\d)\)[^\n]*\n((?:(?!## )[^\n]*\n?)*)/gm)];
   const m = all[all.length - 1];
   if (!m) return null;
-  const items = [...m[2].matchAll(/^- ([a-z-]+): (.+?): (.*)$/gm)].map(([, kind, item, decision]) => ({ kind, item: item.trim(), decision: decision.trim() }));
+  // (the same reading as v2's upgradeGaps: an item whose own text holds ": " is read up to its decision. 2026-12-20)
+  const items = String(m[2]).split('\n').map(l => l.match(/^- ([a-z-]+): (.+?): ((?:\?|(?:adopted|fixed|declined|later|passed|decided)\b).*|)$/i) || l.match(/^- ([a-z-]+): (.+?): (.*)$/)).filter(Boolean).map(([, kind, item, decision]) => ({ kind, item: item.trim(), decision: decision.trim() }));
   return { date: m[1], items };
 }
 // REQ: upgrade-review. Every item has a decision with its reason; an adopted item is really in; self-tests passed.

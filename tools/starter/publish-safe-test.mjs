@@ -912,12 +912,13 @@ try {
       const dp = fixture('engine-shipped-data'); fs.appendFileSync(path.join(dp, '.gitignore'), 'data/\n');
       put(dp, 'data/cards.csv', 'id,Full Name\n1,"Thornvale Quillspur"\n');
       const AUD = `// the audit\nconst msg = 'Thornvale Quillspur is checked';\n`, SK = `# A skill\n\nAsk Thornvale Quillspur first.\n`;
-      put(dp, 'tools/audit.mjs', AUD); put(dp, 'skills/parallel-agents/SKILL.md', SK); put(dp, 'docs/mine.md', '# Mine\n\nThornvale Quillspur\n');
+      put(dp, 'tools/audit.mjs', AUD); put(dp, 'skills/parallel-agents/SKILL.md', SK); put(dp, 'docs/mine.md', '# Mine\n\nThornvale Quillspur\n'); put(dp, 'tools/mine.mjs', `// mine\nconst who = 'Thornvale Quillspur';\n`);
       const hw = t => spawnSync('git', ['hash-object', '-w', '--stdin'], { cwd: dp, input: t, encoding: 'utf8' }).stdout.trim();
       put(dp, 'tools/hooks/state/engine-shipped.json', JSON.stringify({ files: { 'tools/audit.mjs': hw(AUD), 'skills/parallel-agents/SKILL.md': hw(SK) } }));
       git(dp, 'add', '-A');
       const r = check({ root: dp });
-      e.dataEngineQuiet = !at(r, 'tools/audit.mjs').length && !at(r, 'skills/parallel-agents/SKILL.md').length && at(r, 'docs/mine.md', 3).some(h => h.kind === 'data');
+      e.dataEngineQuiet = !at(r, 'tools/audit.mjs').length && !at(r, 'skills/parallel-agents/SKILL.md').length && at(r, 'docs/mine.md', 3).some(h => h.kind === 'data')
+        && at(r, 'tools/mine.mjs', 2).length > 0 && !at(r, 'tools/mine.mjs').some(h => h.engineFull); // (the project's own tool, not on the record: checked, never labelled engine code)
       if (!e.dataEngineQuiet) console.log('  dataEngineQuiet:', JSON.stringify(r.hits.map(h => [h.file, h.line, h.kind])));
     }
     report(Object.values(e).every(Boolean), 'publish-safe: in a project, engine code is judged only on the lines it changed from the shipped text; with no shipped text on record (or the blob gone) it is checked in full and says so; the project\'s own code and the starter\'s engine are checked in full', JSON.stringify(e));

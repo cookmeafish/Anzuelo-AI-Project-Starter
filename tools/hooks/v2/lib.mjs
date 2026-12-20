@@ -1444,7 +1444,7 @@ export function upgradeGaps(turn, acts) {
   const nag = path.join(STATE(), 'v2-upgrade-nag.json'), day = new Date().toISOString().slice(0, 10);
   if (!about || (() => { try { return JSON.parse(fs.readFileSync(nag, 'utf8')).at === day; } catch { return false; } })()) return [];
   const cfg = projectConfig(), rules = read('AGENTS.md') || read('CLAUDE.md'), probs = [];
-  for (const [, kind, item0, d0] of m[2].matchAll(/^- ([a-z-]+): (.+?): (.*)$/gm)) {
+  for (const [, kind, item0, d0] of m[2].split('\n').map(l => l.match(/^- ([a-z-]+): (.+?): ((?:\?|(?:adopted|fixed|declined|later|passed|decided)\b).*|)$/i) || l.match(/^- ([a-z-]+): (.+?): (.*)$/)).filter(Boolean)) { // (decision: the first ": " before "?" or a decision word)
     const item = item0.trim(), d = d0.trim(), it = `"- ${kind}: ${item}"`, open = /^\?|^$/.test(d);
     if (open) { probs.push(kind === 'self-tests' ? `${it}: run node tools/hooks/v2/selftest.mjs until it passes (never the whole selfcheck.mjs in a project), then write "passed"` : kind === 'fit' ? `${it}: decide the new rows in the fit checklist until node tools/fit.mjs check passes, then write "decided"` : `${it}: decide it ("adopted - Worth it: <gain> / <cost>", "fixed - <how>" or "declined - <why>")`); continue; }
     if (kind === 'self-tests' || kind === 'fit') continue;
