@@ -428,8 +428,8 @@ re-checked by hand). What it changes about 1e as written above:
 - `tools/hooks/hooks.mjs` is no longer the old engine: it is a 30-line entry that every hook setting runs
   (`.claude/settings.json`, `.codex/hooks.json`, wire.mjs's local settings), handing the six events to `entry.mjs`.
   `entry.mjs` sends prompt and stop to v2 and the other four events to `hooks-main.mjs` under both engines. So
-  hooks-main.mjs is shared too. Only 3 shipped files belong to the old engine alone: `tools/hooks/v2/shadow.mjs`,
-  `tools/hooks/trigger-cases.mjs`, and `docs/checks/session-checklist.md` (its only runtime reader is the v1 branch at
+  hooks-main.mjs is shared too. Only 3 shipped files belong to the old engine alone: tools/hooks/v2/shadow.mjs,
+  tools/hooks/trigger-cases.mjs, and docs/checks/session-checklist.md (all 3 removed in the flip, 2026-12-20) (its only runtime reader is the v1 branch at
   hooks-main.mjs:1385; v2 uses V2_SESSION). The rest of the old engine is code inside shared files.
 - The switch is read in one place, `state.mjs:76` `engineOf` (config `"engine"`, or env `STARTER_ENGINE`).
 - No project under /data/projects sets `"engine": "v1"` (read-only search of their config files, 2026-12-16).
@@ -519,9 +519,9 @@ Steps, each its own commit, each with v2, the old suite, the audit and the trial
 - [ ] 1e-3 The upgrade removes what the starter no longer ships (data safety; oversight puts it to the owner before
       it runs; rule 16, user-visible).
       Removed from a user's project, each after a backup, nothing else:
-        1. `tools/hooks/v2/shadow.mjs`
-        2. `tools/hooks/trigger-cases.mjs`
-        3. `docs/checks/session-checklist.md`
+        1. tools/hooks/v2/shadow.mjs
+        2. tools/hooks/trigger-cases.mjs
+        3. docs/checks/session-checklist.md
         4. the `"engine"` key in `tools/hooks/config.json` (or `.anzuelo/local` config), only when it says `"v1"`,
            and `"v2shadow"` if set; the rest of the file is kept byte for byte.
       Classic layout: the three files join `RETIRED_FILES`, backed up to `.cache/upgrade-backup/<stamp>/<path>.orig`

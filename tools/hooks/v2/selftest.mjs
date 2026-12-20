@@ -4866,19 +4866,6 @@ report(claimGaps(acts([user('which engine is this?'), { type: 'attachment', atta
   report(t.length <= 64 << 10 && t.length > 0 && !t.startsWith('lller') && turnRows(big).length === 2, 'end: a transcript is read from its tail, starting at a whole line, and the turn is still found');
 }
 
-// shadow: beside v1, v2 only logs
-const { shadow } = await import('./shadow.mjs');
-const shadowLog = path.join(dir, 'tools/hooks/state/v2-shadow.jsonl');
-const printed = []; const write = process.stdout.write; process.stdout.write = s => { printed.push(s); return true; };
-try {
-  shadow('prompt', { session_id: 'sh', prompt: 'add a csv export' });
-  shadow('stop', { session_id: 'sh', transcript_path: transcript([user('add a csv export'), edit, say('Done.')]) });
-  shadow('stop', { session_id: 'sh', stop_hook_active: true, transcript_path: transcript([user('add a csv export'), edit, say('Done.')]) });
-} finally { process.stdout.write = write; }
-const logged = fs.readFileSync(shadowLog, 'utf8').trim().split('\n').map(l => JSON.parse(l));
-report(!printed.length && logged.length === 2 && /Runbook: open docs\/playbooks\/export\.md/.test(logged[0].reminder) && /Open docs\/playbooks\/export\.md/.test(logged[1].block),
-  'shadow: logs the reminder and the block it would have given, prints nothing, and skips the repeat Stop', { printed, logged });
-
 // guard (design B): under "engine": "v2" each safety refusal still happens, the decision is the same as v1's, and an
 // ordinary busy turn gets no refusal at all. Lesson: the quiet engine's point is silence during the work, safety aside.
 {

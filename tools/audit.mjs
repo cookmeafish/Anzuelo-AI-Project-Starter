@@ -100,7 +100,7 @@ const pbs = playbooks();
 // (every engine module counts, the v2 ones included, but not the test files: a REQ the end check or the mid-task notes
 // enforce is enforced. Read from the folders, not a list. Lesson (a release chain, 2026-11-12): code moved into new
 // modules (transcript, setupinfo) was missing from the fixed list, and three tags read as enforced nowhere)
-const TEST_FILES = new Set(['selfcheck.mjs', 'selftest.mjs', 'selftest-cache.mjs', 'project-scenarios.mjs', 'trigger-cases.mjs']);
+const TEST_FILES = new Set(['selfcheck.mjs', 'selftest.mjs', 'selftest-cache.mjs', 'project-scenarios.mjs']);
 const hooksSrc = ['tools/hooks', 'tools/hooks/v2'].flatMap(d => { try { return fs.readdirSync(abs(d)).filter(f => f.endsWith('.mjs') && !TEST_FILES.has(f)).map(f => read(abs(`${d}/${f}`))); } catch { return []; } }).join('\n');
 // the project's own scenarios count too, and while an upgrade's move is pending, the ones kept from the old test file
 const legacyScenarios = read(abs('tools/hooks/legacy-scenarios.txt'));

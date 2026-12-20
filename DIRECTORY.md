@@ -52,7 +52,6 @@ others are the skill side of a runbook in §1. What each does and when: its SKIL
 | [layout-standards.md](docs/checks/layout-standards.md) | Layout standards (where things go) |
 | [rule-enforcement.md](docs/checks/rule-enforcement.md) | Rule → check → enforcement (keep this complete) |
 | [runbook-standards.md](docs/checks/runbook-standards.md) | Runbook, skill and check standards |
-| [session-checklist.md](docs/checks/session-checklist.md) | Session checklist (reference only: the engine no longer injects this file; each session starts with how the engine works, and the full rules are in AGENTS.md / CLAUDE.md) |
 | [user-requirements.md](docs/checks/user-requirements.md) | The user's requirements → where each is enforced (keep this complete) |
 | [writing-standards.md](docs/checks/writing-standards.md) | Writing standards (everything the user reads) |
 

@@ -2928,10 +2928,6 @@ STOP.push(
   { name: 'unresolved-carryover: last turn\'s miss fixed this turn: passes', prompt: 'add the missing changelog line', ...CARRY,
     files: { 'docs/CHANGELOG.md': '# Changelog\n- 2026-10-19: the finish checklist asks for screenshots\n' }, answer: 'Added the line.' + FIN, expect: { not: ['changelog', 'unresolved-carryover'] } }
 );
-// The trigger-cases check below (not a scenario): its tags, and the share of realistic requests that must set off their
-// trigger. The floor sits just under what the engine reaches, so a change that loses recall fails at once.
-const TRIGGER_TAGS = ['trigger-recall', 'trigger-quiet'];
-const TRIGGER_FLOOR = 0.95; // 2026-10-19: 351 of 355 (98.9%) with every pack and library skill installed
 
 let pass = 0, fail = 0;
 const PASSED = [], FAILED = [], FAIL_LINES = [];
@@ -5237,7 +5233,7 @@ const HELPER = !!SHARD;
 const STANDALONE_TAGS = ['update-newest', 'upgrade-kept-quiet', 'old-engine-retire', 'requirement-rows','stop-rounds','upgrade-clean','status-bar', 'stop-log','usage-quiet','trial-wording', 'upset-acknowledged', 'helper-turn-checked', 'starter-tested', 'begin-keeps-turn', 'helper-work-counts', 'upset-es', 'feedback-usage', 'session-checklist', 'engine-bypassed', 'transcript-tail', 'instructions-run', 'answer-traced', 'stop-follow-on', 'stop-reblock', 'check-preview', 'layout-split', 'engine-readonly'];
 if (TAGS) {
   const all = [...STOP, ...PRETOOL, ...PROMPT];
-  for (const t of TAGS) if (!HELPER && !TRIGGER_TAGS.includes(t) && !STANDALONE_TAGS.includes(t) && t !== 'selftest-speed' && !all.some(s => proves(s).includes(t))) report(false, `tags: a scenario proves ${t}`, `no scenario proves "${t}": add one to tools/hooks/project-scenarios.mjs (blocked when skipped, passes when followed)`);
+  for (const t of TAGS) if (!HELPER && !STANDALONE_TAGS.includes(t) && t !== 'selftest-speed' && !all.some(s => proves(s).includes(t))) report(false, `tags: a scenario proves ${t}`, `no scenario proves "${t}": add one to tools/hooks/project-scenarios.mjs (blocked when skipped, passes when followed)`);
   for (const list of [STOP, PRETOOL, PROMPT]) { const keep = list.filter(s => proves(s).length); list.length = 0; list.push(...keep); }
 }
 
@@ -5549,74 +5545,6 @@ const mineS = mineP;
 // engine's. Lesson (trial v38): a project's own broken check pattern was reported as an engine failure to send upstream)
 const PROJECT_TESTS = new Set(['requirements-valid: no check pattern lost its backslashes']);
 
-// trigger-recall / trigger-quiet: every message in tools/hooks/trigger-cases.mjs goes through the engine's prompt hints
-// (what --route shows) and, for "CHECK: <tag>", the check's own promptMatches. A near miss ("quiet") that sets off a
-// trigger whose Stop check blocks is a FAIL: it would stop a turn that did nothing wrong. Recall over every installed
-// target must stay at or above TRIGGER_FLOOR; the misses are listed so they can be fixed. Runs in a full run, or with
-// --tags trigger-recall / trigger-quiet. Lesson: an audit of 363 realistic requests found 53% set off nothing, and no
-// test noticed.
-if (mineB() && (!TAGS || TAGS.some(t => TRIGGER_TAGS.includes(t)))) {
-  const file = path.join(B, 'tools/hooks/trigger-cases.mjs');
-  if (!fs.existsSync(file)) console.log('SKIP  trigger cases: tools/hooks/trigger-cases.mjs is not in this project');
-  else {
-    const t0 = Date.now(), dir = copyProject();
-    let restoreFs = () => { };
-    try {
-      const H = await import(pathToFileURL(path.join(dir, 'tools/hooks/hooks-main.mjs')).href);
-      const CASES = (await import(pathToFileURL(path.join(dir, 'tools/hooks/trigger-cases.mjs')).href)).default;
-      // the copy doesn't change while the cases run: its file reads are served from memory, so ~450 calls stay fast in a
-      // temp folder an antivirus scans on every read. Lesson: uncached, the block took 25 s on Windows.
-      const FS = ['readFileSync', 'readdirSync', 'existsSync', 'statSync'], orig = Object.fromEntries(FS.map(f => [f, fs[f]])), cache = new Map(), under = String(dir).toLowerCase();
-      for (const f of FS) fs[f] = function (p, ...a) {
-        const k = typeof p === 'string' && path.resolve(p).toLowerCase().startsWith(under) ? `${f}|${p}|${JSON.stringify(a)}` : null;
-        if (k == null) return orig[f].call(fs, p, ...a);
-        if (!cache.has(k)) { try { cache.set(k, { v: orig[f].call(fs, p, ...a) }); } catch (e) { cache.set(k, { e }); } }
-        const c = cache.get(k); if (c.e) throw c.e; return c.v;
-      };
-      restoreFs = () => { for (const f of FS) fs[f] = orig[f]; };
-      const cfg = H.config(), reqs = H.loadRequirements().reqs.filter(q => q && q.enabled !== false);
-      const has = p => fs.existsSync(path.join(dir, p));
-      const NOTICE = ['THE USER SOUNDS UPSET', 'RULE REQUEST', 'REQUIREMENT', 'PRAISE', 'AUTONOMY'];
-      // the hints whose Stop check blocks a turn that ignores them (upset-learned, rule-request, requirement-enforced,
-      // autonomy-recorded, each forced skill's check, each prompt-keyed check)
-      const BLOCKING = t => /^(MUST FOLLOW|CHECK): /.test(t) || ['THE USER SOUNDS UPSET', 'RULE REQUEST', 'REQUIREMENT', 'AUTONOMY'].includes(t);
-      const kind = t => (/^([A-Z ]+): /.exec(t) || [, t])[1], name = t => t.replace(/^[A-Z ]+: /, '');
-      // a target counts only where its runbook, skill or check is installed (like a scenario's pack:)
-      const installed = t => {
-        const k = kind(t), n = name(t);
-        if (k === 'ROUTE') return H.playbooks().some(p => p.name === n);
-        if (k === 'SKILL') return H.routableSkills(cfg).some(s => s.name === n);
-        if (k === 'MUST FOLLOW') return reqs.some(q => q.forces === n && q.hint) && (has(`${cfg.skillsDir}/${n}/SKILL.md`) || has(`docs/playbooks/${n}.md`));
-        if (k === 'CHECK') return reqs.some(q => q.tag === n && q.when?.promptMatches);
-        return NOTICE.includes(t);
-      };
-      const memo = new Map(), hintsOf = m => { if (!memo.has(m)) memo.set(m, H.promptHints(m, cfg, false)); return memo.get(m); };
-      const fires = (t, m) => {
-        if (kind(t) === 'CHECK') { const w = reqs.find(q => q.tag === name(t)).when; return H.holds({ promptMatches: w.promptMatches, promptNotMatches: w.promptNotMatches }, { prompt: H.userText(m) }); }
-        return hintsOf(m).some(h => h === t || h.startsWith(t + ' ') || h.startsWith(t + ':'));
-      };
-      const short = m => hintsOf(m).map(h => (/^(ROUTE|SKILL|MUST FOLLOW): [\w-]+/.exec(h) || /^[A-Z][A-Z ]+[A-Z]/.exec(h) || [h.slice(0, 40)])[0]).join(' | ') || '(nothing)';
-      let got = 0, total = 0, notHere = 0;
-      const rows = [], misses = [], loud = [], noisy = [];
-      for (const [t, c] of Object.entries(CASES)) {
-        if (!installed(t)) { notHere++; continue; }
-        const miss = (c.fire || []).filter(m => !fires(t, m));
-        got += c.fire.length - miss.length; total += c.fire.length;
-        rows.push(`${t} ${c.fire.length - miss.length}/${c.fire.length}`);
-        for (const m of miss) misses.push(`  MISS  [${t}] "${m}" -> ${short(m)}`);
-        for (const m of c.quiet || []) if (fires(t, m)) (BLOCKING(t) ? loud : noisy).push(`[${t}] "${m}" -> ${short(m)}`);
-      }
-      const recall = total ? got / total : 1;
-      console.log(`trigger recall per target: ${rows.join(', ')}`);
-      if (misses.length) console.log(misses.join('\n'));
-      if (noisy.length) console.log(`  near misses that set off a hint with no Stop check (not a failure):\n    ${noisy.join('\n    ')}`);
-      report(!loud.length, 'trigger-quiet: no near miss sets off a hint whose Stop check would block', loud.join(' || '));
-      report(recall >= TRIGGER_FLOOR, `trigger-recall: realistic requests set off their trigger at or above the ${100 * TRIGGER_FLOOR}% floor`,
-        `${got} of ${total} (${(100 * recall).toFixed(1)}%): fix the misses listed above (the trigger words in the runbook or skill frontmatter, or the check's regex)`);
-      console.log(`trigger recall: ${got} of ${total} (${(100 * recall).toFixed(1)}%), floor ${100 * TRIGGER_FLOOR}%${notHere ? `, ${notHere} targets not installed here` : ''}, ${Date.now() - t0} ms`);
-    } finally { restoreFs(); fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); }
-  }
-}
 // REQ: status-bar. The status bar (tools/hooks/statusline.mjs) says how the session stands at every point of a recorded
 // session: nothing before the first turn, working while the agent is busy (also when a background agent's notice, not
 // a typed message, started the work), almost done while the Stop hook's steps are being done, waiting while background
@@ -7053,7 +6981,7 @@ if (mineB()) {
   msgs('tools/hooks/requirements.json', j => j.requirements || []);
   for (const p of (() => { try { return fs.readdirSync(path.join(ROOT, 'packs')); } catch { return []; } })()) msgs(`packs/${p}/pack.json`, j => j.requirements || []);
   msgs('library/catalog.json', j => (j.skills || []).flatMap(e => e.requirements || []));
-  for (const f of ['docs/checks/session-checklist.md', 'skills/security-review/SKILL.md', 'skills/learn-from-upset/SKILL.md']) { try { scan(f, fs.readFileSync(path.join(ROOT, f), 'utf8')); } catch { } }
+  for (const f of ['skills/security-review/SKILL.md', 'skills/learn-from-upset/SKILL.md']) { try { scan(f, fs.readFileSync(path.join(ROOT, f), 'utf8')); } catch { } }
   const caught = NA_ASK.test('If it is harmless, write "N/A(injection-flagged): <why>".') && !NA_ASK.test('waive it: node tools/hooks/hooks.mjs waive injection-flagged "<why>"');
   report(!offenders.length && caught, 'answer-noise: no engine text tells the agent to write N/A(<check>) into the answer (and the scan catches one that does)', offenders.slice(0, 6).join(' | ') || 'the scan missed a sample');
 }
@@ -9364,12 +9292,17 @@ if (mineB() && IS_STARTER && (!TAGS || TAGS.includes('old-engine-retire'))) {
       report(!cutBad.length && unitOk, 'old-engine-retire: the config cut removes only the old keys at the top level, every other byte kept (CRLF, a byte-order mark, nested and quoted look-alikes), and gives up on anything it cannot cut exactly; the removal keeps a file with no history to compare, a folder in its place, one whose backup slot holds something else, and a config that is not UTF-8, and goes on with the rest',
         JSON.stringify({ cutBad, unitOk, items: r.items })); }
     const up = path.join(tmp, 'up'); g(tmp, 'clone', '-q', ROOT, up);
-    const lists = () => ['--engine-files', '--retired-files'].map(a => JSON.parse(spawnSync(process.execPath, [path.join(up, 'tools/new-project.mjs'), a], { encoding: 'utf8' }).stdout || '[]'));
+    // (the flip is in this release (2026-12-20): the clone starts at the commit before it, the last that shipped the 3
+    // files with the switch off, and "the flip" moves it back to this release)
+    const flipHead = (g(up, 'rev-parse', 'HEAD').stdout || '').trim(), flipC = (g(up, 'rev-list', '-1', 'HEAD', '--', OLD[0]).stdout || '').trim();
+    const preFlip = `${flipC}~1`; g(up, 'reset', '-q', '--hard', preFlip);
+    const lists =() => ['--engine-files', '--retired-files'].map(a => JSON.parse(spawnSync(process.execPath, [path.join(up, 'tools/new-project.mjs'), a], { encoding: 'utf8' }).stdout || '[]'));
     const [shippedBefore] = lists();
     const upgrade = dir => spawnSync(process.execPath, [path.join(up, 'tools/new-project.mjs'), dir, '--upgrade', '--no-selftest'], { encoding: 'utf8', timeout: 600000 });
     // (a classic project as this release makes it, with the old engine's setting in its config, committed)
     const project = (edit) => {
       const dir = copyProject(); made.push(dir); fs.rmSync(path.join(dir, '.starter-template'), { force: true });
+      for (const f of OLD) { fs.mkdirSync(path.dirname(path.join(dir, f)), { recursive: true }); fs.writeFileSync(path.join(dir, f), g(up, 'show', `${preFlip}:${f}`).stdout); } // (as the last release shipped them)
       const cf = path.join(dir, 'tools/hooks/config.json'), cfg = (() => { try { return JSON.parse(fs.readFileSync(cf, 'utf8')); } catch { return {}; } })();
       fs.writeFileSync(cf, JSON.stringify({ ...cfg, engine: 'v1', v2shadow: true, autonomy: cfg.autonomy ?? 'ask' }, null, 2) + '\n');
       if (edit) { fs.appendFileSync(path.join(dir, 'docs/checks/session-checklist.md'), '\n12. Our own step: read the rota first.\n'); fs.appendFileSync(path.join(dir, 'tools/hooks/trigger-cases.mjs'), '\n// our own case\n'); }
@@ -9383,13 +9316,12 @@ if (mineB() && IS_STARTER && (!TAGS || TAGS.includes('old-engine-retire'))) {
     const p1 = project(false), off0 = snap(p1), list0 = files(p1), offR = upgrade(p1), off1 = snap(p1), list1 = files(p1);
     const offOk = offR.status === 0 && OLD.every(f => !!off1[f]) && /"engine": "v1"/.test(String(off1['tools/hooks/config.json'])) && /"v2shadow": true/.test(String(off1['tools/hooks/config.json']))
       && list0.every(f => list1.includes(f)) && !/old-engine:/.test(review(p1) + offR.stdout) && !OLD.some(f => fs.existsSync(path.join(newest(path.join(p1, '.cache/upgrade-backup')), f + '.orig')));
-    report(offOk, 'old-engine-retire: with the switch off (as shipped), an upgrade removes nothing: the old engine\'s 3 files and its config keys stay, no file of the project is gone, and the review names none',
+    report(offOk, 'old-engine-retire: with the switch off (as the release before the flip shipped it), an upgrade removes nothing: the old engine\'s 3 files and its config keys stay, no file of the project is gone, and the review names none',
       JSON.stringify({ status: offR.status, gone: list0.filter(f => !list1.includes(f)).slice(0, 5), files: OLD.map(f => !!off1[f]), err: (offR.stderr || '').slice(0, 300) }));
     g(p1, 'add', '-A'); g(p1, 'commit', '-q', '-m', 'after the upgrade with the switch off');
-    // 2. the flip, committed in the throwaway clone
-    const oe = path.join(up, 'tools/hooks/oldengine.mjs'), oeText = fs.readFileSync(oe, 'utf8');
-    fs.writeFileSync(oe, oeText.replace('export const RETIRE_OLD_ENGINE = false;', 'export const RETIRE_OLD_ENGINE = true;'));
-    g(up, 'rm', '-q', ...OLD); g(up, 'commit', '-qam', 'the flip');
+    // 2. the flip: the throwaway clone moves to this release
+    const oe = path.join(up, 'tools/hooks/oldengine.mjs');
+    g(up, 'reset', '-q', '--hard', flipHead);
     const flipped = /RETIRE_OLD_ENGINE = true;/.test(fs.readFileSync(oe, 'utf8')) && OLD.every(f => !fs.existsSync(path.join(up, f)));
     // (a dry run with the switch on lists the removals and writes nothing)
     const before = snap(p1), dryR = spawnSync(process.execPath, [path.join(up, 'tools/new-project.mjs'), p1, '--upgrade', '--dry-run', '--no-selftest'], { encoding: 'utf8', timeout: 600000 });
@@ -9419,7 +9351,7 @@ if (mineB() && IS_STARTER && (!TAGS || TAGS.includes('old-engine-retire'))) {
     { const proj = path.join(tmp, 'p3'), eng = path.join(proj, '.anzuelo', 'engine'), loc = path.join(proj, '.anzuelo', 'local');
       fs.mkdirSync(proj); fs.writeFileSync(path.join(proj, 'main.py'), 'print("hi")\n');
       const ins = spawnSync(process.execPath, [path.join(ROOT, 'tools/starter.mjs'), 'install', proj, '--private', 'no'], { encoding: 'utf8', timeout: 300000 });
-      g(eng, 'remote', 'set-url', 'origin', up);
+      g(eng, 'remote', 'set-url', 'origin', up); g(eng, 'reset', '-q', '--hard', preFlip); // (installed from the release before the flip)
       const oldHead = (g(eng, 'rev-parse', 'HEAD').stdout || '').trim(), lc = path.join(loc, 'tools/hooks/config.json');
       const lcfg = (() => { try { return JSON.parse(fs.readFileSync(lc, 'utf8')); } catch { return {}; } })(); fs.mkdirSync(path.dirname(lc), { recursive: true });
       fs.writeFileSync(lc, JSON.stringify({ ...lcfg, engine: 'v1', keep: 'this' }, null, 2) + '\n'); const lBefore = fs.readFileSync(lc);

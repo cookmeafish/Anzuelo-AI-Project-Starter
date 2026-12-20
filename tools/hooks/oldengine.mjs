@@ -1,12 +1,12 @@
-// The old engine's leftovers in a project (plan engine-v2-only 1e-3, data safety). OFF until the owner says yes: with
-// RETIRE_OLD_ENGINE false an upgrade removes nothing. When on (one line here, with the 3 files deleted from the starter
+// The old engine's leftovers in a project (plan engine-v2-only 1e-3, data safety). ON since the owner's yes (2026-12-20);
+// with RETIRE_OLD_ENGINE false an upgrade removes nothing. On (this line, with the 3 files deleted from the starter
 // in the same commit): each file below still as some release shipped it is backed up, then removed; a copy the project
 // edited is kept and named; the config's "engine": "v1" and "v2shadow" keys go, the rest of the file byte for byte.
 // Loaded only by the two upgrade paths (tools/new-project.mjs, tools/starter.mjs), never by a hook.
 import fs from 'node:fs';
 import path from 'node:path';
 
-export const RETIRE_OLD_ENGINE = false;
+export const RETIRE_OLD_ENGINE = true;
 export const OLD_ENGINE_FILES = ['tools/hooks/v2/shadow.mjs', 'tools/hooks/trigger-cases.mjs', 'docs/checks/session-checklist.md'];
 const lf = t => String(t).replace(/\r\n/g, '\n');
 
