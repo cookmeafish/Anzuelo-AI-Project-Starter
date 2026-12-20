@@ -584,7 +584,10 @@ if (flag('--upgrade') || (auto && madeFromStarter)) {
     // (a file it can't read, or a path with a line break, is left off alone: never the whole record. Review, 2026-12-20)
     // (a skill enabled from the library ships from library/skills/)
     const src = f => [path.join(STARTER, f), ...(/^skills\//.test(f) ? [path.join(STARTER, 'library', f)] : [])].find(p => { try { fs.accessSync(p, fs.constants.R_OK); return fs.statSync(p).isFile(); } catch { return false; } });
-    const code = [...new Set([...ENGINE, ...skillMd])].filter(f => SHIPPED.test(f) && !/[\r\n]/.test(f) && src(f));
+    // (and only what the starter has committed, unchanged: a loose file in a starter copy is no engine text. Review, 2026-12-20)
+    const sg = (...a) => (spawnSync('git', ['-C', STARTER, '-c', 'core.quotepath=off', ...a], { encoding: 'utf8', maxBuffer: 64 << 20 }).stdout || '').split('\n').filter(Boolean);
+    const changedHere = new Set(sg('diff', '--name-only', 'HEAD')), committed = new Set(sg('ls-files').filter(f => !changedHere.has(f)));
+    const code = [...new Set([...ENGINE, ...skillMd])].filter(f => SHIPPED.test(f) && !/[\r\n]/.test(f) && src(f) && committed.has(path.relative(STARTER, src(f)).split(path.sep).join('/')));
     const h = spawnSync('git', ['hash-object', '-w', '--no-filters', '--stdin-paths'], { cwd: dest, encoding: 'utf8', input: code.map(src).join('\n') + '\n' }), ids = (h.stdout || '').trim().split('\n');
     if (h.status === 0 && ids.length === code.length) { fs.mkdirSync(path.join(dest, 'tools/hooks/state'), { recursive: true }); fs.writeFileSync(path.join(dest, 'tools/hooks/state/engine-shipped.json'), JSON.stringify({ files: Object.fromEntries(code.map((f, i) => [f, ids[i]])) }) + '\n'); } }
   for (const f of ENGINE_IF_MISSING) if (fs.existsSync(path.join(STARTER, f))) put(f);
