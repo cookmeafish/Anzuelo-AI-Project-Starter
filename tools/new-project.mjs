@@ -575,7 +575,10 @@ if (flag('--upgrade') || (auto && madeFromStarter)) {
   }
   // (the engine code it shipped, by blob id, stored in the project's git: the publish check judges an engine file only on
   // the lines the project changed. A blob gc took is no record: that file is checked in full. Oversight, 2026-12-13)
-  if (!dry && fs.existsSync(path.join(dest, '.git'))) { const code = ENGINE.filter(f => /^(tools\/hooks\/.+\.mjs|\.githooks\/[^/]+)$/.test(f) && fs.existsSync(path.join(STARTER, f)));
+  // (its tools and the starter's skills the project has too: their unchanged lines are public engine text. 2026-12-20)
+  if (!dry && fs.existsSync(path.join(dest, '.git'))) { const SHIPPED = /^(tools\/[^/]+\.mjs|tools\/hooks\/.+\.mjs|\.githooks\/[^/]+|skills\/[^/]+\/[^/]+\.md)$/;
+    const skillMd = (() => { try { return fs.readdirSync(path.join(dest, 'skills')).flatMap(s => { try { return fs.readdirSync(path.join(dest, 'skills', s)).filter(x => /\.md$/.test(x)).map(x => `skills/${s}/${x}`); } catch { return []; } }); } catch { return []; } })();
+    const code = [...new Set([...ENGINE, ...skillMd])].filter(f => SHIPPED.test(f) && fs.statSync(path.join(STARTER, f), { throwIfNoEntry: false })?.isFile());
     const h = spawnSync('git', ['hash-object', '-w', '--no-filters', '--stdin-paths'], { cwd: dest, encoding: 'utf8', input: code.map(f => path.join(STARTER, f)).join('\n') + '\n' }), ids = (h.stdout || '').trim().split('\n');
     if (h.status === 0 && ids.length === code.length) { fs.mkdirSync(path.join(dest, 'tools/hooks/state'), { recursive: true }); fs.writeFileSync(path.join(dest, 'tools/hooks/state/engine-shipped.json'), JSON.stringify({ files: Object.fromEntries(code.map((f, i) => [f, ids[i]])) }) + '\n'); } }
   for (const f of ENGINE_IF_MISSING) if (fs.existsSync(path.join(STARTER, f))) put(f);

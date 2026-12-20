@@ -905,6 +905,21 @@ try {
     const st = fixture('engine-starter'); put(st, '.starter-template', ''); put(st, 'tools/hooks/sync.mjs', SHIP); put(st, 'tools/hooks/state/engine-shipped.json', JSON.stringify({ files: { 'tools/hooks/sync.mjs': spawnSync('git', ['hash-object', '-w', '--stdin'], { cwd: st, input: SHIP, encoding: 'utf8' }).stdout.trim() } })); git(st, 'add', '-A');
     const sc = check({ root: st });
     e.starterFull = at(sc, 'tools/hooks/sync.mjs', 2).length > 0 && !at(sc, 'tools/hooks/sync.mjs').some(h => h.engineFull);
+    // (every engine file the upgrade shipped counts, not only tools/hooks: top-level tools/*.mjs and the engine's skills
+    // too. A data name that is an ordinary engine word flags nothing in an unchanged engine file, and still flags in the
+    // project's own file. Seen 2026-12-20: a project's card names flagged 11 unchanged lines of tools/*.mjs and a skill)
+    {
+      const dp = fixture('engine-shipped-data'); fs.appendFileSync(path.join(dp, '.gitignore'), 'data/\n');
+      put(dp, 'data/cards.csv', 'id,Full Name\n1,"Thornvale Quillspur"\n');
+      const AUD = `// the audit\nconst msg = 'Thornvale Quillspur is checked';\n`, SK = `# A skill\n\nAsk Thornvale Quillspur first.\n`;
+      put(dp, 'tools/audit.mjs', AUD); put(dp, 'skills/parallel-agents/SKILL.md', SK); put(dp, 'docs/mine.md', '# Mine\n\nThornvale Quillspur\n');
+      const hw = t => spawnSync('git', ['hash-object', '-w', '--stdin'], { cwd: dp, input: t, encoding: 'utf8' }).stdout.trim();
+      put(dp, 'tools/hooks/state/engine-shipped.json', JSON.stringify({ files: { 'tools/audit.mjs': hw(AUD), 'skills/parallel-agents/SKILL.md': hw(SK) } }));
+      git(dp, 'add', '-A');
+      const r = check({ root: dp });
+      e.dataEngineQuiet = !at(r, 'tools/audit.mjs').length && !at(r, 'skills/parallel-agents/SKILL.md').length && at(r, 'docs/mine.md', 3).some(h => h.kind === 'data');
+      if (!e.dataEngineQuiet) console.log('  dataEngineQuiet:', JSON.stringify(r.hits.map(h => [h.file, h.line, h.kind])));
+    }
     report(Object.values(e).every(Boolean), 'publish-safe: in a project, engine code is judged only on the lines it changed from the shipped text; with no shipped text on record (or the blob gone) it is checked in full and says so; the project\'s own code and the starter\'s engine are checked in full', JSON.stringify(e));
   }
 } finally { fs.rmSync(T, { recursive: true, force: true }); }
