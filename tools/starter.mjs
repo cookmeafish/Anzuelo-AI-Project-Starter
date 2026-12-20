@@ -298,9 +298,9 @@ export function splitUpgrade(dry = false) {
   { const told = (() => { try { return fs.readFileSync(engineLogFile(PROJECT), 'utf8').toLowerCase().includes('the old engine option is gone'); } catch { return false; } })();
     if (!told && [LOCAL, PROJECT].some(d => choseOldEngine(path.join(d, 'tools', 'hooks', 'config.json')))) {
       const line = ENGINE_RETIRED.replace(/^engine-retired: t/, 'T'); console.log(`${line}.`); noteEngineChange(PROJECT, line); } }
-  // (the old engine's leftovers, off until the owner says yes: tools/hooks/oldengine.mjs. Here the pull removes its 3
-  // files from the engine's checkout, and checking out the earlier engine commit brings them back; the config keys sit
-  // in the project's own config, backed up in .anzuelo/local/.cache/upgrade-backup/<stamp>/ before they go)
+  // (the old engine's leftovers, on since the owner's yes (2026-12-20): tools/hooks/oldengine.mjs. Here the pull removes
+  // its 3 files from the engine's checkout, and git show of the earlier engine commit brings each back; the config keys
+  // sit in the project's own config, backed up in .anzuelo/local/.cache/old-engine-backup/<stamp>/ before they go)
   if (RETIRE_OLD_ENGINE) {
     const pulled = OLD_ENGINE_FILES.filter(f => !fs.existsSync(path.join(ENGINE, f)) && engineGit('cat-file', '-e', `${old}:${f}`).status === 0);
     // (git show, not a checkout: a checkout would leave the engine on the old commit, and the next upgrade's pull fails)
