@@ -34,6 +34,10 @@ if (!C.err) {
 // new-project.mjs uses them: the summary says NOT CHECKED when an audit did not finish, and new findings are review items
 const np = fs.readFileSync(path.join(root, 'tools/new-project.mjs'), 'utf8');
 check(/parseAudit\(a\)/.test(np) && /newFindings\(before, after, onlyNew\)/.test(np) && /unfinished\(before, after\)/.test(np) && /regressions NOT CHECKED/.test(np) && /NOT COMPARED/.test(np), 'new-project.mjs: the upgrade reads its audits through parseAudit, names new findings and says NOT CHECKED when an audit did not finish');
+// (a big project's audit prints megabytes: spawnSync's 1 MB default cut it off (ENOBUFS) and the upgrade compared
+// nothing. Seen 2026-12-20 on a project whose audit printed 2.4 MB)
+const auditSpawn = np.split('\n').find(l => /spawnSync\(process\.execPath, \[path\.join\(dest, 'tools', 'audit\.mjs'\)\]/.test(l)) || '';
+check(/maxBuffer: (64 << 20|1 << 2[6-9]|1 << 30)/.test(auditSpawn), 'new-project.mjs: the upgrade reads the audit with a buffer of at least 64 MB, so a big project\'s audit is not cut off', auditSpawn.slice(0, 200));
 
 console.log(failed ? `upgrade-compare-test: FAIL (${failed})` : 'upgrade-compare-test: ALL PASS');
 process.exit(failed ? 1 : 0);

@@ -278,7 +278,7 @@ const phase = what => { if (!dry) process.stdout.write(`upgrade: ${what} (a few 
 function probe(when) {
   if (dry) return { failed: [], swept: [], speed: {}, finished: true };
   phase(`${when} the upgrade: the audit and the hook timing`);
-  const t0 = Date.now(), a = spawnSync(process.execPath, [path.join(dest, 'tools', 'audit.mjs')], { cwd: dest, encoding: 'utf8', timeout: 600000 });
+  const t0 = Date.now(), a = spawnSync(process.execPath, [path.join(dest, 'tools', 'audit.mjs')], { cwd: dest, encoding: 'utf8', timeout: 600000, maxBuffer: 64 << 20 });
   a.ms = Date.now() - t0;
   // (timed after one untimed run: right after an upgrade writes its files, the first runs read them cold. Lesson, a
   // field report: the upgrade said the prompt hook took 620 ms; the same hook timed by hand afterwards took 277 to 322)
