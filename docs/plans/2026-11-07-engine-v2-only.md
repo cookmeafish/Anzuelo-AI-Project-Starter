@@ -516,7 +516,9 @@ Steps, each its own commit, each with v2, the old suite, the audit and the trial
       until 1e-3. The D1 grep is not empty yet and can't be before 1e-3: what it still finds is session-checklist.md,
       shadow.mjs and v2shadow (the 3 files that wait on the owner's OK), the v2 self-test's two pins that prove an old
       setting is ignored, one comment in hooks-main.mjs, and STATUS history.
-- [ ] 1e-3 The upgrade removes what the starter no longer ships (data safety; oversight puts it to the owner before
+- [x] (DONE 2026-12-20: the flip on the owner's yes, b811b8769, released in 9775ad639 after a clean data-safety review
+  and a passing release pair.)
+  1e-3 The upgrade removes what the starter no longer ships (data safety; oversight puts it to the owner before
       it runs; rule 16, user-visible).
       Removed from a user's project, each after a backup, nothing else:
         1. tools/hooks/v2/shadow.mjs
