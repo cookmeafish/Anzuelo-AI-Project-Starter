@@ -4,7 +4,8 @@
 // Claude Code loads CLAUDE.md (and what it imports) at every session and every helper's start, so each kilobyte there
 // is paid again and again (owner, 2026-12-20: 300 KB of project notes took most of a week's usage). The engine's own
 // rule sections stay; nothing is rewritten, only moved, word for word; an existing rules file is never overwritten.
-// Usage: node tools/rules-split.mjs [file] [--max-kb 0.5] [--apply]   (a dry run unless --apply)
+// Usage: node tools/rules-split.mjs [file] [--max-kb 0.5] [--apply | --check]   (a dry run unless --apply; --check
+// fails when a requirements row's line would leave the loaded part)
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -34,11 +35,29 @@ for (const p of parts) {
   const size = bytes(p.body.join(eol));
   if (size > maxBytes) moves.push({ p, size, to: target(p.head) });
 }
+// (the owner's rules stay loaded: a moved section keeps, word for word, each line that states a rule (dated, or NEVER,
+// ALWAYS or MUST in capitals) and each line a requirements row points at; only the detail moves. Oversight,
+// 2026-12-20: a rule moved out of the loaded file must still reach the agent when it matters)
+const reqFile = ['docs/checks/user-requirements.md', '.anzuelo/local/docs/checks/user-requirements.md'].map(f => path.join(path.dirname(file), f)).find(f => fs.existsSync(f));
+const rows = (reqFile ? fs.readFileSync(reqFile, 'utf8') : '').split(/\r?\n/).filter(l => /^\|\s*\d+\s*\|/.test(l)).map(l => { const c = l.split('|').map(x => x.trim()); return { n: c[1], cell: c[4] || '' }; });
+// (a row's place, unless it is a hard rule's number (the engine's sections never move) or another file: its text, as
+// written in the cell, with a "CLAUDE.md:" or "AGENTS.md" prefix and quote marks taken off)
+const refOf = r => { const t = r.cell.replace(/`/g, '').replace(/^(CLAUDE|AGENTS)\.md\s*[:,-]?\s*/i, '').replace(/^["“]|["”]$/g, '').trim();
+  return !t || /^(rule\s*)?\d+([\s,;/]+(and\s+)?(rule\s*)?\d+)*$/i.test(t) || /^[\w./-]+\.(md|json|mjs|js|txt)\b/.test(t) && !/^(CLAUDE|AGENTS)\.md$/i.test(t) ? null : t.toLowerCase(); };
+const refs = rows.map(refOf).filter(Boolean);
+const ruleLine = l => /\b20\d\d-\d\d-\d\d\b/.test(l) || /\b(NEVER|ALWAYS|MUST)\b/.test(l) || refs.some(r => l.toLowerCase().includes(r));
+const keptOf = p => { let f = false; return p.body.filter(l => { if (/^\s*(```|~~~)/.test(l)) { f = !f; return false; } return !f && l.trim() && ruleLine(l); }); };
 const before = bytes(text);
 const out = parts.map(p => { const m = moves.find(x => x.p === p);
   if (!m) return [...(p.head ? [p.head] : []), ...p.body].join(eol);
-  return [p.head, `Read docs/rules/${m.to} before working on this.`, ''].join(eol);
+  return [p.head, ...keptOf(p), `Read docs/rules/${m.to} before working on this${keptOf(p).length ? ' (the rules above in full, and their detail)' : ''}.`, ''].join(eol);
 }).join(eol);
+// (--check: every requirements row that points into this file still finds its line, or the heading it names, loaded)
+if (args.includes('--check')) {
+  const low = out.toLowerCase(), lost = rows.filter(r => { const t = refOf(r); return t && text.toLowerCase().includes(t) && !low.includes(t); });
+  console.log(`rules-split --check: ${rows.length} requirement row(s), ${lost.length} would lose their line: ${lost.map(r => `row ${r.n}`).join(', ') || 'none'}`);
+  process.exit(lost.length ? 1 : 0);
+}
 for (const m of moves) console.log(`${apply ? 'moved' : 'would move'}  ${(m.size / 1024).toFixed(1)} KB  ${m.p.head.trim()}  ->  docs/rules/${m.to}`);
 console.log(`rules-split: ${path.basename(file)} ${(before / 1024).toFixed(1)} KB -> ${(bytes(out) / 1024).toFixed(1)} KB, ${moves.length} section(s)${apply ? '' : ' (dry run: add --apply to move them)'}`);
 if (!apply || !moves.length) process.exit(0);

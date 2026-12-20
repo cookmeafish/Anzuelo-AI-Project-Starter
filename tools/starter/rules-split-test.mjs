@@ -30,6 +30,19 @@ try {
     && now.includes(`## Hard rules (each has a check)\n${big}`) && now.includes('## Small notes\n- one line') && now.length < text.length - big.length + 200,
     'rules-split: --apply moves the big section word for word (its fenced lines too), leaves one pointer line, keeps the engine and small sections, and never overwrites an existing rules file', ap.stdout + ap.stderr);
   report(fs.readFileSync(path.join(T, 'AGENTS.md'), 'utf8') === now, 'rules-split: a twin AGENTS.md gets the same text');
+  // (the owner's rules stay loaded: a dated line, a NEVER/MUST line, and the line a requirements row points at stay in
+  // the loaded part word for word; the moved file keeps them too; --check passes, and fails for a row whose line goes)
+  const R = path.join(T, 'r'); fs.mkdirSync(path.join(R, 'docs', 'checks'), { recursive: true });
+  const dated = '- 2026-12-01: lanterns are lit from the left (the owner)', never = 'Kettles NEVER sit on the top shelf.', pointed = '- the pewter mugs hang by size, smallest first';
+  const notes = `# P\n\n## Hard rules\n- one\n\n## Shelf care\n${big}\n${dated}\n${never}\n${pointed}\n`;
+  fs.writeFileSync(path.join(R, 'CLAUDE.md'), notes);
+  const req = rs => fs.writeFileSync(path.join(R, 'docs', 'checks', 'user-requirements.md'), `| # | Date | What | Rule / doc | REQ tag |\n|---|---|---|---|---|\n${rs.join('\n')}\n`);
+  req(['| 1 | 2026-12-01 | a hard rule | 3 | x |', '| 2 | 2026-12-02 | mugs by size | CLAUDE.md: the pewter mugs hang by size | doc |', '| 3 | 2026-12-03 | setup | SETUP-PROMPT.md | doc |']);
+  const runR = (...a) => spawnSync(process.execPath, [TOOL, ...a], { cwd: R, encoding: 'utf8', windowsHide: true });
+  const ck = runR('--check'), ap2 = runR('--apply'), loaded = fs.readFileSync(path.join(R, 'CLAUDE.md'), 'utf8'), mv = path.join(R, 'docs', 'rules', 'shelf-care.md');
+  report(ck.status === 0 && /0 would lose/.test(ck.stdout) && ap2.status === 0 && [dated, never, pointed].every(l => loaded.includes(`## Shelf care\n`) && loaded.includes(l)) && !loaded.includes('item 59')
+    && fs.existsSync(mv) && [dated, never, pointed].every(l => fs.readFileSync(mv, 'utf8').includes(l)),
+    "rules-split: the owner's rules stay loaded: a dated line, a NEVER line and a line a requirements row points at stay word for word, the detail moves, and --check passes", ck.stdout + ap2.stdout + loaded.slice(0, 300));
 } finally { fs.rmSync(T, { recursive: true, force: true }); }
 console.log(failed ? `rules-split-test: ${failed} failed` : 'rules-split-test: ALL PASS');
 process.exit(failed ? 1 : 0);
