@@ -44,7 +44,8 @@ cheapest level that holds; every extra file and run costs the user time now and 
 5. **Write it down in one command**, without opening those files:
    `node tools/hooks/hooks.mjs rule "<the principle>" --why "<why>" --enforced "<how>"` writes the AGENTS.md line
    (CLAUDE.md synced) and the dated `docs/checks/user-requirements.md` row. **One place for the rule:** its text lives
-   in AGENTS.md only; the row is the index (the principle in a few words, the date, the rule number, the tag that
+   in AGENTS.md only, in one or two lines (AGENTS.md / CLAUDE.md load at every session and helper start, under a 25 KB
+   budget the audit holds; any longer detail goes in `docs/rules/<topic>.md`, which the line names); the row is the index (the principle in a few words, the date, the rule number, the tag that
    checks it), and every other file that needs it (a runbook, a skill, a memory note) points at the rule ("AGENTS.md
    rule N") instead of restating it, so a later change is one edit. The row's tag cell is never empty: a tag, or `doc`
    with why it can't be checked (the audit names an empty one). For a "Done when" line (4.4), pass

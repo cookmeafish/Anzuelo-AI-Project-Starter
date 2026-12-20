@@ -110,7 +110,10 @@ export function cdDropped(data) {
   if (norm(to) !== norm(here) || norm(here) !== norm(ROOT)) return null;
   return cmd.slice(m[0].length);
 }
-export const BRIEF_LINE = 'Read AGENTS.md first and follow its rules (plain writing, no invented facts, no AI attribution, and the runbook for this task if one is named below).';
+// (the helper already has the project's rules loaded, as CLAUDE.md or AGENTS.md: it follows them and opens only the
+// files its brief names. Owner, 2026-12-20: "read AGENTS.md first" had helpers read a second, large copy of the
+// project's notes on top of the loaded one)
+export const BRIEF_LINE = "Follow the project's rules, already loaded for you (CLAUDE.md / AGENTS.md; don't read them again): plain writing, no invented facts, no AI attribution, and the runbook for this task if one is named below. Open only the files this brief names or the task needs.";
 // the prompt with the brief line in front, for a helper launch that lacks it (null when it needs none). With the
 // checklist on, a runbook checklist handed over this turn goes along, with one evidence line asked per item: the
 // helper's report is a claim the main agent checks, not proof. Lesson (a field report): 25 items done by helpers were

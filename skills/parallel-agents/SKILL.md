@@ -32,8 +32,10 @@ ten. Give them to one agent as a single list.
 
 ## 2. Write one brief per part
 Each brief carries:
-- **The rules:** "Read AGENTS.md first and follow it" (hook: subagent-brief), plus the runbook that applies.
-- **Scope:** exactly which files, area or question are its own.
+- **The rules:** "Follow the project's rules, already loaded for you" (hook: subagent-brief), plus the runbook that
+  applies. A helper starts with the project's CLAUDE.md or AGENTS.md loaded: never ask it to read them again.
+- **Scope:** exactly which files, area or question are its own, by path: name only the files the part needs, and
+  paste the few lines it needs rather than pointing it at a large file.
 - **Goal:** what done looks like, checkable ("these 3 tests pass", "a cited answer to X").
 - **Facts:** the error messages, test names, expected and actual values, paths and findings so far. Paste them; don't
   make it rediscover them.

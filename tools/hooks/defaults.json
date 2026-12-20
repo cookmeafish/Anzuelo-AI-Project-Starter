@@ -13,6 +13,7 @@
   "gitignoreMustKeep": ["README.md","AGENTS.md",".gitignore",".env.example","tools/hooks/wire.mjs","tools/hooks/hooks.mjs","tools/hooks/config.json","tools/hooks/requirements.json","tools/hooks/state/runbook-usage.json"],
   "injectionIgnore": ["docs/security.md","skills/security-review/**","skills/research/references.md","skills/skill-finder/references.md",".claude/skills/**"],
   "alwaysLoadedMaxChars": 30000,
+  "alwaysLoadedMaxBytes": 25600,
   "directoryMaxChars": 25000,
   "alwaysLoadedOwnMaxChars": 6000,
   "starterLoadedMaxChars": 28000,

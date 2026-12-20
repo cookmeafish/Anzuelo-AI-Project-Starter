@@ -698,6 +698,15 @@ if (exists('skills/obsidian/scripts/notes.mjs')) sweep('notes are connected (obs
   return { warn: o.map(n => `${n}: links to nothing and nothing links to it (obsidian skill: link it, merge it, or say why under "## Related")`) };
 });
 
+// (what Claude Code loads at start: the three instruction files and every file they @-import, followed once each)
+const loadedFiles = dir => {
+  const out = [], seen = new Set();
+  const add = p => { p = path.resolve(p); if (seen.has(p)) return; seen.add(p); let t; try { t = fs.readFileSync(p, 'utf8'); } catch { return; }
+    out.push([path.relative(dir, p).replace(/\\/g, '/'), Buffer.byteLength(t)]);
+    for (const m of t.matchAll(/(?:^|\s)@([^\s`'"()<>]+)/g)) add(path.resolve(path.dirname(p), m[1].replace(/^~(?=[\\/])/, process.env.HOME || ''))); };
+  for (const f of ['CLAUDE.md', 'CLAUDE.local.md', '.claude/CLAUDE.md']) add(path.join(dir, f));
+  return out;
+};
 // Every session starts by reading these: kept small, they cost little; grown unchecked, they crowd out the work.
 sweep('always-loaded files stay small', () => {
   const sizes = ['CLAUDE.md', 'DIRECTORY.md'].map(f => [f, read(abs(f)).length]), total = sizes.reduce((a, [, n]) => a + n, 0);
@@ -720,7 +729,13 @@ sweep('always-loaded files stay small', () => {
     if (h.error) warn.push(`the project hook ${h.file} (${h.event}) could not be measured: ${h.error}`);
     else if (h.chars > HOOK_OUTPUT_MAX) warn.push(`the project hook ${h.file} prints ${h.chars} characters at ${h.event}, over ${HOOK_OUTPUT_MAX}: a host shows a longer hook output only as a short preview, so its end is lost. Print a long checklist once a session (node tools/hooks/hooks.mjs shown <key> --session <id>) and only what changed after that`);
   }
-  return { warn, note: `${total} characters, preferences ${prefs}${ext.length ? `; project hooks: ${ext.map(h => `${h.file} ${h.event} ${h.error ? '?' : h.chars}`).join(', ')}` : ''}` };
+  // (the hard budget: every file Claude loads at each session and each helper's start (CLAUDE.md, CLAUDE.local.md,
+  // .claude/CLAUDE.md and what they @-import, followed), in bytes. Owner, 2026-12-20: a project's 300 KB of always-loaded
+  // notes started every helper at about 85k tokens and took most of the week's usage. Detail lives in docs/rules/*.md,
+  // read when the work needs it: `node tools/rules-split.mjs` moves the big sections there)
+  const loaded = loadedFiles(split ? PROJECT_DIR : ROOT), bytes = loaded.reduce((a, [, n]) => a + n, 0), fail = [];
+  if (bytes > cfg.alwaysLoadedMaxBytes) fail.push(`the files loaded at every session and helper start are ${Math.round(bytes / 1024)} KB, over the ${Math.round(cfg.alwaysLoadedMaxBytes / 1024)} KB budget (${loaded.map(([f, n]) => `${f} ${Math.round(n / 1024)} KB`).join(', ')}): move each big section into docs/rules/ with \`node ${split ? '.anzuelo/engine/' : ''}tools/rules-split.mjs\` (a dry run first), leaving one line that says when to read it`);
+  return { fail, warn, note: `loaded ${Math.round(bytes / 1024)} KB; ${total} characters, preferences ${prefs}${ext.length ? `; project hooks: ${ext.map(h => `${h.file} ${h.event} ${h.error ? '?' : h.chars}`).join(', ')}` : ''}` };
 });
 
 sweep('project housekeeping', () => {

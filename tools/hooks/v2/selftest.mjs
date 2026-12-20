@@ -4091,7 +4091,7 @@ const { noteGaps } = await import('./lib.mjs');
     try { for (const f of spawnSync('git', ['ls-files'], { cwd: root, encoding: 'utf8' }).stdout.split('\n').filter(Boolean)) { const s = path.join(root, f); if (!fs.existsSync(s)) continue; fs.mkdirSync(path.dirname(path.join(c, f)), { recursive: true }); fs.copyFileSync(s, path.join(c, f)); }
       const pre = d => spawnSync(process.execPath, ['tools/hooks/hooks.mjs', 'pretool'], { cwd: c, encoding: 'utf8', env, timeout: 120000, input: JSON.stringify({ session_id: '', ...d }) }).stdout || '';
       const bare = pre({ tool_name: 'Agent', tool_input: { prompt: 'check the tiles code', description: 'review' } }), named = pre({ tool_name: 'Agent', tool_input: { prompt: 'Read AGENTS.md first. Then check the tiles code', description: 'review' } });
-      report(/"updatedInput":\{"prompt":"Read AGENTS\.md first and follow its rules[^"]*\\n\\ncheck the tiles code"/.test(bare) && !/"permissionDecision":"deny"/.test(bare) && !/updatedInput/.test(named),
+      report(/"updatedInput":\{"prompt":"Follow the project's rules, already loaded for you[^"]*don't read them again[^"]*\\n\\ncheck the tiles code"/.test(bare) && !/"permissionDecision":"deny"/.test(bare) && !/updatedInput/.test(named),
         'pretool: subagent-brief: a helper brief without the rules line gets it put in front by the real v2 pretool hook, never a refusal; one naming AGENTS.md goes as written', JSON.stringify({ bare: bare.slice(0, 200), named: named.slice(0, 120) }));
       spawnSync('git', ['init', '-q'], { cwd: c }); const push = () => pre({ tool_name: 'Bash', tool_input: { command: 'git push origin work' } });
       const withIgnore = push(); fs.rmSync(path.join(c, '.gitignore'), { force: true }); const without = push();
